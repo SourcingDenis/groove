@@ -7,6 +7,8 @@ import { chainSignature } from '../devices';
 import { arrangementAt } from '../arrangement';
 import { activeValues, storedValue, withAutomation } from '../automation';
 import { createVoice, type Voice } from './instruments';
+import { clampPatch } from '../lab/genome';
+import type { VoiceConfig } from '../presets';
 import { getSample } from './samples';
 import { ACCENT_VEL, applyLaunches, duckPoints, effectiveParams, expandHits, type Placement, queuedSceneOf, queueScene, quantizeHit, STOP, type TickMark, type TrackLaunch, type Trigger, triggerForTrack, audibleTracks, clipsOf, trackLength } from './sequencer';
 
@@ -50,6 +52,16 @@ const REVERB_BRIGHT = 18000;
  * `offline` engines are built inside `Tone.Offline` for WAV rendering: same graph, no
  * Draw, no unlock, nothing shared with the live engine.
  */
+/** What a track's voice is built from: its own evolved patch (clamped to safe ranges) or the built-in preset. */
+function voiceSpec(t: Project['tracks'][number]): string | VoiceConfig {
+  return (t.patch && clampPatch(t.patch, t.kind)) || t.preset;
+}
+/** Changes when the voice must be rebuilt. */
+const voiceSig = (t: Project['tracks'][number]) => {
+  const s = voiceSpec(t);
+  return typeof s === 'string' ? s : `${t.preset}|${JSON.stringify(s)}`;
+};
+
 export class Engine {
   private voices: Voice[] = [];
   private channels: Tone.Channel[] = [];
@@ -301,6 +313,27 @@ export class Engine {
   }
 
   /**
+   * Hear a patch on a track without changing the project: a temporary voice plugs into the
+   * track's own chain and mixer strip, plays one hit and is freed a few seconds later.
+   */
+  async auditionPatch(track: number, cfg: VoiceConfig, notes: number[], vel = 1) {
+    await this.ensureBuilt();
+    const chain = this.chains[track];
+    const t = this.store.get().tracks[track];
+    if (!chain || !t) return;
+    const voice = createVoice(t.kind, cfg, () => ({ buffer: null, slices: 0 }));
+    try {
+      voice.node.connect(chain.entry);
+      voice.setParams(t.params);
+      voice.trigger(Tone.now() + 0.005, vel, notes);
+    } catch (e) {
+      this.droppedHits++;
+      console.warn('dropped hit', e);
+    }
+    setTimeout(() => voice.dispose(), 3000);
+  }
+
+  /**
    * Where a live hit made now belongs in the clip playing on `track`, judged by when the
    * player heard the beat: the audio clock minus the output latency. Null when not playing.
    * A stopped track records into the current scene against the global clock.
@@ -429,8 +462,8 @@ export class Engine {
       this.nodes.push(this.click);
     }
 
-    this.voices = p.tracks.map((t, i) => this.makeVoice(i, t.kind, t.preset));
-    this.voicePreset = p.tracks.map((t) => t.preset);
+    this.voices = p.tracks.map((t, i) => this.makeVoice(i, t));
+    this.voicePreset = p.tracks.map(voiceSig);
     this.voices.forEach((v) => {
       const ch = new Tone.Channel({ volume: 0 }).connect(dry);
       const input = new Tone.Gain(1).connect(ch);
@@ -452,8 +485,8 @@ export class Engine {
     this.sync(p);
   }
 
-  private makeVoice(i: number, kind: Project['tracks'][number]['kind'], preset: string): Voice {
-    return createVoice(kind, preset, () => {
+  private makeVoice(i: number, track: Project['tracks'][number]): Voice {
+    return createVoice(track.kind, voiceSpec(track), () => {
       const tr = this.store.get().tracks[i];
       return { buffer: getSample(tr.sample), slices: tr.slices };
     });
@@ -463,11 +496,11 @@ export class Engine {
   private swapVoice(i: number, p: Project) {
     const track = p.tracks[i];
     const old = this.voices[i];
-    const voice = this.makeVoice(i, track.kind, track.preset);
+    const voice = this.makeVoice(i, track);
     voice.node.connect(this.chains[i].entry);
     voice.setParams(track.params);
     this.voices[i] = voice;
-    this.voicePreset[i] = track.preset;
+    this.voicePreset[i] = voiceSig(track);
     // let the old voice's tail ring out before freeing it
     setTimeout(() => old.dispose(), 1500);
   }
@@ -494,7 +527,7 @@ export class Engine {
     this.masterGain.gain.value = p.master <= -60 ? 0 : Tone.dbToGain(p.master);
     p.tracks.forEach((track, i) => {
       if (!this.channels[i]) return;
-      if (this.voicePreset[i] !== track.preset) this.swapVoice(i, p);
+      if (this.voicePreset[i] !== voiceSig(track)) this.swapVoice(i, p);
       const eff = withAutomation(track, this.autoOf(i));
       if (!this.autoVals.has(`${i}|vol`)) this.channels[i].volume.value = track.vol <= -60 ? -Infinity : track.vol;
       if (!this.autoVals.has(`${i}|pan`)) this.channels[i].pan.value = track.pan;

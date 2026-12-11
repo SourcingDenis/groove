@@ -1,0 +1,173 @@
+import type { TrackKind } from '../model';
+import type { VoiceConfig } from '../presets';
+
+/** A sound is a small numeric vector: these are the knobs of each instrument kind. */
+export type Rng = () => number;
+
+type NumGene = { key: string; min: number; max: number; log?: boolean; digits?: number };
+type OptGene = { key: string; options: readonly string[] };
+export type Gene = NumGene | OptGene;
+
+export type LabKind = Exclude<TrackKind, 'sampler'>;
+export const LAB_KINDS: LabKind[] = ['kick', 'snare', 'hat', 'bass', 'lead', 'chord', 'bell'];
+export const canEvolve = (kind: TrackKind): kind is LabKind => kind !== 'sampler';
+
+const noise = ['white', 'pink', 'brown'] as const;
+
+/** Ranges are chosen so that no corner of the space is silent, deafening or broken. */
+export const GENES: Record<LabKind, Gene[]> = {
+  kick: [
+    { key: 'base', min: 22, max: 40, digits: 1 },
+    { key: 'pitchDecay', min: 0.01, max: 0.12, log: true, digits: 3 },
+    { key: 'octaves', min: 1, max: 8, digits: 1 },
+    { key: 'decay', min: 0.12, max: 1, log: true, digits: 2 },
+    { key: 'wave', options: ['sine', 'triangle'] },
+  ],
+  snare: [
+    { key: 'noise', options: noise },
+    { key: 'decay', min: 0.08, max: 0.4, log: true, digits: 2 },
+    { key: 'hp', min: 200, max: 2500, log: true, digits: 0 },
+  ],
+  hat: [
+    { key: 'noise', options: noise },
+    { key: 'decay', min: 0.02, max: 0.2, log: true, digits: 3 },
+    { key: 'hp', min: 3000, max: 10000, log: true, digits: 0 },
+  ],
+  bass: [
+    { key: 'osc', options: ['sine', 'sawtooth', 'square', 'fatsawtooth'] },
+    { key: 'Q', min: 0.5, max: 14, log: true, digits: 1 },
+    { key: 'base', min: 80, max: 600, log: true, digits: 0 },
+    { key: 'octaves', min: 0.5, max: 5, digits: 1 },
+    { key: 'decay', min: 0.08, max: 0.5, log: true, digits: 2 },
+    { key: 'sustain', min: 0, max: 0.9, digits: 2 },
+    { key: 'release', min: 0.05, max: 0.4, log: true, digits: 2 },
+  ],
+  lead: [
+    { key: 'osc', options: ['square', 'sawtooth', 'triangle'] },
+    { key: 'Q', min: 0.5, max: 8, log: true, digits: 1 },
+    { key: 'base', min: 300, max: 2500, log: true, digits: 0 },
+    { key: 'octaves', min: 1, max: 4, digits: 1 },
+    { key: 'sustain', min: 0.2, max: 0.9, digits: 2 },
+    { key: 'release', min: 0.1, max: 0.6, log: true, digits: 2 },
+    { key: 'portamento', min: 0, max: 0.15, digits: 3 },
+  ],
+  chord: [
+    { key: 'osc', options: ['sawtooth', 'triangle', 'square', 'fatsawtooth'] },
+    { key: 'attack', min: 0.003, max: 0.3, log: true, digits: 3 },
+    { key: 'decay', min: 0.05, max: 0.6, log: true, digits: 2 },
+    { key: 'sustain', min: 0, max: 0.9, digits: 2 },
+    { key: 'release', min: 0.1, max: 1.2, log: true, digits: 2 },
+    { key: 'level', min: -14, max: -3, digits: 1 },
+  ],
+  bell: [
+    { key: 'harmonicity', min: 0.5, max: 8, log: true, digits: 2 },
+    { key: 'modulationIndex', min: 1, max: 20, log: true, digits: 1 },
+    { key: 'decay', min: 0.2, max: 2, log: true, digits: 2 },
+    { key: 'release', min: 0.3, max: 2.5, log: true, digits: 2 },
+    { key: 'modulation', options: ['square', 'sine'] },
+  ],
+};
+
+const isNum = (g: Gene): g is NumGene => 'min' in g;
+type Bag = Record<string, unknown>;
+
+/** Deterministic generator, so a seed reproduces a generation. */
+export function mulberry32(seed: number): Rng {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const gauss = (rng: Rng) => Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng());
+
+const toUnit = (g: NumGene, v: number) =>
+  g.log ? (Math.log(v) - Math.log(g.min)) / (Math.log(g.max) - Math.log(g.min)) : (v - g.min) / (g.max - g.min);
+const fromUnit = (g: NumGene, u: number) => {
+  const c = Math.min(1, Math.max(0, u));
+  const v = g.log ? Math.exp(Math.log(g.min) + c * (Math.log(g.max) - Math.log(g.min))) : g.min + c * (g.max - g.min);
+  const f = Math.pow(10, g.digits ?? 2);
+  return Math.min(g.max, Math.max(g.min, Math.round(v * f) / f));
+};
+
+export function randomPatch(kind: LabKind, rng: Rng): VoiceConfig {
+  const out: Bag = { kind };
+  for (const g of GENES[kind]) {
+    out[g.key] = isNum(g) ? fromUnit(g, rng()) : g.options[Math.floor(rng() * g.options.length) % g.options.length];
+  }
+  return out as unknown as VoiceConfig;
+}
+
+/**
+ * Nudge a patch. `amount` 0..1 is how far numbers wander (in a normalised, log-aware space)
+ * and how often a discrete choice flips.
+ */
+export function mutate(cfg: VoiceConfig, amount: number, rng: Rng): VoiceConfig {
+  if (!canEvolve(cfg.kind)) return cfg;
+  const out: Bag = { ...(cfg as unknown as Bag) };
+  const a = Math.min(1, Math.max(0, amount));
+  for (const g of GENES[cfg.kind]) {
+    if (isNum(g)) {
+      const cur = Number(out[g.key]);
+      const u = toUnit(g, Number.isFinite(cur) ? Math.min(g.max, Math.max(g.min, cur)) : g.min);
+      out[g.key] = fromUnit(g, u + gauss(rng) * a * 0.35);
+    } else if (rng() < a * 0.2) {
+      out[g.key] = g.options[Math.floor(rng() * g.options.length) % g.options.length];
+    }
+  }
+  return out as unknown as VoiceConfig;
+}
+
+/** Each gene comes from one parent or the other. */
+export function crossover(a: VoiceConfig, b: VoiceConfig, rng: Rng): VoiceConfig {
+  if (a.kind !== b.kind || !canEvolve(a.kind)) return a;
+  const out: Bag = { kind: a.kind };
+  for (const g of GENES[a.kind]) out[g.key] = (rng() < 0.5 ? a : b)[g.key as keyof VoiceConfig];
+  return out as unknown as VoiceConfig;
+}
+
+/**
+ * The next generation: the first `keep` parents carry over untouched, the rest are children
+ * of random parent pairs, then mutated.
+ */
+export function nextGeneration(parents: VoiceConfig[], n: number, amount: number, rng: Rng, keep = parents.length): VoiceConfig[] {
+  if (!parents.length) return [];
+  const out: VoiceConfig[] = parents.slice(0, Math.min(keep, n));
+  while (out.length < n) {
+    const a = parents[Math.floor(rng() * parents.length)];
+    const b = parents[Math.floor(rng() * parents.length)];
+    out.push(mutate(crossover(a, b, rng), amount, rng));
+  }
+  return out;
+}
+
+/** Bring an untrusted patch (a saved file) back inside the safe ranges; null if it doesn't fit the track. */
+export function clampPatch(cfg: unknown, kind: TrackKind): VoiceConfig | null {
+  const c = cfg as Bag | null;
+  if (!c || typeof c !== 'object' || c.kind !== kind || !canEvolve(kind)) return null;
+  const out: Bag = { kind };
+  for (const g of GENES[kind]) {
+    const v = c[g.key];
+    if (isNum(g)) {
+      const n = typeof v === 'number' && Number.isFinite(v) ? v : (g.min + g.max) / 2;
+      out[g.key] = Math.min(g.max, Math.max(g.min, n));
+    } else {
+      out[g.key] = typeof v === 'string' && g.options.includes(v) ? v : g.options[0];
+    }
+  }
+  return out as unknown as VoiceConfig;
+}
+
+/** Short human label for a tile: the choice genes of a patch, e.g. "saw · Q 4". */
+export function describe(cfg: VoiceConfig): string {
+  const c = cfg as unknown as Bag;
+  if ('osc' in c) return String(c.osc).replace('sawtooth', 'saw').replace('fat', 'fat ');
+  if ('noise' in c) return String(c.noise);
+  if ('wave' in c) return `${c.wave}`;
+  if ('modulation' in c) return `FM ${Number(c.harmonicity).toFixed(1)}`;
+  return String(cfg.kind);
+}

@@ -2,12 +2,14 @@
   import { tl } from '../i18n.svelte';
   import { ARP_MODES, hasArp, isMelodic, MACROS, type Project, type ScaleId } from '../model';
   import { pitchClassName, SCALES } from '../notes';
-  import { KITS, PRESETS, type UserPreset } from '../presets';
+  import { KITS, PRESETS, type UserPreset, type VoiceConfig } from '../presets';
   import type { Engine } from '../engine/engine';
   import type { Store } from '../store/store';
   import Slider from './Slider.svelte';
   import SamplerPanel from './SamplerPanel.svelte';
   import DeviceView from './DeviceView.svelte';
+  import EvolvePanel from './EvolvePanel.svelte';
+  import { canEvolve } from '../lab/genome';
 
   interface Props {
     project: Project;
@@ -20,7 +22,7 @@
     onSlice: (n: number) => void;
     onLoaded: () => void;
     userPresets: UserPreset[];
-    onSaveUser: (name: string) => void;
+    onSaveUser: (name: string, config?: VoiceConfig) => void;
     onDeleteUser: (id: string) => void;
   }
   let { project, store, engine, selected, onSelect, activeSlice, sampleVersion, onSlice, onLoaded, userPresets, onSaveUser, onDeleteUser }: Props = $props();
@@ -72,10 +74,10 @@
       </div>
       <span class="lbl">{tl('Transpose pattern')}</span>
       <div class="tr">
-        <button onclick={() => store.transpose(-1, 'octave')}>−8ва</button>
+        <button onclick={() => store.transpose(-1, 'octave')}>−8va</button>
         <button onclick={() => store.transpose(-1, 'step')} aria-label={project.key.scale === 'chromatic' ? tl('Semitone down') : tl('Scale step down')}>−1</button>
         <button onclick={() => store.transpose(1, 'step')} aria-label={project.key.scale === 'chromatic' ? tl('Semitone up') : tl('Scale step up')}>+1</button>
-        <button onclick={() => store.transpose(1, 'octave')}>+8ва</button>
+        <button onclick={() => store.transpose(1, 'octave')}>+8va</button>
       </div>
       <p class="hint">{project.key.scale === 'chromatic' ? tl('A step is a semitone.') : tl('A step is a scale degree; notes outside the scale snap to the nearest one.')} {tl('Drums and sampler stay as they are.')}</p>
     </div>
@@ -148,6 +150,13 @@
     </div>
   {/if}
 
+  {#if canEvolve(track.kind)}
+    <details class="fold">
+      <summary>{tl('Evolve')}{track.patch ? ' ●' : ''}</summary>
+      <EvolvePanel {track} index={selected} keySig={project.key} {store} {engine} onSave={(n, cfg) => onSaveUser(n, cfg)} />
+    </details>
+  {/if}
+
   {#if track.kind === 'sampler'}
     <SamplerPanel {track} index={selected} {store} {engine} {activeSlice} {sampleVersion} {onSlice} {onLoaded} />
   {/if}
@@ -175,5 +184,8 @@
   .keyrow select { min-height: 44px; font: inherit; font-size: 15px; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-ctl); padding: 0 8px; }
   .tr { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
   .tr button { min-width: 0; }
+  .fold { border: 1px solid var(--line); border-radius: var(--r-ctl); padding: 0 8px 8px; }
+  .fold summary { min-height: 44px; display: flex; align-items: center; font-size: 15px; cursor: pointer; }
+  .fold[open] summary { margin-bottom: 4px; }
   .sel { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
 </style>

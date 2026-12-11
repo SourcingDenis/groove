@@ -1,4 +1,5 @@
-import { getPreset, KITS, presetParams, type UserPreset } from '../presets';
+import { getPreset, KITS, presetParams, type UserPreset, type VoiceConfig } from '../presets';
+import { clampPatch } from '../lab/genome';
 import { transposeInScale } from '../notes';
 import { arrBars, BAR_STEPS, MAX_BARS, moveBlock, placeBlock, removeBlock, resizeBlock } from '../arrangement';
 import { findParam, movePoint, removePoint, setPoint, snapT } from '../automation';
@@ -492,6 +493,19 @@ export class Store {
       const preset = getPreset(t.kind, presetId);
       t.preset = preset.id;
       t.params = presetParams(preset);
+      delete t.patch;
+    });
+  }
+
+  /** Give a track its own (evolved) sound, or null to go back to its built-in preset. One undo step. */
+  setPatch(track: number, cfg: VoiceConfig | null) {
+    const t0 = this.project.tracks[track];
+    if (!t0) return;
+    const clean = cfg ? clampPatch(cfg, t0.kind) : null;
+    if (cfg && !clean) return;
+    this.edit((p) => {
+      if (clean) p.tracks[track].patch = clean;
+      else delete p.tracks[track].patch;
     });
   }
 
@@ -504,16 +518,20 @@ export class Store {
         const preset = getPreset(t.kind, kitId);
         t.preset = preset.id;
         t.params = presetParams(preset);
+        delete t.patch;
       }
     });
   }
 
   /** Apply a saved sound to a track of the same kind. */
-  applySound(track: number, sound: Pick<UserPreset, 'kind' | 'preset' | 'params' | 'arp'>) {
+  applySound(track: number, sound: Pick<UserPreset, 'kind' | 'preset' | 'params' | 'arp' | 'config'>) {
     if (this.project.tracks[track].kind !== sound.kind) return;
     this.edit((p) => {
       const t = p.tracks[track];
       t.preset = getPreset(t.kind, sound.preset).id;
+      const patch = sound.config ? clampPatch(sound.config, t.kind) : null;
+      if (patch) t.patch = patch;
+      else delete t.patch;
       t.params = { ...sound.params };
       t.arp = sound.arp as ArpMode;
     });

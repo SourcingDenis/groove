@@ -1,3 +1,5 @@
+import type { VoiceConfig } from './presets';
+
 export type TrackKind = 'kick' | 'snare' | 'hat' | 'bass' | 'lead' | 'chord' | 'bell' | 'sampler';
 
 export type ArpMode = 'off' | 'up' | 'down' | 'updown' | 'random';
@@ -76,6 +78,8 @@ export interface Track {
   sendB: number;
   /** id of the built-in preset (see presets.ts) */
   preset: string;
+  /** an evolved sound of its own; when set it replaces the built-in preset's voice (see lab/genome.ts) */
+  patch?: VoiceConfig;
   params: SoundParams;
   arp: ArpMode;
   /** 0..1 how far a kick pulls this track down (sidechain ducking) */

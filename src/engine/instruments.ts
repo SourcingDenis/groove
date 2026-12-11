@@ -1,6 +1,6 @@
 import * as Tone from 'tone';
 import { defaultParams, type SoundParams, type TrackKind } from '../model';
-import { getPreset, type BassCfg, type BellCfg, type ChordCfg, type KickCfg, type LeadCfg, type NoiseCfg } from '../presets';
+import { getPreset, type VoiceConfig, type BassCfg, type BellCfg, type ChordCfg, type KickCfg, type LeadCfg, type NoiseCfg } from '../presets';
 
 /** How one hit differs from a plain trigger. */
 export interface HitOpts {
@@ -296,8 +296,9 @@ function bell(c: BellCfg): Voice {
   );
 }
 
-export function createVoice(kind: TrackKind, presetId: string, source: SamplerSource): Voice {
-  const cfg = getPreset(kind, presetId).config;
+/** `preset` is a built-in preset id, or a ready-made patch (an evolved sound). */
+export function createVoice(kind: TrackKind, preset: string | VoiceConfig, source: SamplerSource): Voice {
+  const cfg = typeof preset === 'string' ? getPreset(kind, preset).config : preset;
   switch (cfg.kind) {
     case 'kick': return kick(cfg);
     case 'snare':

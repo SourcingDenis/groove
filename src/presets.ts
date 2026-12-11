@@ -26,6 +26,8 @@ export interface UserPreset {
   preset: string;
   params: SoundParams;
   arp: string;
+  /** an evolved patch saved with the sound; replaces `preset`'s voice */
+  config?: VoiceConfig;
 }
 
 /** Drum kits swap kick, snare and hat together; the preset ids below match the kit ids. */

@@ -21,6 +21,7 @@
   import Tabs, { type TabId } from './Tabs.svelte';
   import Transport from './Transport.svelte';
   import Visualizer from './Visualizer.svelte';
+  import type { VoiceConfig } from '../presets';
   import { applyUpdate, keepAwake, onPwa } from '../pwa/pwa';
   import { Performer } from '../live/perform';
   import { keyAction, noteTarget, notesFor, parseMidi, routeMidi } from '../live/input';
@@ -167,9 +168,10 @@
     tab = 'steps';
   }
 
-  async function saveUser(name: string) {
+  async function saveUser(name: string, config?: VoiceConfig) {
     const t = project.tracks[soundTrack];
-    await saveUserPreset({ id: newId(), kind: t.kind, name, preset: t.preset, params: { ...t.params }, arp: t.arp });
+    const cfg = config ?? t.patch;
+    await saveUserPreset({ id: newId(), kind: t.kind, name, preset: t.preset, params: { ...t.params }, arp: t.arp, ...(cfg ? { config: $state.snapshot(cfg) } : {}) });
     userPresets = await listUserPresets();
   }
 

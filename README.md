@@ -29,6 +29,7 @@ Tabs: **Session · Steps · Sound · Mixer · Live · More** (the Ukrainian inte
 - **Ще** — export: render the arrangement to WAV faster than real time, or record a live set; **Web MIDI** input (Chrome, Edge, Android): notes play the chosen track, channel 10 plays the drums, REC records them; the list of keyboard shortcuts; install button
 - **Keyboard** (by key position, so any layout works): Space play / stop, A W S E D F T G Y H U J K notes, Z / X octave, 1–8 track pads, R record, Ctrl/⌘+Z undo, +Shift redo
 - Play / stop, BPM ± or tap the number to type it, tap tempo, undo / redo; project and samples autosave to IndexedDB (older saves are migrated); **works offline** after the first visit (service worker), installable PWA, the screen stays on while playing
+- **Evolve** (Sound → Evolve, melodic and drum tracks) — breed sounds instead of dialling them in. Start from the current sound or from random: eight tiles, tap one to hear it on that track (through its devices and fader), ♥ the ones you like, **Breed** makes the next generation from them (children of the favourites, mutated by the **Mutation** slider; the favourites carry over untouched). **Use this sound** sets it as the track's own patch (one undo step, saved with the project; **Back to preset** returns); **Save to My presets** keeps it. A patch is the instrument's small numeric vector (oscillator, filter, envelope, FM ratio…), always clamped to safe ranges, so no tile is silent or deafening.
 
 ## Deploy
 
