@@ -378,4 +378,10 @@ export const UK: Record<string, string> = {
   "Show the tour again": "Показати тур знову",
   "A one-minute walk through every part of the app.": "Хвилинна екскурсія по всіх частинах застосунку.",
   "Welcome tour": "Вітальний тур",
+  "Share": "Поділитися",
+  "Send the link to a friend. It opens as a card with a picture in chats and social networks.": "Надішли посилання другові. У чатах і соцмережах воно відкриється карткою з картинкою.",
+  "Share Groove": "Поділитися Groove",
+  "Link copied": "Посилання скопійовано",
+  "Could not share: copy the link below": "Не вдалося поділитися: скопіюй посилання нижче",
+  "Link": "Посилання",
 };

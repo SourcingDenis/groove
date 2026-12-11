@@ -7,6 +7,7 @@
   import { install, isIos, onPwa, type PwaState } from '../pwa/pwa';
 
   import { SHORTCUTS } from '../live/input';
+  import { shareData, shareLink } from '../share';
   import { applyTheme, loadTheme, type Theme } from './theme';
 
   interface Props {
@@ -31,6 +32,14 @@
   function setTheme(t: Theme) {
     theme = t;
     applyTheme(t);
+  }
+  let shareNote = $state('');
+  let shareUrl = $state('');
+  async function share() {
+    const d = shareData(location);
+    const r = await shareLink(navigator, d);
+    shareUrl = r === 'failed' ? d.url : '';
+    shareNote = r === 'copied' ? tl('Link copied') : r === 'failed' ? tl('Could not share: copy the link below') : '';
   }
   const ios = isIos();
   // shortcuts only matter with a physical keyboard, which comes with a mouse or trackpad
@@ -107,6 +116,14 @@
   </div>
 
   <div class="card">
+    <h3>{tl('Share')}</h3>
+    <p>{tl('Send the link to a friend. It opens as a card with a picture in chats and social networks.')}</p>
+    <button onclick={share}>{tl('Share Groove')}</button>
+    <p class="note" role="status">{shareNote}</p>
+    {#if shareUrl}<input class="url" readonly value={shareUrl} aria-label={tl('Link')} onfocus={(e) => e.currentTarget.select()} />{/if}
+  </div>
+
+  <div class="card">
     <h3>{tl('Help')}</h3>
     <p>{tl('A one-minute walk through every part of the app.')}</p>
     <button data-tour="tour-again" onclick={onTour}>{tl('Show the tour again')}</button>
@@ -167,4 +184,6 @@
   .status { padding: 0 4px; }
   .err { padding: 0 4px; color: var(--err); }
   .rec { background: #7a1f1f; border-color: #c33; }
+.note { min-height: 18px; font-size: 14px; color: var(--hit); }
+  .url { min-height: 44px; font: inherit; font-size: 15px; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-ctl); padding: 0 10px; user-select: text; -webkit-user-select: text; }
 </style>
