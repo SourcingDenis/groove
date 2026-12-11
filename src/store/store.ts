@@ -351,6 +351,10 @@ export class Store {
     this.edit((p) => { p.tracks[track].params[key] = value; }, false);
   }
 
+  setMaster(db: number) {
+    this.edit((p) => { p.master = Math.max(-60, Math.min(6, db)); }, false);
+  }
+
   setMix(track: number, key: 'vol' | 'pan' | 'sendA' | 'sendB', value: number) {
     this.edit((p) => { p.tracks[track][key] = value; }, false);
   }

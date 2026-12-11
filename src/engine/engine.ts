@@ -66,6 +66,9 @@ export class Engine {
   private revReturn!: Tone.Filter;
   private reverb!: Tone.Reverb;
   private analyser?: Tone.Analyser;
+  private masterGain!: Tone.Gain;
+  private masterMeter!: Tone.Meter;
+  private comp!: Tone.Compressor;
   /** metronome click: straight to the speakers, so it never reaches a recording or a render */
   private click?: Tone.Synth;
   private recorder?: Tone.Recorder;
@@ -261,6 +264,13 @@ export class Engine {
     });
   }
 
+  /** Master output level 0..1 and the compressor's gain reduction in dB (0 = none). */
+  master(): { level: number; reduction: number } {
+    if (!this.built) return { level: 0, reduction: 0 };
+    const v = this.masterMeter.getValue() as number;
+    return { level: v <= -60 ? 0 : Math.min(1, (v + 60) / 60), reduction: Math.abs(this.comp.reduction as number) };
+  }
+
   /** FFT bins in dB (64), or null before the graph exists. */
   bins(): Float32Array | null {
     return this.analyser ? (this.analyser.getValue() as Float32Array) : null;
@@ -372,6 +382,10 @@ export class Engine {
     const comp = new Tone.Compressor({ threshold: -14, ratio: 3, attack: 0.01, release: 0.2 }).connect(limiter);
     this.perfFilter = new Tone.Filter(20000, 'lowpass').connect(comp);
     const master = new Tone.Gain(1).connect(this.perfFilter);
+    this.masterGain = master;
+    this.comp = comp;
+    this.masterMeter = new Tone.Meter({ smoothing: 0.8 });
+    limiter.connect(this.masterMeter);
     const dry = new Tone.Gain(1).connect(master);
 
     this.delay = new Tone.FeedbackDelay({ delayTime: '8n.', feedback: DELAY_FEEDBACK, wet: 1 }).connect(master);
@@ -388,7 +402,7 @@ export class Engine {
     this.recorder = this.offline ? undefined : new Tone.Recorder();
     if (this.recorder) limiter.connect(this.recorder);
 
-    this.nodes.push(limiter, comp, master, dry, this.delay, this.reverb, this.revReturn,
+    this.nodes.push(limiter, comp, master, this.masterMeter, dry, this.delay, this.reverb, this.revReturn,
       this.perfFilter, this.perfDelaySend, this.perfRevSend, this.analyser);
     if (this.recorder) {
       // Chrome stops pulling a graph that is entirely silent, and then MediaRecorder never
@@ -462,10 +476,11 @@ export class Engine {
     this.transport.bpm.value = p.bpm;
     this.transport.swing = p.swing;
     this.transport.swingSubdivision = '16n';
+    this.masterGain.gain.value = p.master <= -60 ? 0 : Tone.dbToGain(p.master);
     p.tracks.forEach((track, i) => {
       if (!this.channels[i]) return;
       if (this.voicePreset[i] !== track.preset) this.swapVoice(i, p);
-      this.channels[i].volume.value = track.vol;
+      this.channels[i].volume.value = track.vol <= -60 ? -Infinity : track.vol;
       this.channels[i].pan.value = track.pan;
       this.sendA[i].gain.value = track.sendA;
       this.sendB[i].gain.value = track.sendB;

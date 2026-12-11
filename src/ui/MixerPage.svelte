@@ -1,69 +1,116 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import type { Project } from '../model';
+  import { CLIP_COLORS, type Project } from '../model';
   import type { Engine } from '../engine/engine';
+  import { formatDb } from '../mixer';
   import type { Store } from '../store/store';
+  import Fader from './Fader.svelte';
   import Slider from './Slider.svelte';
 
   let { project, store, engine }: { project: Project; store: Store; engine: Engine } = $props();
 
   let levels = $state<number[]>([]);
+  let master = $state({ level: 0, reduction: 0 });
   onMount(() => {
     metro = engine.metronome;
+    const mq = matchMedia('(max-width: 759px)');
+    narrow = mq.matches;
+    const on = () => (narrow = mq.matches);
+    mq.addEventListener('change', on);
     let raf = 0;
     const loop = () => {
       raf = requestAnimationFrame(loop);
-      if (!document.hidden) levels = engine.levels();
+      if (document.hidden) return;
+      levels = engine.levels();
+      master = engine.master();
     };
     raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    return () => { cancelAnimationFrame(raf); mq.removeEventListener('change', on); };
   });
 
   let metro = $state(false);
+  let narrow = $state(false);
+  let page = $state(0);
+  const PER_PAGE = 4;
+  const pages = $derived(narrow ? Math.ceil(project.tracks.length / PER_PAGE) : 1);
+  const shown = $derived(Math.min(page, pages - 1));
+  const cols = $derived(narrow ? project.tracks.map((_, i) => i).slice(shown * PER_PAGE, shown * PER_PAGE + PER_PAGE) : project.tracks.map((_, i) => i));
+
   const ms = (v: number) => `${Math.round(v * 1000)} мс`;
-  const db = (v: number) => `${Math.round(v)} dB`;
-  const pan = (v: number) => (Math.abs(v) < 0.05 ? 'C' : v < 0 ? `L${Math.round(-v * 100)}` : `R${Math.round(v * 100)}`);
   const pct = (v: number) => `${Math.round(v * 100)}%`;
+  const pan = (v: number) => (Math.abs(v) < 0.05 ? 'C' : v < 0 ? `L${Math.round(-v * 100)}` : `R${Math.round(v * 100)}`);
+  const color = (i: number) => `var(--clip-${project.tracks[i].color % CLIP_COLORS})`;
 </script>
 
 <section class="page">
-  <div class="strip master">
-    <div class="head">
-      <span class="name">Майстер</span>
-      <button class="clk" class:active={metro} onclick={() => { metro = !metro; engine.metronome = metro; }} aria-pressed={metro}>Метроном</button>
+  {#if pages > 1}
+    <div class="pager" role="tablist" aria-label="Треки">
+      {#each Array.from({ length: pages }) as _, i}
+        <button role="tab" class:sel={i === shown} aria-selected={i === shown} onclick={() => (page = i)}>{i * PER_PAGE + 1}–{Math.min(project.tracks.length, i * PER_PAGE + PER_PAGE)}</button>
+      {/each}
     </div>
-    <Slider label="Свінг" value={project.swing} min={0} max={0.6} step={0.01} format={pct} onChange={(v) => store.setSwing(v)} />
-    <Slider label="Сайдчейн: відпускання" value={project.duckRelease} min={0.05} max={0.5} step={0.01} format={ms} onChange={(v) => store.setDuckRelease(v)} />
+  {/if}
+
+  <div class="board" style:--n={cols.length}>
+    {#each cols as i}
+      {@const t = project.tracks[i]}
+      <div class="strip" style:--c={color(i)}>
+        <span class="name" title={t.name}>{t.name}</span>
+        <Fader label={`Гучність ${t.name}`} value={t.vol} level={levels[i] ?? 0} color={color(i)} onChange={(v) => store.setMix(i, 'vol', v)} />
+        <button class="db" aria-label={`${t.name}: скинути на 0 dB`} onclick={() => store.setMix(i, 'vol', 0)}>{formatDb(t.vol)}</button>
+        <div class="ms">
+          <button class="m" class:active={t.muted} onclick={() => store.toggleMute(i)} aria-pressed={t.muted} aria-label={`Mute ${t.name}`}>M</button>
+          <button class="s" class:active={t.solo} onclick={() => store.toggleSolo(i)} aria-pressed={t.solo} aria-label={`Solo ${t.name}`}>S</button>
+        </div>
+        <label class="knob"><span>Пан {pan(t.pan)}</span><input type="range" min="-1" max="1" step="0.05" value={t.pan} aria-label={`Панорама ${t.name}`} oninput={(e) => store.setMix(i, 'pan', +e.currentTarget.value)} /></label>
+        <label class="knob"><span>A {pct(t.sendA)}</span><input type="range" min="0" max="1" step="0.01" value={t.sendA} aria-label={`Дилей ${t.name}`} oninput={(e) => store.setMix(i, 'sendA', +e.currentTarget.value)} /></label>
+        <label class="knob"><span>B {pct(t.sendB)}</span><input type="range" min="0" max="1" step="0.01" value={t.sendB} aria-label={`Ревер ${t.name}`} oninput={(e) => store.setMix(i, 'sendB', +e.currentTarget.value)} /></label>
+        {#if t.kind !== 'kick'}
+          <label class="knob"><span>Duck {pct(t.duck)}</span><input type="range" min="0" max="1" step="0.01" value={t.duck} aria-label={`Сайдчейн ${t.name}`} oninput={(e) => store.setDuck(i, +e.currentTarget.value)} /></label>
+        {:else}
+          <div class="knob"></div>
+        {/if}
+      </div>
+    {/each}
+
+    <div class="strip master">
+      <span class="name">Master</span>
+      <Fader label="Майстер-гучність" value={project.master} level={master.level} onChange={(v) => store.setMaster(v)} />
+      <button class="db" aria-label="Майстер: скинути на 0 dB" onclick={() => store.setMaster(0)}>{formatDb(project.master)}</button>
+      <div class="gr" aria-label="Зниження компресором">GR {master.reduction.toFixed(1)}</div>
+    </div>
   </div>
 
-  {#each project.tracks as t, i}
-    <div class="strip">
-      <div class="head">
-        <span class="name">{t.name}</span>
-        <div class="meter" aria-hidden="true"><i style:width={`${(levels[i] ?? 0) * 100}%`}></i></div>
-        <button class="m" class:active={t.muted} onclick={() => store.toggleMute(i)} aria-pressed={t.muted}>M</button>
-        <button class="s" class:active={t.solo} onclick={() => store.toggleSolo(i)} aria-pressed={t.solo}>S</button>
-      </div>
-      <Slider label="Гучність" value={t.vol} min={-40} max={6} step={1} format={db} onChange={(v) => store.setMix(i, 'vol', v)} />
-      <Slider label="Панорама" value={t.pan} min={-1} max={1} step={0.05} format={pan} onChange={(v) => store.setMix(i, 'pan', v)} />
-      <Slider label="Дилей" value={t.sendA} min={0} max={1} step={0.01} format={pct} onChange={(v) => store.setMix(i, 'sendA', v)} />
-      <Slider label="Ревер" value={t.sendB} min={0} max={1} step={0.01} format={pct} onChange={(v) => store.setMix(i, 'sendB', v)} />
-      {#if t.kind !== 'kick'}
-        <Slider label="Сайдчейн" value={t.duck} min={0} max={1} step={0.01} format={pct} onChange={(v) => store.setDuck(i, v)} />
-      {/if}
-    </div>
-  {/each}
+  <div class="global">
+    <Slider label="Свінг" value={project.swing} min={0} max={0.6} step={0.01} format={pct} onChange={(v) => store.setSwing(v)} />
+    <Slider label="Сайдчейн: відпускання" value={project.duckRelease} min={0.05} max={0.5} step={0.01} format={ms} onChange={(v) => store.setDuckRelease(v)} />
+    <button class="clk" class:active={metro} onclick={() => { metro = !metro; engine.metronome = metro; }} aria-pressed={metro}>Метроном</button>
+  </div>
+  <p class="hint">A — дилей, B — ревер. Торкніться цифри під фейдером — повернути 0 dB.</p>
 </section>
 
 <style>
   .page { display: flex; flex-direction: column; gap: 6px; }
-  .strip { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 8px; }
-  .head { display: flex; align-items: center; gap: 6px; }
-  .name { font-weight: 600; min-width: 4.5em; }
-  .meter { flex: 1; height: 10px; background: var(--panel-2); border-radius: 5px; overflow: hidden; }
-  .meter i { display: block; height: 100%; background: var(--accent); }
-  .clk { margin-left: auto; }
-  .clk.active { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
+  .pager { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; }
+  .pager button { min-height: 44px; }
+  .sel { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
+  .board { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)) minmax(0, 1fr); gap: 2px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 2px; }
+  .strip { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 4px 2px; background: var(--panel-2); border-top: 4px solid var(--c, var(--line)); }
+  .master { border-top-color: var(--text); }
+  .name { font-size: 13px; line-height: 20px; height: 20px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .db { min-height: 44px; padding: 0; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .ms { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+  .ms button { min-width: 0; padding: 0; }
+  /* a phone column is too narrow for two 44px buttons side by side */
+  @media (max-width: 759px) { .ms { grid-template-columns: 1fr; } }
   .m.active { background: var(--mute); border-color: var(--mute-line); }
   .s.active { background: var(--accent); color: #000; border-color: var(--accent); }
+  .knob { display: flex; flex-direction: column; height: 64px; min-width: 0; }
+  .knob span { font-size: 13px; line-height: 20px; text-align: center; color: var(--dim); white-space: nowrap; overflow: hidden; }
+  .knob input { width: 100%; height: 44px; margin: 0; accent-color: var(--accent); touch-action: pan-y; }
+  .gr { font-size: 13px; text-align: center; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .global { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 4px 8px; display: flex; flex-direction: column; gap: 2px; }
+  .clk { align-self: flex-start; }
+  .clk.active { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
+  .hint { margin: 0 4px; font-size: 13px; color: var(--dim); }
 </style>

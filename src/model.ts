@@ -121,6 +121,8 @@ export interface Project {
   muteScenes: (MuteScene | null)[];
   /** launch quantisation of Session clips, in steps (1 = at once) */
   quant: number;
+  /** master fader, dB (-60 and below = silent) */
+  master: number;
 }
 
 export interface MuteScene {
@@ -235,6 +237,7 @@ export function defaultProject(): Project {
     key: { root: 9, scale: 'chromatic' },
     muteScenes: Array.from({ length: MUTE_SCENES }, () => null),
     quant: 16,
+    master: 0,
   };
 }
 
@@ -260,6 +263,7 @@ export function migrate(raw: unknown): Project | null {
   }
   p.tracks.forEach((t, i) => { if (typeof t.color !== 'number') t.color = [0, 1, 2, 4, 7, 9, 11, 13][i % 8]; });
   if (!QUANTS.includes(p.quant)) p.quant = 16;
+  if (typeof p.master !== 'number') p.master = 0;
   p.key ??= { root: 9, scale: 'chromatic' };
   if (!Array.isArray(p.muteScenes)) p.muteScenes = Array.from({ length: MUTE_SCENES }, () => null);
   p.version = PROJECT_VERSION;
