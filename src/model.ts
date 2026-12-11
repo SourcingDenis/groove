@@ -114,9 +114,13 @@ export interface Envelope {
   points: { t: number; v: number }[];
 }
 
-export interface SongEntry {
-  pattern: number;
-  repeats: number;
+/** A stretch of the arrangement: the clip of `scene` on `track`, looping, from bar `start` for `bars` bars. */
+export interface ArrBlock {
+  track: number;
+  scene: number;
+  /** bars from the start (a bar is 16 steps) */
+  start: number;
+  bars: number;
 }
 
 export type ScaleId = 'chromatic' | 'major' | 'minor' | 'dorian' | 'phrygian' | 'pentaMinor' | 'blues';
@@ -135,8 +139,9 @@ export interface Project {
   patterns: Pattern[];
   /** pattern currently being edited / playing */
   current: number;
-  song: SongEntry[];
-  songMode: boolean;
+  /** the timeline; plays instead of the Session launches while `mode` is 'arrangement' */
+  arr: ArrBlock[];
+  mode: 'session' | 'arrangement';
   /** seconds for a ducked track to come back up after a kick */
   duckRelease: number;
   /** note editor and keyboards offer only the notes of this key */
@@ -257,7 +262,7 @@ export function defaultProject(): Project {
   p.steps[5][8] = hit([53, 57, 60], 0.8); // F
   for (const t of [0, 1, 2, 3, 5]) p.has[t] = true;
   return {
-    version: PROJECT_VERSION, bpm: 123, swing: 0, tracks, patterns, current: 0, song: [], songMode: false, duckRelease: DUCK_RELEASE_DEFAULT,
+    version: PROJECT_VERSION, bpm: 123, swing: 0, tracks, patterns, current: 0, arr: [], mode: 'session', duckRelease: DUCK_RELEASE_DEFAULT,
     key: { root: 9, scale: 'chromatic' },
     muteScenes: Array.from({ length: MUTE_SCENES }, () => null),
     quant: 16,
@@ -269,6 +274,8 @@ export function defaultProject(): Project {
 export function ensureRows(p: Pattern, length: number) {
   for (const row of p.steps) while (row.length < length) row.push(emptyStep());
 }
+
+import { arrFromSong } from './arrangement';
 
 /**
  * Brings a saved project up to the current version, or null if it can't be read.
@@ -291,6 +298,15 @@ export function migrate(raw: unknown): Project | null {
   if (typeof p.master !== 'number') p.master = 0;
   p.key ??= { root: 9, scale: 'chromatic' };
   if (!Array.isArray(p.muteScenes)) p.muteScenes = Array.from({ length: MUTE_SCENES }, () => null);
+  // the old song chain became the arrangement
+  const old = p as unknown as { song?: { pattern: number; repeats: number }[]; songMode?: boolean };
+  if (!Array.isArray(p.arr)) {
+    p.arr = old.song?.length ? arrFromSong(old.song, p) : [];
+    p.mode = old.songMode && p.arr.length ? 'arrangement' : 'session';
+  }
+  if (p.mode !== 'arrangement') p.mode = 'session';
+  delete old.song;
+  delete old.songMode;
   p.version = PROJECT_VERSION;
   return p;
 }

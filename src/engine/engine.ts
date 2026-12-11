@@ -4,10 +4,11 @@ import type { Store } from '../store/store';
 import { setupContext, unlock } from './context';
 import { buildDevice, type BuiltDevice } from './devices';
 import { chainSignature } from '../devices';
+import { arrangementAt } from '../arrangement';
 import { activeValues, storedValue, withAutomation } from '../automation';
 import { createVoice, type Voice } from './instruments';
 import { getSample } from './samples';
-import { ACCENT_VEL, advanceSong, applyLaunches, duckPoints, effectiveParams, expandHits, type Placement, queuedSceneOf, queueScene, quantizeHit, STOP, type TickMark, type TrackLaunch, type Trigger, triggerForTrack, audibleTracks, clipsOf, trackLength } from './sequencer';
+import { ACCENT_VEL, applyLaunches, duckPoints, effectiveParams, expandHits, type Placement, queuedSceneOf, queueScene, quantizeHit, STOP, type TickMark, type TrackLaunch, type Trigger, triggerForTrack, audibleTracks, clipsOf, trackLength } from './sequencer';
 
 /** One Session column as the screen shows it. */
 export interface TrackState {
@@ -26,13 +27,14 @@ export interface PlayPosition {
   pos: number;
   /** scene of the first playing clip, else the current one */
   pattern: number;
-  songIndex: number;
+  /** bar of the arrangement being played, -1 when the arrangement is not playing */
+  bar: number;
   /** steps since Play */
   g: number;
   tracks: TrackState[];
 }
 
-const NO_POSITION: PlayPosition = { step: -1, pos: -1, pattern: 0, songIndex: -1, g: -1, tracks: [] };
+const NO_POSITION: PlayPosition = { step: -1, pos: -1, pattern: 0, bar: -1, g: -1, tracks: [] };
 export { NO_POSITION };
 
 export type PerfMode = 'filter' | 'delay' | 'reverb';
@@ -101,9 +103,6 @@ export class Engine {
   private follow: number | null = null;
   private lastScene = 0;
   private running = false;
-  private songStart = 0;
-  private songIdx = 0;
-  private songRep = 0;
   private repeatLen: number | null = null;
   private repeatAnchor = -1;
   private repeatCount = 0;
@@ -183,6 +182,7 @@ export class Engine {
    * tracks without one stop. Stopped: selects the scene, and starts it when `startIfStopped` (the Session scene buttons).
    */
   launchScene(i: number, startIfStopped = false) {
+    if (this.running || startIfStopped) this.leaveArrangement();
     if (!this.running) {
       this.store.selectPattern(i);
       if (startIfStopped) void this.play('current');
@@ -203,12 +203,19 @@ export class Engine {
 
   stopAll() {
     if (!this.running) return;
+    this.leaveArrangement();
     this.launch = this.ensureLaunch().map((l) => ({ ...l, queued: STOP }));
     this.follow = null;
     this.announce();
   }
 
+  /** Launching by hand takes over from the timeline (Live's "Back to Arrangement" is the Arrangement button). */
+  private leaveArrangement() {
+    if (this.store.get().mode === 'arrangement') this.store.setMode('session');
+  }
+
   private setQueued(t: number, q: number) {
+    this.leaveArrangement();
     this.follow = null;
     if (!this.running) {
       // nothing is playing: starting a clip starts the transport on it
@@ -248,13 +255,10 @@ export class Engine {
     this.marks = [];
     this.holdUntil = [];
     this.skip.clear();
-    this.songStart = 0;
-    this.songIdx = 0;
-    this.songRep = 0;
     this.repeatAnchor = -1;
     this.repeatCount = 0;
-    const songOn = project.songMode && project.song.length > 0;
-    const scene = songOn ? project.song[0].pattern : project.current;
+    const arrOn = project.mode === 'arrangement' && project.arr.length > 0;
+    const scene = arrOn ? project.arr[0].scene : project.current;
     this.lastScene = scene;
     const has = clipsOf(project.patterns[scene]);
     this.launch = project.tracks.map((_, i) => ({ clip: from === 'current' && has[i] ? scene : null, started: 0, queued: null }));
@@ -624,24 +628,18 @@ export class Engine {
       const sc = this.sceneActive;
       project = { ...project, tracks: project.tracks.map((t, k) => ({ ...t, muted: !!sc.muted[k], solo: !!sc.solo[k] })) };
     }
-    const songOn = project.songMode && project.song.length > 0;
+    const arrOn = project.mode === 'arrangement' && project.arr.length > 0;
     let launch = this.ensureLaunch();
-    let songIndex = -1;
+    let bar = -1;
 
-    if (songOn) {
-      // the song drives every track: one scene per entry, the bar is the scene's length
-      if (this.songIdx >= project.song.length) { this.songIdx = 0; this.songRep = 0; }
-      const len = project.patterns[project.song[this.songIdx].pattern]?.length ?? 16;
-      if (g > 0 && g - this.songStart >= len) {
-        const n = advanceSong(project.song, this.songIdx, this.songRep);
-        this.songIdx = n.idx;
-        this.songRep = n.rep;
-        this.songStart = g;
-      }
-      const scene = project.song[this.songIdx].pattern;
-      const has = clipsOf(project.patterns[scene]);
-      launch = launch.map((l, i) => (l.clip === scene || (!has[i] && l.clip === null) ? { ...l, queued: null } : { clip: has[i] ? scene : null, started: this.songStart, queued: null }));
-      songIndex = this.songIdx;
+    if (arrOn) {
+      // the timeline drives every track: each lane plays the block under the playhead, and the whole thing loops
+      const at = arrangementAt(project.arr, project.tracks.length, g);
+      bar = at.bar;
+      launch = at.tracks.map((tr, i) => {
+        const has = tr.scene !== null && clipsOf(project.patterns[tr.scene])[i];
+        return has ? { clip: tr.scene, started: tr.started, queued: null } : { clip: null, started: 0, queued: null };
+      });
     } else {
       launch = applyLaunches(launch, g, project.quant);
     }
@@ -734,7 +732,7 @@ export class Engine {
         step: g % 16,
         pos: first < 0 ? -1 : posOf[first],
         pattern: first < 0 ? project.current : launch[first].clip!,
-        songIndex,
+        bar,
         g,
         tracks,
       };
@@ -742,7 +740,7 @@ export class Engine {
       this.lastPosition = at;
       Tone.getDraw().schedule(() => {
         this.onPosition(at);
-        if (songOn && this.store.get().current !== at.pattern) this.store.selectPattern(at.pattern);
+        if (arrOn && this.store.get().current !== at.pattern) this.store.selectPattern(at.pattern);
       }, time);
     }
 

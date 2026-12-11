@@ -1,8 +1,9 @@
 import { getPreset, KITS, presetParams, type UserPreset } from '../presets';
 import { transposeInScale } from '../notes';
+import { arrBars, BAR_STEPS, MAX_BARS, moveBlock, placeBlock, removeBlock, resizeBlock } from '../arrangement';
 import { findParam, movePoint, removePoint, setPoint, snapT } from '../automation';
 import { canAddDevice, clampParams, defaultDevice, moveDevice } from '../devices';
-import { type ArpMode, type DeviceKind, isMelodic, isPoly, type Key, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, LENGTHS, type Project, type SoundParams, type Step, type StepLocks } from '../model';
+import { type ArpMode, type ArrBlock, type DeviceKind, isMelodic, isPoly, type Key, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, LENGTHS, type Project, type SoundParams, type Step, type StepLocks } from '../model';
 
 type Listener = (p: Project) => void;
 const HISTORY_LIMIT = 100;
@@ -542,33 +543,53 @@ export class Store {
     this.edit((p) => { p.tracks[track].slices = n; });
   }
 
-  // --- song chain ---
+  // --- arrangement: blocks on the timeline ---
 
-  songAdd(pattern: number) {
-    this.edit((p) => { p.song.push({ pattern, repeats: 1 }); });
+  /** Puts a block on a track's lane (overwriting what it covers). A block never changes the clip, only when it plays. */
+  arrPlace(block: ArrBlock) {
+    this.edit((p) => { p.arr = placeBlock(p.arr, block); });
   }
 
-  songRemove(i: number) {
-    this.edit((p) => { p.song.splice(i, 1); });
+  arrMove(track: number, start: number, delta: number) {
+    this.edit((p) => { p.arr = moveBlock(p.arr, track, start, delta); });
   }
 
-  songRepeats(i: number, repeats: number) {
-    this.edit((p) => { if (p.song[i]) p.song[i].repeats = Math.min(16, Math.max(1, repeats)); });
+  arrResize(track: number, start: number, bars: number) {
+    this.edit((p) => { p.arr = resizeBlock(p.arr, track, start, bars); });
   }
 
-  songMove(i: number, dir: -1 | 1) {
+  /** Another scene's clip in the same block slot. */
+  arrSetScene(track: number, start: number, scene: number) {
+    if (!this.project.patterns[scene]) return;
     this.edit((p) => {
-      const j = i + dir;
-      if (j < 0 || j >= p.song.length) return;
-      [p.song[i], p.song[j]] = [p.song[j], p.song[i]];
+      const b = p.arr.find((x) => x.track === track && x.start === start);
+      if (b) b.scene = scene;
     });
   }
 
-  songClear() {
-    this.edit((p) => { p.song = []; p.songMode = false; });
+  arrRemove(track: number, start: number) {
+    this.edit((p) => { p.arr = removeBlock(p.arr, track, start); });
   }
 
-  setSongMode(on: boolean) {
-    this.edit((p) => { p.songMode = on && p.song.length > 0; }, false);
+  /** The scene's clips, each as one block, after the end of the arrangement. Returns the bar where it starts, or -1 if nothing fits. */
+  arrAppendScene(scene: number): number {
+    const pt = this.project.patterns[scene];
+    if (!pt) return -1;
+    const start = arrBars(this.project.arr);
+    const bars = Math.max(1, Math.ceil(pt.length / BAR_STEPS));
+    if (start + bars > MAX_BARS) return -1;
+    const tracks = this.project.tracks.map((_, i) => i).filter((i) => pt.has[i]);
+    if (!tracks.length) return -1;
+    this.edit((p) => { for (const track of tracks) p.arr = placeBlock(p.arr, { track, scene, start, bars }); });
+    return start;
+  }
+
+  arrClear() {
+    this.edit((p) => { p.arr = []; p.mode = 'session'; });
+  }
+
+  /** Arrangement plays the timeline, Session plays what you launch. Switching is not an undo step. */
+  setMode(mode: 'session' | 'arrangement') {
+    this.edit((p) => { p.mode = mode === 'arrangement' && p.arr.length ? 'arrangement' : 'session'; }, false);
   }
 }

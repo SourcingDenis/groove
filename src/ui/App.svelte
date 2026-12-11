@@ -14,7 +14,7 @@
   import AutomationLane from './AutomationLane.svelte';
   import PianoRoll from './PianoRoll.svelte';
   import SessionView from './SessionView.svelte';
-  import SongPage from './SongPage.svelte';
+  import ArrangementView from './ArrangementView.svelte';
   import SoundPage from './SoundPage.svelte';
   import StepEditor from './StepEditor.svelte';
   import StepGrid from './StepGrid.svelte';
@@ -37,6 +37,7 @@
   let canUndo = $state(false);
   let canRedo = $state(false);
   let tab = $state<TabId>('session');
+  let sessionView = $state<'clips' | 'arr'>('clips');
   let gridTrack = $state(0);
   let view = $state<'grid' | 'roll'>('grid');
   const melodic = (t: number) => ['bass', 'lead', 'chord', 'bell'].includes(project.tracks[t]?.kind);
@@ -202,11 +203,15 @@
   />
 
   {#if tab === 'session'}
-    <SessionView {project} {store} {engine} {pos} {playing} onEdit={editClip} />
-    <details class="song">
-      <summary>{tl('Song (scene chain)')}</summary>
-      <SongPage {project} {store} songIndex={playing ? pos.songIndex : -1} />
-    </details>
+    <div class="seg2" role="group" aria-label={tl('Session or Arrangement')}>
+      <button class:sel={sessionView === 'clips'} aria-pressed={sessionView === 'clips'} onclick={() => (sessionView = 'clips')}>{tl('Clips')}</button>
+      <button class:sel={sessionView === 'arr'} aria-pressed={sessionView === 'arr'} onclick={() => (sessionView = 'arr')}>{tl('Arrangement')}</button>
+    </div>
+    {#if sessionView === 'arr'}
+      <ArrangementView {project} {store} {engine} {pos} {playing} />
+    {:else}
+      <SessionView {project} {store} {engine} {pos} {playing} onEdit={editClip} />
+    {/if}
   {:else if tab === 'steps'}
     {#if !rollOn}
     <Visualizer bins={() => engine.bins()} height={56} />
@@ -325,8 +330,9 @@
     font-size: 14px;
     z-index: 20;
   }
-  .song { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); }
-  .song summary { min-height: 44px; display: flex; align-items: center; padding: 0 10px; font-size: 14px; cursor: pointer; }
+  .seg2 { display: flex; gap: 2px; }
+  .seg2 button { flex: 1; min-height: 44px; font-size: 14px; }
+  .seg2 .sel { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
   main {
     max-width: 960px;
     margin: 0 auto;

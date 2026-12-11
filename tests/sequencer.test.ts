@@ -47,33 +47,6 @@ describe('resolvePattern', () => {
   });
 });
 
-import { advanceSong, songSteps } from '../src/engine/sequencer';
-
-describe('advanceSong', () => {
-  const song = [{ pattern: 0, repeats: 2 }, { pattern: 3, repeats: 1 }];
-  it('repeats an entry before moving on', () => {
-    expect(advanceSong(song, 0, 0)).toEqual({ idx: 0, rep: 1 });
-    expect(advanceSong(song, 0, 1)).toEqual({ idx: 1, rep: 0 });
-  });
-  it('wraps to the first entry', () => {
-    expect(advanceSong(song, 1, 0)).toEqual({ idx: 0, rep: 0 });
-  });
-  it('handles an empty song', () => {
-    expect(advanceSong([], 0, 0)).toEqual({ idx: 0, rep: 0 });
-  });
-  it('treats repeats below 1 as 1', () => {
-    expect(advanceSong([{ pattern: 0, repeats: 0 }, { pattern: 1, repeats: 1 }], 0, 0)).toEqual({ idx: 1, rep: 0 });
-  });
-});
-
-describe('songSteps', () => {
-  it('sums pattern length x repeats', () => {
-    const p = defaultProject();
-    p.song = [{ pattern: 0, repeats: 2 }, { pattern: 1, repeats: 3 }];
-    expect(songSteps(p)).toBe(16 * 2 + 16 * 3);
-  });
-});
-
 import { expandHits, RATCHET_DECAY, type Trigger } from '../src/engine/sequencer';
 
 const trig = (over: Partial<Trigger> = {}): Trigger => ({ track: 0, notes: [36], vel: 1, prob: 1, ratchet: 1, nudge: 0, slide: false, legato: false, len: 1, accent: false, ...over });

@@ -36,7 +36,7 @@
   const finePointer = typeof matchMedia !== 'undefined' && matchMedia('(any-pointer: fine)').matches;
 
   const seconds = $derived(Math.round(renderSeconds(project)));
-  const what = $derived(project.song.length ? tl('the whole Song chain') : tl('the current pattern ×4'));
+  const what = $derived(project.arr.length ? tl('the whole arrangement') : tl('the current pattern ×4'));
 
   async function render() {
     busy = true;
