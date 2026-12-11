@@ -2,11 +2,11 @@ export type TrackKind = 'kick' | 'snare' | 'hat' | 'bass' | 'lead' | 'chord' | '
 
 export type ArpMode = 'off' | 'up' | 'down' | 'updown' | 'random';
 export const ARP_MODES: { id: ArpMode; label: string }[] = [
-  { id: 'off', label: 'Вимк.' },
-  { id: 'up', label: 'Вгору' },
-  { id: 'down', label: 'Вниз' },
-  { id: 'updown', label: 'Туди-сюди' },
-  { id: 'random', label: 'Випадк.' },
+  { id: 'off', label: 'Off' },
+  { id: 'up', label: 'Up' },
+  { id: 'down', label: 'Down' },
+  { id: 'updown', label: 'Up-down' },
+  { id: 'random', label: 'Random' },
 ];
 /** Tracks the arpeggiator applies to (they take several notes per step). */
 export const hasArp = (kind: TrackKind) => kind === 'chord' || kind === 'bell';
@@ -187,9 +187,9 @@ export interface Macro {
   step: number;
 }
 
-const TUNE: Macro = { key: 'tune', label: 'Тон', min: -12, max: 12, step: 1 };
-const DECAY: Macro = { key: 'decay', label: 'Довжина', min: 0, max: 1, step: 0.01 };
-const TONE: Macro = { key: 'tone', label: 'Яскравість', min: 0, max: 1, step: 0.01 };
+const TUNE: Macro = { key: 'tune', label: 'Tune', min: -12, max: 12, step: 1 };
+const DECAY: Macro = { key: 'decay', label: 'Length', min: 0, max: 1, step: 0.01 };
+const TONE: Macro = { key: 'tone', label: 'Brightness', min: 0, max: 1, step: 0.01 };
 
 export const MACROS: Record<TrackKind, Macro[]> = {
   kick: [TUNE, DECAY, TONE],

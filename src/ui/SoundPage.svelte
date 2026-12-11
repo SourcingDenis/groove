@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tl } from '../i18n.svelte';
   import { ARP_MODES, hasArp, isMelodic, MACROS, type Project, type ScaleId } from '../model';
   import { pitchClassName, SCALES } from '../notes';
   import { KITS, PRESETS, type UserPreset } from '../presets';
@@ -60,29 +61,29 @@
 
   {#if isMelodic(track.kind)}
     <div class="group">
-      <span class="lbl">Тональність (для всіх треків)</span>
+      <span class="lbl">{tl('Key (for all tracks)')}</span>
       <div class="keyrow">
-        <select aria-label="Тоніка" value={project.key.root} onchange={(e) => store.setKey({ ...project.key, root: +e.currentTarget.value })}>
+        <select aria-label={tl('Root')} value={project.key.root} onchange={(e) => store.setKey({ ...project.key, root: +e.currentTarget.value })}>
           {#each Array.from({ length: 12 }, (_, i) => i) as pc}<option value={pc}>{pitchClassName(pc)}</option>{/each}
         </select>
-        <select aria-label="Лад" value={project.key.scale} onchange={(e) => store.setKey({ ...project.key, scale: e.currentTarget.value as ScaleId })}>
-          {#each Object.entries(SCALES) as [id, sc]}<option value={id}>{sc.label}</option>{/each}
+        <select aria-label={tl('Scale')} value={project.key.scale} onchange={(e) => store.setKey({ ...project.key, scale: e.currentTarget.value as ScaleId })}>
+          {#each Object.entries(SCALES) as [id, sc]}<option value={id}>{tl(sc.label)}</option>{/each}
         </select>
       </div>
-      <span class="lbl">Транспонувати патерн</span>
+      <span class="lbl">{tl('Transpose pattern')}</span>
       <div class="tr">
         <button onclick={() => store.transpose(-1, 'octave')}>−8ва</button>
-        <button onclick={() => store.transpose(-1, 'step')} aria-label={project.key.scale === 'chromatic' ? 'Півтон нижче' : 'Ступінь нижче'}>−1</button>
-        <button onclick={() => store.transpose(1, 'step')} aria-label={project.key.scale === 'chromatic' ? 'Півтон вище' : 'Ступінь вище'}>+1</button>
+        <button onclick={() => store.transpose(-1, 'step')} aria-label={project.key.scale === 'chromatic' ? tl('Semitone down') : tl('Scale step down')}>−1</button>
+        <button onclick={() => store.transpose(1, 'step')} aria-label={project.key.scale === 'chromatic' ? tl('Semitone up') : tl('Scale step up')}>+1</button>
         <button onclick={() => store.transpose(1, 'octave')}>+8ва</button>
       </div>
-      <p class="hint">{project.key.scale === 'chromatic' ? 'Крок — півтон.' : 'Крок — ступінь ладу; ноти поза ладом підтягуються до найближчої.'} Ударні й сэмплер не змінюються.</p>
+      <p class="hint">{project.key.scale === 'chromatic' ? tl('A step is a semitone.') : tl('A step is a scale degree; notes outside the scale snap to the nearest one.')} {tl('Drums and sampler stay as they are.')}</p>
     </div>
   {/if}
 
   {#if isDrum}
     <div class="group">
-      <span class="lbl">Кіт (усі ударні)</span>
+      <span class="lbl">{tl('Kit (all drums)')}</span>
       <div class="opts">
         {#each KITS as k}
           <button class:sel={activeKit === k.id} onclick={() => store.applyKit(k.id)} aria-pressed={activeKit === k.id}>{k.name}</button>
@@ -93,7 +94,7 @@
 
   {#if builtIn.length > 1}
     <div class="group">
-      <span class="lbl">Пресет · {track.name}</span>
+      <span class="lbl">{tl('Preset')} · {track.name}</span>
       <div class="opts">
         {#each builtIn as pr}
           <button class:sel={track.preset === pr.id} onclick={() => store.setPreset(selected, pr.id)} aria-pressed={track.preset === pr.id}>{pr.name}</button>
@@ -104,7 +105,7 @@
 
   {#each MACROS[track.kind] as m (m.key)}
     <Slider
-      label={m.label}
+      label={tl(m.label)}
       value={track.params[m.key]}
       min={m.min}
       max={m.max}
@@ -116,33 +117,33 @@
 
   {#if hasArp(track.kind)}
     <div class="arp">
-      <span class="lbl">Арпеджіатор</span>
+      <span class="lbl">{tl('Arpeggiator')}</span>
       <div class="modes">
         {#each ARP_MODES as m}
-          <button class:sel={track.arp === m.id} onclick={() => store.setArp(selected, m.id)} aria-pressed={track.arp === m.id}>{m.label}</button>
+          <button class:sel={track.arp === m.id} onclick={() => store.setArp(selected, m.id)} aria-pressed={track.arp === m.id}>{tl(m.label)}</button>
         {/each}
       </div>
-      <p class="hint">Грає по одній ноті акорда на кожен крок: постав акорд на ряд кроків — вийде арпеджіо.</p>
+      <p class="hint">{tl('Plays one chord note per step: put a chord on a run of steps to get an arpeggio.')}</p>
     </div>
   {/if}
 
   {#if track.kind !== 'sampler'}
     <div class="group">
-      <span class="lbl">Мої пресети · {track.name}</span>
+      <span class="lbl">{tl('My presets')} · {track.name}</span>
       {#each mine as u (u.id)}
         <div class="user">
           <button class="apply" onclick={() => store.applySound(selected, u)}>{u.name}</button>
-          <button onclick={() => onDeleteUser(u.id)} aria-label={`Видалити ${u.name}`}>✕</button>
+          <button onclick={() => onDeleteUser(u.id)} aria-label={tl('Delete {name}', { name: u.name })}>✕</button>
         </div>
       {/each}
       {#if naming}
         <form class="save" onsubmit={(e) => { e.preventDefault(); save(); }}>
-          <input bind:value={name} maxlength="24" aria-label="Назва пресета" />
-          <button type="submit">Зберегти</button>
-          <button type="button" onclick={() => (naming = false)}>Скасувати</button>
+          <input bind:value={name} maxlength="24" aria-label={tl('Preset name')} />
+          <button type="submit">{tl('Save')}</button>
+          <button type="button" onclick={() => (naming = false)}>{tl('Cancel')}</button>
         </form>
       {:else}
-        <button onclick={startSave}>+ Зберегти поточний звук</button>
+        <button onclick={startSave}>{tl('+ Save current sound')}</button>
       {/if}
     </div>
   {/if}

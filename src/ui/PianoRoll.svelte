@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tl } from '../i18n.svelte';
   import { onMount, untrack } from 'svelte';
   import type { Engine } from '../engine/engine';
   import { canSlide } from '../engine/sequencer';
@@ -175,27 +176,27 @@
 
 <section class="roll">
   <div class="bar">
-    <div class="chips" role="tablist" aria-label="Трек">
+    <div class="chips" role="tablist" aria-label={tl('Track')}>
       {#each project.tracks as t, i}
         <button role="tab" class="chip" class:sel={i === track} aria-selected={i === track} onclick={() => onSel(i)}>{t.name}</button>
       {/each}
     </div>
-    <div class="seg" role="group" aria-label="Вигляд">
-      <button onclick={onGrid}>Крок</button>
-      <button class="sel" aria-pressed="true">Роль</button>
+    <div class="seg" role="group" aria-label={tl('View')}>
+      <button onclick={onGrid}>{tl('Step')}</button>
+      <button class="sel" aria-pressed="true">{tl('Roll')}</button>
     </div>
   </div>
 
   <div class="tools">
-    <button onclick={() => octave(-1)} aria-label="Октава нижче">−8ва</button>
-    <button onclick={() => octave(1)} aria-label="Октава вище">+8ва</button>
-    <button class:sel={fold} aria-pressed={fold} onclick={() => (fold = !fold)}>Лад</button>
-    <button onclick={() => page(-1)} aria-label="Назад по кроках">◀</button>
-    <button onclick={() => page(1)} aria-label="Вперед по кроках">▶</button>
+    <button onclick={() => octave(-1)} aria-label={tl('Octave down')}>−8ва</button>
+    <button onclick={() => octave(1)} aria-label={tl('Octave up')}>+8ва</button>
+    <button class:sel={fold} aria-pressed={fold} onclick={() => (fold = !fold)}>{tl('Scale')}</button>
+    <button onclick={() => page(-1)} aria-label={tl('Back through steps')}>◀</button>
+    <button onclick={() => page(1)} aria-label={tl('Forward through steps')}>▶</button>
   </div>
 
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-  <div class="scroller" bind:this={scroller} tabindex="0" role="application" aria-label="Піаноролл" onkeydown={key}>
+  <div class="scroller" bind:this={scroller} tabindex="0" role="application" aria-label={tl('Piano roll')} onkeydown={key}>
     <div class="inner" style:width={`${KEYS_W + trackLen * CELL}px`} style:height={`${RULER_H + rows.length * CELL}px`}>
       <div class="ruler" style:height={`${RULER_H}px`}>
         {#each Array.from({ length: trackLen }, (_, i) => i) as i}
@@ -239,28 +240,28 @@
     </div>
   </div>
 
-  <div class="note-bar" aria-label="Вибрана нота">
-    <span class="what">{selBar ? `${noteName(selBar.pitch)} · крок ${selBar.step + 1} · ${selBar.len}` : 'Торкніться клітинки — нота'}</span>
+  <div class="note-bar" aria-label={tl('Selected note')}>
+    <span class="what">{selBar ? `${noteName(selBar.pitch)} · ${tl('step {n}', { n: selBar.step + 1 })} · ${selBar.len}` : tl('Tap a cell to add a note')}</span>
     <div class="btns">
-      <button disabled={!selBar} onclick={() => setLen(-1)} aria-label="Коротша нота">Довж −</button>
-      <button disabled={!selBar} onclick={() => setLen(1)} aria-label="Довша нота">Довж +</button>
-      <button disabled={!selBar} onclick={() => shiftRow(1)} aria-label="Вище">▲</button>
-      <button disabled={!selBar} onclick={() => shiftRow(-1)} aria-label="Нижче">▼</button>
-      <button disabled={!selBar} onclick={() => shiftTime(-1)} aria-label="Раніше">◀</button>
-      <button disabled={!selBar} onclick={() => shiftTime(1)} aria-label="Пізніше">▶</button>
-      <button disabled={!selBar} class="danger" onclick={removeSelected}>Видалити</button>
+      <button disabled={!selBar} onclick={() => setLen(-1)} aria-label={tl('Shorter note')}>{tl('Len −')}</button>
+      <button disabled={!selBar} onclick={() => setLen(1)} aria-label={tl('Longer note')}>{tl('Len +')}</button>
+      <button disabled={!selBar} onclick={() => shiftRow(1)} aria-label={tl('Higher')}>▲</button>
+      <button disabled={!selBar} onclick={() => shiftRow(-1)} aria-label={tl('Lower')}>▼</button>
+      <button disabled={!selBar} onclick={() => shiftTime(-1)} aria-label={tl('Earlier')}>◀</button>
+      <button disabled={!selBar} onclick={() => shiftTime(1)} aria-label={tl('Later')}>▶</button>
+      <button disabled={!selBar} class="danger" onclick={removeSelected}>{tl('Delete')}</button>
     </div>
     <div class="props">
-      <Slider label="Гучність" value={selStep?.vel ?? 0.9} min={0.05} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => selBar && store.setStep(track, selBar.step, { vel: v })} />
+      <Slider label={tl('Volume')} value={selStep?.vel ?? 0.9} min={0.05} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => selBar && store.setStep(track, selBar.step, { vel: v })} />
       {#if mono}
         <div class="toggles">
-          <button disabled={!selBar} class:sel={!!selStep?.slide} aria-pressed={!!selStep?.slide} onclick={() => selBar && store.setStep(track, selBar.step, { slide: !selStep?.slide })}>Слайд</button>
-          <button disabled={!selBar} class:sel={!!selStep?.accent} aria-pressed={!!selStep?.accent} onclick={() => selBar && store.setStep(track, selBar.step, { accent: !selStep?.accent })}>Акцент</button>
+          <button disabled={!selBar} class:sel={!!selStep?.slide} aria-pressed={!!selStep?.slide} onclick={() => selBar && store.setStep(track, selBar.step, { slide: !selStep?.slide })}>{tl('Slide')}</button>
+          <button disabled={!selBar} class:sel={!!selStep?.accent} aria-pressed={!!selStep?.accent} onclick={() => selBar && store.setStep(track, selBar.step, { accent: !selStep?.accent })}>{tl('Accent')}</button>
         </div>
       {/if}
     </div>
   </div>
-  <p class="hint">Тап — нота · тягніть вправо — довжина · повторний тап по вибраній — видалити</p>
+  <p class="hint">{tl('Tap — note · drag right — length · tap the selected note again — delete')}</p>
 </section>
 
 <style>

@@ -1,3 +1,4 @@
+import { tl } from './i18n.svelte';
 import { type Device, type DeviceKind, MAX_DEVICES } from './model';
 
 export interface ParamDef {
@@ -20,48 +21,48 @@ export interface DeviceDef {
   params: ParamDef[];
 }
 
-const MIX: ParamDef = { key: 'mix', label: 'Мікс', min: 0, max: 1, step: 0.01, def: 0.35, unit: '%' };
+const MIX: ParamDef = { key: 'mix', label: 'Mix', min: 0, max: 1, step: 0.01, def: 0.35, unit: '%' };
 
 export const FILTER_TYPES = ['lowpass', 'highpass', 'bandpass'] as const;
 export const DELAY_TIMES = ['16n', '8n', '8n.', '4n'] as const;
 
 export const DEVICE_DEFS: DeviceDef[] = [
   { kind: 'eq', name: 'EQ Three', params: [
-    { key: 'low', label: 'Низ', min: -12, max: 12, step: 0.5, def: 0, unit: 'dB' },
-    { key: 'mid', label: 'Середина', min: -12, max: 12, step: 0.5, def: 0, unit: 'dB' },
-    { key: 'high', label: 'Верх', min: -12, max: 12, step: 0.5, def: 0, unit: 'dB' },
-    { key: 'lowFreq', label: 'Межа низу', min: 80, max: 800, step: 1, def: 400, unit: 'Hz', log: true },
-    { key: 'highFreq', label: 'Межа верху', min: 1000, max: 6000, step: 1, def: 2500, unit: 'Hz', log: true },
+    { key: 'low', label: 'Low', min: -12, max: 12, step: 0.5, def: 0, unit: 'dB' },
+    { key: 'mid', label: 'Mid', min: -12, max: 12, step: 0.5, def: 0, unit: 'dB' },
+    { key: 'high', label: 'High', min: -12, max: 12, step: 0.5, def: 0, unit: 'dB' },
+    { key: 'lowFreq', label: 'Low cut-over', min: 80, max: 800, step: 1, def: 400, unit: 'Hz', log: true },
+    { key: 'highFreq', label: 'High cut-over', min: 1000, max: 6000, step: 1, def: 2500, unit: 'Hz', log: true },
   ] },
   { kind: 'comp', name: 'Compressor', params: [
-    { key: 'threshold', label: 'Поріг', min: -60, max: 0, step: 1, def: -20, unit: 'dB' },
+    { key: 'threshold', label: 'Threshold', min: -60, max: 0, step: 1, def: -20, unit: 'dB' },
     { key: 'ratio', label: 'Ratio', min: 1, max: 20, step: 0.5, def: 4, unit: 'x' },
-    { key: 'attack', label: 'Атака', min: 1, max: 200, step: 1, def: 10, unit: 'ms' },
-    { key: 'release', label: 'Відпускання', min: 10, max: 1000, step: 10, def: 200, unit: 'ms' },
-    { key: 'makeup', label: 'Підсилення', min: 0, max: 24, step: 0.5, def: 0, unit: 'dB' },
+    { key: 'attack', label: 'Attack', min: 1, max: 200, step: 1, def: 10, unit: 'ms' },
+    { key: 'release', label: 'Release', min: 10, max: 1000, step: 10, def: 200, unit: 'ms' },
+    { key: 'makeup', label: 'Make-up', min: 0, max: 24, step: 0.5, def: 0, unit: 'dB' },
   ] },
   { kind: 'filter', name: 'Filter', params: [
-    { key: 'type', label: 'Тип', min: 0, max: 2, step: 1, def: 0, options: ['LP', 'HP', 'BP'] },
-    { key: 'cutoff', label: 'Частота', min: 40, max: 18000, step: 1, def: 2000, unit: 'Hz', log: true },
-    { key: 'q', label: 'Резонанс', min: 0.5, max: 12, step: 0.1, def: 1, unit: 'x' },
+    { key: 'type', label: 'Type', min: 0, max: 2, step: 1, def: 0, options: ['LP', 'HP', 'BP'] },
+    { key: 'cutoff', label: 'Cutoff', min: 40, max: 18000, step: 1, def: 2000, unit: 'Hz', log: true },
+    { key: 'q', label: 'Resonance', min: 0.5, max: 12, step: 0.1, def: 1, unit: 'x' },
   ] },
   { kind: 'sat', name: 'Saturator', params: [
-    { key: 'drive', label: 'Драйв', min: 0, max: 1, step: 0.01, def: 0.4, unit: '%' },
-    { key: 'out', label: 'Рівень', min: -12, max: 6, step: 0.5, def: 0, unit: 'dB' },
+    { key: 'drive', label: 'Drive', min: 0, max: 1, step: 0.01, def: 0.4, unit: '%' },
+    { key: 'out', label: 'Level', min: -12, max: 6, step: 0.5, def: 0, unit: 'dB' },
     { ...MIX, def: 1 },
   ] },
   { kind: 'delay', name: 'Delay', params: [
-    { key: 'time', label: 'Час', min: 0, max: 3, step: 1, def: 2, options: ['1/16', '1/8', '1/8.', '1/4'] },
-    { key: 'feedback', label: 'Повтори', min: 0, max: 0.9, step: 0.01, def: 0.4, unit: '%' },
+    { key: 'time', label: 'Time', min: 0, max: 3, step: 1, def: 2, options: ['1/16', '1/8', '1/8.', '1/4'] },
+    { key: 'feedback', label: 'Repeats', min: 0, max: 0.9, step: 0.01, def: 0.4, unit: '%' },
     MIX,
   ] },
   { kind: 'reverb', name: 'Reverb', params: [
-    { key: 'decay', label: 'Хвіст', min: 0.3, max: 8, step: 0.1, def: 2.5, unit: 's' },
+    { key: 'decay', label: 'Tail', min: 0.3, max: 8, step: 0.1, def: 2.5, unit: 's' },
     { ...MIX, def: 0.3 },
   ] },
   { kind: 'chorus', name: 'Chorus', params: [
-    { key: 'rate', label: 'Швидкість', min: 0.1, max: 8, step: 0.1, def: 1.5, unit: 'Hz' },
-    { key: 'depth', label: 'Глибина', min: 0, max: 1, step: 0.01, def: 0.5, unit: '%' },
+    { key: 'rate', label: 'Rate', min: 0.1, max: 8, step: 0.1, def: 1.5, unit: 'Hz' },
+    { key: 'depth', label: 'Depth', min: 0, max: 1, step: 0.01, def: 0.5, unit: '%' },
     { ...MIX, def: 0.5 },
   ] },
 ];
@@ -121,8 +122,8 @@ export function formatParam(p: ParamDef, v: number): string {
     case '%': return `${Math.round(v * 100)}%`;
     case 'dB': return `${v > 0 ? '+' : ''}${Math.round(v * 10) / 10} dB`;
     case 'Hz': return v >= 1000 ? `${Math.round(v / 100) / 10} kHz` : `${Math.round(v * 10) / 10} Hz`;
-    case 's': return `${Math.round(v * 10) / 10} с`;
-    case 'ms': return `${Math.round(v)} мс`;
+    case 's': return `${Math.round(v * 10) / 10} ${tl('s')}`;
+    case 'ms': return `${Math.round(v)} ${tl('ms')}`;
     case 'x': return `${Math.round(v * 10) / 10}×`;
     default: return String(Math.round(v * 100) / 100);
   }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tl } from '../i18n.svelte';
   import type { Project } from '../model';
   import type { Engine } from '../engine/engine';
   import { blobToWav, renderProject, renderSeconds } from '../export/render';
@@ -35,18 +36,18 @@
   const finePointer = typeof matchMedia !== 'undefined' && matchMedia('(any-pointer: fine)').matches;
 
   const seconds = $derived(Math.round(renderSeconds(project)));
-  const what = $derived(project.song.length ? 'весь ланцюжок «Пісні»' : 'поточний патерн ×4');
+  const what = $derived(project.song.length ? tl('the whole Song chain') : tl('the current pattern ×4'));
 
   async function render() {
     busy = true;
     error = '';
-    status = 'Рендерю…';
+    status = tl('Rendering…');
     try {
       const wav = await renderProject(project);
       download(wav, 'groove-song.wav');
-      status = 'Готово: groove-song.wav';
+      status = tl('Done: groove-song.wav');
     } catch (e) {
-      error = e instanceof Error ? e.message : 'Не вдалося відрендерити';
+      error = e instanceof Error ? e.message : tl('Could not render');
       status = '';
     } finally {
       busy = false;
@@ -60,9 +61,9 @@
         // never leave the button dead: if the browser is slow to confirm, carry on after 2 s
         await Promise.race([engine.startRecording(), new Promise((r) => setTimeout(r, 2000))]);
         recording = true;
-        status = 'Іде запис. Грай і міксуй — натисни «Стоп», коли закінчиш.';
+        status = tl('Recording. Play and mix — press “Stop” when you are done.');
       } catch {
-        error = 'Не вдалося почати запис';
+        error = tl('Could not start recording');
       }
       return;
     }
@@ -71,9 +72,9 @@
     try {
       const blob = await engine.stopRecording();
       download(await blobToWav(blob), 'groove-set.wav');
-      status = 'Готово: groove-set.wav';
+      status = tl('Done: groove-set.wav');
     } catch (e) {
-      error = e instanceof Error ? e.message : 'Не вдалося зберегти запис';
+      error = e instanceof Error ? e.message : tl('Could not save the recording');
       status = '';
     } finally {
       busy = false;
@@ -82,47 +83,47 @@
 </script>
 
 <section class="page">
-  <h2>Експорт WAV</h2>
+  <h2>{tl('Export WAV')}</h2>
 
   <div class="card">
-    <h3>Рендер пісні</h3>
-    <p>Швидше за реальний час: {what}, ≈ {seconds} с + хвіст.</p>
-    <button onclick={render} disabled={busy || recording}>Зберегти WAV</button>
+    <h3>{tl('Render the song')}</h3>
+    <p>{tl('Faster than real time: {what}, ≈ {seconds} s + tail.', { what, seconds })}</p>
+    <button onclick={render} disabled={busy || recording}>{tl('Save WAV')}</button>
   </div>
 
   <div class="card">
-    <h3>Запис сету</h3>
-    <p>Записує все, що ти чуєш: мʼюти, ефекти на XY-педі, повтори.</p>
-    <button class:rec={recording} onclick={toggleRecord} disabled={busy}>{recording ? '■ Стоп і зберегти' : '● Почати запис'}</button>
+    <h3>{tl('Record a set')}</h3>
+    <p>{tl('Records everything you hear: mutes, XY pad effects, repeats.')}</p>
+    <button class:rec={recording} onclick={toggleRecord} disabled={busy}>{recording ? tl('■ Stop and save') : tl('● Start recording')}</button>
   </div>
 
   <div class="card">
-    <h3>Вигляд</h3>
-    <div class="seg2" role="group" aria-label="Тема">
-      <button class:sel={theme === 'dark'} aria-pressed={theme === 'dark'} onclick={() => setTheme('dark')}>Темна</button>
-      <button class:sel={theme === 'light'} aria-pressed={theme === 'light'} onclick={() => setTheme('light')}>Світла</button>
+    <h3>{tl('Appearance')}</h3>
+    <div class="seg2" role="group" aria-label={tl('Theme')}>
+      <button class:sel={theme === 'dark'} aria-pressed={theme === 'dark'} onclick={() => setTheme('dark')}>{tl('Dark')}</button>
+      <button class:sel={theme === 'light'} aria-pressed={theme === 'light'} onclick={() => setTheme('light')}>{tl('Light')}</button>
     </div>
   </div>
 
   {#if midiSupported}
     <div class="card">
-      <h3>MIDI-клавіатура</h3>
+      <h3>{tl('MIDI keyboard')}</h3>
       {#if midiState === 'on'}
-        <p>{midiInputs.length ? `Підключено: ${midiInputs.join(', ')}` : 'Дозвіл є, але жодного пристрою не знайдено — підключи його, він зʼявиться сам.'}</p>
-        <p>Ноти грають трек, обраний у «Жива → Грати»; 10-й канал — ударні (36 бочка, 38 малий, 42 хет). З ● REC записується.</p>
+        <p>{midiInputs.length ? tl('Connected: {names}', { names: midiInputs.join(', ') }) : tl('Access granted, but no device found — plug one in and it will appear.')}</p>
+        <p>{tl('Notes play the track chosen in Live → Play; channel 10 plays drums (36 kick, 38 snare, 42 hat). ● REC records them.')}</p>
       {:else}
-        <p>{midiState === 'denied' ? 'Браузер не дав доступу до MIDI.' : 'Грай з USB- або Bluetooth-клавіатури.'}</p>
-        <button onclick={onConnectMidi}>Підключити MIDI</button>
+        <p>{midiState === 'denied' ? tl('The browser did not allow MIDI access.') : tl('Play from a USB or Bluetooth keyboard.')}</p>
+        <button onclick={onConnectMidi}>{tl('Connect MIDI')}</button>
       {/if}
     </div>
   {/if}
 
   {#if finePointer}
   <div class="card keys-card">
-    <h3>Клавіатура комп'ютера</h3>
+    <h3>{tl('Computer keyboard')}</h3>
     <dl>
       {#each SHORTCUTS as [k, what]}
-        <dt>{k}</dt><dd>{what}</dd>
+        <dt>{tl(k)}</dt><dd>{tl(what)}</dd>
       {/each}
     </dl>
   </div>
@@ -130,12 +131,12 @@
 
   {#if !pwa.installed && (pwa.canInstall || ios)}
     <div class="card">
-      <h3>Застосунок</h3>
+      <h3>{tl('App')}</h3>
       {#if pwa.canInstall}
-        <p>Встанови Groove: окреме вікно, іконка на екрані, працює без мережі.</p>
-        <button onclick={() => void install()}>Встановити</button>
+        <p>{tl('Install Groove: its own window, an icon on the screen, works offline.')}</p>
+        <button onclick={() => void install()}>{tl('Install')}</button>
       {:else}
-        <p>На iPhone: кнопка «Поділитися» в Safari → «На екран „Додому“». Після першого відкриття працює без мережі.</p>
+        <p>{tl('On iPhone: the Share button in Safari → “Add to Home Screen”. After the first open it works offline.')}</p>
       {/if}
     </div>
   {/if}

@@ -34,13 +34,13 @@ export function keyAction(e: KeyLike): KeyAction | null {
 }
 
 export const SHORTCUTS: [string, string][] = [
-  ['Пробіл', 'грати / стоп'],
-  ['A W S E D F T G Y H U J K', 'ноти (як клавіші піаніно)'],
-  ['Z / X', 'октава нижче / вище'],
-  ['1 – 8', 'педи треків'],
-  ['R', 'запис нот (REC)'],
-  ['Ctrl/⌘ + Z', 'скасувати'],
-  ['Ctrl/⌘ + Shift + Z', 'повернути'],
+  ['Space', 'play / stop'],
+  ['A W S E D F T G Y H U J K', 'notes (like piano keys)'],
+  ['Z / X', 'octave down / up'],
+  ['1 – 8', 'track pads'],
+  ['R', 'record notes (REC)'],
+  ['Ctrl/⌘ + Z', 'undo'],
+  ['Ctrl/⌘ + Shift + Z', 'redo'],
 ];
 
 /** Track that keyboard and MIDI notes play: the chosen melodic or sampler track, else the first melodic one. */

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tl } from '../i18n.svelte';
   import { onMount } from 'svelte';
   import { noteName } from '../notes';
   import { LENGTHS, type Step, type Track } from '../model';
@@ -124,16 +125,16 @@
   }
 
   function describe(track: Track, step: Step, s: number): string {
-    const bits = [`${track.name} крок ${s + 1}`];
+    const bits = [tl('{name} step {n}', { name: track.name, n: s + 1 })];
     if (step.on) {
-      bits.push('увімкнено');
-      if (step.prob < 1) bits.push(`ймовірність ${Math.round(step.prob * 100)}%`);
-      if (step.ratchet > 1) bits.push(`ратчет ${step.ratchet}`);
-      if (step.slide) bits.push('слайд');
-      if (step.accent) bits.push('акцент');
-      if (step.locks) bits.push('свій звук');
-      if (step.cond === 'fill') bits.push('лише FILL');
-      if (step.cond === 'nofill') bits.push('без FILL');
+      bits.push(tl('on'));
+      if (step.prob < 1) bits.push(tl('probability {n}%', { n: Math.round(step.prob * 100) }));
+      if (step.ratchet > 1) bits.push(tl('ratchet {n}', { n: step.ratchet }));
+      if (step.slide) bits.push(tl('slide'));
+      if (step.accent) bits.push(tl('accent'));
+      if (step.locks) bits.push(tl('own sound'));
+      if (step.cond === 'fill') bits.push(tl('only with FILL'));
+      if (step.cond === 'nofill') bits.push(tl('without FILL'));
     }
     return bits.join(', ');
   }
@@ -143,32 +144,32 @@
 
 <section class="grid">
   <div class="bar">
-    <div class="seg" role="group" aria-label="Довжина патерна">
-      <span class="cap">Довжина</span>
+    <div class="seg" role="group" aria-label={tl('Pattern length')}>
+      <span class="cap">{tl('Length')}</span>
       {#each LENGTHS as n}
         <button class:sel={n === length} aria-pressed={n === length} onclick={() => onLength(n)}>{n}</button>
       {/each}
     </div>
     {#if onRoll && narrow && MELODIC(tracks[sel]?.kind)}
-      <div class="seg" role="group" aria-label="Вигляд">
-        <button class="sel" aria-pressed="true">Крок</button>
-        <button onclick={() => onRoll(sel)}>Роль</button>
+      <div class="seg" role="group" aria-label={tl('View')}>
+        <button class="sel" aria-pressed="true">{tl('Step')}</button>
+        <button onclick={() => onRoll(sel)}>{tl('Roll')}</button>
       </div>
     {/if}
     {#if pages > 1}
-      <div class="seg" role="group" aria-label="Сторінка кроків">
+      <div class="seg" role="group" aria-label={tl('Step page')}>
         {#each Array.from({ length: pages }, (_, i) => i) as i}
-          <button class:sel={i === shown} aria-pressed={i === shown} aria-label={`Кроки ${i * PAGE + 1}–${i * PAGE + PAGE}`} onclick={() => { page = i; follow = false; }}>{i * PAGE + 1}–{i * PAGE + PAGE}</button>
+          <button class:sel={i === shown} aria-pressed={i === shown} aria-label={tl('Steps {a}–{b}', { a: i * PAGE + 1, b: i * PAGE + PAGE })} onclick={() => { page = i; follow = false; }}>{i * PAGE + 1}–{i * PAGE + PAGE}</button>
         {/each}
       </div>
-      <button class="follow" class:sel={follow} aria-pressed={follow} onclick={() => (follow = !follow)}>Слідувати</button>
+      <button class="follow" class:sel={follow} aria-pressed={follow} onclick={() => (follow = !follow)}>{tl('Follow')}</button>
     {/if}
   </div>
   {#if narrow}
-    <div class="chips" role="tablist" aria-label="Трек">
+    <div class="chips" role="tablist" aria-label={tl('Track')}>
       {#each tracks as track, t}
         <button role="tab" class="chip" class:sel={t === visible[0]} aria-selected={t === visible[0]} onclick={() => onSel(t)}>
-          {track.name}{#if hasNotes(t)}<i class="dot" aria-label="є кроки"></i>{/if}
+          {track.name}{#if hasNotes(t)}<i class="dot" aria-label={tl('has steps')}></i>{/if}
         </button>
       {/each}
     </div>
@@ -178,10 +179,10 @@
     <div class="row">
       <div class="head">
         <span class="label">{track.name}</span>
-        {#if onRoll && !narrow && MELODIC(track.kind)}<button class="rollbtn" onclick={() => onRoll(t)}>Роль</button>{/if}
-        <button class="len" aria-label={`Коротше: ${track.name}`} disabled={trackLen[t] <= 1} onclick={() => onTrackLen(t, trackLen[t] - 1)}>−</button>
-        <span class="lenv" aria-label={`Довжина треку ${track.name}`}>{trackLen[t]}</span>
-        <button class="len" aria-label={`Довше: ${track.name}`} disabled={trackLen[t] >= length} onclick={() => onTrackLen(t, trackLen[t] + 1)}>+</button>
+        {#if onRoll && !narrow && MELODIC(track.kind)}<button class="rollbtn" onclick={() => onRoll(t)}>{tl('Roll')}</button>{/if}
+        <button class="len" aria-label={tl('Shorter: {name}', { name: track.name })} disabled={trackLen[t] <= 1} onclick={() => onTrackLen(t, trackLen[t] - 1)}>−</button>
+        <span class="lenv" aria-label={tl('Track length {name}', { name: track.name })}>{trackLen[t]}</span>
+        <button class="len" aria-label={tl('Longer: {name}', { name: track.name })} disabled={trackLen[t] >= length} onclick={() => onTrackLen(t, trackLen[t] + 1)}>+</button>
         <button class="m" class:active={track.muted} onclick={() => onMute(t)} aria-pressed={track.muted}>M</button>
         <button class="s" class:active={track.solo} onclick={() => onSolo(t)} aria-pressed={track.solo}>S</button>
       </div>
@@ -214,7 +215,7 @@
       </div>
     </div>
   {/each}
-  <p class="hint">Тап — увімкнути крок · потримай — змінити ноту і властивості</p>
+  <p class="hint">{tl('Tap to toggle a step · hold to edit its note and properties')}</p>
 </section>
 
 <style>

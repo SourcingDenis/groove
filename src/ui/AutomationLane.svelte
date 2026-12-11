@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tl } from '../i18n.svelte';
   import type { Project } from '../model';
   import type { Store } from '../store/store';
   import { denorm, envelopesOf, findParam, nearestPoint, norm, paramList, snapT, valueAt, type AutoParam } from '../automation';
@@ -130,27 +131,27 @@
   const bottomLabel = $derived(fmt(param, param.min));
 </script>
 
-<section class="lane" aria-label="Автоматизація">
+<section class="lane" aria-label={tl('Automation')}>
   <header>
     <label class="pick">
-      <span class="cap">Автоматизація</span>
+      <span class="cap">{tl('Automation')}</span>
       <select
         value={paramId}
         onchange={(e) => { chosen = { ...chosen, [track]: e.currentTarget.value }; selT = null; }}
       >
         {#each groups as g (g)}
-          <optgroup label={g}>
+          <optgroup label={tl(g)}>
             {#each params.filter((p) => p.group === g) as p (p.id)}
-              <option value={p.id}>{hasCurve(p.id) ? '● ' : ''}{p.label}</option>
+              <option value={p.id}>{hasCurve(p.id) ? '● ' : ''}{tl(p.label)}</option>
             {/each}
           </optgroup>
         {/each}
       </select>
     </label>
     {#if pages > 1}
-      <div class="pages" role="group" aria-label="Сторінка кривої">
+      <div class="pages" role="group" aria-label={tl('Curve page')}>
         {#each Array.from({ length: pages }, (_, i) => i) as i (i)}
-          <button class:on={i === curPage} onclick={() => { page = i; selT = null; }} aria-label={`Кроки ${i * PAGE + 1}–${Math.min(len, (i + 1) * PAGE)}`}>{i + 1}</button>
+          <button class:on={i === curPage} onclick={() => { page = i; selT = null; }} aria-label={tl('Steps {a}–{b}', { a: i * PAGE + 1, b: Math.min(len, (i + 1) * PAGE) })}>{i + 1}</button>
         {/each}
       </div>
     {/if}
@@ -164,7 +165,7 @@
     bind:clientWidth={width}
     style:height="{H}px"
     role="application"
-    aria-label="Крива параметра"
+    aria-label={tl('Parameter curve')}
     tabindex="0"
     onpointerdown={down}
     onpointermove={move}
@@ -188,14 +189,14 @@
     </svg>
     <span class="end top">{topLabel}</span>
     <span class="end bottom">{bottomLabel}</span>
-    {#if !hasClip}<span class="hint">Спершу додайте кліп цій доріжці</span>{:else if !points.length}<span class="hint">Торкніться, щоб поставити точку</span>{/if}
+    {#if !hasClip}<span class="hint">{tl('Add a clip to this track first')}</span>{:else if !points.length}<span class="hint">{tl('Tap to place a point')}</span>{/if}
   </div>
 
   <div class="panel">
-    <output class="val">{sel ? `${fmt(param, sel.v)} · крок ${sel.t + 1}` : 'Точку не вибрано'}</output>
+    <output class="val">{sel ? `${fmt(param, sel.v)} · ${tl('step {n}', { n: sel.t + 1 })}` : tl('No point selected')}</output>
     <div class="edit">
       <Slider
-        label="Значення"
+        label={tl('Value')}
         value={sel ? norm(param, sel.v) : 0}
         min={0}
         max={1}
@@ -205,8 +206,8 @@
       />
     </div>
     <div class="btns">
-      <button disabled={!sel} onclick={remove}>Видалити точку</button>
-      <button disabled={!points.length} onclick={() => { store.clearEnv(scene, track, paramId); selT = null; }}>Очистити криву</button>
+      <button disabled={!sel} onclick={remove}>{tl('Delete point')}</button>
+      <button disabled={!points.length} onclick={() => { store.clearEnv(scene, track, paramId); selT = null; }}>{tl('Clear curve')}</button>
     </div>
   </div>
 </section>

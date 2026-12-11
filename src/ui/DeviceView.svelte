@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tl } from '../i18n.svelte';
   import { canAddDevice, DEVICE_DEFS, defOf, formatParam, fromSlider, toSlider } from '../devices';
   import type { DeviceKind, Track } from '../model';
   import type { Store } from '../store/store';
@@ -20,9 +21,9 @@
   }
 </script>
 
-<div class="chain" aria-label={`Ланцюжок пристроїв: ${track.name}`}>
-  <span class="lbl">Пристрої · {track.name}</span>
-  <p class="flow">Інструмент{#each track.devices as d}<i>→</i>{defOf(d.kind).name}{/each}<i>→</i>Мікшер</p>
+<div class="chain" aria-label={tl('Device chain: {name}', { name: track.name })}>
+  <span class="lbl">{tl('Devices')} · {track.name}</span>
+  <p class="flow">{tl('Instrument')}{#each track.devices as d}<i>→</i>{defOf(d.kind).name}{/each}<i>→</i>{tl('Mixer')}</p>
 
   {#each track.devices as d, k (d.id)}
     {@const def = defOf(d.kind)}
@@ -31,17 +32,17 @@
         <button class="title" aria-expanded={open === d.id} onclick={() => (open = open === d.id ? null : d.id)}>
           <span class="caret">{open === d.id ? '▾' : '▸'}</span>{def.name}
         </button>
-        <button class="on" class:active={d.on} aria-pressed={d.on} aria-label={`${def.name}: ${d.on ? 'вимкнути' : 'увімкнути'}`} onclick={() => store.toggleDevice(index, d.id)}>{d.on ? 'On' : 'Off'}</button>
-        <button aria-label={`${def.name}: раніше`} disabled={k === 0} onclick={() => store.moveDevice(index, d.id, -1)}>▲</button>
-        <button aria-label={`${def.name}: пізніше`} disabled={k === track.devices.length - 1} onclick={() => store.moveDevice(index, d.id, 1)}>▼</button>
-        <button class="del" aria-label={`Видалити ${def.name}`} onclick={() => store.removeDevice(index, d.id)}>✕</button>
+        <button class="on" class:active={d.on} aria-pressed={d.on} aria-label={`${def.name}: ${d.on ? tl('turn off') : tl('turn on')}`} onclick={() => store.toggleDevice(index, d.id)}>{d.on ? 'On' : 'Off'}</button>
+        <button aria-label={`${def.name}: ${tl('earlier')}`} disabled={k === 0} onclick={() => store.moveDevice(index, d.id, -1)}>▲</button>
+        <button aria-label={`${def.name}: ${tl('later')}`} disabled={k === track.devices.length - 1} onclick={() => store.moveDevice(index, d.id, 1)}>▼</button>
+        <button class="del" aria-label={tl('Delete {name}', { name: def.name })} onclick={() => store.removeDevice(index, d.id)}>✕</button>
       </div>
       {#if open === d.id}
         <div class="body">
           {#each def.params as p}
             {#if p.options}
-              <div class="opt" role="group" aria-label={p.label}>
-                <span class="name">{p.label}</span>
+              <div class="opt" role="group" aria-label={tl(p.label)}>
+                <span class="name">{tl(p.label)}</span>
                 <div class="seg">
                   {#each p.options as o, n}
                     <button class:sel={Math.round(d.params[p.key]) === n} aria-pressed={Math.round(d.params[p.key]) === n} onclick={() => store.setDeviceParam(index, d.id, p.key, n)}>{o}</button>
@@ -50,11 +51,11 @@
               </div>
             {:else}
               <label class="row">
-                <span class="name">{p.label}</span>
+                <span class="name">{tl(p.label)}</span>
                 <input
                   type="range" min="0" max="1" step="0.001"
                   value={toSlider(p, d.params[p.key])}
-                  aria-label={`${def.name} ${p.label}`}
+                  aria-label={`${def.name} ${tl(p.label)}`}
                   oninput={(e) => store.setDeviceParam(index, d.id, p.key, fromSlider(p, +e.currentTarget.value))}
                 />
                 <output>{formatParam(p, d.params[p.key])}</output>
@@ -67,14 +68,14 @@
   {/each}
 
   {#if adding}
-    <div class="kinds" role="group" aria-label="Новий пристрій">
+    <div class="kinds" role="group" aria-label={tl('New device')}>
       {#each DEVICE_DEFS as def}
         <button onclick={() => add(def.kind)}>{def.name}</button>
       {/each}
     </div>
   {/if}
   <button class="add" disabled={!canAddDevice(track.devices)} aria-expanded={adding} onclick={() => (adding = !adding)}>
-    {canAddDevice(track.devices) ? (adding ? 'Скасувати' : '+ Пристрій') : 'Ланцюжок заповнений'}
+    {canAddDevice(track.devices) ? (adding ? tl('Cancel') : tl('+ Device')) : tl('Chain is full')}
   </button>
 </div>
 

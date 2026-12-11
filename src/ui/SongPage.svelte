@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tl } from '../i18n.svelte';
   import type { Project } from '../model';
   import { songSteps } from '../engine/sequencer';
   import type { Store } from '../store/store';
@@ -16,9 +17,9 @@
 <section class="page">
   <div class="top">
     <button class:sel={project.songMode} disabled={project.song.length === 0} onclick={() => store.setSongMode(!project.songMode)} aria-pressed={project.songMode}>
-      {project.songMode ? 'Пісня: увімк.' : 'Пісня: вимк.'}
+      {project.songMode ? tl('Song: on') : tl('Song: off')}
     </button>
-    <span class="dim">{project.song.length ? `${bars} тактів` : 'ланцюжок порожній'}</span>
+    <span class="dim">{project.song.length ? tl('{n} bars', { n: bars }) : tl('chain is empty')}</span>
   </div>
 
   <ol>
@@ -27,22 +28,22 @@
         <span class="n">{i + 1}</span>
         <span class="pname">{e.pattern + 1} · {project.patterns[e.pattern]?.name}</span>
         <div class="rep">
-          <button onclick={() => store.songRepeats(i, e.repeats - 1)} aria-label="Менше повторів">−</button>
+          <button onclick={() => store.songRepeats(i, e.repeats - 1)} aria-label={tl('Fewer repeats')}>−</button>
           <output>×{e.repeats}</output>
-          <button onclick={() => store.songRepeats(i, e.repeats + 1)} aria-label="Більше повторів">+</button>
+          <button onclick={() => store.songRepeats(i, e.repeats + 1)} aria-label={tl('More repeats')}>+</button>
         </div>
-        <button onclick={() => store.songMove(i, -1)} disabled={i === 0} aria-label="Вгору">↑</button>
-        <button onclick={() => store.songMove(i, 1)} disabled={i === project.song.length - 1} aria-label="Вниз">↓</button>
-        <button onclick={() => store.songRemove(i)} aria-label="Видалити">✕</button>
+        <button onclick={() => store.songMove(i, -1)} disabled={i === 0} aria-label={tl('Up')}>↑</button>
+        <button onclick={() => store.songMove(i, 1)} disabled={i === project.song.length - 1} aria-label={tl('Down')}>↓</button>
+        <button onclick={() => store.songRemove(i)} aria-label={tl('Delete')}>✕</button>
       </li>
     {/each}
   </ol>
 
   <div class="add">
-    <button onclick={() => store.songAdd(project.current)}>+ Додати патерн {project.current + 1} · {project.patterns[project.current].name}</button>
-    <button onclick={() => store.songClear()} disabled={project.song.length === 0}>Очистити</button>
+    <button onclick={() => store.songAdd(project.current)}>{tl('+ Add pattern {n}', { n: project.current + 1 })} · {project.patterns[project.current].name}</button>
+    <button onclick={() => store.songClear()} disabled={project.song.length === 0}>{tl('Clear')}</button>
   </div>
-  <p class="hint">Вибери патерн на вкладці «Кроки» і додай його в ланцюжок. Під час гри «Пісня» сама перемикає патерни по тактах.</p>
+  <p class="hint">{tl('Pick a pattern on the Steps tab and add it to the chain. While playing, Song switches patterns bar by bar.')}</p>
 </section>
 
 <style>

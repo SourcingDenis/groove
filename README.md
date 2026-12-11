@@ -14,7 +14,7 @@ npm run build
 
 ## What works now
 
-Tabs: **Session · Кроки · Звук · Мікшер · Жива · Ще**
+Tabs: **Session · Steps · Sound · Mixer · Live · More** (the Ukrainian interface calls them Кроки · Звук · Мікшер · Жива · Ще; the **UA / EN** button at the right end of the tab bar switches the language, English is the default and the choice is remembered). The names below are the English ones; the Ukrainian text lives in `src/lang/uk.ts`, keyed by the English string, and `tests/i18n.test.ts` fails if a `tl('…')` text has no entry
 
 - **Session** — Ableton-style clip grid: columns are tracks, rows are 16 scenes. Tap a clip to launch it on the next boundary (**Запуск**: none / 1/4 / 1/2 / 1 bar / 2 / 4 bars); a scene button launches a whole row (tracks with no clip there stop); ■ stops a track, **■ Усі** stops everything. Each track plays its own clip on its own clock, so clips of different lengths drift against each other. A tap on an empty slot creates a clip and opens it in **Кроки**; hold a clip for edit / duplicate / delete and the track colour. Phones show 4 tracks per page. The old song chain lives in the **Пісня** fold at the bottom. (A scene is a pattern; a clip is one track of it.)
 

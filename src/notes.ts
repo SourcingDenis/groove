@@ -24,13 +24,13 @@ export const chordNotes = (root: number, type: ChordType): number[] => CHORDS[ty
 // --- keys and scales ---
 
 export const SCALES: Record<ScaleId, { label: string; steps: number[] }> = {
-  chromatic: { label: 'Усі ноти', steps: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
-  major: { label: 'Мажор', steps: [0, 2, 4, 5, 7, 9, 11] },
-  minor: { label: 'Мінор', steps: [0, 2, 3, 5, 7, 8, 10] },
-  dorian: { label: 'Дорійський', steps: [0, 2, 3, 5, 7, 9, 10] },
-  phrygian: { label: 'Фригійський', steps: [0, 1, 3, 5, 7, 8, 10] },
-  pentaMinor: { label: 'Пентатоніка', steps: [0, 3, 5, 7, 10] },
-  blues: { label: 'Блюз', steps: [0, 3, 5, 6, 7, 10] },
+  chromatic: { label: 'All notes', steps: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
+  major: { label: 'Major', steps: [0, 2, 4, 5, 7, 9, 11] },
+  minor: { label: 'Minor', steps: [0, 2, 3, 5, 7, 8, 10] },
+  dorian: { label: 'Dorian', steps: [0, 2, 3, 5, 7, 9, 10] },
+  phrygian: { label: 'Phrygian', steps: [0, 1, 3, 5, 7, 8, 10] },
+  pentaMinor: { label: 'Pentatonic', steps: [0, 3, 5, 7, 10] },
+  blues: { label: 'Blues', steps: [0, 3, 5, 6, 7, 10] },
 };
 
 const pcOf = (n: number) => ((n % 12) + 12) % 12;

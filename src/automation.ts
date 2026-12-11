@@ -14,17 +14,17 @@ export interface AutoParam {
 }
 
 const MIXER: AutoParam[] = [
-  { id: 'vol', label: 'Гучність', group: 'Мікшер', min: -60, max: 6, step: 0.5, unit: 'dB' },
-  { id: 'pan', label: 'Панорама', group: 'Мікшер', min: -1, max: 1, step: 0.01 },
-  { id: 'sendA', label: 'Delay send', group: 'Мікшер', min: 0, max: 1, step: 0.01, unit: '%' },
-  { id: 'sendB', label: 'Reverb send', group: 'Мікшер', min: 0, max: 1, step: 0.01, unit: '%' },
+  { id: 'vol', label: 'Volume', group: 'Mixer', min: -60, max: 6, step: 0.5, unit: 'dB' },
+  { id: 'pan', label: 'Panning', group: 'Mixer', min: -1, max: 1, step: 0.01 },
+  { id: 'sendA', label: 'Delay send', group: 'Mixer', min: 0, max: 1, step: 0.01, unit: '%' },
+  { id: 'sendB', label: 'Reverb send', group: 'Mixer', min: 0, max: 1, step: 0.01, unit: '%' },
 ];
 
 /** Every parameter a curve can drive on this track: mixer, instrument macros, then each device. */
 export function paramList(track: Track): AutoParam[] {
   const out: AutoParam[] = [...MIXER];
   for (const m of MACROS[track.kind]) {
-    out.push({ id: m.key, label: m.label, group: 'Інструмент', min: m.min, max: m.max, step: m.step });
+    out.push({ id: m.key, label: m.label, group: 'Instrument', min: m.min, max: m.max, step: m.step });
   }
   for (const d of track.devices) {
     const def = DEVICE_DEFS.find((x) => x.kind === d.kind)!;

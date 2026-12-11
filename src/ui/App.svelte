@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tl } from '../i18n.svelte';
   import { onMount } from 'svelte';
   import { Engine, NO_POSITION, type PlayPosition } from '../engine/engine';
   import { registerSample } from '../engine/samples';
@@ -203,7 +204,7 @@
   {#if tab === 'session'}
     <SessionView {project} {store} {engine} {pos} {playing} onEdit={editClip} />
     <details class="song">
-      <summary>Пісня (ланцюжок сцен)</summary>
+      <summary>{tl('Song (scene chain)')}</summary>
       <SongPage {project} {store} songIndex={playing ? pos.songIndex : -1} />
     </details>
   {:else if tab === 'steps'}
@@ -298,8 +299,8 @@
 
 {#if updateReady && !playing}
   <div class="update" role="status">
-    <span>Є нова версія</span>
-    <button onclick={applyUpdate}>Оновити</button>
+    <span>{tl('A new version is available')}</span>
+    <button onclick={applyUpdate}>{tl('Update')}</button>
   </div>
 {/if}
 

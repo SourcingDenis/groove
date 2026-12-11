@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tl } from '../i18n.svelte';
   import { onMount } from 'svelte';
   import type { Engine, PlayPosition } from '../engine/engine';
   import { CLIP_COLORS, QUANTS, type Project } from '../model';
@@ -17,7 +18,7 @@
   let { project, store, engine, pos, playing, onEdit }: Props = $props();
 
   const LONG_PRESS_MS = 400;
-  const QUANT_LABEL: Record<number, string> = { 1: 'Нема', 4: '1/4', 8: '1/2', 16: '1 такт', 32: '2 такти', 64: '4 такти' };
+  const QUANT_LABEL: Record<number, string> = { 1: 'None', 4: '1/4', 8: '1/2', 16: '1 bar', 32: '2 bars', 64: '4 bars' };
 
   // phones show 4 tracks per page; wide screens show them all
   let narrow = $state(false);
@@ -112,16 +113,16 @@
 <section class="page">
   <div class="bar">
     <label class="quant">
-      <span>Запуск</span>
+      <span>{tl('Launch')}</span>
       <select value={project.quant} onchange={(e) => store.setQuant(Number((e.currentTarget as HTMLSelectElement).value))}>
-        {#each QUANTS as q}<option value={q}>{QUANT_LABEL[q]}</option>{/each}
+        {#each QUANTS as q}<option value={q}>{tl(QUANT_LABEL[q])}</option>{/each}
       </select>
     </label>
-    <button class="stopall" disabled={!playing} onclick={() => engine.stopAll()} aria-label="Зупинити всі кліпи">■ Усі</button>
+    <button class="stopall" disabled={!playing} onclick={() => engine.stopAll()} aria-label={tl('Stop all clips')}>{tl('■ All')}</button>
   </div>
 
   {#if pages > 1}
-    <div class="pager" role="tablist" aria-label="Треки">
+    <div class="pager" role="tablist" aria-label={tl('Tracks')}>
       {#each Array.from({ length: pages }) as _, i}
         <button role="tab" class:sel={i === shown} aria-selected={i === shown} onclick={() => (page = i)}>
           {i * PER_PAGE + 1}–{Math.min(project.tracks.length, i * PER_PAGE + PER_PAGE)}
@@ -139,7 +140,7 @@
           class="stop"
           class:stopping={isStopping(t)}
           disabled={!playing || ts(t)?.clip == null}
-          aria-label={`Зупинити ${project.tracks[t].name}`}
+          aria-label={tl('Stop {name}', { name: project.tracks[t].name })}
           onclick={() => engine.stopTrack(t)}
         >■</button>
       </div>
@@ -150,7 +151,7 @@
         class="scene"
         class:live={sceneLive(s)}
         class:queued={sceneQueued(s)}
-        aria-label={`Запустити сцену ${s + 1}: ${pt.name}`}
+        aria-label={tl('Launch scene {n}: {name}', { n: s + 1, name: pt.name })}
         onclick={() => engine.launchScene(s, true)}
       >
         <span class="tri">▶</span><span class="num">{s + 1}</span>
@@ -163,7 +164,7 @@
           class:playing={isPlaying(t, s)}
           class:queued={isQueued(t, s)}
           style:--c={color(t)}
-          aria-label={`${project.tracks[t].name}, ${pt.name}: ${has ? 'кліп' : 'порожньо'}`}
+          aria-label={`${project.tracks[t].name}, ${pt.name}: ${has ? tl('clip') : tl('empty')}`}
           onpointerdown={(e) => down(e, t, s)}
           onpointermove={move}
           onpointerup={up}
@@ -182,34 +183,34 @@
       {/each}
     {/each}
   </div>
-  <p class="hint dim">Торкніться кліпу — запуск у такт. Утримуйте — меню. «+» створює кліп.</p>
+  <p class="hint dim">{tl('Tap a clip to launch it on the beat. Hold for the menu. “+” creates a clip.')}</p>
 </section>
 
 {#if menu}
   {@const m = menu}
   <div class="scrim" role="presentation" onclick={() => (menu = null)}></div>
-  <div class="sheet" role="dialog" aria-label="Кліп">
+  <div class="sheet" role="dialog" aria-label={tl('Clip')}>
     <header>
       <b>{project.tracks[m.track].name}</b>
       <span class="dim">· {project.patterns[m.scene].name}</span>
-      <button class="close" aria-label="Закрити" onclick={() => (menu = null)}>✕</button>
+      <button class="close" aria-label={tl('Close')} onclick={() => (menu = null)}>✕</button>
     </header>
     <div class="actions">
       {#if project.patterns[m.scene].has[m.track]}
-        <button onclick={menuEdit}>Редагувати</button>
-        <button onclick={menuDuplicate}>Дублювати вниз</button>
-        <button class="danger" onclick={menuDelete}>Видалити</button>
+        <button onclick={menuEdit}>{tl('Edit')}</button>
+        <button onclick={menuDuplicate}>{tl('Duplicate down')}</button>
+        <button class="danger" onclick={menuDelete}>{tl('Delete')}</button>
       {:else}
-        <button onclick={() => { store.createClip(m.track, m.scene); menuEdit(); }}>Створити</button>
+        <button onclick={() => { store.createClip(m.track, m.scene); menuEdit(); }}>{tl('Create')}</button>
       {/if}
     </div>
-    <div class="colors" role="group" aria-label="Колір треку">
+    <div class="colors" role="group" aria-label={tl('Track colour')}>
       {#each Array.from({ length: CLIP_COLORS }) as _, c}
         <button
           class="swatch"
           class:sel={project.tracks[m.track].color === c}
           style:background={`var(--clip-${c})`}
-          aria-label={`Колір ${c + 1}`}
+          aria-label={tl('Colour {n}', { n: c + 1 })}
           aria-pressed={project.tracks[m.track].color === c}
           onclick={() => store.setTrackColor(m.track, c)}
         ></button>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tl } from '../i18n.svelte';
   import type { Project } from '../model';
   import type { Engine, PerfMode } from '../engine/engine';
   import type { Store } from '../store/store';
@@ -65,9 +66,9 @@
   }
 
   const MODES: { id: PerfMode; label: string; hint: string }[] = [
-    { id: 'filter', label: 'Фільтр', hint: '← закрити · відкрити →, вгору = резонанс' },
-    { id: 'delay', label: 'Дилей', hint: 'вгору = скільки в дилей, вправо = повторів більше' },
-    { id: 'reverb', label: 'Ревер', hint: 'вправо = більше ревера, вгору = світліше' },
+    { id: 'filter', label: 'Filter', hint: '← close · open →, up = resonance' },
+    { id: 'delay', label: 'Delay', hint: 'up = how much goes to the delay, right = more repeats' },
+    { id: 'reverb', label: 'Reverb', hint: 'right = more reverb, up = brighter' },
   ];
   let mode = $state<PerfMode>('filter');
   let repeat = $state<number | null>(null);
@@ -99,25 +100,25 @@
 
   <div class="panel">
     <div class="playhead">
-      <span class="lbl">Грати{rec ? ' · запис' : ''}</span>
-      <button class="timing" class:sel={keepTiming} aria-pressed={keepTiming} onclick={() => onKeepTiming(!keepTiming)}>{keepTiming ? 'Як зіграв' : 'По сітці'}</button>
+      <span class="lbl">{tl('Play')}{rec ? ` · ${tl('recording')}` : ''}</span>
+      <button class="timing" class:sel={keepTiming} aria-pressed={keepTiming} onclick={() => onKeepTiming(!keepTiming)}>{keepTiming ? tl('As played') : tl('On the grid')}</button>
     </div>
     <PlaySurface {project} {performer} target={playTarget} onTarget={onPlayTarget} octave={playOctave} onOctave={onPlayOctave} />
-    <p class="hint">● REC угорі: зігране під час відтворення записується в патерн. «По сітці» — на найближчий крок, «Як зіграв» — зі зсувом.</p>
+    <p class="hint">{tl('● REC at the top: what you play during playback is written into the pattern. “On the grid” snaps to the nearest step, “As played” keeps your timing.')}</p>
   </div>
 
   <div class="panel">
     <div class="modes">
       {#each MODES as m}
-        <button class:sel={mode === m.id} onclick={() => (mode = m.id)} aria-pressed={mode === m.id}>{m.label}</button>
+        <button class:sel={mode === m.id} onclick={() => (mode = m.id)} aria-pressed={mode === m.id}>{tl(m.label)}</button>
       {/each}
     </div>
     <XYPad onChange={perf} />
-    <p class="hint">{MODES.find((m) => m.id === mode)?.hint}</p>
+    <p class="hint">{tl(MODES.find((m) => m.id === mode)?.hint ?? '')}</p>
   </div>
 
   <div class="panel">
-    <span class="lbl">Тримай: FILL і повтор</span>
+    <span class="lbl">{tl('Hold: FILL and repeat')}</span>
     <div class="reps">
       <button
         class="fill"
@@ -143,7 +144,7 @@
   </div>
 
   <div class="panel">
-    <span class="lbl">Сцени мʼютів</span>
+    <span class="lbl">{tl('Mute scenes')}</span>
     <div class="scenes">
       {#each project.muteScenes as sc, i}
         <button
@@ -156,20 +157,20 @@
           onpointerleave={sceneCancel}
           onclick={(e) => { if (e.detail === 0) { if (sc) engine.queueMuteScene(i); else store.saveMuteScene(i); } }}
           oncontextmenu={(e) => e.preventDefault()}
-          aria-label={sc ? `Сцена ${i + 1}: увімкнути` : `Зберегти мʼюти в сцену ${i + 1}`}
+          aria-label={sc ? tl('Scene {n}: apply', { n: i + 1 }) : tl('Save mutes to scene {n}', { n: i + 1 })}
         >{sc ? i + 1 : '+'}</button>
       {/each}
     </div>
-    <p class="hint">Порожня — зберегти поточні мʼюти · повна — увімкнути з наступного такту · потримай — стерти.</p>
+    <p class="hint">{tl('Empty — save the current mutes · full — apply from the next bar · hold — erase.')}</p>
   </div>
 
   <div class="panel">
-    <span class="lbl">Мʼют / соло</span>
+    <span class="lbl">{tl('Mute / solo')}</span>
     <div class="mutes">
       {#each project.tracks as t, i}
         <div class="mute">
           <button class="big" class:muted={t.muted} onclick={() => store.toggleMute(i)} aria-pressed={t.muted}>{t.name}</button>
-          <button class="solo" class:active={t.solo} onclick={() => store.toggleSolo(i)} aria-pressed={t.solo} aria-label={`Соло ${t.name}`}>S</button>
+          <button class="solo" class:active={t.solo} onclick={() => store.toggleSolo(i)} aria-pressed={t.solo} aria-label={tl('Solo {name}', { name: t.name })}>S</button>
         </div>
       {/each}
     </div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tl } from '../i18n.svelte';
   import { onMount, untrack } from 'svelte';
   import { CHORDS, chordNotes, diatonicTriad, inScale, isBlackKey, noteName, pitchClassName, SCALES, type ChordType } from '../notes';
   import { isPoly, MACROS, type Key, type Step, type StepCond, type StepLocks, type Track } from '../model';
@@ -64,9 +65,9 @@
   }
 
   const CONDS: { id: StepCond; label: string }[] = [
-    { id: 'always', label: 'Завжди' },
-    { id: 'fill', label: 'Лише FILL' },
-    { id: 'nofill', label: 'Без FILL' },
+    { id: 'always', label: 'Always' },
+    { id: 'fill', label: 'FILL only' },
+    { id: 'nofill', label: 'No FILL' },
   ];
   const cond = $derived(step.cond ?? 'always');
 
@@ -75,11 +76,11 @@
   const lockDefs = $derived.by((): LockDef[] => {
     const has = (k: string) => MACROS[track.kind].some((m) => m.key === k);
     const list: LockDef[] = [];
-    if (has('tone')) list.push({ key: 'tone', label: 'Яскравість', min: 0, max: 1, step: 0.01, base: track.params.tone, fmt: (v) => pct(v) });
-    if (has('decay')) list.push({ key: 'decay', label: 'Довжина', min: 0, max: 1, step: 0.01, base: track.params.decay, fmt: (v) => pct(v) });
-    if (has('tune')) list.push({ key: 'tune', label: 'Тон', min: -12, max: 12, step: 1, base: 0, fmt: (v) => `${v > 0 ? '+' : ''}${Math.round(v)} st` });
-    list.push({ key: 'sendA', label: 'Затримка', min: 0, max: 1, step: 0.01, base: track.sendA, fmt: (v) => pct(v) });
-    list.push({ key: 'sendB', label: 'Реверб', min: 0, max: 1, step: 0.01, base: track.sendB, fmt: (v) => pct(v) });
+    if (has('tone')) list.push({ key: 'tone', label: tl('Brightness'), min: 0, max: 1, step: 0.01, base: track.params.tone, fmt: (v) => pct(v) });
+    if (has('decay')) list.push({ key: 'decay', label: tl('Length'), min: 0, max: 1, step: 0.01, base: track.params.decay, fmt: (v) => pct(v) });
+    if (has('tune')) list.push({ key: 'tune', label: tl('Tune'), min: -12, max: 12, step: 1, base: 0, fmt: (v) => `${v > 0 ? '+' : ''}${Math.round(v)} st` });
+    list.push({ key: 'sendA', label: tl('Delay level'), min: 0, max: 1, step: 0.01, base: track.sendA, fmt: (v) => pct(v) });
+    list.push({ key: 'sendB', label: tl('Reverb level'), min: 0, max: 1, step: 0.01, base: track.sendB, fmt: (v) => pct(v) });
     return list;
   });
   const lockCount = $derived(Object.keys(step.locks ?? {}).length);
@@ -91,19 +92,19 @@
 </script>
 
 <div class="backdrop" role="presentation" onclick={onClose}></div>
-<div class="sheet" role="dialog" aria-modal="true" aria-label={`Крок ${stepIndex + 1}, ${track.name}`} bind:this={dialog}>
+<div class="sheet" role="dialog" aria-modal="true" aria-label={tl('Step {n}, {name}', { n: stepIndex + 1, name: track.name })} bind:this={dialog}>
   <div class="top">
-    <strong>{track.name} · крок {stepIndex + 1}</strong>
-    <button class:sel={step.on} onclick={() => onPatch({ on: !step.on })} aria-pressed={step.on}>{step.on ? 'Увімк.' : 'Вимк.'}</button>
-    <button onclick={onClose}>Готово</button>
+    <strong>{track.name} · {tl('step {n}', { n: stepIndex + 1 })}</strong>
+    <button class:sel={step.on} onclick={() => onPatch({ on: !step.on })} aria-pressed={step.on}>{step.on ? tl('On') : tl('Off')}</button>
+    <button onclick={onClose}>{tl('Done')}</button>
   </div>
 
   {#if melodic}
     <div class="oct">
-      <button onclick={() => (octave = Math.max(0, octave - 1))} disabled={octave <= 0} aria-label="Октава нижче">−</button>
-      <span>Октава {octave}</span>
-      <button onclick={() => (octave = Math.min(7, octave + 1))} disabled={octave >= 7} aria-label="Октава вище">+</button>
-      <span class="notes">{step.notes.length ? step.notes.map(noteName).join(' ') : 'без ноти'}</span>
+      <button onclick={() => (octave = Math.max(0, octave - 1))} disabled={octave <= 0} aria-label={tl('Octave down')}>−</button>
+      <span>{tl('Octave {n}', { n: octave })}</span>
+      <button onclick={() => (octave = Math.min(7, octave + 1))} disabled={octave >= 7} aria-label={tl('Octave up')}>+</button>
+      <span class="notes">{step.notes.length ? step.notes.map(noteName).join(' ') : tl('no note')}</span>
     </div>
     <div class="keys">
       {#each Array.from({ length: 12 }, (_, i) => i) as pc}
@@ -116,20 +117,20 @@
 
   {#if poly}
     <div class="chords">
-      <span class="lbl">Акорд</span>
-      {#if locked}<button class="triad" onclick={triad} aria-label={`Тризвук ладу ${pitchClassName(musicKey.root)} ${SCALES[musicKey.scale].label}`}>Лад</button>{/if}
+      <span class="lbl">{tl('Chord')}</span>
+      {#if locked}<button class="triad" onclick={triad} aria-label={tl('Triad of the scale {key} {scale}', { key: pitchClassName(musicKey.root), scale: tl(SCALES[musicKey.scale].label) })}>{tl('Scale')}</button>{/if}
       {#each Object.entries(CHORDS) as [id, c]}
         <button onclick={() => chord(id as ChordType)}>{c.label}</button>
       {/each}
     </div>
   {/if}
 
-  <Slider label="Гучність" value={step.vel} min={0.05} max={1} step={0.01} format={pct} onChange={(v) => onPatch({ vel: v })} />
-  <Slider label="Ймовірність" value={step.prob} min={0} max={1} step={0.05} format={pct} onChange={(v) => onPatch({ prob: v })} />
-  <Slider label="Зсув" value={step.nudge} min={-0.5} max={0.5} step={0.05} format={nudgeFmt} onChange={(v) => onPatch({ nudge: v })} />
+  <Slider label={tl('Volume')} value={step.vel} min={0.05} max={1} step={0.01} format={pct} onChange={(v) => onPatch({ vel: v })} />
+  <Slider label={tl('Probability')} value={step.prob} min={0} max={1} step={0.05} format={pct} onChange={(v) => onPatch({ prob: v })} />
+  <Slider label={tl('Nudge')} value={step.nudge} min={-0.5} max={0.5} step={0.05} format={nudgeFmt} onChange={(v) => onPatch({ nudge: v })} />
 
   <div class="rat">
-    <span class="lbl">Ратчет</span>
+    <span class="lbl">{tl('Ratchet')}</span>
     {#each [1, 2, 3, 4] as n}
       <button class:sel={step.ratchet === n} onclick={() => onPatch({ ratchet: n })} aria-pressed={step.ratchet === n}>{n}×</button>
     {/each}
@@ -137,32 +138,32 @@
 
   <div class="flags">
     {#if canSlide(track.kind)}
-      <button class:sel={!!step.slide} aria-pressed={!!step.slide} onclick={() => onPatch({ slide: !step.slide })}>Слайд</button>
+      <button class:sel={!!step.slide} aria-pressed={!!step.slide} onclick={() => onPatch({ slide: !step.slide })}>{tl('Slide')}</button>
     {/if}
-    <button class:sel={!!step.accent} aria-pressed={!!step.accent} onclick={() => onPatch({ accent: !step.accent })}>Акцент</button>
+    <button class:sel={!!step.accent} aria-pressed={!!step.accent} onclick={() => onPatch({ accent: !step.accent })}>{tl('Accent')}</button>
   </div>
-  {#if canSlide(track.kind)}<p class="hint">Слайд: нота плавно приїжджає з попередньої, без нової атаки.</p>{/if}
+  {#if canSlide(track.kind)}<p class="hint">{tl('Slide: the note glides in from the previous one, with no new attack.')}</p>{/if}
 
-  <div class="cond" role="group" aria-label="Коли грає">
-    <span class="lbl">Коли грає</span>
+  <div class="cond" role="group" aria-label={tl('When it plays')}>
+    <span class="lbl">{tl('When it plays')}</span>
     {#each CONDS as c}
-      <button class:sel={cond === c.id} aria-pressed={cond === c.id} onclick={() => onPatch({ cond: c.id })}>{c.label}</button>
+      <button class:sel={cond === c.id} aria-pressed={cond === c.id} onclick={() => onPatch({ cond: c.id })}>{tl(c.label)}</button>
     {/each}
   </div>
 
   <details class="locks" bind:open={locksOpen}>
-    <summary>Звук на цьому кроці{lockCount ? ` · ${lockCount}` : ''}</summary>
+    <summary>{tl('Sound on this step')}{lockCount ? ` · ${lockCount}` : ''}</summary>
     {#each lockDefs as d (d.key)}
       {@const v = step.locks?.[d.key]}
       <div class="lock" class:set={v !== undefined}>
         <Slider label={d.label} value={v ?? d.base} min={d.min} max={d.max} step={d.step} format={d.fmt} onChange={(x) => onLock(d.key, x)} />
-        <button aria-label={`Скинути: ${d.label}`} disabled={v === undefined} onclick={() => onLock(d.key, undefined)}>↺</button>
+        <button aria-label={tl('Reset: {name}', { name: d.label })} disabled={v === undefined} onclick={() => onLock(d.key, undefined)}>↺</button>
       </div>
     {/each}
-    <p class="hint">Рух повзунка фіксує значення лише для цього кроку. ↺ повертає звук треку.</p>
+    <p class="hint">{tl('Moving a slider locks the value for this step only. ↺ goes back to the track’s sound.')}</p>
   </details>
 
-  <button class="clear" onclick={() => { onClear(); onClose(); }}>Очистити крок</button>
+  <button class="clear" onclick={() => { onClear(); onClose(); }}>{tl('Clear step')}</button>
 </div>
 
 <style>

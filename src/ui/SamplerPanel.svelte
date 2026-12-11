@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tl } from '../i18n.svelte';
   import { SLICE_OPTIONS, type Track } from '../model';
   import type { Engine } from '../engine/engine';
   import { getSample, newId, peaks, registerSample, startMic } from '../engine/samples';
@@ -34,7 +35,7 @@
       store.setSample(index, id, name);
       onLoaded();
     } catch (e) {
-      error = e instanceof Error ? e.message : 'Не вдалося прочитати аудіо';
+      error = e instanceof Error ? e.message : tl('Could not read the audio');
     } finally {
       busy = false;
     }
@@ -54,14 +55,14 @@
         mic = await startMic();
         recording = true;
       } catch {
-        error = 'Немає доступу до мікрофона';
+        error = tl('No access to the microphone');
       }
       return;
     }
     recording = false;
     const blob = await mic!.stop();
     mic = null;
-    await adopt(blob, 'Запис');
+    await adopt(blob, tl('Recording'));
   }
 
   $effect(() => {
@@ -96,18 +97,18 @@
 <section>
   <div class="row">
     <label class="btn" class:off={busy}>
-      Завантажити
+      {tl('Load')}
       <input type="file" accept="audio/*" onchange={pick} disabled={busy || recording} hidden />
     </label>
-    <button class:rec={recording} onclick={toggleRec} disabled={busy}>{recording ? '■ Стоп' : '● Запис'}</button>
+    <button class:rec={recording} onclick={toggleRec} disabled={busy}>{recording ? tl('■ Stop') : tl('● Record')}</button>
   </div>
-  <p class="name">{track.sampleName || 'Семпл не вибрано'}{#if busy} · обробка…{/if}</p>
+  <p class="name">{track.sampleName || tl('No sample selected')}{#if busy} · {tl('processing…')}{/if}</p>
   {#if error}<p class="err" role="alert">{error}</p>{/if}
 
-  <canvas bind:this={canvas} aria-label="Хвиля семпла"></canvas>
+  <canvas bind:this={canvas} aria-label={tl('Sample waveform')}></canvas>
 
   <div class="row">
-    <span class="lbl">Слайси</span>
+    <span class="lbl">{tl('Slices')}</span>
     {#each SLICE_OPTIONS as n}
       <button class:sel={track.slices === n} onclick={() => store.setSlices(index, n)} aria-pressed={track.slices === n}>{n}</button>
     {/each}
@@ -123,7 +124,7 @@
       >{i + 1}</button>
     {/each}
   </div>
-  <p class="hint">Обери слайс і тапай по кроках — слайс запишеться в крок.</p>
+  <p class="hint">{tl('Pick a slice and tap steps — the slice is written into the step.')}</p>
 </section>
 
 <style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tl } from '../i18n.svelte';
   import type { Pattern } from '../model';
   interface Props {
     patterns: Pattern[];
@@ -34,9 +35,9 @@
   </div>
   {#if tools}
     <div class="tools">
-      <button onclick={onCopy}>Копія</button>
-      <button onclick={onPaste}>Вставити</button>
-      <button onclick={onClear}>Очистити</button>
+      <button onclick={onCopy}>{tl('Copy')}</button>
+      <button onclick={onPaste}>{tl('Paste')}</button>
+      <button onclick={onClear}>{tl('Clear')}</button>
     </div>
   {/if}
 </section>

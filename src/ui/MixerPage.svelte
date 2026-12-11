@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tl } from '../i18n.svelte';
   import { onMount } from 'svelte';
   import { CLIP_COLORS, type Project } from '../model';
   import type { Engine } from '../engine/engine';
@@ -36,7 +37,7 @@
   const shown = $derived(Math.min(page, pages - 1));
   const cols = $derived(narrow ? project.tracks.map((_, i) => i).slice(shown * PER_PAGE, shown * PER_PAGE + PER_PAGE) : project.tracks.map((_, i) => i));
 
-  const ms = (v: number) => `${Math.round(v * 1000)} мс`;
+  const ms = (v: number) => `${Math.round(v * 1000)} ${tl('ms')}`;
   const pct = (v: number) => `${Math.round(v * 100)}%`;
   const pan = (v: number) => (Math.abs(v) < 0.05 ? 'C' : v < 0 ? `L${Math.round(-v * 100)}` : `R${Math.round(v * 100)}`);
   const color = (i: number) => `var(--clip-${project.tracks[i].color % CLIP_COLORS})`;
@@ -44,7 +45,7 @@
 
 <section class="page">
   {#if pages > 1}
-    <div class="pager" role="tablist" aria-label="Треки">
+    <div class="pager" role="tablist" aria-label={tl('Tracks')}>
       {#each Array.from({ length: pages }) as _, i}
         <button role="tab" class:sel={i === shown} aria-selected={i === shown} onclick={() => (page = i)}>{i * PER_PAGE + 1}–{Math.min(project.tracks.length, i * PER_PAGE + PER_PAGE)}</button>
       {/each}
@@ -56,17 +57,17 @@
       {@const t = project.tracks[i]}
       <div class="strip" style:--c={color(i)}>
         <span class="name" title={t.name}>{t.name}</span>
-        <Fader label={`Гучність ${t.name}`} value={t.vol} level={levels[i] ?? 0} color={color(i)} onChange={(v) => store.setMix(i, 'vol', v)} />
-        <button class="db" aria-label={`${t.name}: скинути на 0 dB`} onclick={() => store.setMix(i, 'vol', 0)}>{formatDb(t.vol)}</button>
+        <Fader label={tl('Volume {name}', { name: t.name })} value={t.vol} level={levels[i] ?? 0} color={color(i)} onChange={(v) => store.setMix(i, 'vol', v)} />
+        <button class="db" aria-label={tl('{name}: reset to 0 dB', { name: t.name })} onclick={() => store.setMix(i, 'vol', 0)}>{formatDb(t.vol)}</button>
         <div class="ms">
           <button class="m" class:active={t.muted} onclick={() => store.toggleMute(i)} aria-pressed={t.muted} aria-label={`Mute ${t.name}`}>M</button>
           <button class="s" class:active={t.solo} onclick={() => store.toggleSolo(i)} aria-pressed={t.solo} aria-label={`Solo ${t.name}`}>S</button>
         </div>
-        <label class="knob"><span>Пан {pan(t.pan)}</span><input type="range" min="-1" max="1" step="0.05" value={t.pan} aria-label={`Панорама ${t.name}`} oninput={(e) => store.setMix(i, 'pan', +e.currentTarget.value)} /></label>
-        <label class="knob"><span>A {pct(t.sendA)}</span><input type="range" min="0" max="1" step="0.01" value={t.sendA} aria-label={`Дилей ${t.name}`} oninput={(e) => store.setMix(i, 'sendA', +e.currentTarget.value)} /></label>
-        <label class="knob"><span>B {pct(t.sendB)}</span><input type="range" min="0" max="1" step="0.01" value={t.sendB} aria-label={`Ревер ${t.name}`} oninput={(e) => store.setMix(i, 'sendB', +e.currentTarget.value)} /></label>
+        <label class="knob"><span>{tl('Pan')} {pan(t.pan)}</span><input type="range" min="-1" max="1" step="0.05" value={t.pan} aria-label={tl('Pan {name}', { name: t.name })} oninput={(e) => store.setMix(i, 'pan', +e.currentTarget.value)} /></label>
+        <label class="knob"><span>A {pct(t.sendA)}</span><input type="range" min="0" max="1" step="0.01" value={t.sendA} aria-label={tl('Delay {name}', { name: t.name })} oninput={(e) => store.setMix(i, 'sendA', +e.currentTarget.value)} /></label>
+        <label class="knob"><span>B {pct(t.sendB)}</span><input type="range" min="0" max="1" step="0.01" value={t.sendB} aria-label={tl('Reverb {name}', { name: t.name })} oninput={(e) => store.setMix(i, 'sendB', +e.currentTarget.value)} /></label>
         {#if t.kind !== 'kick'}
-          <label class="knob"><span>Duck {pct(t.duck)}</span><input type="range" min="0" max="1" step="0.01" value={t.duck} aria-label={`Сайдчейн ${t.name}`} oninput={(e) => store.setDuck(i, +e.currentTarget.value)} /></label>
+          <label class="knob"><span>Duck {pct(t.duck)}</span><input type="range" min="0" max="1" step="0.01" value={t.duck} aria-label={tl('Sidechain {name}', { name: t.name })} oninput={(e) => store.setDuck(i, +e.currentTarget.value)} /></label>
         {:else}
           <div class="knob"></div>
         {/if}
@@ -75,18 +76,18 @@
 
     <div class="strip master">
       <span class="name">Master</span>
-      <Fader label="Майстер-гучність" value={project.master} level={master.level} onChange={(v) => store.setMaster(v)} />
-      <button class="db" aria-label="Майстер: скинути на 0 dB" onclick={() => store.setMaster(0)}>{formatDb(project.master)}</button>
-      <div class="gr" aria-label="Зниження компресором">GR {master.reduction.toFixed(1)}</div>
+      <Fader label={tl('Master volume')} value={project.master} level={master.level} onChange={(v) => store.setMaster(v)} />
+      <button class="db" aria-label={tl('Master: reset to 0 dB')} onclick={() => store.setMaster(0)}>{formatDb(project.master)}</button>
+      <div class="gr" aria-label={tl('Compressor gain reduction')}>GR {master.reduction.toFixed(1)}</div>
     </div>
   </div>
 
   <div class="global">
-    <Slider label="Свінг" value={project.swing} min={0} max={0.6} step={0.01} format={pct} onChange={(v) => store.setSwing(v)} />
-    <Slider label="Сайдчейн: відпускання" value={project.duckRelease} min={0.05} max={0.5} step={0.01} format={ms} onChange={(v) => store.setDuckRelease(v)} />
-    <button class="clk" class:active={metro} onclick={() => { metro = !metro; engine.metronome = metro; }} aria-pressed={metro}>Метроном</button>
+    <Slider label={tl('Swing')} value={project.swing} min={0} max={0.6} step={0.01} format={pct} onChange={(v) => store.setSwing(v)} />
+    <Slider label={tl('Sidechain: release')} value={project.duckRelease} min={0.05} max={0.5} step={0.01} format={ms} onChange={(v) => store.setDuckRelease(v)} />
+    <button class="clk" class:active={metro} onclick={() => { metro = !metro; engine.metronome = metro; }} aria-pressed={metro}>{tl('Metronome')}</button>
   </div>
-  <p class="hint">A — дилей, B — ревер. Торкніться цифри під фейдером — повернути 0 dB.</p>
+  <p class="hint">{tl('A — delay, B — reverb. Tap the number under a fader to return it to 0 dB.')}</p>
 </section>
 
 <style>

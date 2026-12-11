@@ -1,3 +1,5 @@
+import { tl } from '../i18n.svelte';
+
 /** Decoded sample buffers by id. Blobs live in IndexedDB (store/persist.ts); the project only holds ids. */
 const cache = new Map<string, AudioBuffer>();
 export const MAX_SAMPLE_SECONDS = 60;
@@ -12,7 +14,7 @@ export async function decodeBlob(blob: Blob): Promise<AudioBuffer> {
 
 export async function registerSample(id: string, blob: Blob): Promise<AudioBuffer> {
   const buf = await decodeBlob(blob);
-  if (buf.duration > MAX_SAMPLE_SECONDS) throw new Error(`Семпл довший за ${MAX_SAMPLE_SECONDS} с`);
+  if (buf.duration > MAX_SAMPLE_SECONDS) throw new Error(tl('Sample is longer than {n} s', { n: MAX_SAMPLE_SECONDS }));
   cache.set(id, buf);
   return buf;
 }

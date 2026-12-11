@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tl } from '../i18n.svelte';
   /** Hold to apply, release to reset. x right = 1, y up = 1. */
   let { onChange }: { onChange: (x: number, y: number, active: boolean) => void } = $props();
 
@@ -31,7 +32,7 @@
   class="pad"
   class:on={pos}
   role="application"
-  aria-label="XY-пед ефектів"
+  aria-label={tl('Effects XY pad')}
   onpointerdown={down}
   onpointermove={move}
   onpointerup={up}
@@ -43,7 +44,7 @@
     <i class="v" style:left={`${pos.x * 100}%`}></i>
     <b style:left={`${pos.x * 100}%`} style:top={`${(1 - pos.y) * 100}%`}></b>
   {:else}
-    <span>Тримай і веди пальцем</span>
+    <span>{tl('Hold and drag')}</span>
   {/if}
 </div>
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tl } from '../i18n.svelte';
   interface Props {
     playing: boolean;
     bpm: number;
@@ -49,23 +50,23 @@
 </script>
 
 <section class="bar">
-  <button class="play" class:on={playing} onclick={onToggle} aria-label={playing ? 'Стоп' : 'Грати'}>
+  <button class="play" class:on={playing} onclick={onToggle} aria-label={playing ? tl('Stop') : tl('Play')}>
     {playing ? '■' : '▶'}
   </button>
   <div class="bpm">
-    <button onclick={() => onBpm(bpm - 1)} aria-label="Повільніше">−</button>
+    <button onclick={() => onBpm(bpm - 1)} aria-label={tl('Slower')}>−</button>
     {#if editing}
       <input bind:this={input} bind:value={draft} class="bpm-in" type="number" inputmode="decimal" min="30" max="300" aria-label="BPM" onblur={commit} onkeydown={keydown} />
     {:else}
-      <button class="bpm-num" onclick={startEdit} aria-label={`BPM ${bpm}, натисни щоб ввести`}>{bpm}</button>
+      <button class="bpm-num" onclick={startEdit} aria-label={tl('BPM {bpm}, tap to type', { bpm })}>{bpm}</button>
     {/if}
-    <button onclick={() => onBpm(bpm + 1)} aria-label="Швидше">+</button>
+    <button onclick={() => onBpm(bpm + 1)} aria-label={tl('Faster')}>+</button>
   </div>
   <button onclick={tap}>Tap</button>
-  <button class="rec" class:on={rec} aria-pressed={rec} onclick={onRec} aria-label={rec ? 'Зупинити запис нот' : 'Записувати ноти'}>● REC</button>
+  <button class="rec" class:on={rec} aria-pressed={rec} onclick={onRec} aria-label={rec ? tl('Stop recording notes') : tl('Record notes')}>● REC</button>
   <span class="spacer"></span>
-  <button onclick={onUndo} disabled={!canUndo} aria-label="Скасувати">↶</button>
-  <button onclick={onRedo} disabled={!canRedo} aria-label="Повернути">↷</button>
+  <button onclick={onUndo} disabled={!canUndo} aria-label={tl('Undo')}>↶</button>
+  <button onclick={onRedo} disabled={!canRedo} aria-label={tl('Redo')}>↷</button>
 </section>
 
 <style>

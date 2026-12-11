@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tl } from '../i18n.svelte';
   import { isMelodic, type Project } from '../model';
   import { isBlackKey, noteName, pitchClassName, SCALES } from '../notes';
   import type { Performer } from '../live/perform';
@@ -52,8 +53,8 @@
 </script>
 
 <div class="surface">
-  <div class="targets" role="tablist" aria-label="Що грати">
-    <button role="tab" class:sel={target < 0} aria-selected={target < 0} onclick={() => onTarget(-1)}>Педи</button>
+  <div class="targets" role="tablist" aria-label={tl('What to play')}>
+    <button role="tab" class:sel={target < 0} aria-selected={target < 0} onclick={() => onTarget(-1)}>{tl('Pads')}</button>
     {#each playable as { t, i } (i)}
       <button role="tab" class:sel={target === i} aria-selected={target === i} onclick={() => onTarget(i)}>{t.name}</button>
     {/each}
@@ -61,9 +62,9 @@
 
   {#if track && track.kind !== 'sampler'}
     <div class="oct">
-      <button onclick={() => onOctave(Math.max(0, octave - 1))} disabled={octave <= 0} aria-label="Октава нижче">−</button>
-      <span>Октава {octave}{locked ? ` · ${pitchClassName(project.key.root)} ${SCALES[project.key.scale].label}` : ''}</span>
-      <button onclick={() => onOctave(Math.min(7, octave + 1))} disabled={octave >= 7} aria-label="Октава вище">+</button>
+      <button onclick={() => onOctave(Math.max(0, octave - 1))} disabled={octave <= 0} aria-label={tl('Octave down')}>−</button>
+      <span>{tl('Octave {n}', { n: octave })}{locked ? ` · ${pitchClassName(project.key.root)} ${tl(SCALES[project.key.scale].label)}` : ''}</span>
+      <button onclick={() => onOctave(Math.min(7, octave + 1))} disabled={octave >= 7} aria-label={tl('Octave up')}>+</button>
     </div>
   {/if}
 
@@ -84,7 +85,7 @@
     {/each}
   </div>
   {#if track?.kind === 'sampler' && !track.sample}
-    <p class="hint">У треку «{track.name}» ще немає семпла — завантаж його на вкладці «Звук».</p>
+    <p class="hint">{tl('Track “{name}” has no sample yet — load one on the Sound tab.', { name: track.name })}</p>
   {/if}
 </div>
 
