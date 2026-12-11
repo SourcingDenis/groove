@@ -16,13 +16,18 @@ npm run build
 
 Tabs: **Кроки · Звук · Мікшер · Жива · Пісня · Ще**
 
-- **Кроки** — 16 patterns (copy / paste / clear; tap a pad while playing to queue it for the next bar), 8 tracks × 16 steps (phones show one track at a time, wide screens all of them), drag across steps to paint, mute / solo, spectrum strip. **Hold a step** to edit it: a one-octave key grid (chords on chord / bell tracks, with Maj / min / 7 / m7 / sus4 shortcuts), velocity, probability, nudge (micro-timing) and ratchet 1–4×
-- **Звук** — per-track macros (tune, length, brightness); instruments: kick, snare, hat, bass, **lead**, **chord** pad and **bell** (FM); chord and bell tracks have an **arpeggiator** (up / down / up-down / random) that plays one chord note per step; **presets** — drum kits 808 / 909 / Lo-fi (swap kick, snare and hat together), bass Saw / Sub / Reese / Pluck / Acid, lead, pad and bell variants, and your own saved sounds (stored in IndexedDB). Switching a preset while playing swaps just that instrument; the **sampler** loads a file or records from the microphone, slices it into 4 / 8 / 16 and places slices on steps
+- **Кроки** — 16 patterns (copy / paste / clear; tap a pad while playing to queue it for the next bar), 8 tracks; patterns are **16, 32 or 64 steps** shown 16 per page, and every track can have **its own length** (a 12-step hat against a 16-step bar: polymeter). Phones show one track at a time, wide screens all of them; drag across steps to paint, mute / solo, spectrum strip. **Hold a step** to edit it: a one-octave key grid (chords on chord / bell tracks, Maj / min / 7 / m7 / sus4, and a triad from the key), velocity, probability, nudge and ratchet 1–4×, **slide** (bass / lead glide into the note) and **accent**, when it plays (always / only with FILL / only without), and **sound on this step** — locks for brightness, length, tune and the delay / reverb sends
+- **Звук** — **key and scale** (major, minor, dorian, phrygian, pentatonic, blues): the note editor and keyboards offer only its notes; **transpose** the pattern by a degree or an octave. Per-track macros (tune, length, brightness); instruments: kick, snare, hat, bass, **lead**, **chord** pad and **bell** (FM); chord and bell tracks have an **arpeggiator** (up / down / up-down / random) that plays one chord note per step; **presets** — drum kits 808 / 909 / Lo-fi (swap kick, snare and hat together), bass Saw / Sub / Reese / Pluck / Acid, lead, pad and bell variants, and your own saved sounds (stored in IndexedDB). Switching a preset while playing swaps just that instrument; the **sampler** loads a file or records from the microphone, slices it into 4 / 8 / 16 and places slices on steps
 - **Мікшер** — volume, pan, delay and reverb sends, **sidechain** (how far each kick pulls a track down, with a shared release), live level meters; a **master** card with **swing** and a **metronome** (the click goes straight to the speakers, so it never ends up in a recording or a render)
-- **Жива** — XY pad (filter / delay throw / reverb wash), hold-to-repeat 1/4 · 1/8 · 1/16, big mute / solo, visualiser
+- **Жива** — **play surface**: a pad per track, a keyboard in the current key for bass / lead / chord / bell, or the sampler's slices as pads (multi-touch). With **● REC** on while playing, what you play is written into the pattern on the nearest step (or with its own timing, "Як зіграв"); one recording pass is one undo. XY pad (filter / delay throw / reverb wash), hold **FILL** and hold-to-repeat 1/4 · 1/8 · 1/16, four **mute scenes** that switch on the next bar, big mute / solo, visualiser
 - **Пісня** — chain patterns with repeats; "Пісня" mode plays the chain bar by bar
-- **Ще** — export: render the song to WAV faster than real time, or record a live set
-- Play / stop, BPM ± or tap the number to type it, tap tempo, undo / redo; project and samples autosave to IndexedDB; installable PWA with PNG icons
+- **Ще** — export: render the song to WAV faster than real time, or record a live set; **Web MIDI** input (Chrome, Edge, Android): notes play the chosen track, channel 10 plays the drums, REC records them; the list of keyboard shortcuts; install button
+- **Keyboard** (by key position, so any layout works): Space play / stop, A W S E D F T G Y H U J K notes, Z / X octave, 1–8 track pads, R record, Ctrl/⌘+Z undo, +Shift redo
+- Play / stop, BPM ± or tap the number to type it, tap tempo, undo / redo; project and samples autosave to IndexedDB (older saves are migrated); **works offline** after the first visit (service worker), installable PWA, the screen stays on while playing
+
+## Deploy
+
+GitHub Actions (`.github/workflows/ci.yml`) runs tests, type checks and the build on every push, and on the default branch publishes `dist/` to GitHub Pages. Pages must be switched on once: repository **Settings → Pages → Source: GitHub Actions**. The build uses relative URLs, so it works at any path.
 
 ## Layout
 
@@ -30,7 +35,9 @@ Tabs: **Кроки · Звук · Мікшер · Жива · Пісня · Ще
 src/model.ts          project / pattern / track types and the default project
 src/notes.ts          note names, chord shapes
 src/presets.ts        instrument presets, drum kits
-src/engine/           sequencer.ts (pure: pattern + step -> triggers, ratchet / probability / nudge / arp expansion, song chain), instruments.ts, engine.ts (Tone), samples.ts, context.ts
+src/engine/           sequencer.ts (pure: pattern + position -> triggers, polymeter, slide / fill / locks, ratchet / probability / nudge / arp expansion, song chain, live-hit quantising), instruments.ts, engine.ts (Tone), samples.ts, context.ts
+src/live/             perform.ts (pads, keys and MIDI -> sound + recording), input.ts (pure keyboard and MIDI mapping)
+src/pwa/              pwa.ts (service worker registration, update prompt, install, wake lock), sw-template.js; sw-plugin.ts writes sw.js at build time
 src/export/           wav.ts (encoder), render.ts (Tone.Offline render)
 src/store/            store.ts (commands + undo), persist.ts (IndexedDB)
 src/ui/               Svelte components
@@ -44,8 +51,12 @@ tests/                vitest
 - `Tone.Offline` restores the global context as soon as rendering starts, so anything created inside a transport callback (sampler sources) is given its context explicitly. `Project` goes through a JSON round-trip before rendering because Svelte `$state` proxies can't be `structuredClone`d.
 - Sidechain is gain automation on a per-track input gain, scheduled from the kick's own hit time, so it is sample-accurate and renders offline identically.
 - Chrome stops pulling an all-silent graph and MediaRecorder then never reports it started, so a silent mix couldn't be recorded; the recorder gets a -120 dB oscillator to keep the stream alive.
+- Slide: a note followed by a sliding step is started without a release; the sliding step moves the same voice's pitch (`setNote` with portamento), and any step that doesn't continue the glide releases it.
+- Parameter locks are applied per hit: the filter is set at the hit's own audio time, so the next plain hit restores the track's sound; locked sends go back on the next step.
+- Live recording places a hit by the audio clock minus the output latency, against the last few steps played. A hit that lands on the step not yet scheduled is marked so the sequencer doesn't play it a second time.
+- The service worker precaches every built file (cache name = hash of the build) and serves the page network-first; a new version waits until you tap "Оновити".
 - iOS: `Tone.start()` runs from the Play tap and `navigator.audioSession.type = 'playback'` keeps the silent switch from muting audio.
 
 ## Roadmap
 
-Live recording of notes with quantisation, project export / import (JSON), a service worker for offline use, keyboard shortcuts, Web MIDI, longer patterns (32 / 64 steps), parameter automation.
+Project export / import (JSON) and several projects, stems export, share a beat as a link, MIDI CC for the XY pad, a soft clipper after the limiter (very dense patterns can touch 0 dBFS).
