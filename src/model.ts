@@ -11,6 +11,18 @@ export const ARP_MODES: { id: ArpMode; label: string }[] = [
 /** Tracks the arpeggiator applies to (they take several notes per step). */
 export const hasArp = (kind: TrackKind) => kind === 'chord' || kind === 'bell';
 
+/** When a step plays relative to the FILL button on the Live page. */
+export type StepCond = 'always' | 'fill' | 'nofill';
+
+/** Per-step sound overrides ("parameter locks"). Unset keys use the track's own value. */
+export interface StepLocks {
+  tone?: number;
+  decay?: number;
+  tune?: number;
+  sendA?: number;
+  sendB?: number;
+}
+
 export interface Step {
   on: boolean;
   /** MIDI note numbers for melodic tracks; slice index (0-based) for the sampler; ignored by drums. */
@@ -23,6 +35,12 @@ export interface Step {
   ratchet: number;
   /** -0.5..0.5 of a step: negative rushes, positive drags */
   nudge: number;
+  /** bass/lead: glide into this note from the one before instead of a new attack */
+  slide?: boolean;
+  /** louder and brighter */
+  accent?: boolean;
+  cond?: StepCond;
+  locks?: StepLocks;
 }
 
 /** Macro knobs shown on the Sound page. Which ones apply depends on the track kind (see MACROS). */
@@ -58,7 +76,10 @@ export interface Track {
 
 export interface Pattern {
   name: string;
+  /** the bar: 16, 32 or 64 steps. Pattern switches and the song advance on it. */
   length: number;
+  /** steps per track, 1..length; a shorter track loops on its own (polymeter) */
+  trackLen: number[];
   /** steps[trackIndex][stepIndex] */
   steps: Step[][];
 }
@@ -66,6 +87,14 @@ export interface Pattern {
 export interface SongEntry {
   pattern: number;
   repeats: number;
+}
+
+export type ScaleId = 'chromatic' | 'major' | 'minor' | 'dorian' | 'phrygian' | 'pentaMinor' | 'blues';
+
+export interface Key {
+  /** pitch class of the tonic, 0 = C */
+  root: number;
+  scale: ScaleId;
 }
 
 export interface Project {
@@ -80,9 +109,21 @@ export interface Project {
   songMode: boolean;
   /** seconds for a ducked track to come back up after a kick */
   duckRelease: number;
+  /** note editor and keyboards offer only the notes of this key */
+  key: Key;
+  /** saved mute/solo states for the Live page; null = empty slot */
+  muteScenes: (MuteScene | null)[];
 }
 
-export const PROJECT_VERSION = 3;
+export interface MuteScene {
+  muted: boolean[];
+  solo: boolean[];
+}
+
+export const PROJECT_VERSION = 4;
+export const LENGTHS = [16, 32, 64];
+export const MAX_STEPS = 64;
+export const MUTE_SCENES = 4;
 export const DUCK_RELEASE_DEFAULT = 0.18;
 export const PATTERN_COUNT = 16;
 export const STEPS = 16;
@@ -142,6 +183,7 @@ export function emptyPattern(name: string, trackCount: number, length = STEPS): 
   return {
     name,
     length,
+    trackLen: Array.from({ length: trackCount }, () => length),
     steps: Array.from({ length: trackCount }, () => Array.from({ length }, emptyStep)),
   };
 }
@@ -173,5 +215,33 @@ export function defaultProject(): Project {
   for (const i of [0, 6, 10]) p.steps[3][i] = hit([BASS_DEFAULT_NOTE], 0.9);
   p.steps[5][0] = hit([57, 60, 64], 0.8); // Am
   p.steps[5][8] = hit([53, 57, 60], 0.8); // F
-  return { version: PROJECT_VERSION, bpm: 123, swing: 0, tracks, patterns, current: 0, song: [], songMode: false, duckRelease: DUCK_RELEASE_DEFAULT };
+  return {
+    version: PROJECT_VERSION, bpm: 123, swing: 0, tracks, patterns, current: 0, song: [], songMode: false, duckRelease: DUCK_RELEASE_DEFAULT,
+    key: { root: 9, scale: 'chromatic' },
+    muteScenes: Array.from({ length: MUTE_SCENES }, () => null),
+  };
+}
+
+/** Rows hold at least `length` steps; they grow when a pattern gets longer and keep their tail when it gets shorter. */
+export function ensureRows(p: Pattern, length: number) {
+  for (const row of p.steps) while (row.length < length) row.push(emptyStep());
+}
+
+/**
+ * Brings a saved project up to the current version, or null if it can't be read.
+ * v3 → v4: per-track lengths, key, mute scenes.
+ */
+export function migrate(raw: unknown): Project | null {
+  const p = raw as Project | null;
+  if (!p || typeof p !== 'object' || !Array.isArray(p.tracks) || !Array.isArray(p.patterns)) return null;
+  if (p.version !== 3 && p.version !== PROJECT_VERSION) return null;
+  for (const pt of p.patterns) {
+    if (!LENGTHS.includes(pt.length)) pt.length = STEPS;
+    if (!Array.isArray(pt.trackLen) || pt.trackLen.length !== p.tracks.length) pt.trackLen = p.tracks.map(() => pt.length);
+    ensureRows(pt, pt.length);
+  }
+  p.key ??= { root: 9, scale: 'chromatic' };
+  if (!Array.isArray(p.muteScenes)) p.muteScenes = Array.from({ length: MUTE_SCENES }, () => null);
+  p.version = PROJECT_VERSION;
+  return p;
 }

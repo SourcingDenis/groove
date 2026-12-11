@@ -1,18 +1,24 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { noteName } from '../notes';
-  import type { Step, Track } from '../model';
+  import { LENGTHS, type Step, type Track } from '../model';
 
   interface Props {
     tracks: Track[];
     steps: Step[][];
-    playhead: number;
+    /** bar length of the pattern */
+    length: number;
+    trackLen: number[];
+    /** steps since the pattern started, -1 when it isn't playing */
+    pos: number;
+    onLength: (n: number) => void;
+    onTrackLen: (track: number, n: number) => void;
     onToggle: (track: number, step: number) => void;
     onEdit: (track: number, step: number) => void;
     onMute: (track: number) => void;
     onSolo: (track: number) => void;
   }
-  let { tracks, steps, playhead, onToggle, onEdit, onMute, onSolo }: Props = $props();
+  let { tracks, steps, length, trackLen, pos, onLength, onTrackLen, onToggle, onEdit, onMute, onSolo }: Props = $props();
 
   const LONG_PRESS_MS = 350;
 
@@ -27,7 +33,23 @@
     return () => mq.removeEventListener('change', on);
   });
   const visible = $derived(narrow ? [Math.min(sel, tracks.length - 1)] : tracks.map((_, i) => i));
-  const hasNotes = (t: number) => steps[t].some((x) => x.on);
+  const hasNotes = (t: number) => steps[t].slice(0, trackLen[t]).some((x) => x.on);
+
+  // 16 steps per page; longer patterns get page buttons
+  const PAGE = 16;
+  let page = $state(0);
+  let follow = $state(true);
+  const pages = $derived(Math.max(1, Math.ceil(length / PAGE)));
+  const shown = $derived(Math.min(page, pages - 1));
+  const first = $derived(shown * PAGE);
+  const playheadOf = (t: number) => (pos < 0 ? -1 : pos % Math.max(1, trackLen[t] ?? length));
+  // follow the playhead between pages, but never while a finger is on the grid
+  $effect(() => {
+    if (!follow || pos < 0 || g) return;
+    const t = visible[0] ?? 0;
+    const p = Math.floor(playheadOf(t) / PAGE);
+    if (p !== page) page = p;
+  });
 
   /**
    * One gesture on the grid:
@@ -40,6 +62,7 @@
   let g: Gesture | null = null;
 
   function down(e: PointerEvent, t: number, s: number) {
+    if (!inRange(t, s)) return;
     // touch pointers are captured by the first cell; release so dragging reaches the others
     try { (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId); } catch { /* no active pointer */ }
     const timer = setTimeout(() => {
@@ -52,7 +75,10 @@
     g = { t, s, timer, long: false, painting: false, paint: false };
   }
 
+  const inRange = (t: number, s: number) => s < (trackLen[t] ?? length);
+
   function enter(t: number, s: number) {
+    if (!inRange(t, s)) return;
     if (!g || g.long || (t === g.t && s === g.s)) return;
     clearTimeout(g.timer);
     if (!g.painting) {
@@ -77,7 +103,7 @@
 
   // keyboard: Enter / Space toggles (a click with no pointer), Shift+Enter opens the editor
   function click(e: MouseEvent, t: number, s: number) {
-    if (e.detail !== 0) return;
+    if (e.detail !== 0 || !inRange(t, s)) return;
     if (e.shiftKey) onEdit(t, s);
     else onToggle(t, s);
   }
@@ -107,6 +133,22 @@
 <svelte:window onpointerup={end} onpointercancel={cancel} />
 
 <section class="grid">
+  <div class="bar">
+    <div class="seg" role="group" aria-label="Довжина патерна">
+      <span class="cap">Довжина</span>
+      {#each LENGTHS as n}
+        <button class:sel={n === length} aria-pressed={n === length} onclick={() => onLength(n)}>{n}</button>
+      {/each}
+    </div>
+    {#if pages > 1}
+      <div class="seg" role="group" aria-label="Сторінка кроків">
+        {#each Array.from({ length: pages }, (_, i) => i) as i}
+          <button class:sel={i === shown} aria-pressed={i === shown} aria-label={`Кроки ${i * PAGE + 1}–${i * PAGE + PAGE}`} onclick={() => { page = i; follow = false; }}>{i * PAGE + 1}–{i * PAGE + PAGE}</button>
+        {/each}
+      </div>
+      <button class="follow" class:sel={follow} aria-pressed={follow} onclick={() => (follow = !follow)}>Слідувати</button>
+    {/if}
+  </div>
   {#if narrow}
     <div class="chips" role="tablist" aria-label="Трек">
       {#each tracks as track, t}
@@ -121,16 +163,22 @@
     <div class="row">
       <div class="head">
         <span class="label">{track.name}</span>
+        <button class="len" aria-label={`Коротше: ${track.name}`} disabled={trackLen[t] <= 1} onclick={() => onTrackLen(t, trackLen[t] - 1)}>−</button>
+        <span class="lenv" aria-label={`Довжина треку ${track.name}`}>{trackLen[t]}</span>
+        <button class="len" aria-label={`Довше: ${track.name}`} disabled={trackLen[t] >= length} onclick={() => onTrackLen(t, trackLen[t] + 1)}>+</button>
         <button class="m" class:active={track.muted} onclick={() => onMute(t)} aria-pressed={track.muted}>M</button>
         <button class="s" class:active={track.solo} onclick={() => onSolo(t)} aria-pressed={track.solo}>S</button>
       </div>
       <div class="cells">
-        {#each steps[t] as step, s}
+        {#each steps[t].slice(first, first + PAGE) as step, i}
+          {@const s = first + i}
           <button
             class="cell"
             class:on={step.on}
             class:beat={s % 4 === 0}
-            class:play={s === playhead}
+            class:play={s === playheadOf(t)}
+            class:out={s >= trackLen[t]}
+            aria-disabled={s >= trackLen[t]}
             class:chance={step.on && step.prob < 1}
             onpointerdown={(e) => down(e, t, s)}
             onpointerenter={() => enter(t, s)}
@@ -157,6 +205,15 @@
   .m, .s { min-width: 44px; font-size: 14px; }
   .m.active { background: #5a2323; border-color: #a33; }
   .s.active { background: var(--accent); color: #000; border-color: var(--accent); }
+  .bar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .seg { display: flex; gap: 2px; }
+  .seg button { min-width: 44px; padding: 0 6px; font-size: 14px; }
+  .seg button.sel, .follow.sel { background: var(--hit); color: #000; border-color: var(--hit); }
+  .cap { align-self: center; font-size: 13px; color: var(--dim); padding: 0 4px; }
+  .follow { font-size: 14px; padding: 0 10px; }
+  .len { min-width: 44px; font-size: 16px; padding: 0; }
+  .lenv { min-width: 22px; text-align: center; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .cell.out { opacity: .25; }
   .chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
   .chip { position: relative; min-width: 0; padding: 0 2px; font-size: 14px; }
   .chip.sel { background: var(--hit); color: #000; border-color: var(--hit); }

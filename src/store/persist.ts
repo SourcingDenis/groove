@@ -1,5 +1,5 @@
 import { openDB } from 'idb';
-import { PROJECT_VERSION, type Project } from '../model';
+import { migrate, type Project } from '../model';
 import type { UserPreset } from '../presets';
 
 const KEY = 'project';
@@ -16,8 +16,7 @@ const db = () =>
 /** Storage can be blocked (private mode); never let that break playback. */
 export async function loadProject(): Promise<Project | null> {
   try {
-    const p = (await (await db()).get('kv', KEY)) as Project | undefined;
-    return p && p.version === PROJECT_VERSION ? p : null;
+    return migrate(await (await db()).get('kv', KEY));
   } catch {
     return null;
   }

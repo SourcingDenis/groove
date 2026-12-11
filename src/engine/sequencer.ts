@@ -61,15 +61,23 @@ export function audibleTracks(project: Project): boolean[] {
   return project.tracks.map((t) => (anySolo ? t.solo : !t.muted));
 }
 
-/** Pure: what should sound at `step` of `patternIndex`. No audio, no clock. */
-export function triggersAt(project: Project, patternIndex: number, step: number): Trigger[] {
+/** Which step of track `track` plays at `pos` steps into the pattern: each track loops over its own length. */
+export function trackStep(pattern: Project['patterns'][number], track: number, pos: number): number {
+  const len = Math.max(1, Math.min(pattern.trackLen?.[track] ?? pattern.length, pattern.length));
+  return ((pos % len) + len) % len;
+}
+
+/**
+ * Pure: what should sound `pos` steps after the pattern started. No audio, no clock.
+ * `pos` keeps counting across repeats of the pattern so shorter tracks drift against the bar.
+ */
+export function triggersAt(project: Project, patternIndex: number, pos: number): Trigger[] {
   const pattern = project.patterns[patternIndex];
   if (!pattern) return [];
-  const idx = step % pattern.length;
   const audible = audibleTracks(project);
   const out: Trigger[] = [];
   pattern.steps.forEach((row, track) => {
-    const s = row[idx];
+    const s = row[trackStep(pattern, track, pos)];
     if (s?.on && audible[track]) {
       out.push({ track, notes: s.notes, vel: s.vel, prob: s.prob ?? 1, ratchet: s.ratchet ?? 1, nudge: s.nudge ?? 0 });
     }

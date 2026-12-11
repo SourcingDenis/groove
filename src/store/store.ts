@@ -1,5 +1,5 @@
 import { getPreset, KITS, presetParams, type UserPreset } from '../presets';
-import { type ArpMode, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, type Project, type SoundParams, type Step } from '../model';
+import { type ArpMode, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, LENGTHS, type Project, type SoundParams, type Step } from '../model';
 
 type Listener = (p: Project) => void;
 const HISTORY_LIMIT = 100;
@@ -140,8 +140,31 @@ export class Store {
   clearPattern() {
     this.edit((p) => {
       const cur = p.patterns[p.current];
-      p.patterns[p.current] = emptyPattern(cur.name, p.tracks.length, cur.length);
+      p.patterns[p.current] = { ...emptyPattern(cur.name, p.tracks.length, cur.length), trackLen: [...cur.trackLen] };
     });
+  }
+
+  /** Bar length of the current pattern (16/32/64). Tracks that filled the old bar follow it; shorter ones stay. */
+  setLength(length: number) {
+    if (!LENGTHS.includes(length)) return;
+    this.edit((p) => {
+      const pt = p.patterns[p.current];
+      pt.trackLen = pt.trackLen.map((n) => (n === pt.length ? length : Math.min(n, length)));
+      pt.length = length;
+      ensureRows(pt, length);
+    });
+  }
+
+  /** Own loop length of one track in the current pattern (polymeter). */
+  setTrackLen(track: number, length: number) {
+    this.edit(
+      (p) => {
+        const pt = p.patterns[p.current];
+        pt.trackLen[track] = Math.min(pt.length, Math.max(1, Math.round(length)));
+      },
+      true,
+      `tracklen:${this.project.current}:${track}`,
+    );
   }
 
   private clipboard: Project['patterns'][number] | null = null;

@@ -24,7 +24,7 @@
 
   let project = $state(store.get());
   let playing = $state(false);
-  let pos = $state({ step: -1, pattern: 0, songIndex: -1 });
+  let pos = $state({ step: -1, pos: -1, pattern: 0, songIndex: -1 });
   let queued = $state<number | null>(null);
   let canUndo = $state(false);
   let canRedo = $state(false);
@@ -121,7 +121,11 @@
     <StepGrid
       tracks={project.tracks}
       steps={project.patterns[project.current].steps}
-      playhead={playing && pos.pattern === project.current ? pos.step : -1}
+      length={project.patterns[project.current].length}
+      trackLen={project.patterns[project.current].trackLen}
+      pos={playing && pos.pattern === project.current ? pos.pos : -1}
+      onLength={(n) => store.setLength(n)}
+      onTrackLen={(t, n) => store.setTrackLen(t, n)}
       onToggle={(t, s) => store.toggleStep(t, s, activeSlice)}
       onEdit={(t, s) => (editing = { track: t, step: s })}
       onMute={(t) => store.toggleMute(t)}

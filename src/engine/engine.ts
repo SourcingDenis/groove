@@ -7,7 +7,10 @@ import { getSample } from './samples';
 import { advanceSong, duckPoints, expandHits, resolvePattern, triggersAt } from './sequencer';
 
 export interface PlayPosition {
+  /** step within the bar */
   step: number;
+  /** steps since the pattern started; a track of length n is at pos % n */
+  pos: number;
   pattern: number;
   songIndex: number;
 }
@@ -51,6 +54,8 @@ export class Engine {
   private recorder?: Tone.Recorder;
 
   private step = 0;
+  /** completed passes of the playing pattern; with `step` it gives each track's own position */
+  private cycle = 0;
   private playing = 0;
   private queued: number | null = null;
   private running = false;
@@ -108,7 +113,7 @@ export class Engine {
     this.queued = null;
     this.setRepeat(null);
     this.setPerf(null, 0, 0);
-    this.onPosition({ step: -1, pattern: this.playing, songIndex: -1 });
+    this.onPosition({ step: -1, pos: -1, pattern: this.playing, songIndex: -1 });
   }
 
   /** Quantised to the bar while playing; immediate when stopped. */
@@ -199,6 +204,7 @@ export class Engine {
 
   private resetPosition(project: Project) {
     this.step = 0;
+    this.cycle = 0;
     this.first = true;
     this.queued = null;
     this.songIdx = 0;
@@ -337,6 +343,8 @@ export class Engine {
       pattern = resolvePattern(this.playing, this.queued, this.step);
       if (pattern !== this.playing) this.queued = null;
     }
+    if (pattern !== this.playing || this.first) this.cycle = 0;
+    else if (this.step === 0) this.cycle++;
     this.playing = pattern;
     this.first = false;
 
@@ -356,8 +364,9 @@ export class Engine {
 
     const stepSeconds = 60 / project.bpm / 4;
     const floor = this.transport.context.currentTime + 0.002; // a rushed hit can't land in the past
-    for (const trig of triggersAt(project, pattern, heard)) {
-      const arp = { mode: project.tracks[trig.track].arp, stepIndex: heard };
+    const pos = this.cycle * length + heard;
+    for (const trig of triggersAt(project, pattern, pos)) {
+      const arp = { mode: project.tracks[trig.track].arp, stepIndex: pos };
       for (const h of expandHits(trig, stepSeconds, Math.random, arp)) {
         try {
           const at = Math.max(time + h.offset, floor);
@@ -376,10 +385,10 @@ export class Engine {
     }
 
     if (!this.offline) {
-      const pos = { step, pattern, songIndex: songOn ? this.songIdx : -1 };
+      const at = { step, pos, pattern, songIndex: songOn ? this.songIdx : -1 };
       Tone.getDraw().schedule(() => {
-        this.onPosition(pos);
-        if (this.store.get().current !== pos.pattern) this.store.selectPattern(pos.pattern);
+        this.onPosition(at);
+        if (this.store.get().current !== at.pattern) this.store.selectPattern(at.pattern);
       }, time);
     }
 
