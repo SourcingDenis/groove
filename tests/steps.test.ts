@@ -85,3 +85,22 @@ describe('locks and accent', () => {
     expect(triggersAt(p, 0, 0).find((t) => t.track === 3)).toMatchObject({ accent: true, locks: { tone: 0.3 } });
   });
 });
+
+describe('mute scenes', () => {
+  it('saves, applies and clears a snapshot of mute and solo', () => {
+    const s = new Store();
+    s.toggleMute(1);
+    s.toggleSolo(3);
+    s.saveMuteScene(2);
+    s.toggleMute(1);
+    s.toggleSolo(3);
+    expect(s.get().tracks[1].muted).toBe(false);
+    s.applyMuteScene(2);
+    expect(s.get().tracks[1].muted).toBe(true);
+    expect(s.get().tracks[3].solo).toBe(true);
+    s.clearMuteScene(2);
+    expect(s.get().muteScenes[2]).toBeNull();
+    s.applyMuteScene(2); // empty slot: nothing happens
+    expect(s.get().tracks[1].muted).toBe(true);
+  });
+});

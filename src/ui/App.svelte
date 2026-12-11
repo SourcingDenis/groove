@@ -149,7 +149,7 @@
   {:else if tab === 'mixer'}
     <MixerPage {project} {store} {engine} />
   {:else if tab === 'live'}
-    <LivePage {project} {store} {engine} {playingPattern} {queued} onPick={pickPattern} />
+    <LivePage {project} {store} {engine} {playingPattern} {queued} onPick={pickPattern} pos={pos.pos} />
   {:else if tab === 'song'}
     <SongPage {project} {store} songIndex={playing ? pos.songIndex : -1} />
   {:else}

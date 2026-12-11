@@ -13,8 +13,46 @@
     playingPattern: number;
     queued: number | null;
     onPick: (i: number) => void;
+    /** playback position; changes every step, so queued scene state stays fresh */
+    pos: number;
   }
-  let { project, store, engine, playingPattern, queued, onPick }: Props = $props();
+  let { project, store, engine, playingPattern, queued, onPick, pos }: Props = $props();
+
+  let fill = $state(false);
+  function setFill(on: boolean) {
+    fill = on;
+    engine.fill = on;
+  }
+
+  // scenes: tap an empty slot to save, tap a full one to switch (on the next bar), hold to clear
+  const queuedScene = $derived(pos >= -1 ? engine.queuedScene : null);
+  const sceneOn = (i: number) => {
+    const sc = project.muteScenes[i];
+    return !!sc && project.tracks.every((t, k) => t.muted === !!sc.muted[k] && t.solo === !!sc.solo[k]);
+  };
+  let press: { i: number; timer: ReturnType<typeof setTimeout>; long: boolean } | null = null;
+  function sceneDown(i: number) {
+    const timer = setTimeout(() => {
+      if (!press || !project.muteScenes[i]) return;
+      press.long = true;
+      navigator.vibrate?.(15);
+      store.clearMuteScene(i);
+    }, 500);
+    press = { i, timer, long: false };
+  }
+  function sceneUp(i: number) {
+    if (!press || press.i !== i) return;
+    clearTimeout(press.timer);
+    const long = press.long;
+    press = null;
+    if (long) return;
+    if (project.muteScenes[i]) engine.queueMuteScene(i);
+    else store.saveMuteScene(i);
+  }
+  function sceneCancel() {
+    if (press) clearTimeout(press.timer);
+    press = null;
+  }
 
   const MODES: { id: PerfMode; label: string; hint: string }[] = [
     { id: 'filter', label: 'Фільтр', hint: '← закрити · відкрити →, вгору = резонанс' },
@@ -60,8 +98,18 @@
   </div>
 
   <div class="panel">
-    <span class="lbl">Повтор (тримай)</span>
+    <span class="lbl">Тримай: FILL і повтор</span>
     <div class="reps">
+      <button
+        class="fill"
+        class:sel={fill}
+        aria-pressed={fill}
+        onpointerdown={() => setFill(true)}
+        onpointerup={() => setFill(false)}
+        onpointercancel={() => setFill(false)}
+        onpointerleave={() => fill && setFill(false)}
+        oncontextmenu={(e) => e.preventDefault()}
+      >FILL</button>
       {#each [[4, '1/4'], [2, '1/8'], [1, '1/16']] as [n, label]}
         <button
           class:sel={repeat === n}
@@ -73,6 +121,27 @@
         >{label}</button>
       {/each}
     </div>
+  </div>
+
+  <div class="panel">
+    <span class="lbl">Сцени мʼютів</span>
+    <div class="scenes">
+      {#each project.muteScenes as sc, i}
+        <button
+          class:full={!!sc}
+          class:on={sceneOn(i)}
+          class:queued={queuedScene === i}
+          onpointerdown={() => sceneDown(i)}
+          onpointerup={() => sceneUp(i)}
+          onpointercancel={sceneCancel}
+          onpointerleave={sceneCancel}
+          onclick={(e) => { if (e.detail === 0) { if (sc) engine.queueMuteScene(i); else store.saveMuteScene(i); } }}
+          oncontextmenu={(e) => e.preventDefault()}
+          aria-label={sc ? `Сцена ${i + 1}: увімкнути` : `Зберегти мʼюти в сцену ${i + 1}`}
+        >{sc ? i + 1 : '+'}</button>
+      {/each}
+    </div>
+    <p class="hint">Порожня — зберегти поточні мʼюти · повна — увімкнути з наступного такту · потримай — стерти.</p>
   </div>
 
   <div class="panel">
@@ -91,7 +160,15 @@
 <style>
   .page { display: flex; flex-direction: column; gap: 6px; }
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
-  .modes, .reps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .reps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .fill { font-weight: 700; }
+  .scenes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .scenes button { min-height: 52px; font-size: 17px; touch-action: none; user-select: none; -webkit-touch-callout: none; }
+  .scenes button:not(.full) { color: var(--dim); border-style: dashed; }
+  .scenes .on { background: var(--hit); color: #000; border-color: var(--hit); }
+  .scenes .queued { outline: 2px solid var(--accent); outline-offset: -2px; animation: blink .5s steps(2) infinite; }
+  @keyframes blink { 50% { outline-color: transparent; } }
   .reps button { min-height: 56px; touch-action: none; user-select: none; }
   .lbl { font-size: 14px; color: var(--dim); }
   .hint { margin: 0; font-size: 13px; color: var(--dim); }

@@ -154,6 +154,29 @@ export class Store {
     this.edit((p) => { p.tracks[track].solo = !p.tracks[track].solo; }, false);
   }
 
+  // --- mute scenes: snapshots of mute/solo for the Live page ---
+
+  saveMuteScene(i: number) {
+    this.edit((p) => {
+      p.muteScenes[i] = { muted: p.tracks.map((t) => t.muted), solo: p.tracks.map((t) => t.solo) };
+    });
+  }
+
+  clearMuteScene(i: number) {
+    this.edit((p) => { p.muteScenes[i] = null; });
+  }
+
+  applyMuteScene(i: number) {
+    const scene = this.project.muteScenes[i];
+    if (!scene) return;
+    this.edit((p) => {
+      p.tracks.forEach((t, k) => {
+        t.muted = !!scene.muted[k];
+        t.solo = !!scene.solo[k];
+      });
+    }, false);
+  }
+
   clearPattern() {
     this.edit((p) => {
       const cur = p.patterns[p.current];

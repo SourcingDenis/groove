@@ -1,5 +1,5 @@
 import * as Tone from 'tone';
-import type { Project } from '../model';
+import type { MuteScene, Project } from '../model';
 import type { Store } from '../store/store';
 import { setupContext, unlock } from './context';
 import { createVoice, type Voice } from './instruments';
@@ -55,6 +55,9 @@ export class Engine {
 
   private step = 0;
   private sendsLocked = new Set<number>();
+  /** a mute scene waiting for the next bar, and one applied at a bar but not yet in the store */
+  private sceneQueued: number | null = null;
+  private sceneActive: MuteScene | null = null;
   /** FILL held on the Live page: steps marked "fill" play, "no fill" ones rest */
   fill = false;
   /** completed passes of the playing pattern; with `step` it gives each track's own position */
@@ -116,9 +119,19 @@ export class Engine {
     this.running = false;
     this.step = 0;
     this.queued = null;
+    this.sceneQueued = null;
+    this.fill = false;
     this.setRepeat(null);
     this.setPerf(null, 0, 0);
     this.onPosition({ step: -1, pos: -1, pattern: this.playing, songIndex: -1 });
+  }
+
+  get queuedScene() { return this.sceneQueued; }
+
+  /** Mute scenes switch on the next bar while playing, at once when stopped. */
+  queueMuteScene(i: number) {
+    if (this.running) this.sceneQueued = i;
+    else this.store.applyMuteScene(i);
   }
 
   /** Quantised to the bar while playing; immediate when stopped. */
@@ -331,7 +344,23 @@ export class Engine {
   }
 
   private tick(time: number) {
-    const project = this.store.get();
+    let project = this.store.get();
+    if (this.step === 0 && this.sceneQueued !== null) {
+      const idx = this.sceneQueued;
+      this.sceneQueued = null;
+      const scene = project.muteScenes[idx];
+      if (scene) {
+        // takes effect on this very bar; the store (and the screen) catch up a moment later
+        this.sceneActive = scene;
+        const commit = () => { this.store.applyMuteScene(idx); this.sceneActive = null; };
+        if (this.offline) commit();
+        else Tone.getDraw().schedule(commit, time);
+      }
+    }
+    if (this.sceneActive) {
+      const sc = this.sceneActive;
+      project = { ...project, tracks: project.tracks.map((t, k) => ({ ...t, muted: !!sc.muted[k], solo: !!sc.solo[k] })) };
+    }
     const songOn = project.songMode && project.song.length > 0;
     let pattern: number;
 
