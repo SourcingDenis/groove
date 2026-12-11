@@ -4,16 +4,33 @@ import type { Store } from '../store/store';
 import { setupContext, unlock } from './context';
 import { createVoice, type Voice } from './instruments';
 import { getSample } from './samples';
-import { ACCENT_VEL, advanceSong, duckPoints, effectiveParams, expandHits, type Placement, quantizeHit, resolvePattern, type TickMark, triggersAt } from './sequencer';
+import { ACCENT_VEL, advanceSong, applyLaunches, duckPoints, effectiveParams, expandHits, type Placement, queuedSceneOf, queueScene, quantizeHit, STOP, type TickMark, type TrackLaunch, type Trigger, triggerForTrack, audibleTracks, clipsOf } from './sequencer';
+
+/** One Session column as the screen shows it. */
+export interface TrackState {
+  /** scene whose clip is playing, null when stopped */
+  clip: number | null;
+  /** scene waiting for the launch boundary, STOP, or null */
+  queued: number | null;
+  /** steps since the clip started (not wrapped), -1 when stopped */
+  pos: number;
+}
 
 export interface PlayPosition {
-  /** step within the bar */
+  /** step within the bar of 16 */
   step: number;
-  /** steps since the pattern started; a track of length n is at pos % n */
+  /** steps since the first playing clip started; -1 when nothing plays */
   pos: number;
+  /** scene of the first playing clip, else the current one */
   pattern: number;
   songIndex: number;
+  /** steps since Play */
+  g: number;
+  tracks: TrackState[];
 }
+
+const NO_POSITION: PlayPosition = { step: -1, pos: -1, pattern: 0, songIndex: -1, g: -1, tracks: [] };
+export { NO_POSITION };
 
 export type PerfMode = 'filter' | 'delay' | 'reverb';
 
@@ -56,7 +73,7 @@ export class Engine {
   private step = 0;
   private sendsLocked = new Set<number>();
   /** the last few steps played, for placing live hits */
-  private marks: TickMark[] = [];
+  private marks: { time: number; scenes: (number | null)[]; pos: number[]; g: number }[] = [];
   /** steps a live hit was recorded into before they played: their recorded hits are already heard */
   private skip = new Set<string>();
   /** a mute scene waiting for the next bar, and one applied at a bar but not yet in the store */
@@ -64,12 +81,15 @@ export class Engine {
   private sceneActive: MuteScene | null = null;
   /** FILL held on the Live page: steps marked "fill" play, "no fill" ones rest */
   fill = false;
-  /** completed passes of the playing pattern; with `step` it gives each track's own position */
-  private cycle = 0;
-  private playing = 0;
-  private queued: number | null = null;
+  /** steps since Play: the one clock every Session track counts from */
+  private g = 0;
+  /** per-track Session state: which clip plays, since when, what is queued */
+  private launch: TrackLaunch[] = [];
+  /** scene tapped on a scene button: the editor follows it once it starts */
+  private follow: number | null = null;
+  private lastScene = 0;
   private running = false;
-  private first = true;
+  private songStart = 0;
   private songIdx = 0;
   private songRep = 0;
   private repeatLen: number | null = null;
@@ -87,7 +107,10 @@ export class Engine {
   }
 
   get isPlaying() { return this.running; }
-  get queuedPattern() { return this.queued; }
+  /** the scene all pending launches agree on (a scene button was tapped) */
+  get queuedPattern() { return queuedSceneOf(this.launch); }
+  /** per-track queue, for the Session grid */
+  get queuedTracks() { return this.launch.map((t) => t.queued); }
 
   /** Call from a user gesture. Builds the audio graph on first use. */
   async ensureBuilt() {
@@ -96,10 +119,10 @@ export class Engine {
     await this.reverb.ready;
   }
 
-  async play() {
+  async play(from: 'current' | 'none' = 'current') {
     await this.ensureBuilt();
     const project = this.store.get();
-    this.resetPosition(project);
+    this.resetPosition(project, from);
     this.transport.cancel(0);
     this.transport.scheduleRepeat((time) => this.tick(time), '16n');
     this.transport.start('+0.05');
@@ -108,7 +131,7 @@ export class Engine {
 
   /** Offline rendering: start the transport at 0 of the offline clock. */
   startAt(seconds: number) {
-    this.resetPosition(this.store.get());
+    this.resetPosition(this.store.get(), 'current');
     this.transport.cancel(0);
     this.transport.scheduleRepeat((time) => this.tick(time), '16n');
     this.transport.start(seconds);
@@ -121,15 +144,16 @@ export class Engine {
     this.transport.stop();
     this.transport.cancel(0);
     this.running = false;
-    this.step = 0;
-    this.queued = null;
+    this.g = 0;
+    this.launch = [];
+    this.follow = null;
     this.sceneQueued = null;
     this.fill = false;
     this.marks = [];
     this.skip.clear();
     this.setRepeat(null);
     this.setPerf(null, 0, 0);
-    this.onPosition({ step: -1, pos: -1, pattern: this.playing, songIndex: -1 });
+    this.onPosition({ ...NO_POSITION, pattern: this.lastScene });
   }
 
   get queuedScene() { return this.sceneQueued; }
@@ -140,10 +164,90 @@ export class Engine {
     else this.store.applyMuteScene(i);
   }
 
-  /** Quantised to the bar while playing; immediate when stopped. */
-  queuePattern(i: number) {
-    if (this.running) this.queued = i;
-    else this.store.selectPattern(i);
+  /**
+   * Scene launch: every track with a clip in scene `i` switches to it at the launch boundary,
+   * tracks without one stop. Stopped: selects the scene, and starts it when `startIfStopped` (the Session scene buttons).
+   */
+  launchScene(i: number, startIfStopped = false) {
+    if (!this.running) {
+      this.store.selectPattern(i);
+      if (startIfStopped) void this.play('current');
+      return;
+    }
+    this.launch = queueScene(this.ensureLaunch(), clipsOf(this.store.get().patterns[i]), i);
+    this.follow = i;
+    this.announce();
+  }
+
+  /** Clip launch: track `t` switches to the clip of scene `i`; an empty slot stops the track. */
+  launchClip(t: number, i: number) {
+    const has = clipsOf(this.store.get().patterns[i])[t];
+    this.setQueued(t, has ? i : STOP);
+  }
+
+  stopTrack(t: number) { this.setQueued(t, STOP); }
+
+  stopAll() {
+    if (!this.running) return;
+    this.launch = this.ensureLaunch().map((l) => ({ ...l, queued: STOP }));
+    this.follow = null;
+    this.announce();
+  }
+
+  private setQueued(t: number, q: number) {
+    this.follow = null;
+    if (!this.running) {
+      // nothing is playing: starting a clip starts the transport on it
+      if (q === STOP) return;
+      this.pending = { track: t, scene: q };
+      void this.play('none');
+      return;
+    }
+    this.launch = this.ensureLaunch().map((l, k) => (k === t ? { ...l, queued: q } : l));
+    this.announce();
+  }
+
+  /** a clip launched while stopped: it becomes the only playing clip on the first tick */
+  private pending: { track: number; scene: number } | null = null;
+
+  private ensureLaunch(): TrackLaunch[] {
+    const n = this.store.get().tracks.length;
+    if (this.launch.length !== n) this.launch = Array.from({ length: n }, (_, i) => this.launch[i] ?? { clip: null, started: 0, queued: null });
+    return this.launch;
+  }
+
+  /** push the new queue state to the screen right away (the next tick would be up to a bar late) */
+  private announce() {
+    if (this.offline) return;
+    this.onPosition({ ...this.lastPosition, tracks: this.trackStates(this.lastPosition.g) });
+  }
+
+  private trackStates(g: number): TrackState[] {
+    return this.ensureLaunch().map((l) => ({ clip: l.clip, queued: l.queued, pos: l.clip === null ? -1 : Math.max(0, g - l.started) }));
+  }
+
+  private lastPosition: PlayPosition = NO_POSITION;
+
+  /** Where playback starts: the current scene on every track that has a clip (or nothing, for a clip launch). */
+  private resetPosition(project: Project, from: 'current' | 'none') {
+    this.g = 0;
+    this.marks = [];
+    this.skip.clear();
+    this.songStart = 0;
+    this.songIdx = 0;
+    this.songRep = 0;
+    this.repeatAnchor = -1;
+    this.repeatCount = 0;
+    const songOn = project.songMode && project.song.length > 0;
+    const scene = songOn ? project.song[0].pattern : project.current;
+    this.lastScene = scene;
+    const has = clipsOf(project.patterns[scene]);
+    this.launch = project.tracks.map((_, i) => ({ clip: from === 'current' && has[i] ? scene : null, started: 0, queued: null }));
+    if (from === 'none' && this.pending) {
+      const { track, scene: sc } = this.pending;
+      this.launch[track] = { clip: null, started: 0, queued: sc };
+    }
+    this.pending = null;
   }
 
   /** Level 0..1 per track, for meters. */
@@ -171,15 +275,20 @@ export class Engine {
   }
 
   /**
-   * Where a live hit made now belongs in the pattern, judged by when the player heard the
-   * beat: the audio clock minus the output latency. Null when not playing.
+   * Where a live hit made now belongs in the clip playing on `track`, judged by when the
+   * player heard the beat: the audio clock minus the output latency. Null when not playing.
+   * A stopped track records into the current scene against the global clock.
    */
-  placeHit(): Placement | null {
+  placeHit(track: number): Placement | null {
     if (!this.running) return null;
     const raw = Tone.getContext().rawContext as AudioContext;
     const heard = raw.currentTime - (raw.outputLatency || raw.baseLatency || 0);
-    const p = quantizeHit(heard, this.marks, 60 / this.store.get().bpm / 4);
-    return p;
+    const cur = this.store.get().current;
+    const marks: TickMark[] = this.marks.map((m) => {
+      const scene = m.scenes[track];
+      return scene === null || scene === undefined ? { time: m.time, pattern: cur, pos: m.g } : { time: m.time, pattern: scene, pos: m.pos[track] };
+    });
+    return quantizeHit(heard, marks, 60 / this.store.get().bpm / 4);
   }
 
   /** After recording into a step that hasn't played yet, don't play it again this time round. */
@@ -246,16 +355,6 @@ export class Engine {
       g.linearRampToValueAtTime(dip.gain, dip.time);
       g.linearRampToValueAtTime(back.gain, back.time);
     });
-  }
-
-  private resetPosition(project: Project) {
-    this.step = 0;
-    this.cycle = 0;
-    this.first = true;
-    this.queued = null;
-    this.songIdx = 0;
-    this.songRep = 0;
-    this.playing = project.songMode && project.song.length ? project.song[0].pattern : project.current;
   }
 
   private build(p: Project) {
@@ -373,7 +472,8 @@ export class Engine {
 
   private tick(time: number) {
     let project = this.store.get();
-    if (this.step === 0 && this.sceneQueued !== null) {
+    const g = this.g;
+    if (g % 16 === 0 && this.sceneQueued !== null) {
       const idx = this.sceneQueued;
       this.sceneQueued = null;
       const scene = project.muteScenes[idx];
@@ -390,52 +490,62 @@ export class Engine {
       project = { ...project, tracks: project.tracks.map((t, k) => ({ ...t, muted: !!sc.muted[k], solo: !!sc.solo[k] })) };
     }
     const songOn = project.songMode && project.song.length > 0;
-    let pattern: number;
+    let launch = this.ensureLaunch();
+    let songIndex = -1;
 
     if (songOn) {
-      if (this.step === 0 && !this.first) {
+      // the song drives every track: one scene per entry, the bar is the scene's length
+      if (this.songIdx >= project.song.length) { this.songIdx = 0; this.songRep = 0; }
+      const len = project.patterns[project.song[this.songIdx].pattern]?.length ?? 16;
+      if (g > 0 && g - this.songStart >= len) {
         const n = advanceSong(project.song, this.songIdx, this.songRep);
         this.songIdx = n.idx;
         this.songRep = n.rep;
+        this.songStart = g;
       }
-      if (this.songIdx >= project.song.length) { this.songIdx = 0; this.songRep = 0; }
-      pattern = project.song[this.songIdx].pattern;
-      this.queued = null;
+      const scene = project.song[this.songIdx].pattern;
+      const has = clipsOf(project.patterns[scene]);
+      launch = launch.map((l, i) => (l.clip === scene || (!has[i] && l.clip === null) ? { ...l, queued: null } : { clip: has[i] ? scene : null, started: this.songStart, queued: null }));
+      songIndex = this.songIdx;
     } else {
-      pattern = resolvePattern(this.playing, this.queued, this.step);
-      if (pattern !== this.playing) this.queued = null;
+      launch = applyLaunches(launch, g, project.quant);
     }
-    if (pattern !== this.playing || this.first) this.cycle = 0;
-    else if (this.step === 0) this.cycle++;
-    this.playing = pattern;
-    this.first = false;
-
-    const length = project.patterns[pattern]?.length ?? 16;
-    const step = this.step % length;
+    this.launch = launch;
+    if (this.follow !== null && launch.some((l) => l.clip === this.follow)) {
+      const sc = this.follow;
+      this.follow = null;
+      if (!this.offline) Tone.getDraw().schedule(() => this.store.selectPattern(sc), time);
+    }
 
     // beat repeat: keep the clock running, but re-trigger the last N steps
-    let heard = step;
+    let heard = g;
     if (this.repeatLen !== null) {
       if (this.repeatAnchor < 0) {
-        this.repeatAnchor = (step - this.repeatLen + length) % length;
+        this.repeatAnchor = g - this.repeatLen;
         this.repeatCount = 0;
       }
-      heard = (this.repeatAnchor + (this.repeatCount % this.repeatLen)) % length;
+      heard = this.repeatAnchor + (this.repeatCount % this.repeatLen);
       this.repeatCount++;
     }
 
     const stepSeconds = 60 / project.bpm / 4;
     const floor = this.transport.context.currentTime + 0.002; // a rushed hit can't land in the past
-    const pos = this.cycle * length + heard;
-    this.marks.push({ time, pattern, pos });
+    const audible = audibleTracks(project);
+    const posOf = launch.map((l) => (l.clip === null ? -1 : Math.max(0, heard - l.started)));
+    this.marks.push({ time, scenes: launch.map((l) => l.clip), pos: posOf, g });
     if (this.marks.length > 4) this.marks.shift();
-    let triggers = triggersAt(project, pattern, pos, { fill: this.fill });
-    if (this.skip.size) {
+
+    const triggers: (Trigger & { pos: number })[] = [];
+    launch.forEach((l, track) => {
+      if (l.clip === null) return;
+      const pos = posOf[track];
       // a hit recorded into this step just before it played has been heard already
-      triggers = triggers.filter((t) => !this.skip.has(`${pattern}:${pos}:${t.track}`));
-      this.skip.clear(); // only ever about the step right after the last one played
-    }
-    const hits = triggers.map((trig) => expandHits(trig, stepSeconds, Math.random, { mode: project.tracks[trig.track].arp, stepIndex: pos }));
+      if (this.skip.has(`${l.clip}:${pos}:${track}`)) return;
+      const t = triggerForTrack(project, l.clip, track, pos, { fill: this.fill }, audible);
+      if (t) triggers.push({ ...t, pos });
+    });
+    this.skip.clear(); // only ever about the step right after the last one played
+    const hits = triggers.map((trig) => expandHits(trig, stepSeconds, Math.random, { mode: project.tracks[trig.track].arp, stepIndex: trig.pos }));
 
     // a held (legato) note ends here unless this step glides on from it
     const gliding = new Set(triggers.filter((t, i) => t.slide && hits[i].length).map((t) => t.track));
@@ -472,18 +582,29 @@ export class Engine {
     }
     this.sendsLocked = sendLocked;
 
-    if (this.metronome && this.click && step % 4 === 0) {
-      this.click.triggerAttackRelease(step === 0 ? 1600 : 1000, 0.02, time, 0.6);
+    if (this.metronome && this.click && g % 4 === 0) {
+      this.click.triggerAttackRelease(g % 16 === 0 ? 1600 : 1000, 0.02, time, 0.6);
     }
 
     if (!this.offline) {
-      const at = { step, pos, pattern, songIndex: songOn ? this.songIdx : -1 };
+      const tracks = launch.map((l, i) => ({ clip: l.clip, queued: l.queued, pos: posOf[i] }));
+      const first = launch.findIndex((l) => l.clip !== null);
+      const at: PlayPosition = {
+        step: g % 16,
+        pos: first < 0 ? -1 : posOf[first],
+        pattern: first < 0 ? project.current : launch[first].clip!,
+        songIndex,
+        g,
+        tracks,
+      };
+      if (first >= 0) this.lastScene = at.pattern;
+      this.lastPosition = at;
       Tone.getDraw().schedule(() => {
         this.onPosition(at);
-        if (this.store.get().current !== at.pattern) this.store.selectPattern(at.pattern);
+        if (songOn && this.store.get().current !== at.pattern) this.store.selectPattern(at.pattern);
       }, time);
     }
 
-    this.step = (step + 1) % length;
+    this.g = g + 1;
   }
 }

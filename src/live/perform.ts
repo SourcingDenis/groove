@@ -36,7 +36,7 @@ export class Performer {
   hit(track: number, notes: number[] = this.defaultNotes(track), vel = 0.9) {
     void this.engine.audition(track, notes, vel);
     if (!this.rec) return;
-    const place = this.engine.placeHit();
+    const place = this.engine.placeHit(track);
     if (!place) return;
     const project = this.store.get();
     const pattern = project.patterns[place.pattern];

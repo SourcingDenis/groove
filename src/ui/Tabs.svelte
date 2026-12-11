@@ -1,11 +1,11 @@
 <script lang="ts">
-  export type TabId = 'steps' | 'sound' | 'mixer' | 'live' | 'song' | 'more';
+  export type TabId = 'session' | 'steps' | 'sound' | 'mixer' | 'live' | 'more';
   const TABS: { id: TabId; label: string }[] = [
+    { id: 'session', label: 'Session' },
     { id: 'steps', label: 'Кроки' },
     { id: 'sound', label: 'Звук' },
     { id: 'mixer', label: 'Мікшер' },
     { id: 'live', label: 'Жива' },
-    { id: 'song', label: 'Пісня' },
     { id: 'more', label: 'Ще' },
   ];
   let { tab, onTab }: { tab: TabId; onTab: (t: TabId) => void } = $props();

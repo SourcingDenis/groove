@@ -72,6 +72,8 @@ export interface Track {
   sample: string | null;
   sampleName: string;
   slices: number;
+  /** index into the clip palette (--clip-N); the colour of this track's column in Session */
+  color: number;
 }
 
 export interface Pattern {
@@ -82,6 +84,8 @@ export interface Pattern {
   trackLen: number[];
   /** steps[trackIndex][stepIndex] */
   steps: Step[][];
+  /** has[track]: this scene holds a clip for the track (a slot of the Session grid) */
+  has: boolean[];
 }
 
 export interface SongEntry {
@@ -113,6 +117,8 @@ export interface Project {
   key: Key;
   /** saved mute/solo states for the Live page; null = empty slot */
   muteScenes: (MuteScene | null)[];
+  /** launch quantisation of Session clips, in steps (1 = at once) */
+  quant: number;
 }
 
 export interface MuteScene {
@@ -120,7 +126,9 @@ export interface MuteScene {
   solo: boolean[];
 }
 
-export const PROJECT_VERSION = 4;
+export const PROJECT_VERSION = 5;
+export const QUANTS = [1, 4, 8, 16, 32, 64];
+export const CLIP_COLORS = 14;
 export const LENGTHS = [16, 32, 64];
 export const MAX_STEPS = 64;
 export const MUTE_SCENES = 4;
@@ -188,26 +196,27 @@ export function emptyPattern(name: string, trackCount: number, length = STEPS): 
     length,
     trackLen: Array.from({ length: trackCount }, () => length),
     steps: Array.from({ length: trackCount }, () => Array.from({ length }, emptyStep)),
+    has: Array.from({ length: trackCount }, () => false),
   };
 }
 
-function track(name: string, kind: TrackKind, vol: number, sendA = 0, sendB = 0, duck = 0): Track {
+function track(name: string, kind: TrackKind, vol: number, sendA = 0, sendB = 0, duck = 0, color = 0): Track {
   return {
     name, kind, vol, pan: 0, sendA, sendB, preset: DEFAULT_PRESET[kind], params: defaultParams(), arp: 'off', duck, muted: false, solo: false,
-    sample: null, sampleName: '', slices: 8,
+    sample: null, sampleName: '', slices: 8, color,
   };
 }
 
 export function defaultProject(): Project {
   const tracks: Track[] = [
-    track('Kick', 'kick', -4),
-    track('Snare', 'snare', -8, 0.1, 0.15),
-    track('Hat', 'hat', -18, 0.15),
-    track('Bass', 'bass', -8, 0, 0, 0.5),
-    track('Lead', 'lead', -12, 0.15, 0.1),
-    track('Chord', 'chord', -14, 0, 0.3, 0.6),
-    track('Bell', 'bell', -16, 0.2, 0.3),
-    track('Sample', 'sampler', -6, 0.1, 0.1),
+    track('Kick', 'kick', -4, 0, 0, 0, 0),
+    track('Snare', 'snare', -8, 0.1, 0.15, 0, 1),
+    track('Hat', 'hat', -18, 0.15, 0, 0, 2),
+    track('Bass', 'bass', -8, 0, 0, 0.5, 4),
+    track('Lead', 'lead', -12, 0.15, 0.1, 0, 7),
+    track('Chord', 'chord', -14, 0, 0.3, 0.6, 9),
+    track('Bell', 'bell', -16, 0.2, 0.3, 0, 11),
+    track('Sample', 'sampler', -6, 0.1, 0.1, 0, 13),
   ];
   const patterns = PATTERN_NAMES.map((n) => emptyPattern(n, tracks.length));
   // seed the first pattern with a basic beat so Play makes sound immediately
@@ -218,10 +227,12 @@ export function defaultProject(): Project {
   for (const i of [0, 6, 10]) p.steps[3][i] = hit([BASS_DEFAULT_NOTE], 0.9);
   p.steps[5][0] = hit([57, 60, 64], 0.8); // Am
   p.steps[5][8] = hit([53, 57, 60], 0.8); // F
+  for (const t of [0, 1, 2, 3, 5]) p.has[t] = true;
   return {
     version: PROJECT_VERSION, bpm: 123, swing: 0, tracks, patterns, current: 0, song: [], songMode: false, duckRelease: DUCK_RELEASE_DEFAULT,
     key: { root: 9, scale: 'chromatic' },
     muteScenes: Array.from({ length: MUTE_SCENES }, () => null),
+    quant: 16,
   };
 }
 
@@ -233,16 +244,20 @@ export function ensureRows(p: Pattern, length: number) {
 /**
  * Brings a saved project up to the current version, or null if it can't be read.
  * v3 → v4: per-track lengths, key, mute scenes.
+ * v4 → v5: clip slots (`has`, derived from the notes), track colours, launch quantisation.
  */
 export function migrate(raw: unknown): Project | null {
   const p = raw as Project | null;
   if (!p || typeof p !== 'object' || !Array.isArray(p.tracks) || !Array.isArray(p.patterns)) return null;
-  if (p.version !== 3 && p.version !== PROJECT_VERSION) return null;
+  if (p.version !== 3 && p.version !== 4 && p.version !== PROJECT_VERSION) return null;
   for (const pt of p.patterns) {
     if (!LENGTHS.includes(pt.length)) pt.length = STEPS;
     if (!Array.isArray(pt.trackLen) || pt.trackLen.length !== p.tracks.length) pt.trackLen = p.tracks.map(() => pt.length);
     ensureRows(pt, pt.length);
+    if (!Array.isArray(pt.has) || pt.has.length !== p.tracks.length) pt.has = pt.steps.map((row) => row.some((st) => st.on));
   }
+  p.tracks.forEach((t, i) => { if (typeof t.color !== 'number') t.color = [0, 1, 2, 4, 7, 9, 11, 13][i % 8]; });
+  if (!QUANTS.includes(p.quant)) p.quant = 16;
   p.key ??= { root: 9, scale: 'chromatic' };
   if (!Array.isArray(p.muteScenes)) p.muteScenes = Array.from({ length: MUTE_SCENES }, () => null);
   p.version = PROJECT_VERSION;

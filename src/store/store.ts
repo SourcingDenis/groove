@@ -88,6 +88,7 @@ export class Store {
     this.edit((p) => {
       const s = p.patterns[p.current].steps[track][step];
       s.on = !s.on;
+      if (s.on) p.patterns[p.current].has[track] = true;
       const kind = p.tracks[track].kind;
       if (s.on && kind === 'sampler') s.notes = [slice];
       else if (s.on && s.notes.length === 0) s.notes = [...(this.lastNotes[track] ?? DEFAULT_NOTES[kind] ?? [])];
@@ -96,7 +97,10 @@ export class Store {
 
   setStep(track: number, step: number, patch: Partial<Step>) {
     this.edit(
-      (p) => Object.assign(p.patterns[p.current].steps[track][step], patch),
+      (p) => {
+        Object.assign(p.patterns[p.current].steps[track][step], patch);
+        if (patch.on) p.patterns[p.current].has[track] = true;
+      },
       true,
       `step:${this.project.current}:${track}:${step}:${Object.keys(patch).sort().join()}`,
     );
@@ -111,6 +115,7 @@ export class Store {
         const s = p.patterns[p.current].steps[track][step];
         s.notes = sorted;
         s.on = true;
+        p.patterns[p.current].has[track] = true;
       },
       true,
       `notes:${this.project.current}:${track}:${step}`,
@@ -136,6 +141,7 @@ export class Store {
         s.prob = 1;
         s.ratchet = 1;
         s.cond = 'always';
+        pt.has[track] = true;
       },
       true,
       `rec:${pass}`,
@@ -162,6 +168,57 @@ export class Store {
   /** Back to an empty, switched-off step. */
   resetStep(track: number, step: number) {
     this.edit((p) => { p.patterns[p.current].steps[track][step] = emptyStep(); });
+  }
+
+  // --- Session clips: slot (track, scene) = patterns[scene].steps[track] ---
+
+  /** A new empty clip in an empty slot. */
+  createClip(track: number, scene: number) {
+    this.edit((p) => {
+      const pt = p.patterns[scene];
+      if (!pt || pt.has[track]) return;
+      pt.has[track] = true;
+      pt.steps[track] = Array.from({ length: pt.length }, emptyStep);
+      pt.trackLen[track] = pt.length;
+    });
+  }
+
+  deleteClip(track: number, scene: number) {
+    this.edit((p) => {
+      const pt = p.patterns[scene];
+      if (!pt) return;
+      pt.has[track] = false;
+      pt.steps[track] = Array.from({ length: pt.length }, emptyStep);
+      pt.trackLen[track] = pt.length;
+    });
+  }
+
+  /** Copies the clip into the next empty slot below it; returns that scene, or -1 when the column is full. */
+  duplicateClip(track: number, scene: number): number {
+    const from = this.project.patterns[scene];
+    if (!from?.has[track]) return -1;
+    let to = -1;
+    for (let i = scene + 1; i < this.project.patterns.length; i++) if (!this.project.patterns[i].has[track]) { to = i; break; }
+    if (to < 0) return -1;
+    this.edit((p) => {
+      const src = p.patterns[scene];
+      const dst = p.patterns[to];
+      dst.has[track] = true;
+      dst.steps[track] = structuredClone(src.steps[track]);
+      // the clip keeps its length: the destination bar must be at least as long
+      if (dst.length < src.length) { dst.length = src.length; dst.trackLen = dst.trackLen.map((n) => Math.min(n, dst.length)); }
+      ensureRows(dst, dst.length);
+      dst.trackLen[track] = Math.min(src.trackLen[track], dst.length);
+    });
+    return to;
+  }
+
+  setQuant(steps: number) {
+    this.edit((p) => { p.quant = steps; }, false);
+  }
+
+  setTrackColor(track: number, color: number) {
+    this.edit((p) => { p.tracks[track].color = color; });
   }
 
   setBpm(bpm: number) {

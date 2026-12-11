@@ -1,0 +1,283 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import type { Engine, PlayPosition } from '../engine/engine';
+  import { CLIP_COLORS, QUANTS, type Project } from '../model';
+  import type { Store } from '../store/store';
+  import { STOP } from '../engine/sequencer';
+
+  interface Props {
+    project: Project;
+    store: Store;
+    engine: Engine;
+    pos: PlayPosition;
+    playing: boolean;
+    /** open the clip in the step editor */
+    onEdit: (track: number, scene: number) => void;
+  }
+  let { project, store, engine, pos, playing, onEdit }: Props = $props();
+
+  const LONG_PRESS_MS = 400;
+  const QUANT_LABEL: Record<number, string> = { 1: 'Нема', 4: '1/4', 8: '1/2', 16: '1 такт', 32: '2 такти', 64: '4 такти' };
+
+  // phones show 4 tracks per page; wide screens show them all
+  let narrow = $state(false);
+  let page = $state(0);
+  onMount(() => {
+    const mq = matchMedia('(max-width: 759px)');
+    narrow = mq.matches;
+    const on = () => (narrow = mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  });
+  const PER_PAGE = 4;
+  const pages = $derived(narrow ? Math.ceil(project.tracks.length / PER_PAGE) : 1);
+  const shown = $derived(Math.min(page, pages - 1));
+  const cols = $derived(narrow ? project.tracks.map((_, i) => i).slice(shown * PER_PAGE, shown * PER_PAGE + PER_PAGE) : project.tracks.map((_, i) => i));
+
+  const ts = (t: number) => (playing ? pos.tracks[t] : undefined);
+  const isPlaying = (t: number, s: number) => ts(t)?.clip === s;
+  const isQueued = (t: number, s: number) => ts(t)?.queued === s;
+  const isStopping = (t: number) => ts(t)?.queued === STOP;
+  const sceneQueued = (s: number) => playing && pos.tracks.some((x) => x.queued === s);
+  const sceneLive = (s: number) => playing && pos.tracks.some((x) => x.clip === s);
+  const progress = (t: number, s: number) => {
+    const st = ts(t);
+    if (!st || st.clip !== s || st.pos < 0) return 0;
+    const len = Math.max(1, project.patterns[s].trackLen[t] ?? project.patterns[s].length);
+    return ((st.pos % len) + 1) / len;
+  };
+  const color = (t: number) => `var(--clip-${project.tracks[t].color % CLIP_COLORS})`;
+
+  // --- clip gestures: tap launches on release, hold opens the menu ---
+  let menu = $state<{ track: number; scene: number } | null>(null);
+  interface Press { t: number; s: number; x: number; y: number; timer: ReturnType<typeof setTimeout>; long: boolean }
+  let press: Press | null = null;
+
+  function down(e: PointerEvent, t: number, s: number) {
+    const timer = setTimeout(() => {
+      if (!press) return;
+      press.long = true;
+      navigator.vibrate?.(15);
+      menu = { track: t, scene: s };
+    }, LONG_PRESS_MS);
+    press = { t, s, x: e.clientX, y: e.clientY, timer, long: false };
+  }
+  function move(e: PointerEvent) {
+    // a finger that wandered off is scrolling, not tapping
+    if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) cancel();
+  }
+  function up() {
+    if (!press) return;
+    clearTimeout(press.timer);
+    const p = press;
+    press = null;
+    if (!p.long) tap(p.t, p.s);
+  }
+  function cancel() {
+    if (press) clearTimeout(press.timer);
+    press = null;
+  }
+  function tap(t: number, s: number) {
+    if (project.patterns[s].has[t]) engine.launchClip(t, s);
+    else {
+      store.createClip(t, s);
+      onEdit(t, s);
+    }
+  }
+  // keyboard / assistive tech: a click with no pointer launches (Shift opens the menu)
+  function click(e: MouseEvent, t: number, s: number) {
+    if (e.detail !== 0) return;
+    if (e.shiftKey) menu = { track: t, scene: s };
+    else tap(t, s);
+  }
+
+  function menuDuplicate() {
+    if (!menu) return;
+    store.duplicateClip(menu.track, menu.scene);
+    menu = null;
+  }
+  function menuDelete() {
+    if (!menu) return;
+    store.deleteClip(menu.track, menu.scene);
+    menu = null;
+  }
+  function menuEdit() {
+    if (!menu) return;
+    const m = menu;
+    menu = null;
+    onEdit(m.track, m.scene);
+  }
+</script>
+
+<section class="page">
+  <div class="bar">
+    <label class="quant">
+      <span>Запуск</span>
+      <select value={project.quant} onchange={(e) => store.setQuant(Number((e.currentTarget as HTMLSelectElement).value))}>
+        {#each QUANTS as q}<option value={q}>{QUANT_LABEL[q]}</option>{/each}
+      </select>
+    </label>
+    <button class="stopall" disabled={!playing} onclick={() => engine.stopAll()} aria-label="Зупинити всі кліпи">■ Усі</button>
+  </div>
+
+  {#if pages > 1}
+    <div class="pager" role="tablist" aria-label="Треки">
+      {#each Array.from({ length: pages }) as _, i}
+        <button role="tab" class:sel={i === shown} aria-selected={i === shown} onclick={() => (page = i)}>
+          {i * PER_PAGE + 1}–{Math.min(project.tracks.length, i * PER_PAGE + PER_PAGE)}
+        </button>
+      {/each}
+    </div>
+  {/if}
+
+  <div class="grid" style:--n={cols.length}>
+    <div class="corner"></div>
+    {#each cols as t}
+      <div class="head" style:--c={color(t)}>
+        <span class="name" title={project.tracks[t].name}>{project.tracks[t].name}</span>
+        <button
+          class="stop"
+          class:stopping={isStopping(t)}
+          disabled={!playing || ts(t)?.clip == null}
+          aria-label={`Зупинити ${project.tracks[t].name}`}
+          onclick={() => engine.stopTrack(t)}
+        >■</button>
+      </div>
+    {/each}
+
+    {#each project.patterns as pt, s}
+      <button
+        class="scene"
+        class:live={sceneLive(s)}
+        class:queued={sceneQueued(s)}
+        aria-label={`Запустити сцену ${s + 1}: ${pt.name}`}
+        onclick={() => engine.launchScene(s, true)}
+      >
+        <span class="tri">▶</span><span class="num">{s + 1}</span>
+      </button>
+      {#each cols as t}
+        {@const has = pt.has[t]}
+        <button
+          class="slot"
+          class:has
+          class:playing={isPlaying(t, s)}
+          class:queued={isQueued(t, s)}
+          style:--c={color(t)}
+          aria-label={`${project.tracks[t].name}, ${pt.name}: ${has ? 'кліп' : 'порожньо'}`}
+          onpointerdown={(e) => down(e, t, s)}
+          onpointermove={move}
+          onpointerup={up}
+          onpointercancel={cancel}
+          onpointerleave={cancel}
+          oncontextmenu={(e) => e.preventDefault()}
+          onclick={(e) => click(e, t, s)}
+        >
+          {#if has}
+            <span class="glyph">▶</span>
+            {#if isPlaying(t, s)}<i class="prog" style:width={`${progress(t, s) * 100}%`}></i>{/if}
+          {:else}
+            <span class="plus">+</span>
+          {/if}
+        </button>
+      {/each}
+    {/each}
+  </div>
+  <p class="hint dim">Торкніться кліпу — запуск у такт. Утримуйте — меню. «+» створює кліп.</p>
+</section>
+
+{#if menu}
+  {@const m = menu}
+  <div class="scrim" role="presentation" onclick={() => (menu = null)}></div>
+  <div class="sheet" role="dialog" aria-label="Кліп">
+    <header>
+      <b>{project.tracks[m.track].name}</b>
+      <span class="dim">· {project.patterns[m.scene].name}</span>
+      <button class="close" aria-label="Закрити" onclick={() => (menu = null)}>✕</button>
+    </header>
+    <div class="actions">
+      {#if project.patterns[m.scene].has[m.track]}
+        <button onclick={menuEdit}>Редагувати</button>
+        <button onclick={menuDuplicate}>Дублювати вниз</button>
+        <button class="danger" onclick={menuDelete}>Видалити</button>
+      {:else}
+        <button onclick={() => { store.createClip(m.track, m.scene); menuEdit(); }}>Створити</button>
+      {/if}
+    </div>
+    <div class="colors" role="group" aria-label="Колір треку">
+      {#each Array.from({ length: CLIP_COLORS }) as _, c}
+        <button
+          class="swatch"
+          class:sel={project.tracks[m.track].color === c}
+          style:background={`var(--clip-${c})`}
+          aria-label={`Колір ${c + 1}`}
+          aria-pressed={project.tracks[m.track].color === c}
+          onclick={() => store.setTrackColor(m.track, c)}
+        ></button>
+      {/each}
+    </div>
+  </div>
+{/if}
+
+<style>
+  .page { display: flex; flex-direction: column; gap: 6px; }
+  .bar { display: flex; gap: 6px; align-items: center; }
+  .quant { display: flex; align-items: center; gap: 8px; flex: 1; font-size: 14px; color: var(--dim); }
+  .quant select { flex: 1; min-height: 44px; font-size: 15px; }
+  .stopall { min-height: 44px; min-width: 76px; }
+  .pager { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; }
+  .pager button { min-height: 44px; }
+  .pager .sel { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 48px repeat(var(--n), minmax(0, 1fr));
+    gap: 2px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--r-panel);
+    padding: 2px;
+  }
+  .head { display: flex; flex-direction: column; gap: 2px; min-width: 0; border-top: 4px solid var(--c); background: var(--panel-2); }
+  .name { font-size: 13px; line-height: 20px; height: 20px; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
+  .stop { min-height: 44px; padding: 0; font-size: 15px; }
+  .stop.stopping { outline: 2px solid var(--accent); outline-offset: -2px; animation: blink .5s steps(2) infinite; }
+  .stop:disabled { opacity: .35; }
+
+  .scene { min-height: 52px; padding: 0; display: flex; align-items: center; justify-content: center; gap: 3px; min-width: 0; }
+  .scene .tri { font-size: 13px; color: var(--dim); }
+  .scene .num { font-size: 15px; font-weight: 600; }
+  .scene.live { background: var(--accent); color: var(--on-hit); border-color: var(--accent); }
+  .scene.live .tri { color: var(--on-hit); }
+  .scene.queued { outline: 2px solid var(--accent); outline-offset: -2px; animation: blink .5s steps(2) infinite; }
+
+  .slot {
+    position: relative; min-width: 0; min-height: 52px; padding: 0; overflow: hidden;
+    background: var(--panel-2); border-radius: var(--r-cell);
+    touch-action: manipulation; -webkit-touch-callout: none; user-select: none;
+  }
+  .slot.has { background: color-mix(in srgb, var(--c) 45%, var(--panel-2)); border-color: transparent; color: var(--on-hit); }
+  .slot.playing { background: var(--c); }
+  .slot.queued { outline: 2px solid var(--accent); outline-offset: -2px; animation: blink .5s steps(2) infinite; }
+  .glyph { font-size: 15px; }
+  .plus { font-size: 20px; color: var(--dim); }
+  .prog { position: absolute; left: 0; bottom: 0; height: 5px; background: var(--on-hit); opacity: .55; pointer-events: none; }
+  .hint { margin: 2px 4px 0; font-size: 13px; }
+  .dim { color: var(--dim); }
+  @keyframes blink { 50% { outline-color: transparent; } }
+  @media (prefers-reduced-motion: reduce) { .slot.queued, .scene.queued, .stop.stopping { animation: none; } }
+
+  .scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, .5); z-index: 30; }
+  .sheet {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; max-width: 480px; margin: 0 auto;
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel) var(--r-panel) 0 0;
+    padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px;
+  }
+  header { display: flex; align-items: center; gap: 6px; font-size: 15px; }
+  header .close { margin-left: auto; min-width: 44px; min-height: 44px; }
+  .actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px; }
+  .actions button { min-height: 48px; }
+  .danger { color: var(--err); }
+  .colors { display: flex; flex-wrap: wrap; gap: 4px; }
+  .swatch { width: 44px; height: 44px; min-width: 44px; padding: 0; border-radius: var(--r-ctl); border: 2px solid var(--line); }
+  .swatch.sel { border-color: var(--text); box-shadow: inset 0 0 0 2px var(--bg); }
+</style>

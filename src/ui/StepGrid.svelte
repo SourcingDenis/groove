@@ -9,8 +9,11 @@
     /** bar length of the pattern */
     length: number;
     trackLen: number[];
-    /** steps since the pattern started, -1 when it isn't playing */
-    pos: number;
+    /** per track: steps since its clip started, -1 when that track isn't playing this pattern */
+    pos: number[];
+    /** the track shown on a phone */
+    sel: number;
+    onSel: (track: number) => void;
     onLength: (n: number) => void;
     onTrackLen: (track: number, n: number) => void;
     onToggle: (track: number, step: number) => void;
@@ -18,13 +21,12 @@
     onMute: (track: number) => void;
     onSolo: (track: number) => void;
   }
-  let { tracks, steps, length, trackLen, pos, onLength, onTrackLen, onToggle, onEdit, onMute, onSolo }: Props = $props();
+  let { tracks, steps, length, trackLen, pos, sel, onSel, onLength, onTrackLen, onToggle, onEdit, onMute, onSolo }: Props = $props();
 
   const LONG_PRESS_MS = 350;
 
   // Phones show one track at a time (8 rows won't fit); wide screens show them all.
   let narrow = $state(false);
-  let sel = $state(0);
   onMount(() => {
     const mq = matchMedia('(max-width: 759px)');
     narrow = mq.matches;
@@ -42,11 +44,11 @@
   const pages = $derived(Math.max(1, Math.ceil(length / PAGE)));
   const shown = $derived(Math.min(page, pages - 1));
   const first = $derived(shown * PAGE);
-  const playheadOf = (t: number) => (pos < 0 ? -1 : pos % Math.max(1, trackLen[t] ?? length));
+  const playheadOf = (t: number) => ((pos[t] ?? -1) < 0 ? -1 : pos[t] % Math.max(1, trackLen[t] ?? length));
   // follow the playhead between pages, but never while a finger is on the grid
   $effect(() => {
-    if (!follow || pos < 0 || g) return;
     const t = visible[0] ?? 0;
+    if (!follow || (pos[t] ?? -1) < 0 || g) return;
     const p = Math.floor(playheadOf(t) / PAGE);
     if (p !== page) page = p;
   });
@@ -157,7 +159,7 @@
   {#if narrow}
     <div class="chips" role="tablist" aria-label="Трек">
       {#each tracks as track, t}
-        <button role="tab" class="chip" class:sel={t === visible[0]} aria-selected={t === visible[0]} onclick={() => (sel = t)}>
+        <button role="tab" class="chip" class:sel={t === visible[0]} aria-selected={t === visible[0]} onclick={() => onSel(t)}>
           {track.name}{#if hasNotes(t)}<i class="dot" aria-label="є кроки"></i>{/if}
         </button>
       {/each}

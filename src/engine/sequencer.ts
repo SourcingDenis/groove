@@ -1,4 +1,4 @@
-import type { ArpMode, Project, SongEntry, StepLocks, TrackKind } from '../model';
+import type { ArpMode, Project, SongEntry, Step, StepLocks, TrackKind } from '../model';
 
 export interface Trigger {
   track: number;
@@ -82,35 +82,90 @@ export function trackStep(pattern: Project['patterns'][number], track: number, p
 }
 
 /**
- * Pure: what should sound `pos` steps after the pattern started. No audio, no clock.
+ * Pure: what track `track` plays `pos` steps after its clip (scene `patternIndex`) started.
+ * Null when the clip has nothing there or the track is silenced.
+ */
+export function triggerForTrack(project: Project, patternIndex: number, track: number, pos: number, opts: TriggerOptions = {}, audible = audibleTracks(project)): Trigger | null {
+  const pattern = project.patterns[patternIndex];
+  const row = pattern?.steps[track];
+  if (!pattern || !row) return null;
+  const plays = (s: Step | undefined) => !!s?.on && (s.cond === 'fill' ? !!opts.fill : s.cond === 'nofill' ? !opts.fill : true);
+  const s = row[trackStep(pattern, track, pos)];
+  if (!plays(s) || !audible[track]) return null;
+  const mono = canSlide(project.tracks[track].kind);
+  const next = row[trackStep(pattern, track, pos + 1)];
+  return {
+    track,
+    notes: s.notes,
+    vel: s.vel,
+    prob: s.prob ?? 1,
+    ratchet: s.ratchet ?? 1,
+    nudge: s.nudge ?? 0,
+    slide: mono && !!s.slide,
+    legato: mono && (s.ratchet ?? 1) === 1 && plays(next) && !!next.slide,
+    accent: !!s.accent,
+    locks: s.locks,
+  };
+}
+
+/**
+ * Pure: what should sound `pos` steps after the whole scene started (every track on the same clock).
  * `pos` keeps counting across repeats of the pattern so shorter tracks drift against the bar.
  */
 export function triggersAt(project: Project, patternIndex: number, pos: number, opts: TriggerOptions = {}): Trigger[] {
   const pattern = project.patterns[patternIndex];
   if (!pattern) return [];
   const audible = audibleTracks(project);
-  const plays = (s: Project['patterns'][number]['steps'][number][number] | undefined) =>
-    !!s?.on && (s.cond === 'fill' ? !!opts.fill : s.cond === 'nofill' ? !opts.fill : true);
   const out: Trigger[] = [];
-  pattern.steps.forEach((row, track) => {
-    const s = row[trackStep(pattern, track, pos)];
-    if (!plays(s) || !audible[track]) return;
-    const mono = canSlide(project.tracks[track].kind);
-    const next = row[trackStep(pattern, track, pos + 1)];
-    out.push({
-      track,
-      notes: s.notes,
-      vel: s.vel,
-      prob: s.prob ?? 1,
-      ratchet: s.ratchet ?? 1,
-      nudge: s.nudge ?? 0,
-      slide: mono && !!s.slide,
-      legato: mono && (s.ratchet ?? 1) === 1 && plays(next) && !!next.slide,
-      accent: !!s.accent,
-      locks: s.locks,
-    });
+  pattern.steps.forEach((_, track) => {
+    const t = triggerForTrack(project, patternIndex, track, pos, opts, audible);
+    if (t) out.push(t);
   });
   return out;
+}
+
+/** Which tracks of a scene hold a clip: the flag, or any switched-on step (a pattern built without the flag still plays). */
+export function clipsOf(pattern: Project['patterns'][number] | undefined): boolean[] {
+  if (!pattern) return [];
+  return pattern.steps.map((row, t) => !!pattern.has?.[t] || row.some((s) => s.on));
+}
+
+/** What one Session track is doing: playing scene `clip` (null = stopped) since global step `started`. */
+export interface TrackLaunch {
+  clip: number | null;
+  started: number;
+  /** waiting for the launch boundary: a scene index, STOP, or null for nothing */
+  queued: number | null;
+}
+
+/** queued value meaning "stop this track at the boundary" */
+export const STOP = -1;
+
+/** Does a queued launch fire at global step `g`? `quant` = 1 means at once. */
+export const isBoundary = (g: number, quant: number) => quant <= 1 || g % quant === 0;
+
+/** Applies queued launches that are due at global step `g`; tracks without a due queue are returned unchanged. */
+export function applyLaunches(tracks: TrackLaunch[], g: number, quant: number): TrackLaunch[] {
+  if (!isBoundary(g, quant)) return tracks;
+  return tracks.map((t) => {
+    if (t.queued === null) return t;
+    if (t.queued === STOP) return { clip: null, started: g, queued: null };
+    // launching the clip that is already playing keeps it going
+    if (t.queued === t.clip) return { ...t, queued: null };
+    return { clip: t.queued, started: g, queued: null };
+  });
+}
+
+/** Queue scene `scene` on every track that has a clip there; tracks without one stop. */
+export function queueScene(tracks: TrackLaunch[], has: boolean[], scene: number): TrackLaunch[] {
+  return tracks.map((t, i) => ({ ...t, queued: has[i] ? scene : STOP }));
+}
+
+/** The scene all queued tracks agree on, or null. */
+export function queuedSceneOf(tracks: TrackLaunch[]): number | null {
+  const q = tracks.filter((t) => t.queued !== null && t.queued !== STOP);
+  if (!q.length) return null;
+  return q.every((t) => t.queued === q[0].queued) ? q[0].queued : null;
 }
 
 /** Step sound for one hit: the track's macros with the step's locks and accent on top. */

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { Engine } from '../engine/engine';
+  import { Engine, NO_POSITION, type PlayPosition } from '../engine/engine';
   import { registerSample } from '../engine/samples';
   import { Store } from '../store/store';
   import { newId } from '../engine/samples';
@@ -10,6 +10,7 @@
   import MixerPage from './MixerPage.svelte';
   import MorePage from './MorePage.svelte';
   import PatternPads from './PatternPads.svelte';
+  import SessionView from './SessionView.svelte';
   import SongPage from './SongPage.svelte';
   import SoundPage from './SoundPage.svelte';
   import StepEditor from './StepEditor.svelte';
@@ -27,11 +28,12 @@
 
   let project = $state(store.get());
   let playing = $state(false);
-  let pos = $state({ step: -1, pos: -1, pattern: 0, songIndex: -1 });
+  let pos = $state<PlayPosition>(NO_POSITION);
   let queued = $state<number | null>(null);
   let canUndo = $state(false);
   let canRedo = $state(false);
-  let tab = $state<TabId>('steps');
+  let tab = $state<TabId>('session');
+  let gridTrack = $state(0);
   let soundTrack = $state(0);
   let activeSlice = $state(0);
   let sampleVersion = $state(0);
@@ -117,7 +119,10 @@
   engine.onPosition = (p) => {
     pos = p;
     queued = engine.queuedPattern;
+    // a clip launched while stopped starts the transport from inside the engine
+    playing = engine.isPlaying;
   };
+  $effect(() => keepAwake(playing));
 
   onMount(() => {
     void listUserPresets().then((l) => (userPresets = l));
@@ -144,7 +149,13 @@
       await engine.play();
       playing = true;
     }
-    keepAwake(playing);
+  }
+
+  function editClip(track: number, scene: number) {
+    store.selectPattern(scene);
+    gridTrack = track;
+    soundTrack = track;
+    tab = 'steps';
   }
 
   async function saveUser(name: string) {
@@ -159,7 +170,7 @@
   }
 
   function pickPattern(i: number) {
-    engine.queuePattern(i);
+    engine.launchScene(i);
     queued = engine.queuedPattern;
   }
 
@@ -182,7 +193,13 @@
     onRec={() => setRec(!rec)}
   />
 
-  {#if tab === 'steps'}
+  {#if tab === 'session'}
+    <SessionView {project} {store} {engine} {pos} {playing} onEdit={editClip} />
+    <details class="song">
+      <summary>Пісня (ланцюжок сцен)</summary>
+      <SongPage {project} {store} songIndex={playing ? pos.songIndex : -1} />
+    </details>
+  {:else if tab === 'steps'}
     <Visualizer bins={() => engine.bins()} height={56} />
     <PatternPads
       patterns={project.patterns}
@@ -199,7 +216,9 @@
       steps={project.patterns[project.current].steps}
       length={project.patterns[project.current].length}
       trackLen={project.patterns[project.current].trackLen}
-      pos={playing && pos.pattern === project.current ? pos.pos : -1}
+      pos={project.tracks.map((_, t) => (playing && pos.tracks[t]?.clip === project.current ? pos.tracks[t].pos : -1))}
+      sel={gridTrack}
+      onSel={(t) => (gridTrack = t)}
       onLength={(n) => store.setLength(n)}
       onTrackLen={(t, n) => store.setTrackLen(t, n)}
       onToggle={(t, s) => store.toggleStep(t, s, activeSlice)}
@@ -228,8 +247,6 @@
     <LivePage {project} {store} {engine} {playingPattern} {queued} onPick={pickPattern} pos={pos.pos}
       {performer} {rec} {playTarget} onPlayTarget={pickPlayTarget} {playOctave} onPlayOctave={(o) => (playOctave = o)}
       {keepTiming} onKeepTiming={(on) => { keepTiming = on; performer.keepTiming = on; }} />
-  {:else if tab === 'song'}
-    <SongPage {project} {store} songIndex={playing ? pos.songIndex : -1} />
   {:else}
     <MorePage {project} {engine} {midiSupported} {midiState} {midiInputs} onConnectMidi={connectMidi} />
   {/if}
@@ -279,6 +296,8 @@
     font-size: 14px;
     z-index: 20;
   }
+  .song { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); }
+  .song summary { min-height: 44px; display: flex; align-items: center; padding: 0 10px; font-size: 14px; cursor: pointer; }
   main {
     max-width: 960px;
     margin: 0 auto;
