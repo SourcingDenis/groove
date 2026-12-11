@@ -7,7 +7,9 @@
   import Visualizer from './Visualizer.svelte';
   import XYPad from './XYPad.svelte';
   import PlaySurface from './PlaySurface.svelte';
+  import MotionPanel from './MotionPanel.svelte';
   import type { Performer } from '../live/perform';
+  import { noteTarget } from '../live/input';
 
   interface Props {
     project: Project;
@@ -116,6 +118,8 @@
     <XYPad onChange={perf} />
     <p class="hint">{tl(MODES.find((m) => m.id === mode)?.hint ?? '')}</p>
   </div>
+
+  <MotionPanel {project} {store} {performer} target={noteTarget(project, playTarget)} {perf} />
 
   <div class="panel">
     <span class="lbl">{tl('Hold: FILL and repeat')}</span>
