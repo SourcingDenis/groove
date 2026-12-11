@@ -5,7 +5,17 @@
   import { download } from '../export/wav';
   import { install, isIos, onPwa, type PwaState } from '../pwa/pwa';
 
-  let { project, engine }: { project: Project; engine: Engine } = $props();
+  import { SHORTCUTS } from '../live/input';
+
+  interface Props {
+    project: Project;
+    engine: Engine;
+    midiSupported: boolean;
+    midiState: 'off' | 'on' | 'denied';
+    midiInputs: string[];
+    onConnectMidi: () => void;
+  }
+  let { project, engine, midiSupported, midiState, midiInputs, onConnectMidi }: Props = $props();
 
   let busy = $state(false);
   let recording = $state(false);
@@ -15,6 +25,8 @@
   let pwa = $state<PwaState>({ update: false, canInstall: false, installed: false });
   $effect(() => onPwa((s) => (pwa = s)));
   const ios = isIos();
+  // shortcuts only matter with a physical keyboard, which comes with a mouse or trackpad
+  const finePointer = typeof matchMedia !== 'undefined' && matchMedia('(any-pointer: fine)').matches;
 
   const seconds = $derived(Math.round(renderSeconds(project)));
   const what = $derived(project.song.length ? 'весь ланцюжок «Пісні»' : 'поточний патерн ×4');
@@ -78,6 +90,30 @@
     <button class:rec={recording} onclick={toggleRecord} disabled={busy}>{recording ? '■ Стоп і зберегти' : '● Почати запис'}</button>
   </div>
 
+  {#if midiSupported}
+    <div class="card">
+      <h3>MIDI-клавіатура</h3>
+      {#if midiState === 'on'}
+        <p>{midiInputs.length ? `Підключено: ${midiInputs.join(', ')}` : 'Дозвіл є, але жодного пристрою не знайдено — підключи його, він зʼявиться сам.'}</p>
+        <p>Ноти грають трек, обраний у «Жива → Грати»; 10-й канал — ударні (36 бочка, 38 малий, 42 хет). З ● REC записується.</p>
+      {:else}
+        <p>{midiState === 'denied' ? 'Браузер не дав доступу до MIDI.' : 'Грай з USB- або Bluetooth-клавіатури.'}</p>
+        <button onclick={onConnectMidi}>Підключити MIDI</button>
+      {/if}
+    </div>
+  {/if}
+
+  {#if finePointer}
+  <div class="card keys-card">
+    <h3>Клавіатура комп'ютера</h3>
+    <dl>
+      {#each SHORTCUTS as [k, what]}
+        <dt>{k}</dt><dd>{what}</dd>
+      {/each}
+    </dl>
+  </div>
+  {/if}
+
   {#if !pwa.installed && (pwa.canInstall || ios)}
     <div class="card">
       <h3>Застосунок</h3>
@@ -100,6 +136,9 @@
   h3 { margin: 0; font-size: 15px; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
   p { margin: 0; font-size: 14px; color: var(--dim); }
+  dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 14px; }
+  dt { font-variant-numeric: tabular-nums; color: var(--text); }
+  dd { margin: 0; color: var(--dim); }
   .status { padding: 0 4px; }
   .err { padding: 0 4px; color: #ff8a80; }
   .rec { background: #7a1f1f; border-color: #c33; }

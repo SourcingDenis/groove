@@ -19,6 +19,7 @@
   import Visualizer from './Visualizer.svelte';
   import { applyUpdate, keepAwake, onPwa } from '../pwa/pwa';
   import { Performer } from '../live/perform';
+  import { keyAction, noteTarget, notesFor, parseMidi, routeMidi } from '../live/input';
 
   const store = new Store();
   const engine = new Engine(store);
@@ -48,6 +49,60 @@
     const kind = project.tracks[t]?.kind;
     if (kind && OCTAVE[kind] !== undefined) playOctave = OCTAVE[kind];
   }
+  // --- computer keyboard ---
+  function onKey(e: KeyboardEvent) {
+    const el = e.target as HTMLElement | null;
+    if (el && (el.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName))) return;
+    if (editing) return; // the step editor has its own keys (Escape)
+    const a = keyAction(e);
+    if (!a) return;
+    if (e.repeat && a.type !== 'undo' && a.type !== 'redo') { e.preventDefault(); return; }
+    e.preventDefault();
+    switch (a.type) {
+      case 'play': void toggle(); break;
+      case 'undo': store.undo(); break;
+      case 'redo': store.redo(); break;
+      case 'rec': setRec(!rec); break;
+      case 'octave': playOctave = Math.min(7, Math.max(0, playOctave + a.delta)); break;
+      case 'pad': if (project.tracks[a.track]) performer.hit(a.track); break;
+      case 'note': {
+        const track = noteTarget(project, playTarget);
+        const t = project.tracks[track];
+        const notes = t.kind === 'sampler' ? [a.semitone % Math.max(1, t.slices)] : notesFor(project, track, (playOctave + 1) * 12 + a.semitone);
+        performer.hit(track, notes);
+        break;
+      }
+    }
+  }
+
+  // --- Web MIDI (Chrome, Edge, Android; not iOS) ---
+  const midiSupported = typeof navigator !== 'undefined' && 'requestMIDIAccess' in navigator;
+  let midiState = $state<'off' | 'on' | 'denied'>('off');
+  let midiInputs = $state<string[]>([]);
+  async function connectMidi() {
+    try {
+      const access = await (navigator as Navigator & { requestMIDIAccess(): Promise<MIDIAccess> }).requestMIDIAccess();
+      const attach = () => {
+        const list = [...access.inputs.values()];
+        midiInputs = list.map((i) => i.name ?? 'MIDI');
+        for (const input of list) {
+          input.onmidimessage = (ev) => {
+            if (!ev.data) return;
+            const msg = parseMidi(ev.data);
+            if (!msg) return;
+            const r = routeMidi(store.get(), playTarget, msg);
+            if (r) performer.hit(r.track, r.notes, Math.max(0.05, msg.vel));
+          };
+        }
+      };
+      attach();
+      access.onstatechange = attach;
+      midiState = 'on';
+    } catch {
+      midiState = 'denied';
+    }
+  }
+
   function setRec(on: boolean) {
     rec = on;
     performer.setRec(on);
@@ -110,6 +165,8 @@
 
   const playingPattern = $derived(playing ? pos.pattern : -1);
 </script>
+
+<svelte:window onkeydown={onKey} />
 
 <main>
   <Transport
@@ -174,7 +231,7 @@
   {:else if tab === 'song'}
     <SongPage {project} {store} songIndex={playing ? pos.songIndex : -1} />
   {:else}
-    <MorePage {project} {engine} />
+    <MorePage {project} {engine} {midiSupported} {midiState} {midiInputs} onConnectMidi={connectMidi} />
   {/if}
 </main>
 
