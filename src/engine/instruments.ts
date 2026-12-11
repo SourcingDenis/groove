@@ -2,10 +2,22 @@ import * as Tone from 'tone';
 import { defaultParams, type SoundParams, type TrackKind } from '../model';
 import { getPreset, type BassCfg, type BellCfg, type ChordCfg, type KickCfg, type LeadCfg, type NoiseCfg } from '../presets';
 
+/** How one hit differs from a plain trigger. */
+export interface HitOpts {
+  /** sound for this hit only (step locks, accent); defaults to the track's macros */
+  params?: SoundParams;
+  /** glide from the held note instead of a new attack (mono voices) */
+  slide?: boolean;
+  /** keep the note sounding: the next step slides into it */
+  hold?: boolean;
+}
+
 export interface Voice {
   node: Tone.ToneAudioNode;
   /** `time` is the audio-clock time from the transport callback. */
-  trigger(time: number, vel: number, notes: number[]): void;
+  trigger(time: number, vel: number, notes: number[], opts?: HitOpts): void;
+  /** end a held (legato) note, if any */
+  releaseHeld?(time: number): void;
   setParams(p: SoundParams): void;
   dispose(): void;
 }
@@ -15,12 +27,21 @@ interface Single {
   trigger(time: number, vel: number, notes: number[]): void;
   setParams(p: SoundParams): void;
   dispose(): void;
+  /** mono synths only: start without a scheduled release, move the pitch, release */
+  attack?(time: number, vel: number, notes: number[]): void;
+  glide?(time: number, notes: number[]): void;
+  release?(time: number): void;
 }
+
+/** how long a slide takes to reach the new pitch */
+const GLIDE = 0.06;
 
 export interface SamplerSource {
   (): { buffer: AudioBuffer | null; slices: number };
 }
 
+/** a 16th at 120 BPM: how long the last note of a slide rings before its release */
+const GATE_16TH = 0.125;
 const hz = (midi: number) => Tone.Frequency(midi, 'midi').toFrequency();
 /** decay 0.5 (the default) -> x1 */
 const decayFactor = (d: number) => 0.25 + d * 1.5;
@@ -40,13 +61,38 @@ function pooled(make: () => Single, size: number): Voice {
     return v;
   });
   let next = 0;
+  let base = defaultParams();
+  let held: Single | null = null;
+  const releaseHeld = (time: number) => {
+    held?.release?.(time);
+    held = null;
+  };
   return {
     node: filter,
-    trigger(time, vel, notes) {
-      voices[next].trigger(time, vel, notes);
+    trigger(time, vel, notes, o = {}) {
+      const p = o.params ?? base;
+      // every hit sets the filter at its own time, so a locked step's tone ends at the next hit
+      filter.frequency.setValueAtTime(toneHz(p.tone), time);
+      if (o.slide && held?.glide) {
+        held.setParams(p);
+        held.glide(time, notes);
+        if (!o.hold) releaseHeld(time + GATE_16TH);
+        return;
+      }
+      releaseHeld(time);
+      const v = voices[next];
       next = (next + 1) % voices.length;
+      v.setParams(p);
+      if (o.hold && v.attack) {
+        v.attack(time, vel, notes);
+        held = v;
+      } else {
+        v.trigger(time, vel, notes);
+      }
     },
+    releaseHeld,
     setParams(p) {
+      base = p;
       filter.frequency.value = toneHz(p.tone);
       voices.forEach((v) => v.setParams(p));
     },
@@ -66,15 +112,20 @@ function poly(make: () => Tone.PolySynth, apply: (s: Tone.PolySynth, p: SoundPar
   const synth = make();
   synth.maxPolyphony = 8;
   synth.connect(filter);
-  let tune = 0;
+  let base = defaultParams();
+  let applied = base;
   return {
     node: filter,
-    trigger(time, vel, notes) {
+    trigger(time, vel, notes, o = {}) {
       if (!notes.length) return;
-      synth.triggerAttackRelease(notes.map((n) => hz(n + tune)), gate, time, vel);
+      const p = o.params ?? base;
+      filter.frequency.setValueAtTime(toneHz(p.tone), time);
+      if (p.decay !== applied.decay) { apply(synth, p); applied = p; }
+      synth.triggerAttackRelease(notes.map((n) => hz(n + p.tune)), gate, time, vel);
     },
     setParams(p) {
-      tune = p.tune;
+      base = p;
+      applied = p;
       filter.frequency.value = toneHz(p.tone);
       apply(synth, p);
     },
@@ -87,11 +138,13 @@ function poly(make: () => Tone.PolySynth, apply: (s: Tone.PolySynth, p: SoundPar
 
 function sampler(source: SamplerSource): Voice {
   const filter = new Tone.Filter(toneHz(1), 'lowpass');
-  let p = defaultParams();
+  let base = defaultParams();
   return {
     node: filter,
-    trigger(time, vel, notes) {
+    trigger(time, vel, notes, o = {}) {
       const { buffer, slices } = source();
+      const p = o.params ?? base;
+      filter.frequency.setValueAtTime(toneHz(p.tone), time);
       if (!buffer) return;
       const n = Math.max(1, slices);
       const idx = Math.min(n - 1, Math.max(0, notes[0] ?? 0));
@@ -111,7 +164,7 @@ function sampler(source: SamplerSource): Voice {
       src.start(time, idx * sliceDur, gate, vel);
     },
     setParams(next) {
-      p = next;
+      base = next;
       filter.frequency.value = toneHz(next.tone);
     },
     dispose: () => filter.dispose(),
@@ -168,6 +221,14 @@ function bass(c: BassCfg): Voice {
     return {
       node: s,
       trigger: (t, v, notes) => s.triggerAttackRelease(hz((notes[0] ?? 36) + tune), '16n', t, v),
+      attack: (t, v, notes) => s.triggerAttack(hz((notes[0] ?? 36) + tune), t, v),
+      glide: (t, notes) => {
+        const port = s.portamento;
+        s.portamento = Math.max(port, GLIDE);
+        s.setNote(hz((notes[0] ?? 36) + tune), t);
+        s.portamento = port;
+      },
+      release: (t) => s.triggerRelease(t),
       setParams: (p) => { tune = p.tune; s.envelope.decay = c.decay * decayFactor(p.decay); },
       dispose: () => s.dispose(),
     };
@@ -187,6 +248,14 @@ function lead(c: LeadCfg): Voice {
     return {
       node: s,
       trigger: (t, v, notes) => s.triggerAttackRelease(hz((notes[0] ?? 60) + tune), '16n', t, v),
+      attack: (t, v, notes) => s.triggerAttack(hz((notes[0] ?? 60) + tune), t, v),
+      glide: (t, notes) => {
+        const port = s.portamento;
+        s.portamento = Math.max(port, GLIDE);
+        s.setNote(hz((notes[0] ?? 60) + tune), t);
+        s.portamento = port;
+      },
+      release: (t) => s.triggerRelease(t),
       setParams: (p) => { tune = p.tune; s.envelope.decay = 0.15 * decayFactor(p.decay); },
       dispose: () => s.dispose(),
     };

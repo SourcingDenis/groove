@@ -125,6 +125,11 @@
       bits.push('увімкнено');
       if (step.prob < 1) bits.push(`ймовірність ${Math.round(step.prob * 100)}%`);
       if (step.ratchet > 1) bits.push(`ратчет ${step.ratchet}`);
+      if (step.slide) bits.push('слайд');
+      if (step.accent) bits.push('акцент');
+      if (step.locks) bits.push('свій звук');
+      if (step.cond === 'fill') bits.push('лише FILL');
+      if (step.cond === 'nofill') bits.push('без FILL');
     }
     return bits.join(', ');
   }
@@ -180,6 +185,7 @@
             class:out={s >= trackLen[t]}
             aria-disabled={s >= trackLen[t]}
             class:chance={step.on && step.prob < 1}
+            class:acc={step.on && !!step.accent}
             onpointerdown={(e) => down(e, t, s)}
             onpointerenter={() => enter(t, s)}
             onclick={(e) => click(e, t, s)}
@@ -189,6 +195,9 @@
           >
             {label(track, step)}
             {#if step.on && step.ratchet > 1}<i class="rat">{step.ratchet}</i>{/if}
+            {#if step.on && (step.slide || step.locks || (step.cond && step.cond !== 'always'))}
+              <i class="mark" aria-hidden="true">{step.slide ? '⌒' : ''}{step.locks ? '•' : ''}{step.cond === 'fill' ? 'F' : step.cond === 'nofill' ? '¬F' : ''}</i>
+            {/if}
           </button>
         {/each}
       </div>
@@ -231,6 +240,8 @@
   .cell.chance { border-style: dashed; border-color: #666; background: #b9b9bf; }
   .cell.play { outline: 2px solid var(--accent); outline-offset: -2px; }
   .cell.play.on { background: var(--accent); border-color: var(--accent); }
+  .cell.acc { box-shadow: inset 0 0 0 3px #000; }
+  .mark { position: absolute; left: 3px; top: 1px; font-style: normal; font-size: 13px; font-weight: 700; line-height: 1; color: #000; opacity: .75; }
   .rat { position: absolute; right: 3px; bottom: 1px; font-style: normal; font-size: 13px; font-weight: 700; line-height: 1; color: #000; opacity: .7; }
   /* 8 cells can't be 44px wide below ~385px: go 4 x 4 */
   @media (max-width: 384px) { .cells { grid-template-columns: repeat(4, 1fr); } }

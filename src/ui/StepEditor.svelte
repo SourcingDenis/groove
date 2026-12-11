@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { CHORDS, chordNotes, diatonicTriad, inScale, isBlackKey, noteName, pitchClassName, SCALES, type ChordType } from '../notes';
-  import { isPoly, type Key, type Step, type Track } from '../model';
+  import { isPoly, MACROS, type Key, type Step, type StepCond, type StepLocks, type Track } from '../model';
+  import { canSlide } from '../engine/sequencer';
   import Slider from './Slider.svelte';
 
   interface Props {
@@ -11,11 +12,12 @@
     step: Step;
     onPatch: (patch: Partial<Step>) => void;
     onNotes: (notes: number[]) => void;
+    onLock: (key: keyof StepLocks, value: number | undefined) => void;
     onClear: () => void;
     onPreview: (notes: number[]) => void;
     onClose: () => void;
   }
-  let { track, musicKey, stepIndex, step, onPatch, onNotes, onClear, onPreview, onClose }: Props = $props();
+  let { track, musicKey, stepIndex, step, onPatch, onNotes, onLock, onClear, onPreview, onClose }: Props = $props();
 
   const melodic = $derived(!['kick', 'snare', 'hat', 'sampler'].includes(track.kind));
   const poly = $derived(isPoly(track.kind));
@@ -60,6 +62,29 @@
     onNotes(notes);
     onPreview(notes);
   }
+
+  const CONDS: { id: StepCond; label: string }[] = [
+    { id: 'always', label: 'Завжди' },
+    { id: 'fill', label: 'Лише FILL' },
+    { id: 'nofill', label: 'Без FILL' },
+  ];
+  const cond = $derived(step.cond ?? 'always');
+
+  // which sound locks make sense for this instrument
+  interface LockDef { key: keyof StepLocks; label: string; min: number; max: number; step: number; base: number; fmt: (v: number) => string }
+  const lockDefs = $derived.by((): LockDef[] => {
+    const has = (k: string) => MACROS[track.kind].some((m) => m.key === k);
+    const list: LockDef[] = [];
+    if (has('tone')) list.push({ key: 'tone', label: 'Яскравість', min: 0, max: 1, step: 0.01, base: track.params.tone, fmt: (v) => pct(v) });
+    if (has('decay')) list.push({ key: 'decay', label: 'Довжина', min: 0, max: 1, step: 0.01, base: track.params.decay, fmt: (v) => pct(v) });
+    if (has('tune')) list.push({ key: 'tune', label: 'Тон', min: -12, max: 12, step: 1, base: 0, fmt: (v) => `${v > 0 ? '+' : ''}${Math.round(v)} st` });
+    list.push({ key: 'sendA', label: 'Затримка', min: 0, max: 1, step: 0.01, base: track.sendA, fmt: (v) => pct(v) });
+    list.push({ key: 'sendB', label: 'Реверб', min: 0, max: 1, step: 0.01, base: track.sendB, fmt: (v) => pct(v) });
+    return list;
+  });
+  const lockCount = $derived(Object.keys(step.locks ?? {}).length);
+  // start open when the step already has locks; after that it's the user's
+  let locksOpen = $state(untrack(() => Object.keys(step.locks ?? {}).length > 0));
 
   const pct = (v: number) => `${Math.round(v * 100)}%`;
   const nudgeFmt = (v: number) => `${v > 0 ? '+' : ''}${Math.round(v * 100)}%`;
@@ -110,6 +135,33 @@
     {/each}
   </div>
 
+  <div class="flags">
+    {#if canSlide(track.kind)}
+      <button class:sel={!!step.slide} aria-pressed={!!step.slide} onclick={() => onPatch({ slide: !step.slide })}>Слайд</button>
+    {/if}
+    <button class:sel={!!step.accent} aria-pressed={!!step.accent} onclick={() => onPatch({ accent: !step.accent })}>Акцент</button>
+  </div>
+  {#if canSlide(track.kind)}<p class="hint">Слайд: нота плавно приїжджає з попередньої, без нової атаки.</p>{/if}
+
+  <div class="cond" role="group" aria-label="Коли грає">
+    <span class="lbl">Коли грає</span>
+    {#each CONDS as c}
+      <button class:sel={cond === c.id} aria-pressed={cond === c.id} onclick={() => onPatch({ cond: c.id })}>{c.label}</button>
+    {/each}
+  </div>
+
+  <details class="locks" bind:open={locksOpen}>
+    <summary>Звук на цьому кроці{lockCount ? ` · ${lockCount}` : ''}</summary>
+    {#each lockDefs as d (d.key)}
+      {@const v = step.locks?.[d.key]}
+      <div class="lock" class:set={v !== undefined}>
+        <Slider label={d.label} value={v ?? d.base} min={d.min} max={d.max} step={d.step} format={d.fmt} onChange={(x) => onLock(d.key, x)} />
+        <button aria-label={`Скинути: ${d.label}`} disabled={v === undefined} onclick={() => onLock(d.key, undefined)}>↺</button>
+      </div>
+    {/each}
+    <p class="hint">Рух повзунка фіксує значення лише для цього кроку. ↺ повертає звук треку.</p>
+  </details>
+
   <button class="clear" onclick={() => { onClear(); onClose(); }}>Очистити крок</button>
 </div>
 
@@ -141,4 +193,14 @@
   .rat { display: flex; align-items: center; gap: 6px; min-height: 44px; }
   .rat .lbl { flex: 1; font-size: 14px; color: var(--dim); }
   .clear { margin-top: 4px; }
+  .flags { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 4px; }
+  .cond { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .cond .lbl { flex: 1 0 100%; font-size: 14px; color: var(--dim); }
+  .cond button { flex: 1; min-width: 0; padding: 0 4px; font-size: 14px; }
+  .hint { margin: 0; font-size: 13px; color: var(--dim); }
+  .locks { border-top: 1px solid var(--line); padding-top: 4px; }
+  .locks summary { min-height: 44px; display: flex; align-items: center; font-size: 15px; cursor: pointer; }
+  .lock { display: grid; grid-template-columns: 1fr 44px; gap: 4px; align-items: center; }
+  .lock:not(.set) :global(output) { color: var(--dim); }
+  .lock.set :global(.name) { color: var(--accent); }
 </style>

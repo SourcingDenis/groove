@@ -166,6 +166,7 @@
     step={project.patterns[project.current].steps[ed.track][ed.step]}
     onPatch={(patch) => store.setStep(ed.track, ed.step, patch)}
     onNotes={(notes) => store.setStepNotes(ed.track, ed.step, notes)}
+    onLock={(key, value) => store.setLock(ed.track, ed.step, key, value)}
     onClear={() => store.resetStep(ed.track, ed.step)}
     onPreview={(notes) => void engine.audition(ed.track, notes)}
     onClose={() => (editing = null)}

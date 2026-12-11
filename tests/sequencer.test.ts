@@ -76,7 +76,7 @@ describe('songSteps', () => {
 
 import { expandHits, RATCHET_DECAY, type Trigger } from '../src/engine/sequencer';
 
-const trig = (over: Partial<Trigger> = {}): Trigger => ({ track: 0, notes: [36], vel: 1, prob: 1, ratchet: 1, nudge: 0, ...over });
+const trig = (over: Partial<Trigger> = {}): Trigger => ({ track: 0, notes: [36], vel: 1, prob: 1, ratchet: 1, nudge: 0, slide: false, legato: false, accent: false, ...over });
 const STEP = 0.125;
 
 describe('expandHits', () => {
@@ -140,7 +140,7 @@ describe('arpNote', () => {
 });
 
 describe('expandHits with an arpeggiator', () => {
-  const chordTrig = (over: Partial<Trigger> = {}): Trigger => ({ track: 5, notes: [60, 64, 67], vel: 1, prob: 1, ratchet: 1, nudge: 0, ...over });
+  const chordTrig = (over: Partial<Trigger> = {}): Trigger => ({ track: 5, notes: [60, 64, 67], vel: 1, prob: 1, ratchet: 1, nudge: 0, slide: false, legato: false, accent: false, ...over });
   it('plays one chord note per step, advancing with the step index', () => {
     const notesAt = (stepIndex: number) => expandHits(chordTrig(), STEP, () => 0, { mode: 'up', stepIndex })[0].notes;
     expect([0, 1, 2, 3].map(notesAt)).toEqual([[60], [64], [67], [60]]);

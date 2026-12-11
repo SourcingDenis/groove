@@ -4,7 +4,7 @@ import type { Store } from '../store/store';
 import { setupContext, unlock } from './context';
 import { createVoice, type Voice } from './instruments';
 import { getSample } from './samples';
-import { advanceSong, duckPoints, expandHits, resolvePattern, triggersAt } from './sequencer';
+import { ACCENT_VEL, advanceSong, duckPoints, effectiveParams, expandHits, resolvePattern, triggersAt } from './sequencer';
 
 export interface PlayPosition {
   /** step within the bar */
@@ -54,6 +54,9 @@ export class Engine {
   private recorder?: Tone.Recorder;
 
   private step = 0;
+  private sendsLocked = new Set<number>();
+  /** FILL held on the Live page: steps marked "fill" play, "no fill" ones rest */
+  fill = false;
   /** completed passes of the playing pattern; with `step` it gives each track's own position */
   private cycle = 0;
   private playing = 0;
@@ -106,6 +109,8 @@ export class Engine {
   }
 
   stop() {
+    const now = Tone.now();
+    this.voices.forEach((v) => v.releaseHeld?.(now));
     this.transport.stop();
     this.transport.cancel(0);
     this.running = false;
@@ -365,20 +370,43 @@ export class Engine {
     const stepSeconds = 60 / project.bpm / 4;
     const floor = this.transport.context.currentTime + 0.002; // a rushed hit can't land in the past
     const pos = this.cycle * length + heard;
-    for (const trig of triggersAt(project, pattern, pos)) {
-      const arp = { mode: project.tracks[trig.track].arp, stepIndex: pos };
-      for (const h of expandHits(trig, stepSeconds, Math.random, arp)) {
+    const triggers = triggersAt(project, pattern, pos, { fill: this.fill });
+    const hits = triggers.map((trig) => expandHits(trig, stepSeconds, Math.random, { mode: project.tracks[trig.track].arp, stepIndex: pos }));
+
+    // a held (legato) note ends here unless this step glides on from it
+    const gliding = new Set(triggers.filter((t, i) => t.slide && hits[i].length).map((t) => t.track));
+    this.voices.forEach((v, i) => { if (!gliding.has(i)) v.releaseHeld?.(time); });
+
+    const sendLocked = new Set<number>();
+    triggers.forEach((trig, n) => {
+      const track = project.tracks[trig.track];
+      const drum = track.kind === 'kick' || track.kind === 'snare' || track.kind === 'hat';
+      const params = trig.locks || trig.accent ? effectiveParams(track.params, trig.locks, trig.accent, drum) : undefined;
+      if (hits[n].length && (trig.locks?.sendA !== undefined || trig.locks?.sendB !== undefined)) {
+        sendLocked.add(trig.track);
+        this.sendA[trig.track]?.gain.setValueAtTime(trig.locks?.sendA ?? track.sendA, time);
+        this.sendB[trig.track]?.gain.setValueAtTime(trig.locks?.sendB ?? track.sendB, time);
+      }
+      hits[n].forEach((h, k) => {
         try {
           const at = Math.max(time + h.offset, floor);
-          this.voices[trig.track]?.trigger(at, h.vel, h.notes);
-          if (project.tracks[trig.track].kind === 'kick') this.duck(at, project);
+          const vel = trig.accent ? Math.min(1, h.vel + ACCENT_VEL) : h.vel;
+          this.voices[trig.track]?.trigger(at, vel, h.notes, { params, slide: trig.slide && k === 0, hold: trig.legato });
+          if (track.kind === 'kick') this.duck(at, project);
         } catch (e) {
           // a voice refusing a retrigger must not take the whole transport down
           this.droppedHits++;
           console.warn('dropped hit', e);
         }
-      }
+      });
+    });
+    // sends that a lock moved go back to the track's level on the next step
+    for (const i of this.sendsLocked) {
+      if (sendLocked.has(i)) continue;
+      this.sendA[i]?.gain.setValueAtTime(project.tracks[i].sendA, time);
+      this.sendB[i]?.gain.setValueAtTime(project.tracks[i].sendB, time);
     }
+    this.sendsLocked = sendLocked;
 
     if (this.metronome && this.click && step % 4 === 0) {
       this.click.triggerAttackRelease(step === 0 ? 1600 : 1000, 0.02, time, 0.6);

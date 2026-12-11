@@ -1,6 +1,6 @@
 import { getPreset, KITS, presetParams, type UserPreset } from '../presets';
 import { transposeInScale } from '../notes';
-import { type ArpMode, isMelodic, type Key, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, LENGTHS, type Project, type SoundParams, type Step } from '../model';
+import { type ArpMode, isMelodic, type Key, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, LENGTHS, type Project, type SoundParams, type Step, type StepLocks } from '../model';
 
 type Listener = (p: Project) => void;
 const HISTORY_LIMIT = 100;
@@ -114,6 +114,22 @@ export class Store {
       },
       true,
       `notes:${this.project.current}:${track}:${step}`,
+    );
+  }
+
+  /** Lock one sound parameter on a step; `undefined` removes the lock. */
+  setLock(track: number, step: number, key: keyof StepLocks, value: number | undefined) {
+    this.edit(
+      (p) => {
+        const s = p.patterns[p.current].steps[track][step];
+        const locks = { ...s.locks };
+        if (value === undefined) delete locks[key];
+        else locks[key] = value;
+        if (Object.keys(locks).length) s.locks = locks;
+        else delete s.locks;
+      },
+      true,
+      `lock:${this.project.current}:${track}:${step}:${key}`,
     );
   }
 

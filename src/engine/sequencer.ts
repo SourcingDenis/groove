@@ -1,4 +1,4 @@
-import type { ArpMode, Project, SongEntry } from '../model';
+import type { ArpMode, Project, SongEntry, StepLocks, TrackKind } from '../model';
 
 export interface Trigger {
   track: number;
@@ -7,6 +7,20 @@ export interface Trigger {
   prob: number;
   ratchet: number;
   nudge: number;
+  /** glide into this note from the previous one (bass/lead) */
+  slide: boolean;
+  /** the next step of this track slides in: hold this note into it */
+  legato: boolean;
+  accent: boolean;
+  locks?: StepLocks;
+}
+
+/** Monophonic tracks that can glide between notes. */
+export const canSlide = (kind: TrackKind) => kind === 'bass' || kind === 'lead';
+
+export interface TriggerOptions {
+  /** FILL held on the Live page */
+  fill?: boolean;
 }
 
 /** One actual sound to start: `offset` seconds after the step's clock time. */
@@ -71,19 +85,48 @@ export function trackStep(pattern: Project['patterns'][number], track: number, p
  * Pure: what should sound `pos` steps after the pattern started. No audio, no clock.
  * `pos` keeps counting across repeats of the pattern so shorter tracks drift against the bar.
  */
-export function triggersAt(project: Project, patternIndex: number, pos: number): Trigger[] {
+export function triggersAt(project: Project, patternIndex: number, pos: number, opts: TriggerOptions = {}): Trigger[] {
   const pattern = project.patterns[patternIndex];
   if (!pattern) return [];
   const audible = audibleTracks(project);
+  const plays = (s: Project['patterns'][number]['steps'][number][number] | undefined) =>
+    !!s?.on && (s.cond === 'fill' ? !!opts.fill : s.cond === 'nofill' ? !opts.fill : true);
   const out: Trigger[] = [];
   pattern.steps.forEach((row, track) => {
     const s = row[trackStep(pattern, track, pos)];
-    if (s?.on && audible[track]) {
-      out.push({ track, notes: s.notes, vel: s.vel, prob: s.prob ?? 1, ratchet: s.ratchet ?? 1, nudge: s.nudge ?? 0 });
-    }
+    if (!plays(s) || !audible[track]) return;
+    const mono = canSlide(project.tracks[track].kind);
+    const next = row[trackStep(pattern, track, pos + 1)];
+    out.push({
+      track,
+      notes: s.notes,
+      vel: s.vel,
+      prob: s.prob ?? 1,
+      ratchet: s.ratchet ?? 1,
+      nudge: s.nudge ?? 0,
+      slide: mono && !!s.slide,
+      legato: mono && (s.ratchet ?? 1) === 1 && plays(next) && !!next.slide,
+      accent: !!s.accent,
+      locks: s.locks,
+    });
   });
   return out;
 }
+
+/** Step sound for one hit: the track's macros with the step's locks and accent on top. */
+export function effectiveParams(params: { tune: number; decay: number; tone: number }, locks: StepLocks | undefined, accent: boolean, drum: boolean) {
+  const tone = locks?.tone ?? params.tone;
+  return {
+    tune: params.tune + (locks?.tune ?? 0),
+    decay: locks?.decay ?? params.decay,
+    tone: accent && !drum ? Math.min(1, tone + ACCENT_TONE) : tone,
+  };
+}
+
+export const ACCENT_TONE = 0.2;
+export const ACCENT_VEL = 0.3;
+/** a held note overlaps the sliding one by this much, so the glide starts before any release */
+export const LEGATO_OVERLAP = 0.03;
 
 /**
  * Pattern changes are quantised to the bar: a queued pattern takes over when the

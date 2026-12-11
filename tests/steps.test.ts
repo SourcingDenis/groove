@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+import { defaultProject, emptyPattern, hit } from '../src/model';
+import { ACCENT_TONE, effectiveParams, triggersAt } from '../src/engine/sequencer';
+import { Store } from '../src/store/store';
+
+function bassLine() {
+  const p = defaultProject();
+  p.patterns[2] = emptyPattern('x', p.tracks.length);
+  const row = p.patterns[2].steps[3];
+  row[0] = hit([36]);
+  row[1] = { ...hit([43]), slide: true };
+  row[2] = { ...hit([48]), slide: true };
+  row[4] = hit([36]);
+  return p;
+}
+
+describe('slide', () => {
+  it('holds a note when the next step slides into it', () => {
+    const p = bassLine();
+    const at = (pos: number) => triggersAt(p, 2, pos).find((t) => t.track === 3)!;
+    expect(at(0)).toMatchObject({ slide: false, legato: true });
+    expect(at(1)).toMatchObject({ slide: true, legato: true });
+    expect(at(2)).toMatchObject({ slide: true, legato: false });
+    expect(at(4)).toMatchObject({ slide: false, legato: false });
+  });
+
+  it('looks across the end of a short track for the next step', () => {
+    const p = bassLine();
+    p.patterns[2].trackLen[3] = 3; // step 2 is last; next is step 0, which does not slide
+    p.patterns[2].steps[3][0].slide = true;
+    expect(triggersAt(p, 2, 2).find((t) => t.track === 3)!.legato).toBe(true);
+  });
+
+  it('never slides drums or chords', () => {
+    const p = bassLine();
+    p.patterns[2].steps[0][0] = { ...hit(), slide: true };
+    p.patterns[2].steps[0][1] = { ...hit(), slide: true };
+    const kick = triggersAt(p, 2, 0).find((t) => t.track === 0)!;
+    expect(kick.slide || kick.legato).toBe(false);
+  });
+
+  it('does not hold a ratcheted note', () => {
+    const p = bassLine();
+    p.patterns[2].steps[3][0].ratchet = 2;
+    expect(triggersAt(p, 2, 0).find((t) => t.track === 3)!.legato).toBe(false);
+  });
+});
+
+describe('fill conditions', () => {
+  it('plays fill steps only while FILL is held, and rests no-fill steps', () => {
+    const p = defaultProject();
+    p.patterns[2] = emptyPattern('x', p.tracks.length);
+    p.patterns[2].steps[1][0] = { ...hit(), cond: 'fill' };
+    p.patterns[2].steps[2][0] = { ...hit(), cond: 'nofill' };
+    p.patterns[2].steps[0][0] = hit();
+    const tracks = (fill: boolean) => triggersAt(p, 2, 0, { fill }).map((t) => t.track);
+    expect(tracks(false)).toEqual([0, 2]);
+    expect(tracks(true)).toEqual([0, 1]);
+  });
+});
+
+describe('locks and accent', () => {
+  const base = { tune: 2, decay: 0.5, tone: 0.5 };
+  it('overrides only the locked keys; tune is an offset', () => {
+    expect(effectiveParams(base, { tone: 0.1, tune: -12 }, false, false)).toEqual({ tune: -10, decay: 0.5, tone: 0.1 });
+    expect(effectiveParams(base, undefined, false, false)).toEqual(base);
+  });
+  it('accent brightens synths but not drums', () => {
+    expect(effectiveParams(base, undefined, true, false).tone).toBeCloseTo(0.5 + ACCENT_TONE);
+    expect(effectiveParams(base, undefined, true, true).tone).toBe(0.5);
+    expect(effectiveParams({ ...base, tone: 0.95 }, undefined, true, false).tone).toBe(1);
+  });
+  it('store sets and clears locks', () => {
+    const s = new Store();
+    s.setLock(3, 0, 'tone', 0.2);
+    s.setLock(3, 0, 'sendB', 0.8);
+    expect(s.get().patterns[0].steps[3][0].locks).toEqual({ tone: 0.2, sendB: 0.8 });
+    s.setLock(3, 0, 'tone', undefined);
+    s.setLock(3, 0, 'sendB', undefined);
+    expect(s.get().patterns[0].steps[3][0].locks).toBeUndefined();
+  });
+  it('carries locks and accent into the trigger', () => {
+    const p = defaultProject();
+    p.patterns[0].steps[3][0] = { ...p.patterns[0].steps[3][0], accent: true, locks: { tone: 0.3 } };
+    expect(triggersAt(p, 0, 0).find((t) => t.track === 3)).toMatchObject({ accent: true, locks: { tone: 0.3 } });
+  });
+});
