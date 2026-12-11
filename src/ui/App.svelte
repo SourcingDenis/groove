@@ -274,6 +274,7 @@
       onSlice={(n) => (activeSlice = n)}
       onLoaded={() => sampleVersion++}
       {userPresets}
+      {playing}
       onSaveUser={saveUser}
       onDeleteUser={deleteUser}
     />

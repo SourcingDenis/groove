@@ -9,6 +9,7 @@
   import SamplerPanel from './SamplerPanel.svelte';
   import DeviceView from './DeviceView.svelte';
   import EvolvePanel from './EvolvePanel.svelte';
+  import VoicePanel from './VoicePanel.svelte';
   import { canEvolve } from '../lab/genome';
 
   interface Props {
@@ -22,10 +23,11 @@
     onSlice: (n: number) => void;
     onLoaded: () => void;
     userPresets: UserPreset[];
+    playing: boolean;
     onSaveUser: (name: string, config?: VoiceConfig) => void;
     onDeleteUser: (id: string) => void;
   }
-  let { project, store, engine, selected, onSelect, activeSlice, sampleVersion, onSlice, onLoaded, userPresets, onSaveUser, onDeleteUser }: Props = $props();
+  let { project, store, engine, selected, onSelect, activeSlice, sampleVersion, onSlice, onLoaded, userPresets, playing, onSaveUser, onDeleteUser }: Props = $props();
 
   const track = $derived(project.tracks[selected]);
   const isDrum = $derived(['kick', 'snare', 'hat'].includes(track.kind));
@@ -156,6 +158,11 @@
       <EvolvePanel {track} index={selected} keySig={project.key} {store} {engine} onSave={(n, cfg) => onSaveUser(n, cfg)} />
     </details>
   {/if}
+
+  <details class="fold">
+    <summary>{tl('Voice')}</summary>
+    <VoicePanel {project} {store} {selected} {playing} />
+  </details>
 
   {#if track.kind === 'sampler'}
     <SamplerPanel {track} index={selected} {store} {engine} {activeSlice} {sampleVersion} {onSlice} {onLoaded} />

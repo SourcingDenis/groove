@@ -129,6 +129,37 @@ export class Store {
   }
 
   /**
+   * Write a whole phrase (a beatbox or hummed take) into a scene as one undo step. The tracks in
+   * `writes` are cleared first and get the phrase's length (1, 2 or 4 bars); the scene grows to fit.
+   */
+  setPhrase(scene: number, bars: number, writes: { track: number; hits: { step: number; notes: number[]; vel: number; len?: number }[] }[]) {
+    const length = bars * 16;
+    if (!LENGTHS.includes(length) || !this.project.patterns[scene]) return;
+    this.edit((p) => {
+      const pt = p.patterns[scene];
+      if (pt.length < length) {
+        pt.trackLen = pt.trackLen.map((n) => (n === pt.length ? length : n));
+        pt.length = length;
+      }
+      ensureRows(pt, length);
+      for (const w of writes) {
+        if (!p.tracks[w.track]) continue;
+        pt.trackLen[w.track] = length;
+        pt.steps[w.track] = Array.from({ length: Math.max(pt.length, length) }, emptyStep);
+        for (const h of w.hits) {
+          if (h.step < 0 || h.step >= length) continue;
+          const st = pt.steps[w.track][h.step];
+          st.on = true;
+          st.notes = [...h.notes];
+          st.vel = Math.min(1, Math.max(0.05, h.vel));
+          if (h.len && h.len > 1) st.len = Math.min(h.len, length - h.step);
+        }
+        pt.has[w.track] = true;
+      }
+    });
+  }
+
+  /**
    * Live recording: switch a step on with the played notes. Hits of one recording pass share an
    * undo entry; a second hit on the same step of a chord or bell track adds its note.
    */

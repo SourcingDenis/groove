@@ -1,0 +1,148 @@
+<script lang="ts">
+  import { tl } from '../i18n.svelte';
+  import { noteName } from '../notes';
+  import { recordTake, type CaptureError } from '../lab/capture';
+  import { beatboxPhrase, humPhrase, RANGE, type DrumHit, type NoteHit } from '../lab/phrase';
+  import { isMelodic, type Project } from '../model';
+  import type { Store } from '../store/store';
+
+  interface Props {
+    project: Project;
+    store: Store;
+    selected: number;
+    playing: boolean;
+  }
+  let { project, store, selected, playing }: Props = $props();
+
+  type Mode = 'beat' | 'hum';
+  let mode = $state<Mode>('beat');
+  let bars = $state(1);
+  let phase = $state<'idle' | 'count' | 'rec' | 'done'>('idle');
+  let beatNo = $state(0);
+  let error = $state('');
+  let drums = $state<DrumHit[]>([]);
+  let melody = $state<NoteHit[]>([]);
+  let offsetMs = $state(0);
+  let abort: AbortController | null = null;
+
+  const track = $derived(project.tracks[selected]);
+  const humOk = $derived(isMelodic(track.kind));
+  const DRUMS = ['kick', 'snare', 'hat'] as const;
+  const trackOf = (kind: string) => project.tracks.findIndex((t) => t.kind === kind);
+
+  async function record() {
+    error = '';
+    if (mode === 'hum' && !humOk) { error = tl('Hum needs a bass, lead, chord or bell track selected.'); return; }
+    phase = 'count';
+    beatNo = 1;
+    abort = new AbortController();
+    try {
+      const take = await recordTake(project.bpm, bars, (n, countIn) => { beatNo = n; phase = countIn ? 'count' : 'rec'; }, abort.signal);
+      if (mode === 'beat') {
+        const r = beatboxPhrase(take.samples, take.sr, project.bpm, bars);
+        drums = r.hits;
+        melody = [];
+        offsetMs = Math.round(r.offset * 1000);
+        phase = r.hits.length ? 'done' : 'idle';
+        if (!r.hits.length) error = tl('Nothing was heard. Try again, a little louder.');
+      } else {
+        const r = humPhrase(take.samples, take.sr, project.bpm, bars, project.key, RANGE[track.kind] ?? [48, 76]);
+        melody = r.notes;
+        drums = [];
+        offsetMs = Math.round(r.offset * 1000);
+        phase = r.notes.length ? 'done' : 'idle';
+        if (!r.notes.length) error = tl('Nothing was heard. Try again, a little louder.');
+      }
+    } catch (e) {
+      phase = 'idle';
+      const msg = (e as Error).message as CaptureError | 'aborted';
+      if (msg === 'denied') error = tl('Microphone access was refused.');
+      else if (msg === 'unavailable') error = tl('No microphone available here.');
+      else if (msg !== 'aborted') { console.warn('voice take failed', e); error = tl('Recording failed: {why}', { why: String((e as Error).message) }); }
+    }
+  }
+
+  function stop() { abort?.abort(); }
+
+  function apply() {
+    if (mode === 'beat') {
+      const writes = DRUMS.map((d) => ({ track: trackOf(d), hits: drums.filter((h) => h.drum === d).map((h) => ({ step: h.step, notes: [], vel: h.vel })) }))
+        .filter((w) => w.track >= 0);
+      store.setPhrase(project.current, bars, writes);
+    } else {
+      store.setPhrase(project.current, bars, [{ track: selected, hits: melody.map((n) => ({ step: n.step, notes: [n.midi], vel: n.vel, len: n.len })) }]);
+    }
+    phase = 'idle';
+    drums = [];
+    melody = [];
+  }
+
+  function discard() { phase = 'idle'; drums = []; melody = []; }
+
+  const cells = $derived(bars * 16);
+  const rowOf = (d: string) => Array.from({ length: cells }, (_, i) => drums.some((h) => h.drum === d && h.step === i));
+  const melodyRow = $derived(Array.from({ length: cells }, (_, i) => melody.some((n) => n.step === i)));
+</script>
+
+<div class="voice">
+  <p class="hint">{tl('Use headphones: the click would otherwise get into the microphone. Beatbox: “boom” for kick, “pff” for snare, “tss” for hat. Hum: one note at a time.')}</p>
+
+  <div class="seg" role="group" aria-label={tl('Voice')}>
+    <button class:sel={mode === 'beat'} aria-pressed={mode === 'beat'} disabled={phase === 'count' || phase === 'rec'} onclick={() => (mode = 'beat')}>{tl('Beatbox')}</button>
+    <button class:sel={mode === 'hum'} aria-pressed={mode === 'hum'} disabled={phase === 'count' || phase === 'rec'} onclick={() => (mode = 'hum')}>{tl('Hum')}</button>
+  </div>
+  <div class="seg" role="group" aria-label={tl('Length')}>
+    {#each [1, 2, 4] as n}
+      <button class:sel={bars === n} aria-pressed={bars === n} disabled={phase === 'count' || phase === 'rec'} onclick={() => (bars = n)}>{n === 1 ? tl('1 bar') : tl('{n} bars', { n })}</button>
+    {/each}
+  </div>
+
+  {#if phase === 'count' || phase === 'rec'}
+    <button class="rec on" onclick={stop}>■ {phase === 'count' ? tl('Count-in… {n}', { n: beatNo }) : tl('Recording… bar beat {n}', { n: beatNo })} · {tl('Stop')}</button>
+  {:else}
+    <button class="rec" disabled={playing} onclick={record}>● {tl('Record')}</button>
+    {#if playing}<p class="hint">{tl('Stop playback first.')}</p>{/if}
+  {/if}
+
+  {#if error}<p class="err" role="alert">{error}</p>{/if}
+
+  {#if phase === 'done'}
+    <p class="hint">{mode === 'beat' ? tl('Found {n} hits. Shifted {ms} ms to fit the grid.', { n: drums.length, ms: offsetMs }) : tl('Found {n} notes. Shifted {ms} ms to fit the grid.', { n: melody.length, ms: offsetMs })}</p>
+    {#if mode === 'beat'}
+      {#each DRUMS as d}
+        <div class="row" aria-label={d}>
+          <span class="nm">{d}</span>
+          <span class="cells">{#each rowOf(d) as on}<i class:on></i>{/each}</span>
+        </div>
+      {/each}
+    {:else}
+      <div class="row">
+        <span class="nm">{track.name}</span>
+        <span class="cells">{#each melodyRow as on}<i class:on></i>{/each}</span>
+      </div>
+      <p class="hint">{melody.map((n) => noteName(n.midi)).join(' ')}</p>
+    {/if}
+    <p class="hint">{tl('Replaces what these tracks hold in the current scene (undo brings it back).')}</p>
+    <div class="two">
+      <button class="primary" onclick={apply}>{tl('Put in scene')}</button>
+      <button onclick={discard}>{tl('Discard')}</button>
+    </div>
+  {/if}
+</div>
+
+<style>
+  .voice { display: flex; flex-direction: column; gap: 6px; }
+  .hint { margin: 0; font-size: 13px; color: var(--dim); }
+  .err { margin: 0; font-size: 14px; color: var(--hit); }
+  .seg { display: flex; gap: 4px; }
+  .seg button { flex: 1; min-width: 0; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .rec { color: #ff5a5a; }
+  .rec.on { background: #ff5a5a; color: #fff; }
+  .row { display: grid; grid-template-columns: 52px 1fr; gap: 6px; align-items: center; font-size: 13px; }
+  .nm { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cells { display: flex; gap: 1px; height: 16px; }
+  .cells i { flex: 1; background: var(--panel-2); border-radius: 1px; }
+  .cells i.on { background: var(--hit); }
+  .sel, .primary { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
+</style>
