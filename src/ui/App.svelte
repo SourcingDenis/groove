@@ -161,6 +161,7 @@
   {@const ed = editing}
   <StepEditor
     track={project.tracks[ed.track]}
+    musicKey={project.key}
     stepIndex={ed.step}
     step={project.patterns[project.current].steps[ed.track][ed.step]}
     onPatch={(patch) => store.setStep(ed.track, ed.step, patch)}

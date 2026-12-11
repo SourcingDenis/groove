@@ -1,11 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { CHORDS, chordNotes, isBlackKey, noteName, pitchClassName, type ChordType } from '../notes';
-  import { isPoly, type Step, type Track } from '../model';
+  import { CHORDS, chordNotes, diatonicTriad, inScale, isBlackKey, noteName, pitchClassName, SCALES, type ChordType } from '../notes';
+  import { isPoly, type Key, type Step, type Track } from '../model';
   import Slider from './Slider.svelte';
 
   interface Props {
     track: Track;
+    musicKey: Key;
     stepIndex: number;
     step: Step;
     onPatch: (patch: Partial<Step>) => void;
@@ -14,7 +15,7 @@
     onPreview: (notes: number[]) => void;
     onClose: () => void;
   }
-  let { track, stepIndex, step, onPatch, onNotes, onClear, onPreview, onClose }: Props = $props();
+  let { track, musicKey, stepIndex, step, onPatch, onNotes, onClear, onPreview, onClose }: Props = $props();
 
   const melodic = $derived(!['kick', 'snare', 'hat', 'sampler'].includes(track.kind));
   const poly = $derived(isPoly(track.kind));
@@ -41,6 +42,16 @@
     else next = [midi];
     onNotes(next);
     if (next.length) onPreview(poly ? [midi] : next);
+  }
+
+  const locked = $derived(musicKey.scale !== 'chromatic');
+  // keys outside the key are greyed and inert, unless the step already holds that note (so it can be removed)
+  const allowed = (midi: number) => !locked || inScale(midi, musicKey) || has(midi);
+
+  function triad() {
+    const notes = diatonicTriad(step.notes[0] ?? base + musicKey.root, musicKey);
+    onNotes(notes);
+    onPreview(notes);
   }
 
   function chord(type: ChordType) {
@@ -71,7 +82,7 @@
     </div>
     <div class="keys">
       {#each Array.from({ length: 12 }, (_, i) => i) as pc}
-        <button class="key" class:black={isBlackKey(pc)} class:sel={has(base + pc)} onclick={() => press(pc)} aria-pressed={has(base + pc)}>
+        <button class="key" class:black={isBlackKey(pc)} class:sel={has(base + pc)} class:tonic={locked && pc === musicKey.root} disabled={!allowed(base + pc)} onclick={() => press(pc)} aria-pressed={has(base + pc)}>
           {pitchClassName(pc)}
         </button>
       {/each}
@@ -81,6 +92,7 @@
   {#if poly}
     <div class="chords">
       <span class="lbl">Акорд</span>
+      {#if locked}<button class="triad" onclick={triad} aria-label={`Тризвук ладу ${pitchClassName(musicKey.root)} ${SCALES[musicKey.scale].label}`}>Лад</button>{/if}
       {#each Object.entries(CHORDS) as [id, c]}
         <button onclick={() => chord(id as ChordType)}>{c.label}</button>
       {/each}
@@ -118,10 +130,14 @@
   .keys { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
   .key { min-width: 0; padding: 0; min-height: 48px; }
   .key.black { background: #0d0d10; }
+  .key:disabled { opacity: .3; }
+  .key.tonic:not(.sel) { border-color: var(--accent); }
   .sel, .key.black.sel { background: var(--hit); color: #000; border-color: var(--hit); }
-  .chords { display: flex; align-items: center; gap: 4px; }
-  .chords .lbl { flex: 1; font-size: 14px; color: var(--dim); }
-  .chords button { padding: 0 8px; }
+  .chords { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+  .chords .lbl { flex: 1 0 100%; font-size: 14px; color: var(--dim); }
+  .chords button { flex: 1; min-width: 44px; padding: 0 6px; }
+  .chords .triad { border-color: var(--accent); }
+  @media (min-width: 480px) { .chords .lbl { flex: 1 0 auto; } }
   .rat { display: flex; align-items: center; gap: 6px; min-height: 44px; }
   .rat .lbl { flex: 1; font-size: 14px; color: var(--dim); }
   .clear { margin-top: 4px; }

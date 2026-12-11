@@ -129,6 +129,9 @@ export const PATTERN_COUNT = 16;
 export const STEPS = 16;
 export const BASS_DEFAULT_NOTE = 36; // C2
 
+/** Tracks whose steps carry pitches (as opposed to drums and sampler slices). */
+export const isMelodic = (kind: TrackKind) => kind === 'bass' || kind === 'lead' || kind === 'chord' || kind === 'bell';
+
 /** Tracks that take several notes per step (the editor toggles notes instead of replacing). */
 export const isPoly = (kind: TrackKind) => kind === 'chord' || kind === 'bell';
 

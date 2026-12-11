@@ -1,5 +1,6 @@
 import { getPreset, KITS, presetParams, type UserPreset } from '../presets';
-import { type ArpMode, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, LENGTHS, type Project, type SoundParams, type Step } from '../model';
+import { transposeInScale } from '../notes';
+import { type ArpMode, isMelodic, type Key, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, LENGTHS, type Project, type SoundParams, type Step } from '../model';
 
 type Listener = (p: Project) => void;
 const HISTORY_LIMIT = 100;
@@ -179,6 +180,32 @@ export class Store {
     this.edit((p) => {
       p.patterns[p.current] = { ...structuredClone(clip), name: p.patterns[p.current].name };
     });
+  }
+
+  setKey(key: Key) {
+    this.edit((p) => { p.key = { root: ((Math.round(key.root) % 12) + 12) % 12, scale: key.scale }; });
+  }
+
+  /**
+   * Moves every note of the melodic tracks in the current pattern. `unit` 'step' is one degree of
+   * the key (a semitone when the key is chromatic); 'octave' is 12 semitones. Notes stay in 0..127.
+   */
+  transpose(amount: number, unit: 'step' | 'octave') {
+    this.edit(
+      (p) => {
+        const pt = p.patterns[p.current];
+        pt.steps.forEach((row, t) => {
+          if (!isMelodic(p.tracks[t].kind)) return;
+          for (const s of row) {
+            const moved = s.notes.map((n) => (unit === 'octave' ? n + 12 * amount : transposeInScale(n, amount, p.key)));
+            if (moved.some((n) => n < 0 || n > 127)) continue; // leave a note at the edge where it is
+            s.notes = [...new Set(moved)].sort((a, b) => a - b);
+          }
+        });
+      },
+      true,
+      `transpose:${this.project.current}`,
+    );
   }
 
   // --- sound / mixer: continuous controls, so no undo entry per drag tick ---

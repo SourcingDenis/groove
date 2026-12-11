@@ -1,3 +1,5 @@
+import type { Key, ScaleId } from './model';
+
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
 /** MIDI 60 -> "C4" */
@@ -18,3 +20,50 @@ export const CHORDS: Record<ChordType, { label: string; intervals: number[] }> =
 };
 
 export const chordNotes = (root: number, type: ChordType): number[] => CHORDS[type].intervals.map((i) => root + i);
+
+// --- keys and scales ---
+
+export const SCALES: Record<ScaleId, { label: string; steps: number[] }> = {
+  chromatic: { label: 'Усі ноти', steps: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
+  major: { label: 'Мажор', steps: [0, 2, 4, 5, 7, 9, 11] },
+  minor: { label: 'Мінор', steps: [0, 2, 3, 5, 7, 8, 10] },
+  dorian: { label: 'Дорійський', steps: [0, 2, 3, 5, 7, 9, 10] },
+  phrygian: { label: 'Фригійський', steps: [0, 1, 3, 5, 7, 8, 10] },
+  pentaMinor: { label: 'Пентатоніка', steps: [0, 3, 5, 7, 10] },
+  blues: { label: 'Блюз', steps: [0, 3, 5, 6, 7, 10] },
+};
+
+const pcOf = (n: number) => ((n % 12) + 12) % 12;
+
+export function inScale(midi: number, key: Key): boolean {
+  return SCALES[key.scale].steps.includes(pcOf(midi - key.root));
+}
+
+/** Nearest note of the key; on a tie the lower one. */
+export function snapToScale(midi: number, key: Key): number {
+  for (let d = 0; d < 12; d++) {
+    if (inScale(midi - d, key)) return midi - d;
+    if (inScale(midi + d, key)) return midi + d;
+  }
+  return midi;
+}
+
+/** Move a note by `degrees` steps of the key (the note is snapped into the key first). */
+export function transposeInScale(midi: number, degrees: number, key: Key): number {
+  const steps = SCALES[key.scale].steps;
+  const n = steps.length;
+  const snapped = snapToScale(midi, key);
+  const rel = snapped - key.root;
+  const oct = Math.floor(rel / 12);
+  const idx = steps.indexOf(pcOf(rel));
+  const target = idx + degrees;
+  const o = oct + Math.floor(target / n);
+  const i = ((target % n) + n) % n;
+  return key.root + o * 12 + steps[i];
+}
+
+/** Triad built on `root` from the key's own notes (1-3-5 by degree). */
+export function diatonicTriad(root: number, key: Key): number[] {
+  const r = snapToScale(root, key);
+  return [r, transposeInScale(r, 2, key), transposeInScale(r, 4, key)];
+}

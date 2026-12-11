@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { ARP_MODES, hasArp, MACROS, type Project } from '../model';
+  import { ARP_MODES, hasArp, isMelodic, MACROS, type Project, type ScaleId } from '../model';
+  import { pitchClassName, SCALES } from '../notes';
   import { KITS, PRESETS, type UserPreset } from '../presets';
   import type { Engine } from '../engine/engine';
   import type { Store } from '../store/store';
@@ -55,6 +56,28 @@
       <button class:sel={i === selected} onclick={() => onSelect(i)} aria-pressed={i === selected}>{t.name}</button>
     {/each}
   </div>
+
+  {#if isMelodic(track.kind)}
+    <div class="group">
+      <span class="lbl">Тональність (для всіх треків)</span>
+      <div class="keyrow">
+        <select aria-label="Тоніка" value={project.key.root} onchange={(e) => store.setKey({ ...project.key, root: +e.currentTarget.value })}>
+          {#each Array.from({ length: 12 }, (_, i) => i) as pc}<option value={pc}>{pitchClassName(pc)}</option>{/each}
+        </select>
+        <select aria-label="Лад" value={project.key.scale} onchange={(e) => store.setKey({ ...project.key, scale: e.currentTarget.value as ScaleId })}>
+          {#each Object.entries(SCALES) as [id, sc]}<option value={id}>{sc.label}</option>{/each}
+        </select>
+      </div>
+      <span class="lbl">Транспонувати патерн</span>
+      <div class="tr">
+        <button onclick={() => store.transpose(-1, 'octave')}>−8ва</button>
+        <button onclick={() => store.transpose(-1, 'step')} aria-label={project.key.scale === 'chromatic' ? 'Півтон нижче' : 'Ступінь нижче'}>−1</button>
+        <button onclick={() => store.transpose(1, 'step')} aria-label={project.key.scale === 'chromatic' ? 'Півтон вище' : 'Ступінь вище'}>+1</button>
+        <button onclick={() => store.transpose(1, 'octave')}>+8ва</button>
+      </div>
+      <p class="hint">{project.key.scale === 'chromatic' ? 'Крок — півтон.' : 'Крок — ступінь ладу; ноти поза ладом підтягуються до найближчої.'} Ударні й сэмплер не змінюються.</p>
+    </div>
+  {/if}
 
   {#if isDrum}
     <div class="group">
@@ -144,5 +167,9 @@
   .apply { text-align: left; }
   .save { display: grid; grid-template-columns: 1fr auto auto; gap: 4px; }
   .save input { min-width: 0; min-height: 44px; font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; user-select: text; -webkit-user-select: text; }
+  .keyrow { display: grid; grid-template-columns: 1fr 2fr; gap: 4px; }
+  .keyrow select { min-height: 44px; font: inherit; font-size: 15px; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 0 8px; }
+  .tr { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .tr button { min-width: 0; }
   .sel { background: var(--hit); color: #000; border-color: var(--hit); }
 </style>
