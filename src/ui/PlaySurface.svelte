@@ -1,0 +1,110 @@
+<script lang="ts">
+  import { isMelodic, type Project } from '../model';
+  import { isBlackKey, noteName, pitchClassName, SCALES } from '../notes';
+  import type { Performer } from '../live/perform';
+
+  interface Props {
+    project: Project;
+    performer: Performer;
+    /** which surface: -1 = one pad per track, otherwise a melodic or sampler track */
+    target: number;
+    onTarget: (t: number) => void;
+    octave: number;
+    onOctave: (o: number) => void;
+  }
+  let { project, performer, target, onTarget, octave, onOctave }: Props = $props();
+
+  const playable = $derived(project.tracks.map((t, i) => ({ t, i })).filter(({ t }) => isMelodic(t.kind) || t.kind === 'sampler'));
+  const track = $derived(target >= 0 ? project.tracks[target] : null);
+  const locked = $derived(project.key.scale !== 'chromatic');
+
+  interface Pad { id: string; label: string; sub?: string; notes: number[]; track: number; black?: boolean; tonic?: boolean }
+  const pads = $derived.by((): Pad[] => {
+    if (!track) return project.tracks.map((t, i) => ({ id: `t${i}`, label: t.name, notes: performer.defaultNotes(i), track: i }));
+    if (track.kind === 'sampler') {
+      return Array.from({ length: Math.max(1, track.slices) }, (_, k) => ({ id: `s${k}`, label: String(k + 1), notes: [k], track: target }));
+    }
+    const base = (octave + 1) * 12;
+    if (!locked) {
+      return Array.from({ length: 12 }, (_, pc) => ({ id: `n${pc}`, label: pitchClassName(pc), notes: [base + pc], track: target, black: isBlackKey(pc) }));
+    }
+    // in a key: two octaves of the key's notes from the tonic, plus the tonic on top
+    const steps = SCALES[project.key.scale].steps;
+    const root = base + project.key.root;
+    const notes = [...[0, 12].flatMap((o) => steps.map((s) => root + o + s)), root + 24];
+    return notes.map((n) => ({ id: `k${n}`, label: noteName(n), notes: [n], track: target, tonic: (n - root) % 12 === 0 }));
+  });
+
+  // pads light up while a finger is on them; several fingers at once are fine
+  let down = $state<Record<string, number>>({});
+  function press(e: PointerEvent, pad: Pad) {
+    e.preventDefault();
+    down[pad.id] = (down[pad.id] ?? 0) + 1;
+    performer.hit(pad.track, pad.notes);
+  }
+  function lift(pad: Pad) {
+    if (down[pad.id]) down[pad.id]--;
+  }
+  // keyboard / switch access: a click with no pointer
+  function click(e: MouseEvent, pad: Pad) {
+    if (e.detail === 0) performer.hit(pad.track, pad.notes);
+  }
+</script>
+
+<div class="surface">
+  <div class="targets" role="tablist" aria-label="Що грати">
+    <button role="tab" class:sel={target < 0} aria-selected={target < 0} onclick={() => onTarget(-1)}>Педи</button>
+    {#each playable as { t, i } (i)}
+      <button role="tab" class:sel={target === i} aria-selected={target === i} onclick={() => onTarget(i)}>{t.name}</button>
+    {/each}
+  </div>
+
+  {#if track && track.kind !== 'sampler'}
+    <div class="oct">
+      <button onclick={() => onOctave(Math.max(0, octave - 1))} disabled={octave <= 0} aria-label="Октава нижче">−</button>
+      <span>Октава {octave}{locked ? ` · ${pitchClassName(project.key.root)} ${SCALES[project.key.scale].label}` : ''}</span>
+      <button onclick={() => onOctave(Math.min(7, octave + 1))} disabled={octave >= 7} aria-label="Октава вище">+</button>
+    </div>
+  {/if}
+
+  <div class="pads" class:keys={!!track && track.kind !== 'sampler' && !locked} class:slices={track?.kind === 'sampler'}>
+    {#each pads as pad (pad.id)}
+      <button
+        class="pad"
+        class:black={pad.black}
+        class:tonic={pad.tonic}
+        class:down={(down[pad.id] ?? 0) > 0}
+        onpointerdown={(e) => press(e, pad)}
+        onpointerup={() => lift(pad)}
+        onpointercancel={() => lift(pad)}
+        onpointerleave={() => lift(pad)}
+        onclick={(e) => click(e, pad)}
+        oncontextmenu={(e) => e.preventDefault()}
+      >{pad.label}</button>
+    {/each}
+  </div>
+  {#if track?.kind === 'sampler' && !track.sample}
+    <p class="hint">У треку «{track.name}» ще немає семпла — завантаж його на вкладці «Звук».</p>
+  {/if}
+</div>
+
+<style>
+  .surface { display: flex; flex-direction: column; gap: 6px; }
+  .targets { display: flex; flex-wrap: wrap; gap: 4px; }
+  .targets button { flex: 1; min-width: 64px; font-size: 14px; }
+  .sel { background: var(--hit); color: #000; border-color: var(--hit); }
+  .oct { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  .oct span { flex: 1; text-align: center; }
+  .pads { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; touch-action: none; }
+  .pads.keys { grid-template-columns: repeat(6, 1fr); }
+  .pads:not(.keys):not(.slices) { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
+  .pad {
+    min-width: 0; min-height: 60px; padding: 0 2px; font-size: 14px;
+    touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    transition: none;
+  }
+  .pad.black { background: #0d0d10; }
+  .pad.tonic { border-color: var(--accent); }
+  .pad.down { background: var(--accent); color: #000; border-color: var(--accent); }
+  .hint { margin: 0; font-size: 13px; color: var(--dim); }
+</style>

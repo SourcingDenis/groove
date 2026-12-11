@@ -1,6 +1,6 @@
 import { getPreset, KITS, presetParams, type UserPreset } from '../presets';
 import { transposeInScale } from '../notes';
-import { type ArpMode, isMelodic, type Key, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, LENGTHS, type Project, type SoundParams, type Step, type StepLocks } from '../model';
+import { type ArpMode, isMelodic, isPoly, type Key, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, LENGTHS, type Project, type SoundParams, type Step, type StepLocks } from '../model';
 
 type Listener = (p: Project) => void;
 const HISTORY_LIMIT = 100;
@@ -115,6 +115,32 @@ export class Store {
       true,
       `notes:${this.project.current}:${track}:${step}`,
     );
+  }
+
+  /**
+   * Live recording: switch a step on with the played notes. Hits of one recording pass share an
+   * undo entry; a second hit on the same step of a chord or bell track adds its note.
+   */
+  recordHit(pattern: number, track: number, step: number, notes: number[], vel: number, nudge: number, pass: number, merge: boolean) {
+    this.edit(
+      (p) => {
+        const pt = p.patterns[pattern];
+        ensureRows(pt, step + 1);
+        const s = pt.steps[track][step];
+        const kind = p.tracks[track].kind;
+        const add = merge && s.on && isPoly(kind);
+        s.notes = add ? [...new Set([...s.notes, ...notes])].sort((a, b) => a - b) : [...notes];
+        s.on = true;
+        s.vel = Math.min(1, Math.max(0.05, vel));
+        s.nudge = Math.min(0.5, Math.max(-0.5, nudge));
+        s.prob = 1;
+        s.ratchet = 1;
+        s.cond = 'always';
+      },
+      true,
+      `rec:${pass}`,
+    );
+    if (notes.length && isMelodic(this.project.tracks[track].kind)) this.lastNotes[track] = [...notes];
   }
 
   /** Lock one sound parameter on a step; `undefined` removes the lock. */

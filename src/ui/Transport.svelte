@@ -8,8 +8,10 @@
     onBpm: (bpm: number) => void;
     onUndo: () => void;
     onRedo: () => void;
+    rec: boolean;
+    onRec: () => void;
   }
-  let { playing, bpm, canUndo, canRedo, onToggle, onBpm, onUndo, onRedo }: Props = $props();
+  let { playing, bpm, canUndo, canRedo, onToggle, onBpm, onUndo, onRedo, rec, onRec }: Props = $props();
 
   let editing = $state(false);
   // a type=number input binds as a number once it holds a valid value, so accept both
@@ -60,6 +62,7 @@
     <button onclick={() => onBpm(bpm + 1)} aria-label="Швидше">+</button>
   </div>
   <button onclick={tap}>Tap</button>
+  <button class="rec" class:on={rec} aria-pressed={rec} onclick={onRec} aria-label={rec ? 'Зупинити запис нот' : 'Записувати ноти'}>● REC</button>
   <span class="spacer"></span>
   <button onclick={onUndo} disabled={!canUndo} aria-label="Скасувати">↶</button>
   <button onclick={onRedo} disabled={!canRedo} aria-label="Повернути">↷</button>
@@ -73,4 +76,6 @@
   .bpm-num { min-width: 3.4em; font-size: 18px; font-variant-numeric: tabular-nums; background: transparent; border-color: transparent; }
   .bpm-in { width: 4.6em; min-height: 44px; font: inherit; font-size: 18px; text-align: center; color: var(--text); background: var(--panel-2); border: 1px solid var(--accent); border-radius: 10px; user-select: text; -webkit-user-select: text; }
   .spacer { flex: 1; }
+  .rec { color: #ff6b6b; font-size: 14px; padding: 0 10px; }
+  .rec.on { background: #c62828; color: #fff; border-color: #ff5252; }
 </style>

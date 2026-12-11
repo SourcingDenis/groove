@@ -18,9 +18,11 @@
   import Transport from './Transport.svelte';
   import Visualizer from './Visualizer.svelte';
   import { applyUpdate, keepAwake, onPwa } from '../pwa/pwa';
+  import { Performer } from '../live/perform';
 
   const store = new Store();
   const engine = new Engine(store);
+  const performer = new Performer(engine, store);
 
   let project = $state(store.get());
   let playing = $state(false);
@@ -35,6 +37,21 @@
   let userPresets = $state<UserPreset[]>([]);
   let editing = $state<{ track: number; step: number } | null>(null);
   let updateReady = $state(false);
+  let rec = $state(false);
+  let keepTiming = $state(false);
+  let playTarget = $state(-1);
+  let playOctave = $state(3);
+  // each instrument opens the keyboard in its own register
+  const OCTAVE: Record<string, number> = { bass: 1, lead: 4, chord: 3, bell: 4 };
+  function pickPlayTarget(t: number) {
+    playTarget = t;
+    const kind = project.tracks[t]?.kind;
+    if (kind && OCTAVE[kind] !== undefined) playOctave = OCTAVE[kind];
+  }
+  function setRec(on: boolean) {
+    rec = on;
+    performer.setRec(on);
+  }
   onPwa((s) => (updateReady = s.update));
 
   store.subscribe((p) => {
@@ -104,6 +121,8 @@
     onBpm={(b) => store.setBpm(b)}
     onUndo={() => store.undo()}
     onRedo={() => store.redo()}
+    {rec}
+    onRec={() => setRec(!rec)}
   />
 
   {#if tab === 'steps'}
@@ -149,7 +168,9 @@
   {:else if tab === 'mixer'}
     <MixerPage {project} {store} {engine} />
   {:else if tab === 'live'}
-    <LivePage {project} {store} {engine} {playingPattern} {queued} onPick={pickPattern} pos={pos.pos} />
+    <LivePage {project} {store} {engine} {playingPattern} {queued} onPick={pickPattern} pos={pos.pos}
+      {performer} {rec} {playTarget} onPlayTarget={pickPlayTarget} {playOctave} onPlayOctave={(o) => (playOctave = o)}
+      {keepTiming} onKeepTiming={(on) => { keepTiming = on; performer.keepTiming = on; }} />
   {:else if tab === 'song'}
     <SongPage {project} {store} songIndex={playing ? pos.songIndex : -1} />
   {:else}

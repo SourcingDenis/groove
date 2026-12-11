@@ -104,3 +104,26 @@ describe('mute scenes', () => {
     expect(s.get().tracks[1].muted).toBe(true);
   });
 });
+
+import { quantizeHit } from '../src/engine/sequencer';
+
+describe('quantizeHit', () => {
+  const ticks = [
+    { time: 10.0, pattern: 0, pos: 4 },
+    { time: 10.125, pattern: 0, pos: 5 },
+  ];
+  it('snaps to the nearest played step and reports the offset', () => {
+    expect(quantizeHit(10.13, ticks, 0.125)).toMatchObject({ pos: 5, ahead: false });
+    expect(quantizeHit(10.13, ticks, 0.125)!.nudge).toBeCloseTo(0.04);
+    expect(quantizeHit(10.05, ticks, 0.125)).toMatchObject({ pos: 4 });
+  });
+  it('an early hit goes to the step that has not played yet', () => {
+    const r = quantizeHit(10.23, ticks, 0.125)!;
+    expect(r).toMatchObject({ pos: 6, ahead: true });
+    expect(r.nudge).toBeCloseTo(-0.16);
+  });
+  it('clamps the offset and needs at least one tick', () => {
+    expect(quantizeHit(11, ticks, 0.125)!.nudge).toBe(0.5);
+    expect(quantizeHit(10, [], 0.125)).toBeNull();
+  });
+});

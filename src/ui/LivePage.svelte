@@ -5,6 +5,8 @@
   import PatternPads from './PatternPads.svelte';
   import Visualizer from './Visualizer.svelte';
   import XYPad from './XYPad.svelte';
+  import PlaySurface from './PlaySurface.svelte';
+  import type { Performer } from '../live/perform';
 
   interface Props {
     project: Project;
@@ -15,8 +17,16 @@
     onPick: (i: number) => void;
     /** playback position; changes every step, so queued scene state stays fresh */
     pos: number;
+    performer: Performer;
+    rec: boolean;
+    playTarget: number;
+    onPlayTarget: (t: number) => void;
+    playOctave: number;
+    onPlayOctave: (o: number) => void;
+    keepTiming: boolean;
+    onKeepTiming: (on: boolean) => void;
   }
-  let { project, store, engine, playingPattern, queued, onPick, pos }: Props = $props();
+  let { project, store, engine, playingPattern, queued, onPick, pos, performer, rec, playTarget, onPlayTarget, playOctave, onPlayOctave, keepTiming, onKeepTiming }: Props = $props();
 
   let fill = $state(false);
   function setFill(on: boolean) {
@@ -86,6 +96,15 @@
     {onPick}
     tools={false}
   />
+
+  <div class="panel">
+    <div class="playhead">
+      <span class="lbl">Грати{rec ? ' · запис' : ''}</span>
+      <button class="timing" class:sel={keepTiming} aria-pressed={keepTiming} onclick={() => onKeepTiming(!keepTiming)}>{keepTiming ? 'Як зіграв' : 'По сітці'}</button>
+    </div>
+    <PlaySurface {project} {performer} target={playTarget} onTarget={onPlayTarget} octave={playOctave} onOctave={onPlayOctave} />
+    <p class="hint">● REC угорі: зігране під час відтворення записується в патерн. «По сітці» — на найближчий крок, «Як зіграв» — зі зсувом.</p>
+  </div>
 
   <div class="panel">
     <div class="modes">
@@ -171,6 +190,8 @@
   @keyframes blink { 50% { outline-color: transparent; } }
   .reps button { min-height: 56px; touch-action: none; user-select: none; }
   .lbl { font-size: 14px; color: var(--dim); }
+  .playhead { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .timing { font-size: 14px; padding: 0 12px; }
   .hint { margin: 0; font-size: 13px; color: var(--dim); }
   .sel { background: var(--hit); color: #000; border-color: var(--hit); }
   .mutes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }

@@ -4,7 +4,7 @@ import type { Store } from '../store/store';
 import { setupContext, unlock } from './context';
 import { createVoice, type Voice } from './instruments';
 import { getSample } from './samples';
-import { ACCENT_VEL, advanceSong, duckPoints, effectiveParams, expandHits, resolvePattern, triggersAt } from './sequencer';
+import { ACCENT_VEL, advanceSong, duckPoints, effectiveParams, expandHits, type Placement, quantizeHit, resolvePattern, type TickMark, triggersAt } from './sequencer';
 
 export interface PlayPosition {
   /** step within the bar */
@@ -55,6 +55,10 @@ export class Engine {
 
   private step = 0;
   private sendsLocked = new Set<number>();
+  /** the last few steps played, for placing live hits */
+  private marks: TickMark[] = [];
+  /** steps a live hit was recorded into before they played: their recorded hits are already heard */
+  private skip = new Set<string>();
   /** a mute scene waiting for the next bar, and one applied at a bar but not yet in the store */
   private sceneQueued: number | null = null;
   private sceneActive: MuteScene | null = null;
@@ -121,6 +125,8 @@ export class Engine {
     this.queued = null;
     this.sceneQueued = null;
     this.fill = false;
+    this.marks = [];
+    this.skip.clear();
     this.setRepeat(null);
     this.setPerf(null, 0, 0);
     this.onPosition({ step: -1, pos: -1, pattern: this.playing, songIndex: -1 });
@@ -153,10 +159,32 @@ export class Engine {
     return this.analyser ? (this.analyser.getValue() as Float32Array) : null;
   }
 
-  /** Play one hit of a track right now (sample slice audition). */
-  async audition(track: number, notes: number[]) {
+  /** Play one hit of a track right now (pads, keyboard, MIDI, slice audition). */
+  async audition(track: number, notes: number[], vel = 1) {
     await this.ensureBuilt();
-    this.voices[track]?.trigger(Tone.now() + 0.01, 1, notes);
+    try {
+      this.voices[track]?.trigger(Tone.now() + 0.005, vel, notes);
+    } catch (e) {
+      this.droppedHits++;
+      console.warn('dropped hit', e);
+    }
+  }
+
+  /**
+   * Where a live hit made now belongs in the pattern, judged by when the player heard the
+   * beat: the audio clock minus the output latency. Null when not playing.
+   */
+  placeHit(): Placement | null {
+    if (!this.running) return null;
+    const raw = Tone.getContext().rawContext as AudioContext;
+    const heard = raw.currentTime - (raw.outputLatency || raw.baseLatency || 0);
+    const p = quantizeHit(heard, this.marks, 60 / this.store.get().bpm / 4);
+    return p;
+  }
+
+  /** After recording into a step that hasn't played yet, don't play it again this time round. */
+  skipNext(placement: Placement, track: number) {
+    if (placement.ahead) this.skip.add(`${placement.pattern}:${placement.pos}:${track}`);
   }
 
   /** Hold-to-stutter: loop the last `steps` steps while held; null releases. */
@@ -399,7 +427,14 @@ export class Engine {
     const stepSeconds = 60 / project.bpm / 4;
     const floor = this.transport.context.currentTime + 0.002; // a rushed hit can't land in the past
     const pos = this.cycle * length + heard;
-    const triggers = triggersAt(project, pattern, pos, { fill: this.fill });
+    this.marks.push({ time, pattern, pos });
+    if (this.marks.length > 4) this.marks.shift();
+    let triggers = triggersAt(project, pattern, pos, { fill: this.fill });
+    if (this.skip.size) {
+      // a hit recorded into this step just before it played has been heard already
+      triggers = triggers.filter((t) => !this.skip.has(`${pattern}:${pos}:${t.track}`));
+      this.skip.clear(); // only ever about the step right after the last one played
+    }
     const hits = triggers.map((trig) => expandHits(trig, stepSeconds, Math.random, { mode: project.tracks[trig.track].arp, stepIndex: pos }));
 
     // a held (legato) note ends here unless this step glides on from it

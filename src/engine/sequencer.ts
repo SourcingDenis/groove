@@ -171,3 +171,35 @@ export function duckPoints(time: number, amount: number, release: number): [Duck
     { time: time + DUCK_ATTACK + r, gain: 1 },
   ];
 }
+
+/** Where the sequencer was at a moment of the audio clock: kept for the last few steps. */
+export interface TickMark {
+  time: number;
+  pattern: number;
+  /** steps since the pattern started */
+  pos: number;
+}
+
+export interface Placement {
+  pattern: number;
+  pos: number;
+  /** how far off the grid the hit was, in steps (-0.5..0.5) */
+  nudge: number;
+  /** the step has not been played yet, so the sequencer would play this hit a second time */
+  ahead: boolean;
+}
+
+/**
+ * Live recording: the step a hit at audio-clock time `t` belongs to. `ticks` are the steps
+ * played most recently (oldest first); the step after the last one is a candidate too, so a
+ * hit a little early lands on the beat it was meant for. Null when nothing has played yet.
+ */
+export function quantizeHit(t: number, ticks: TickMark[], stepSeconds: number): Placement | null {
+  if (!ticks.length) return null;
+  const last = ticks[ticks.length - 1];
+  const next = { time: last.time + stepSeconds, pattern: last.pattern, pos: last.pos + 1 };
+  let best = next;
+  for (const c of ticks) if (Math.abs(t - c.time) < Math.abs(t - best.time)) best = c;
+  const nudge = clamp((t - best.time) / stepSeconds, -0.5, 0.5);
+  return { pattern: best.pattern, pos: best.pos, nudge, ahead: best === next };
+}
