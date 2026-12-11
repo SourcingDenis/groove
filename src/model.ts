@@ -52,6 +52,18 @@ export interface SoundParams {
   tone: number; // 0..1 brightness (low-pass)
 }
 
+export type DeviceKind = 'eq' | 'comp' | 'filter' | 'sat' | 'delay' | 'reverb' | 'chorus';
+
+/** One effect in a track's chain (see devices.ts for the parameters of each kind). */
+export interface Device {
+  id: string;
+  kind: DeviceKind;
+  on: boolean;
+  params: Record<string, number>;
+}
+
+export const MAX_DEVICES = 6;
+
 export interface Track {
   name: string;
   kind: TrackKind;
@@ -74,6 +86,8 @@ export interface Track {
   sample: string | null;
   sampleName: string;
   slices: number;
+  /** effects after the instrument, in order */
+  devices: Device[];
   /** index into the clip palette (--clip-N); the colour of this track's column in Session */
   color: number;
 }
@@ -207,7 +221,7 @@ export function emptyPattern(name: string, trackCount: number, length = STEPS): 
 function track(name: string, kind: TrackKind, vol: number, sendA = 0, sendB = 0, duck = 0, color = 0): Track {
   return {
     name, kind, vol, pan: 0, sendA, sendB, preset: DEFAULT_PRESET[kind], params: defaultParams(), arp: 'off', duck, muted: false, solo: false,
-    sample: null, sampleName: '', slices: 8, color,
+    sample: null, sampleName: '', slices: 8, devices: [], color,
   };
 }
 
@@ -261,6 +275,7 @@ export function migrate(raw: unknown): Project | null {
     ensureRows(pt, pt.length);
     if (!Array.isArray(pt.has) || pt.has.length !== p.tracks.length) pt.has = pt.steps.map((row) => row.some((st) => st.on));
   }
+  p.tracks.forEach((t) => { t.devices ??= []; });
   p.tracks.forEach((t, i) => { if (typeof t.color !== 'number') t.color = [0, 1, 2, 4, 7, 9, 11, 13][i % 8]; });
   if (!QUANTS.includes(p.quant)) p.quant = 16;
   if (typeof p.master !== 'number') p.master = 0;

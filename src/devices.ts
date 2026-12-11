@@ -1,0 +1,129 @@
+import { type Device, type DeviceKind, MAX_DEVICES } from './model';
+
+export interface ParamDef {
+  key: string;
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+  def: number;
+  unit?: 'dB' | 'Hz' | '%' | 's' | 'x' | 'ms';
+  /** the slider moves logarithmically (frequencies) */
+  log?: boolean;
+  /** a stepped choice instead of a number: value is the index */
+  options?: string[];
+}
+
+export interface DeviceDef {
+  kind: DeviceKind;
+  name: string;
+  params: ParamDef[];
+}
+
+const MIX: ParamDef = { key: 'mix', label: 'Мікс', min: 0, max: 1, step: 0.01, def: 0.35, unit: '%' };
+
+export const FILTER_TYPES = ['lowpass', 'highpass', 'bandpass'] as const;
+export const DELAY_TIMES = ['16n', '8n', '8n.', '4n'] as const;
+
+export const DEVICE_DEFS: DeviceDef[] = [
+  { kind: 'eq', name: 'EQ Three', params: [
+    { key: 'low', label: 'Низ', min: -12, max: 12, step: 0.5, def: 0, unit: 'dB' },
+    { key: 'mid', label: 'Середина', min: -12, max: 12, step: 0.5, def: 0, unit: 'dB' },
+    { key: 'high', label: 'Верх', min: -12, max: 12, step: 0.5, def: 0, unit: 'dB' },
+    { key: 'lowFreq', label: 'Межа низу', min: 80, max: 800, step: 1, def: 400, unit: 'Hz', log: true },
+    { key: 'highFreq', label: 'Межа верху', min: 1000, max: 6000, step: 1, def: 2500, unit: 'Hz', log: true },
+  ] },
+  { kind: 'comp', name: 'Compressor', params: [
+    { key: 'threshold', label: 'Поріг', min: -60, max: 0, step: 1, def: -20, unit: 'dB' },
+    { key: 'ratio', label: 'Ratio', min: 1, max: 20, step: 0.5, def: 4, unit: 'x' },
+    { key: 'attack', label: 'Атака', min: 1, max: 200, step: 1, def: 10, unit: 'ms' },
+    { key: 'release', label: 'Відпускання', min: 10, max: 1000, step: 10, def: 200, unit: 'ms' },
+    { key: 'makeup', label: 'Підсилення', min: 0, max: 24, step: 0.5, def: 0, unit: 'dB' },
+  ] },
+  { kind: 'filter', name: 'Filter', params: [
+    { key: 'type', label: 'Тип', min: 0, max: 2, step: 1, def: 0, options: ['LP', 'HP', 'BP'] },
+    { key: 'cutoff', label: 'Частота', min: 40, max: 18000, step: 1, def: 2000, unit: 'Hz', log: true },
+    { key: 'q', label: 'Резонанс', min: 0.5, max: 12, step: 0.1, def: 1, unit: 'x' },
+  ] },
+  { kind: 'sat', name: 'Saturator', params: [
+    { key: 'drive', label: 'Драйв', min: 0, max: 1, step: 0.01, def: 0.4, unit: '%' },
+    { key: 'out', label: 'Рівень', min: -12, max: 6, step: 0.5, def: 0, unit: 'dB' },
+    { ...MIX, def: 1 },
+  ] },
+  { kind: 'delay', name: 'Delay', params: [
+    { key: 'time', label: 'Час', min: 0, max: 3, step: 1, def: 2, options: ['1/16', '1/8', '1/8.', '1/4'] },
+    { key: 'feedback', label: 'Повтори', min: 0, max: 0.9, step: 0.01, def: 0.4, unit: '%' },
+    MIX,
+  ] },
+  { kind: 'reverb', name: 'Reverb', params: [
+    { key: 'decay', label: 'Хвіст', min: 0.3, max: 8, step: 0.1, def: 2.5, unit: 's' },
+    { ...MIX, def: 0.3 },
+  ] },
+  { kind: 'chorus', name: 'Chorus', params: [
+    { key: 'rate', label: 'Швидкість', min: 0.1, max: 8, step: 0.1, def: 1.5, unit: 'Hz' },
+    { key: 'depth', label: 'Глибина', min: 0, max: 1, step: 0.01, def: 0.5, unit: '%' },
+    { ...MIX, def: 0.5 },
+  ] },
+];
+
+export const defOf = (kind: DeviceKind): DeviceDef => DEVICE_DEFS.find((d) => d.kind === kind)!;
+
+let counter = 0;
+export function newDeviceId(): string {
+  counter++;
+  return `d${Date.now().toString(36)}${counter.toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
+}
+
+export function defaultDevice(kind: DeviceKind, id = newDeviceId()): Device {
+  const params: Record<string, number> = {};
+  for (const p of defOf(kind).params) params[p.key] = p.def;
+  return { id, kind, on: true, params };
+}
+
+/** Clamps each value to its range, snaps to its step, fills missing keys with defaults and drops unknown ones. */
+export function clampParams(kind: DeviceKind, params: Record<string, number>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const p of defOf(kind).params) {
+    const v = Number.isFinite(params[p.key]) ? params[p.key] : p.def;
+    const snapped = Math.round((v - p.min) / p.step) * p.step + p.min;
+    out[p.key] = Math.min(p.max, Math.max(p.min, Math.round(snapped * 1e6) / 1e6));
+  }
+  return out;
+}
+
+/** Moves a device one place; edges stay put. Returns a new array. */
+export function moveDevice(devices: Device[], id: string, delta: number): Device[] {
+  const i = devices.findIndex((d) => d.id === id);
+  const j = i + delta;
+  if (i < 0 || j < 0 || j >= devices.length) return devices;
+  const out = [...devices];
+  [out[i], out[j]] = [out[j], out[i]];
+  return out;
+}
+
+/** What the audio graph depends on: which devices, in which order. Parameter or on/off changes keep it. */
+export const chainSignature = (devices: Device[]) => devices.map((d) => `${d.id}:${d.kind}`).join('|');
+
+export const canAddDevice = (devices: Device[]) => devices.length < MAX_DEVICES;
+
+/** Slider position 0..1 <-> value, linear or logarithmic. */
+export function toSlider(p: ParamDef, v: number): number {
+  return p.log ? Math.log(v / p.min) / Math.log(p.max / p.min) : (v - p.min) / (p.max - p.min);
+}
+export function fromSlider(p: ParamDef, x: number): number {
+  const raw = p.log ? p.min * Math.pow(p.max / p.min, x) : p.min + x * (p.max - p.min);
+  return Math.min(p.max, Math.max(p.min, Math.round(raw / p.step) * p.step));
+}
+
+export function formatParam(p: ParamDef, v: number): string {
+  if (p.options) return p.options[Math.round(v)] ?? '';
+  switch (p.unit) {
+    case '%': return `${Math.round(v * 100)}%`;
+    case 'dB': return `${v > 0 ? '+' : ''}${Math.round(v * 10) / 10} dB`;
+    case 'Hz': return v >= 1000 ? `${Math.round(v / 100) / 10} kHz` : `${Math.round(v * 10) / 10} Hz`;
+    case 's': return `${Math.round(v * 10) / 10} с`;
+    case 'ms': return `${Math.round(v)} мс`;
+    case 'x': return `${Math.round(v * 10) / 10}×`;
+    default: return String(Math.round(v * 100) / 100);
+  }
+}

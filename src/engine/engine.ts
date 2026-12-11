@@ -2,6 +2,8 @@ import * as Tone from 'tone';
 import type { MuteScene, Project } from '../model';
 import type { Store } from '../store/store';
 import { setupContext, unlock } from './context';
+import { buildDevice, type BuiltDevice } from './devices';
+import { chainSignature } from '../devices';
 import { createVoice, type Voice } from './instruments';
 import { getSample } from './samples';
 import { ACCENT_VEL, advanceSong, applyLaunches, duckPoints, effectiveParams, expandHits, type Placement, queuedSceneOf, queueScene, quantizeHit, STOP, type TickMark, type TrackLaunch, type Trigger, triggerForTrack, audibleTracks, clipsOf } from './sequencer';
@@ -51,6 +53,8 @@ export class Engine {
   /** per-track entry gain: voices feed this, it feeds the channel (sidechain ducking automates it) */
   private inputs: Tone.Gain[] = [];
   private voicePreset: string[] = [];
+  /** per track: the voice plugs into `entry`, the devices follow, the last one feeds `inputs[i]` */
+  private chains: { sig: string; entry: Tone.Gain; devices: BuiltDevice[]; ids: string[] }[] = [];
   private meters: Tone.Meter[] = [];
   private sendA: Tone.Gain[] = [];
   private sendB: Tone.Gain[] = [];
@@ -122,6 +126,7 @@ export class Engine {
     if (!this.offline) await unlock();
     this.build(this.store.get());
     await this.reverb.ready;
+    await Promise.all(this.chains.flatMap((c) => c.devices.map((d) => d.ready ?? null)));
   }
 
   async play(from: 'current' | 'none' = 'current') {
@@ -424,8 +429,8 @@ export class Engine {
       const a = new Tone.Gain(0).connect(this.delay);
       const b = new Tone.Gain(0).connect(this.reverb);
       const meter = new Tone.Meter({ smoothing: 0.8 });
-      v.node.connect(input);
       this.inputs.push(input);
+      this.chains.push(this.makeChain(p.tracks[this.inputs.length - 1].devices, v.node, input));
       ch.connect(a);
       ch.connect(b);
       ch.connect(meter);
@@ -451,7 +456,7 @@ export class Engine {
     const track = p.tracks[i];
     const old = this.voices[i];
     const voice = this.makeVoice(i, track.kind, track.preset);
-    voice.node.connect(this.inputs[i]);
+    voice.node.connect(this.chains[i].entry);
     voice.setParams(track.params);
     this.voices[i] = voice;
     this.voicePreset[i] = track.preset;
@@ -462,6 +467,8 @@ export class Engine {
   private teardown() {
     this.voices.forEach((v) => v.dispose());
     [...this.channels, ...this.inputs, ...this.sendA, ...this.sendB, ...this.meters, ...this.nodes].forEach((n) => n.dispose());
+    this.chains.forEach((c) => this.disposeChain(c));
+    this.chains = [];
     this.voices = [];
     this.channels = [];
     this.inputs = [];
@@ -485,6 +492,45 @@ export class Engine {
       this.sendA[i].gain.value = track.sendA;
       this.sendB[i].gain.value = track.sendB;
       this.voices[i].setParams(track.params);
+      this.syncChain(i, track.devices);
+    });
+  }
+
+  /** entry -> d1 -> d2 -> ... -> sink; the voice (if given) plugs into the entry */
+  private makeChain(devices: Project['tracks'][number]['devices'], voiceNode: Tone.ToneAudioNode | null, sink: Tone.ToneAudioNode) {
+    const entry = new Tone.Gain(1);
+    const built = devices.map((d) => buildDevice(d));
+    let prev: Tone.ToneAudioNode = entry;
+    for (const b of built) {
+      prev.connect(b.input);
+      prev = b.output;
+    }
+    prev.connect(sink);
+    voiceNode?.connect(entry);
+    return { sig: chainSignature(devices), entry, devices: built, ids: devices.map((d) => d.id) };
+  }
+
+  private disposeChain(c: { entry: Tone.Gain; devices: BuiltDevice[] }) {
+    c.entry.dispose();
+    c.devices.forEach((d) => d.dispose());
+  }
+
+  /** Parameters and bypass are updated in place; a changed lineup rebuilds only this track's chain. */
+  private syncChain(i: number, devices: Project['tracks'][number]['devices']) {
+    const chain = this.chains[i];
+    if (!chain) return;
+    if (chain.sig !== chainSignature(devices)) {
+      const old = chain;
+      const voice = this.voices[i];
+      voice.node.disconnect(old.entry);
+      this.chains[i] = this.makeChain(devices, voice.node, this.inputs[i]);
+      // let the old chain's tail ring out before freeing it
+      setTimeout(() => this.disposeChain(old), 1500);
+      return;
+    }
+    devices.forEach((d, k) => {
+      chain.devices[k].apply(d.params);
+      chain.devices[k].setOn(d.on);
     });
   }
 

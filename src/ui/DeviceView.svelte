@@ -1,0 +1,105 @@
+<script lang="ts">
+  import { canAddDevice, DEVICE_DEFS, defOf, formatParam, fromSlider, toSlider } from '../devices';
+  import type { DeviceKind, Track } from '../model';
+  import type { Store } from '../store/store';
+
+  interface Props {
+    track: Track;
+    index: number;
+    store: Store;
+  }
+  let { track, index, store }: Props = $props();
+
+  let open = $state<string | null>(null);
+  let adding = $state(false);
+
+  function add(kind: DeviceKind) {
+    const id = store.addDevice(index, kind);
+    if (id) open = id;
+    adding = false;
+  }
+</script>
+
+<div class="chain" aria-label={`Ланцюжок пристроїв: ${track.name}`}>
+  <span class="lbl">Пристрої · {track.name}</span>
+  <p class="flow">Інструмент{#each track.devices as d}<i>→</i>{defOf(d.kind).name}{/each}<i>→</i>Мікшер</p>
+
+  {#each track.devices as d, k (d.id)}
+    {@const def = defOf(d.kind)}
+    <div class="card" class:off={!d.on}>
+      <div class="head">
+        <button class="title" aria-expanded={open === d.id} onclick={() => (open = open === d.id ? null : d.id)}>
+          <span class="caret">{open === d.id ? '▾' : '▸'}</span>{def.name}
+        </button>
+        <button class="on" class:active={d.on} aria-pressed={d.on} aria-label={`${def.name}: ${d.on ? 'вимкнути' : 'увімкнути'}`} onclick={() => store.toggleDevice(index, d.id)}>{d.on ? 'On' : 'Off'}</button>
+        <button aria-label={`${def.name}: раніше`} disabled={k === 0} onclick={() => store.moveDevice(index, d.id, -1)}>▲</button>
+        <button aria-label={`${def.name}: пізніше`} disabled={k === track.devices.length - 1} onclick={() => store.moveDevice(index, d.id, 1)}>▼</button>
+        <button class="del" aria-label={`Видалити ${def.name}`} onclick={() => store.removeDevice(index, d.id)}>✕</button>
+      </div>
+      {#if open === d.id}
+        <div class="body">
+          {#each def.params as p}
+            {#if p.options}
+              <div class="opt" role="group" aria-label={p.label}>
+                <span class="name">{p.label}</span>
+                <div class="seg">
+                  {#each p.options as o, n}
+                    <button class:sel={Math.round(d.params[p.key]) === n} aria-pressed={Math.round(d.params[p.key]) === n} onclick={() => store.setDeviceParam(index, d.id, p.key, n)}>{o}</button>
+                  {/each}
+                </div>
+              </div>
+            {:else}
+              <label class="row">
+                <span class="name">{p.label}</span>
+                <input
+                  type="range" min="0" max="1" step="0.001"
+                  value={toSlider(p, d.params[p.key])}
+                  aria-label={`${def.name} ${p.label}`}
+                  oninput={(e) => store.setDeviceParam(index, d.id, p.key, fromSlider(p, +e.currentTarget.value))}
+                />
+                <output>{formatParam(p, d.params[p.key])}</output>
+              </label>
+            {/if}
+          {/each}
+        </div>
+      {/if}
+    </div>
+  {/each}
+
+  {#if adding}
+    <div class="kinds" role="group" aria-label="Новий пристрій">
+      {#each DEVICE_DEFS as def}
+        <button onclick={() => add(def.kind)}>{def.name}</button>
+      {/each}
+    </div>
+  {/if}
+  <button class="add" disabled={!canAddDevice(track.devices)} aria-expanded={adding} onclick={() => (adding = !adding)}>
+    {canAddDevice(track.devices) ? (adding ? 'Скасувати' : '+ Пристрій') : 'Ланцюжок заповнений'}
+  </button>
+</div>
+
+<style>
+  .chain { display: flex; flex-direction: column; gap: 6px; }
+  .lbl { font-size: 14px; color: var(--dim); }
+  .flow { margin: 0; font-size: 13px; color: var(--dim); line-height: 1.5; overflow-wrap: anywhere; }
+  .flow i { font-style: normal; margin: 0 4px; }
+  .card { background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-ctl); }
+  .card.off .title { color: var(--dim); }
+  .head { display: flex; gap: 2px; padding: 2px; }
+  .head button { min-width: 44px; padding: 0 2px; }
+  .title { flex: 1; min-width: 0; text-align: left; padding: 0 8px; display: flex; align-items: center; gap: 6px; background: transparent; border-color: transparent; font-size: 15px; }
+  .caret { color: var(--dim); }
+  .on.active { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
+  .del { color: var(--err); }
+  .body { display: flex; flex-direction: column; gap: 2px; padding: 4px 8px 8px; }
+  .row { display: grid; grid-template-columns: 6.5em 1fr 4.6em; align-items: center; gap: 8px; min-height: 44px; }
+  .name { font-size: 14px; color: var(--dim); }
+  output { font-size: 14px; text-align: right; font-variant-numeric: tabular-nums; }
+  input[type='range'] { width: 100%; height: 44px; margin: 0; accent-color: var(--accent); touch-action: pan-y; }
+  .opt { display: grid; grid-template-columns: 6.5em 1fr; align-items: center; gap: 8px; min-height: 44px; }
+  .seg { display: flex; gap: 2px; }
+  .seg button { flex: 1; min-width: 0; padding: 0; }
+  .sel { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
+  .kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 4px; }
+  .add { min-height: 44px; }
+</style>

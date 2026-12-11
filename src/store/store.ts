@@ -1,6 +1,7 @@
 import { getPreset, KITS, presetParams, type UserPreset } from '../presets';
 import { transposeInScale } from '../notes';
-import { type ArpMode, isMelodic, isPoly, type Key, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, LENGTHS, type Project, type SoundParams, type Step, type StepLocks } from '../model';
+import { canAddDevice, clampParams, defaultDevice, moveDevice } from '../devices';
+import { type ArpMode, type DeviceKind, isMelodic, isPoly, type Key, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, LENGTHS, type Project, type SoundParams, type Step, type StepLocks } from '../model';
 
 type Listener = (p: Project) => void;
 const HISTORY_LIMIT = 100;
@@ -226,6 +227,43 @@ export class Store {
       dst.trackLen[track] = Math.min(src.trackLen[track], dst.length);
     });
     return to;
+  }
+
+  // --- device chain ---
+
+  /** Appends a device; returns its id, or null when the chain is full. */
+  addDevice(track: number, kind: DeviceKind): string | null {
+    if (!canAddDevice(this.project.tracks[track].devices)) return null;
+    const d = defaultDevice(kind);
+    this.edit((p) => { p.tracks[track].devices.push(d); });
+    return d.id;
+  }
+
+  removeDevice(track: number, id: string) {
+    this.edit((p) => { p.tracks[track].devices = p.tracks[track].devices.filter((d) => d.id !== id); });
+  }
+
+  moveDevice(track: number, id: string, delta: number) {
+    this.edit((p) => { p.tracks[track].devices = moveDevice(p.tracks[track].devices, id, delta); });
+  }
+
+  toggleDevice(track: number, id: string) {
+    this.edit((p) => {
+      const d = p.tracks[track].devices.find((x) => x.id === id);
+      if (d) d.on = !d.on;
+    });
+  }
+
+  /** One parameter of a device; drags of the same knob share an undo step. */
+  setDeviceParam(track: number, id: string, key: string, value: number) {
+    this.edit(
+      (p) => {
+        const d = p.tracks[track].devices.find((x) => x.id === id);
+        if (d) d.params = clampParams(d.kind, { ...d.params, [key]: value });
+      },
+      true,
+      `dev:${track}:${id}:${key}`,
+    );
   }
 
   setQuant(steps: number) {

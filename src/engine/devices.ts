@@ -1,0 +1,136 @@
+import * as Tone from 'tone';
+import { DELAY_TIMES, FILTER_TYPES } from '../devices';
+import type { Device } from '../model';
+
+/** One effect in the audio graph. Bypass is a cross-fade, so switching it never clicks and the effect keeps running. */
+export interface BuiltDevice {
+  input: Tone.ToneAudioNode;
+  output: Tone.ToneAudioNode;
+  apply(params: Record<string, number>): void;
+  setOn(on: boolean): void;
+  dispose(): void;
+  /** resolves once a convolution reverb has built its impulse response */
+  ready?: Promise<unknown>;
+}
+
+const RAMP = 0.02;
+
+interface Core {
+  /** where the wet path starts and ends */
+  head: Tone.ToneAudioNode;
+  tail: Tone.ToneAudioNode;
+  apply(p: Record<string, number>): void;
+  nodes: Tone.ToneAudioNode[];
+  ready?: Promise<unknown>;
+}
+
+function core(d: Device): Core {
+  switch (d.kind) {
+    case 'eq': {
+      const fx = new Tone.EQ3();
+      return {
+        head: fx, tail: fx, nodes: [fx],
+        apply: (p) => {
+          fx.low.rampTo(p.low, RAMP);
+          fx.mid.rampTo(p.mid, RAMP);
+          fx.high.rampTo(p.high, RAMP);
+          fx.lowFrequency.value = p.lowFreq;
+          fx.highFrequency.value = p.highFreq;
+        },
+      };
+    }
+    case 'comp': {
+      const fx = new Tone.Compressor();
+      const makeup = new Tone.Gain(1);
+      fx.connect(makeup);
+      return {
+        head: fx, tail: makeup, nodes: [fx, makeup],
+        apply: (p) => {
+          fx.threshold.rampTo(p.threshold, RAMP);
+          fx.ratio.value = p.ratio;
+          fx.attack.value = p.attack / 1000;
+          fx.release.value = p.release / 1000;
+          makeup.gain.rampTo(Tone.dbToGain(p.makeup), RAMP);
+        },
+      };
+    }
+    case 'filter': {
+      const fx = new Tone.Filter(2000, 'lowpass');
+      return {
+        head: fx, tail: fx, nodes: [fx],
+        apply: (p) => {
+          fx.type = FILTER_TYPES[Math.round(p.type)] ?? 'lowpass';
+          fx.frequency.rampTo(p.cutoff, RAMP);
+          fx.Q.rampTo(p.q, RAMP);
+        },
+      };
+    }
+    case 'sat': {
+      const fx = new Tone.Distortion({ distortion: 0.4, oversample: '2x', wet: 1 });
+      const out = new Tone.Gain(1);
+      fx.connect(out);
+      return {
+        head: fx, tail: out, nodes: [fx, out],
+        apply: (p) => {
+          fx.distortion = p.drive;
+          fx.wet.rampTo(p.mix, RAMP);
+          out.gain.rampTo(Tone.dbToGain(p.out), RAMP);
+        },
+      };
+    }
+    case 'delay': {
+      const fx = new Tone.FeedbackDelay({ delayTime: '8n.', feedback: 0.4, wet: 0.35 });
+      return {
+        head: fx, tail: fx, nodes: [fx],
+        apply: (p) => {
+          fx.delayTime.value = DELAY_TIMES[Math.round(p.time)] ?? '8n.';
+          fx.feedback.rampTo(p.feedback, RAMP);
+          fx.wet.rampTo(p.mix, RAMP);
+        },
+      };
+    }
+    case 'reverb': {
+      const fx = new Tone.Reverb({ decay: 2.5, preDelay: 0.01, wet: 0.3 });
+      let decay = 2.5;
+      return {
+        head: fx, tail: fx, nodes: [fx], ready: fx.ready,
+        apply: (p) => {
+          // a new decay rebuilds the impulse response: only do it when it really changed
+          if (Math.abs(p.decay - decay) > 0.04) { decay = p.decay; fx.decay = p.decay; }
+          fx.wet.rampTo(p.mix, RAMP);
+        },
+      };
+    }
+    case 'chorus': {
+      const fx = new Tone.Chorus({ frequency: 1.5, delayTime: 3.5, depth: 0.5, wet: 0.5 }).start();
+      return {
+        head: fx, tail: fx, nodes: [fx],
+        apply: (p) => {
+          fx.frequency.value = p.rate;
+          fx.depth = p.depth;
+          fx.wet.rampTo(p.mix, RAMP);
+        },
+      };
+    }
+  }
+}
+
+export function buildDevice(d: Device): BuiltDevice {
+  const c = core(d);
+  const input = new Tone.Gain(1);
+  const fade = new Tone.CrossFade(d.on ? 1 : 0); // 0 = dry (a), 1 = effect (b)
+  input.connect(fade.a);
+  input.connect(c.head);
+  c.tail.connect(fade.b);
+  c.apply(d.params);
+  return {
+    input,
+    output: fade,
+    apply: c.apply,
+    setOn: (on) => fade.fade.rampTo(on ? 1 : 0, RAMP),
+    ready: c.ready,
+    dispose() {
+      [input, fade, ...c.nodes].forEach((n) => n.dispose());
+    },
+  };
+}

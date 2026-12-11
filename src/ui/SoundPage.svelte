@@ -6,6 +6,7 @@
   import type { Store } from '../store/store';
   import Slider from './Slider.svelte';
   import SamplerPanel from './SamplerPanel.svelte';
+  import DeviceView from './DeviceView.svelte';
 
   interface Props {
     project: Project;
@@ -149,6 +150,8 @@
   {#if track.kind === 'sampler'}
     <SamplerPanel {track} index={selected} {store} {engine} {activeSlice} {sampleVersion} {onSlice} {onLoaded} />
   {/if}
+
+  <DeviceView {track} index={selected} {store} />
 </section>
 
 <style>
