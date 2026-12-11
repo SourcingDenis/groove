@@ -22,6 +22,7 @@ export function serviceWorker(): Plugin {
         hash.update(chunk.type === 'chunk' ? chunk.code : typeof chunk.source === 'string' ? chunk.source : Buffer.from(chunk.source));
       }
       for (const name of readdirSync('public')) {
+        if (name.startsWith('og-')) continue; // link-preview image: for crawlers, not needed offline
         files.add('./' + name);
         hash.update(name);
         hash.update(readFileSync(join('public', name)));

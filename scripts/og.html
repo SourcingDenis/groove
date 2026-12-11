@@ -1,0 +1,47 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  /* 1200x630 link-preview card. Key content sits inside the central 1000x500 so square and 1.91:1 crops keep it. */
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #f2f2f2;
+    background: radial-gradient(900px 500px at 82% 20%, #3a2f12 0%, rgba(58,47,18,0) 70%), linear-gradient(135deg, #1b1b1b 0%, #101010 100%);
+    position: relative;
+  }
+  .left { position: absolute; left: 88px; top: 118px; width: 600px; }
+  .logo { display: flex; align-items: center; gap: 18px; }
+  .logo i { display: grid; grid-template-columns: repeat(4, 14px); gap: 5px; }
+  .logo i b { width: 14px; height: 14px; border-radius: 3px; background: #3a3a3a; }
+  .logo i b.on { background: #ffb300; }
+  h1 { margin: 0; font-size: 92px; line-height: 1; letter-spacing: -2px; font-weight: 800; }
+  .tag { margin: 26px 0 0; font-size: 38px; line-height: 1.25; color: #d8d8d8; font-weight: 500; }
+  .chips { margin-top: 34px; display: flex; flex-wrap: wrap; gap: 10px; }
+  .chips span { font-size: 22px; padding: 7px 16px; border-radius: 999px; border: 2px solid #4a4a4a; color: #e6e6e6; background: rgba(255,255,255,.04); }
+  .chips span.hot { border-color: #ffb300; color: #ffb300; }
+  .url { position: absolute; left: 88px; bottom: 58px; font-size: 24px; color: #9a9a9a; letter-spacing: .3px; }
+  .phone {
+    position: absolute; left: 790px; top: 62px; width: 290px; height: 628px; border-radius: 44px; padding: 10px;
+    background: #0a0a0a; border: 3px solid #3d3d3d; box-shadow: 0 30px 80px rgba(0,0,0,.7), 0 0 0 1px #000;
+    transform: rotate(4deg); transform-origin: 50% 50%;
+  }
+  .phone img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; border-radius: 34px; }
+</style>
+</head>
+<body>
+  <div class="left">
+    <div class="logo">
+      <i><b class="on"></b><b></b><b></b><b class="on"></b><b></b><b class="on"></b><b></b><b></b><b class="on"></b><b></b><b class="on"></b><b></b><b></b><b class="on"></b><b></b><b></b></i>
+      <h1>Groove</h1>
+    </div>
+    <p class="tag">A groovebox for jamming, right in your browser.</p>
+    <div class="chips">
+      <span class="hot">Session</span><span>Piano roll</span><span>Arrangement</span><span>Automation</span><span class="hot">Evolve</span><span>Voice</span>
+    </div>
+  </div>
+  <div class="url">Free · works offline · no install</div>
+  <div class="phone"><img id="shot" alt="" /></div>
+</body>
+</html>
