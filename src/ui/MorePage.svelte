@@ -3,6 +3,7 @@
   import type { Engine } from '../engine/engine';
   import { blobToWav, renderProject, renderSeconds } from '../export/render';
   import { download } from '../export/wav';
+  import { install, isIos, onPwa, type PwaState } from '../pwa/pwa';
 
   let { project, engine }: { project: Project; engine: Engine } = $props();
 
@@ -10,6 +11,10 @@
   let recording = $state(false);
   let status = $state('');
   let error = $state('');
+
+  let pwa = $state<PwaState>({ update: false, canInstall: false, installed: false });
+  $effect(() => onPwa((s) => (pwa = s)));
+  const ios = isIos();
 
   const seconds = $derived(Math.round(renderSeconds(project)));
   const what = $derived(project.song.length ? 'весь ланцюжок «Пісні»' : 'поточний патерн ×4');
@@ -72,6 +77,18 @@
     <p>Записує все, що ти чуєш: мʼюти, ефекти на XY-педі, повтори.</p>
     <button class:rec={recording} onclick={toggleRecord} disabled={busy}>{recording ? '■ Стоп і зберегти' : '● Почати запис'}</button>
   </div>
+
+  {#if !pwa.installed && (pwa.canInstall || ios)}
+    <div class="card">
+      <h3>Застосунок</h3>
+      {#if pwa.canInstall}
+        <p>Встанови Groove: окреме вікно, іконка на екрані, працює без мережі.</p>
+        <button onclick={() => void install()}>Встановити</button>
+      {:else}
+        <p>На iPhone: кнопка «Поділитися» в Safari → «На екран „Додому“». Після першого відкриття працює без мережі.</p>
+      {/if}
+    </div>
+  {/if}
 
   {#if status}<p class="status" role="status">{status}</p>{/if}
   {#if error}<p class="err" role="alert">{error}</p>{/if}

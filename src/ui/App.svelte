@@ -17,6 +17,7 @@
   import Tabs, { type TabId } from './Tabs.svelte';
   import Transport from './Transport.svelte';
   import Visualizer from './Visualizer.svelte';
+  import { applyUpdate, keepAwake, onPwa } from '../pwa/pwa';
 
   const store = new Store();
   const engine = new Engine(store);
@@ -33,6 +34,8 @@
   let sampleVersion = $state(0);
   let userPresets = $state<UserPreset[]>([]);
   let editing = $state<{ track: number; step: number } | null>(null);
+  let updateReady = $state(false);
+  onPwa((s) => (updateReady = s.update));
 
   store.subscribe((p) => {
     project = p;
@@ -69,6 +72,7 @@
       await engine.play();
       playing = true;
     }
+    keepAwake(playing);
   }
 
   async function saveUser(name: string) {
@@ -163,9 +167,34 @@
   />
 {/if}
 
+{#if updateReady && !playing}
+  <div class="update" role="status">
+    <span>Є нова версія</span>
+    <button onclick={applyUpdate}>Оновити</button>
+  </div>
+{/if}
+
 <Tabs {tab} onTab={(t) => (tab = t)} />
 
 <style>
+  .update {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: calc(68px + env(safe-area-inset-bottom));
+    max-width: 480px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 6px 6px 14px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    font-size: 14px;
+    z-index: 20;
+  }
   main {
     max-width: 960px;
     margin: 0 auto;
