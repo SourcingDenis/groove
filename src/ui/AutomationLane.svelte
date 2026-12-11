@@ -131,7 +131,7 @@
   const bottomLabel = $derived(fmt(param, param.min));
 </script>
 
-<section class="lane" aria-label={tl('Automation')}>
+<section class="lane" aria-label={tl('Automation')} data-tour="automation">
   <header>
     <label class="pick">
       <span class="cap">{tl('Automation')}</span>

@@ -110,7 +110,7 @@
   }
 </script>
 
-<section class="page">
+<section class="page" data-tour="clips">
   <div class="bar">
     <label class="quant">
       <span>{tl('Launch')}</span>

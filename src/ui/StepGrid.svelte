@@ -142,7 +142,7 @@
 
 <svelte:window onpointerup={end} onpointercancel={cancel} />
 
-<section class="grid">
+<section class="grid" data-tour="grid">
   <div class="bar">
     <div class="seg" role="group" aria-label={tl('Pattern length')}>
       <span class="cap">{tl('Length')}</span>

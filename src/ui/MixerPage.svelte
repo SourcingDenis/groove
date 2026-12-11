@@ -43,7 +43,7 @@
   const color = (i: number) => `var(--clip-${project.tracks[i].color % CLIP_COLORS})`;
 </script>
 
-<section class="page">
+<section class="page" data-tour="mixer">
   {#if pages > 1}
     <div class="pager" role="tablist" aria-label={tl('Tracks')}>
       {#each Array.from({ length: pages }) as _, i}

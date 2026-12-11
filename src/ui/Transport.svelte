@@ -49,7 +49,7 @@
   }
 </script>
 
-<section class="bar">
+<section class="bar" data-tour="transport">
   <button class="play" class:on={playing} onclick={onToggle} aria-label={playing ? tl('Stop') : tl('Play')}>
     {playing ? '■' : '▶'}
   </button>

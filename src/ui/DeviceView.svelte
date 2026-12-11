@@ -21,7 +21,7 @@
   }
 </script>
 
-<div class="chain" aria-label={tl('Device chain: {name}', { name: track.name })}>
+<div class="chain" data-tour="devices" aria-label={tl('Device chain: {name}', { name: track.name })}>
   <span class="lbl">{tl('Devices')} · {track.name}</span>
   <p class="flow">{tl('Instrument')}{#each track.devices as d}<i>→</i>{defOf(d.kind).name}{/each}<i>→</i>{tl('Mixer')}</p>
 

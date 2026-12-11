@@ -97,7 +97,7 @@
   {/if}
 
   {#if builtIn.length > 1}
-    <div class="group">
+    <div class="group" data-tour="presets">
       <span class="lbl">{tl('Preset')} · {track.name}</span>
       <div class="opts">
         {#each builtIn as pr}
@@ -153,13 +153,13 @@
   {/if}
 
   {#if canEvolve(track.kind)}
-    <details class="fold">
+    <details class="fold" data-tour="evolve">
       <summary>{tl('Evolve')}{track.patch ? ' ●' : ''}</summary>
       <EvolvePanel {track} index={selected} keySig={project.key} {store} {engine} onSave={(n, cfg) => onSaveUser(n, cfg)} />
     </details>
   {/if}
 
-  <details class="fold">
+  <details class="fold" data-tour="voice">
     <summary>{tl('Voice')}</summary>
     <VoicePanel {project} {store} {selected} {playing} />
   </details>

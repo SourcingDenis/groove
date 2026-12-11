@@ -100,7 +100,7 @@
     tools={false}
   />
 
-  <div class="panel">
+  <div class="panel" data-tour="play-surface">
     <div class="playhead">
       <span class="lbl">{tl('Play')}{rec ? ` · ${tl('recording')}` : ''}</span>
       <button class="timing" class:sel={keepTiming} aria-pressed={keepTiming} onclick={() => onKeepTiming(!keepTiming)}>{keepTiming ? tl('As played') : tl('On the grid')}</button>
@@ -109,7 +109,7 @@
     <p class="hint">{tl('● REC at the top: what you play during playback is written into the pattern. “On the grid” snaps to the nearest step, “As played” keeps your timing.')}</p>
   </div>
 
-  <div class="panel">
+  <div class="panel" data-tour="xy">
     <div class="modes">
       {#each MODES as m}
         <button class:sel={mode === m.id} onclick={() => (mode = m.id)} aria-pressed={mode === m.id}>{tl(m.label)}</button>

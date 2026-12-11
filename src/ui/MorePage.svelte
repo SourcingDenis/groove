@@ -16,8 +16,9 @@
     midiState: 'off' | 'on' | 'denied';
     midiInputs: string[];
     onConnectMidi: () => void;
+    onTour: () => void;
   }
-  let { project, engine, midiSupported, midiState, midiInputs, onConnectMidi }: Props = $props();
+  let { project, engine, midiSupported, midiState, midiInputs, onConnectMidi, onTour }: Props = $props();
 
   let busy = $state(false);
   let recording = $state(false);
@@ -85,7 +86,7 @@
 <section class="page">
   <h2>{tl('Export WAV')}</h2>
 
-  <div class="card">
+  <div class="card" data-tour="export">
     <h3>{tl('Render the song')}</h3>
     <p>{tl('Faster than real time: {what}, ≈ {seconds} s + tail.', { what, seconds })}</p>
     <button onclick={render} disabled={busy || recording}>{tl('Save WAV')}</button>
@@ -103,6 +104,12 @@
       <button class:sel={theme === 'dark'} aria-pressed={theme === 'dark'} onclick={() => setTheme('dark')}>{tl('Dark')}</button>
       <button class:sel={theme === 'light'} aria-pressed={theme === 'light'} onclick={() => setTheme('light')}>{tl('Light')}</button>
     </div>
+  </div>
+
+  <div class="card">
+    <h3>{tl('Help')}</h3>
+    <p>{tl('A one-minute walk through every part of the app.')}</p>
+    <button data-tour="tour-again" onclick={onTour}>{tl('Show the tour again')}</button>
   </div>
 
   {#if midiSupported}

@@ -174,7 +174,7 @@
   const barStyle = (b: NoteRect) => `left:${b.step * CELL + 1}px;top:${rowOf(b.pitch) * CELL + 1}px;width:${b.len * CELL - 2}px;height:${CELL - 2}px`;
 </script>
 
-<section class="roll">
+<section class="roll" data-tour="grid">
   <div class="bar">
     <div class="chips" role="tablist" aria-label={tl('Track')}>
       {#each project.tracks as t, i}

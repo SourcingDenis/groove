@@ -23,6 +23,8 @@
   import Visualizer from './Visualizer.svelte';
   import type { VoiceConfig } from '../presets';
   import { applyUpdate, keepAwake, onPwa } from '../pwa/pwa';
+  import Tour from './Tour.svelte';
+  import { markTourSeen, shouldAutoStart, type TourStep } from '../tour';
   import { Performer } from '../live/perform';
   import { keyAction, noteTarget, notesFor, parseMidi, routeMidi } from '../live/input';
 
@@ -49,6 +51,31 @@
   let userPresets = $state<UserPreset[]>([]);
   let editing = $state<{ track: number; step: number } | null>(null);
   let updateReady = $state(false);
+  // welcome tour: offered once, replayable from More; it opens tabs as it goes and puts the view back
+  let touring = $state(false);
+  let tourFrom = { tab: 'session' as TabId, view: 'clips' as 'clips' | 'arr' };
+  function startTour() {
+    tourFrom = { tab, view: sessionView };
+    touring = true;
+  }
+  function showTourStep(s: TourStep) {
+    tab = s.tab;
+    if (s.view) sessionView = s.view;
+  }
+  function endTour() {
+    touring = false;
+    try { markTourSeen(localStorage); } catch { /* storage blocked */ }
+    tab = tourFrom.tab;
+    sessionView = tourFrom.view;
+    window.scrollTo(0, 0);
+  }
+  onMount(() => {
+    let storage: Storage | null = null;
+    try { storage = localStorage; } catch { /* storage blocked */ }
+    if (!shouldAutoStart({ storage, webdriver: navigator.webdriver })) return;
+    const t = setTimeout(() => { if (!updateReady) startTour(); }, 800);
+    return () => clearTimeout(t);
+  });
   let rec = $state(false);
   let keepTiming = $state(false);
   let playTarget = $state(-1);
@@ -64,7 +91,7 @@
   function onKey(e: KeyboardEvent) {
     const el = e.target as HTMLElement | null;
     if (el && (el.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName))) return;
-    if (editing) return; // the step editor has its own keys (Escape)
+    if (editing || touring) return; // the step editor and the tour have their own keys
     const a = keyAction(e);
     if (!a) return;
     if (e.repeat && a.type !== 'undo' && a.type !== 'redo') { e.preventDefault(); return; }
@@ -205,7 +232,7 @@
   />
 
   {#if tab === 'session'}
-    <div class="seg2" role="group" aria-label={tl('Session or Arrangement')}>
+    <div class="seg2" role="group" aria-label={tl('Session or Arrangement')} data-tour="arr-switch">
       <button class:sel={sessionView === 'clips'} aria-pressed={sessionView === 'clips'} onclick={() => (sessionView = 'clips')}>{tl('Clips')}</button>
       <button class:sel={sessionView === 'arr'} aria-pressed={sessionView === 'arr'} onclick={() => (sessionView = 'arr')}>{tl('Arrangement')}</button>
     </div>
@@ -285,7 +312,7 @@
       {performer} {rec} {playTarget} onPlayTarget={pickPlayTarget} {playOctave} onPlayOctave={(o) => (playOctave = o)}
       {keepTiming} onKeepTiming={(on) => { keepTiming = on; performer.keepTiming = on; }} />
   {:else}
-    <MorePage {project} {engine} {midiSupported} {midiState} {midiInputs} onConnectMidi={connectMidi} />
+    <MorePage {project} {engine} {midiSupported} {midiState} {midiInputs} onConnectMidi={connectMidi} onTour={startTour} />
   {/if}
 </main>
 
@@ -313,6 +340,10 @@
 {/if}
 
 <Tabs {tab} onTab={(t) => (tab = t)} />
+
+{#if touring}
+  <Tour onShow={showTourStep} onClose={endTour} />
+{/if}
 
 <style>
   .update {

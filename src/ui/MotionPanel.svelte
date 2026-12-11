@@ -117,7 +117,7 @@
 </script>
 
 {#if supported}
-  <div class="panel motion">
+  <div class="panel motion" data-tour="motion">
     <span class="lbl">{tl('Motion')}</span>
     <p class="hint">{tl('Tilt the phone to play the effect above, knock on it (or on the table it lies on) to play the selected instrument, shake it to change its sound.')}</p>
     {#if !on}

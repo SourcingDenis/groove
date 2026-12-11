@@ -12,7 +12,7 @@
   let { tab, onTab }: { tab: TabId; onTab: (t: TabId) => void } = $props();
 </script>
 
-<div class="tabs" role="tablist">
+<div class="tabs" role="tablist" data-tour="tabs">
   {#each TABS as tb}
     <button role="tab" aria-selected={tb.id === tab} class:sel={tb.id === tab} onclick={() => onTab(tb.id)}>{tl(tb.label)}</button>
   {/each}
