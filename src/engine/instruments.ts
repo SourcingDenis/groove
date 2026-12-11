@@ -10,6 +10,8 @@ export interface HitOpts {
   slide?: boolean;
   /** keep the note sounding: the next step slides into it */
   hold?: boolean;
+  /** seconds the note sounds before its release (notes longer than a step); unset = one step */
+  gate?: number;
 }
 
 export interface Voice {
@@ -76,16 +78,17 @@ function pooled(make: () => Single, size: number): Voice {
       if (o.slide && held?.glide) {
         held.setParams(p);
         held.glide(time, notes);
-        if (!o.hold) releaseHeld(time + GATE_16TH);
+        if (!o.hold) releaseHeld(time + (o.gate ?? GATE_16TH));
         return;
       }
       releaseHeld(time);
       const v = voices[next];
       next = (next + 1) % voices.length;
       v.setParams(p);
-      if (o.hold && v.attack) {
+      if ((o.hold || o.gate) && v.attack) {
         v.attack(time, vel, notes);
-        held = v;
+        if (o.hold) held = v;
+        else v.release?.(time + (o.gate ?? GATE_16TH));
       } else {
         v.trigger(time, vel, notes);
       }
@@ -121,7 +124,7 @@ function poly(make: () => Tone.PolySynth, apply: (s: Tone.PolySynth, p: SoundPar
       const p = o.params ?? base;
       filter.frequency.setValueAtTime(toneHz(p.tone), time);
       if (p.decay !== applied.decay) { apply(synth, p); applied = p; }
-      synth.triggerAttackRelease(notes.map((n) => hz(n + p.tune)), gate, time, vel);
+      synth.triggerAttackRelease(notes.map((n) => hz(n + p.tune)), o.gate ?? gate, time, vel);
     },
     setParams(p) {
       base = p;

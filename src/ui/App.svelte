@@ -10,6 +10,7 @@
   import MixerPage from './MixerPage.svelte';
   import MorePage from './MorePage.svelte';
   import PatternPads from './PatternPads.svelte';
+  import PianoRoll from './PianoRoll.svelte';
   import SessionView from './SessionView.svelte';
   import SongPage from './SongPage.svelte';
   import SoundPage from './SoundPage.svelte';
@@ -34,6 +35,9 @@
   let canRedo = $state(false);
   let tab = $state<TabId>('session');
   let gridTrack = $state(0);
+  let view = $state<'grid' | 'roll'>('grid');
+  const melodic = (t: number) => ['bass', 'lead', 'chord', 'bell'].includes(project.tracks[t]?.kind);
+  const rollOn = $derived(view === 'roll' && melodic(gridTrack));
   let soundTrack = $state(0);
   let activeSlice = $state(0);
   let sampleVersion = $state(0);
@@ -155,6 +159,7 @@
     store.selectPattern(scene);
     gridTrack = track;
     soundTrack = track;
+    view = melodic(track) ? 'roll' : 'grid';
     tab = 'steps';
   }
 
@@ -200,6 +205,7 @@
       <SongPage {project} {store} songIndex={playing ? pos.songIndex : -1} />
     </details>
   {:else if tab === 'steps'}
+    {#if !rollOn}
     <Visualizer bins={() => engine.bins()} height={56} />
     <PatternPads
       patterns={project.patterns}
@@ -211,6 +217,18 @@
       onPaste={() => store.pastePattern()}
       onClear={() => store.clearPattern()}
     />
+    {/if}
+    {#if rollOn}
+      <PianoRoll
+        {project}
+        {store}
+        {engine}
+        track={gridTrack}
+        pos={playing && pos.tracks[gridTrack]?.clip === project.current ? pos.tracks[gridTrack].pos : -1}
+        onSel={(t) => { gridTrack = t; if (!melodic(t)) view = 'grid'; }}
+        onGrid={() => (view = 'grid')}
+      />
+    {:else}
     <StepGrid
       tracks={project.tracks}
       steps={project.patterns[project.current].steps}
@@ -225,7 +243,9 @@
       onEdit={(t, s) => (editing = { track: t, step: s })}
       onMute={(t) => store.toggleMute(t)}
       onSolo={(t) => store.toggleSolo(t)}
+      onRoll={(t) => { if (melodic(t)) { gridTrack = t; view = 'roll'; } }}
     />
+    {/if}
   {:else if tab === 'sound'}
     <SoundPage
       {project}

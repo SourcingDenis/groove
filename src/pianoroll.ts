@@ -1,0 +1,65 @@
+import { inScale } from './notes';
+import type { Key, Step } from './model';
+import { emptyStep } from './model';
+
+/** One bar of the roll: a note of a step. All pitches of a step share its length. */
+export interface NoteRect {
+  step: number;
+  pitch: number;
+  len: number;
+}
+
+/** Pitches shown top to bottom between `lo` and `hi` (inclusive); folded to the key, only its notes. */
+export function rowsFor(key: Key, fold: boolean, lo: number, hi: number, always: number[] = []): number[] {
+  const out: number[] = [];
+  for (let n = hi; n >= lo; n--) if (!fold || key.scale === 'chromatic' || inScale(n, key) || always.includes(n)) out.push(n);
+  return out;
+}
+
+/** The notes of a row as bars; a note never runs past the end of the loop. */
+export function rects(row: Step[], trackLen: number): NoteRect[] {
+  const out: NoteRect[] = [];
+  for (let i = 0; i < Math.min(trackLen, row.length); i++) {
+    const s = row[i];
+    if (!s.on) continue;
+    const len = Math.max(1, Math.min(s.len ?? 1, trackLen - i));
+    for (const pitch of s.notes) out.push({ step: i, pitch, len });
+  }
+  return out;
+}
+
+/** Which bar covers (step, pitch), if any: a bar covers the steps it lasts for. */
+export function noteAt(row: Step[], trackLen: number, step: number, pitch: number): NoteRect | null {
+  return rects(row, trackLen).find((r) => r.pitch === pitch && step >= r.step && step < r.step + r.len) ?? null;
+}
+
+/** New notes land on a step with `len`; on a mono track they replace whatever the step held. */
+export function addNote(row: Step[], step: number, pitch: number, len: number, poly: boolean, vel = 0.9): Step {
+  const cur = row[step];
+  if (cur?.on && poly) return { ...cur, notes: [...new Set([...cur.notes, pitch])].sort((a, b) => a - b) };
+  return { ...(cur ?? emptyStep()), on: true, notes: [pitch], len: Math.max(1, len), vel: cur?.on ? cur.vel : vel };
+}
+
+export const clampLen = (len: number, step: number, trackLen: number) => Math.max(1, Math.min(Math.round(len), trackLen - step));
+
+/** Removes one pitch of a step; the step switches off when it was the last. */
+export function removePitch(s: Step, pitch: number): Step {
+  const notes = s.notes.filter((n) => n !== pitch);
+  return notes.length ? { ...s, notes } : { ...s, notes: [], on: false };
+}
+
+/** Moves a pitch by `delta` rows of the visible pitch list (so a key-folded roll moves by scale degrees). */
+export function shiftPitch(rows: number[], pitch: number, delta: number): number {
+  const i = rows.indexOf(pitch);
+  if (i < 0) return pitch;
+  // rows run top (high) to bottom (low)
+  return rows[Math.max(0, Math.min(rows.length - 1, i - delta))];
+}
+
+/** Window of pitches around the notes already in a row (or a default register), as [lo, hi]. */
+export function windowFor(row: Step[], trackLen: number, fallback: number): [number, number] {
+  const all = rects(row, trackLen).map((r) => r.pitch);
+  const mid = all.length ? Math.round((Math.min(...all) + Math.max(...all)) / 2) : fallback;
+  const lo = Math.max(0, Math.floor((mid - 12) / 12) * 12);
+  return [lo, Math.min(127, lo + 36 - 1)];
+}

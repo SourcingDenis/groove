@@ -1,0 +1,302 @@
+<script lang="ts">
+  import { onMount, untrack } from 'svelte';
+  import type { Engine } from '../engine/engine';
+  import { canSlide } from '../engine/sequencer';
+  import { DEFAULT_NOTES, isPoly, type Project } from '../model';
+  import { isBlackKey, noteName } from '../notes';
+  import { addNote, clampLen, noteAt, type NoteRect, rects, removePitch, rowsFor, shiftPitch, windowFor } from '../pianoroll';
+  import type { Store } from '../store/store';
+  import Slider from './Slider.svelte';
+
+  interface Props {
+    project: Project;
+    store: Store;
+    engine: Engine;
+    track: number;
+    /** steps since this track's clip started, -1 when it isn't playing the shown scene */
+    pos: number;
+    onSel: (track: number) => void;
+    onGrid: () => void;
+  }
+  let { project, store, engine, track, pos, onSel, onGrid }: Props = $props();
+
+  const CELL = 44;
+  const KEYS_W = 48;
+  const RULER_H = 28;
+
+  const pattern = $derived(project.patterns[project.current]);
+  const row = $derived(pattern.steps[track]);
+  const trackLen = $derived(Math.max(1, Math.min(pattern.trackLen[track] ?? pattern.length, pattern.length)));
+  const kind = $derived(project.tracks[track].kind);
+  const poly = $derived(isPoly(kind));
+  const mono = $derived(canSlide(kind));
+  const bars = $derived(rects(row, trackLen));
+
+  let fold = $state(true);
+  let lo = $state(48);
+  let hi = $state(83);
+  let lastLen = $state(1);
+  let sel = $state<{ step: number; pitch: number } | null>(null);
+  let scroller: HTMLDivElement;
+
+  // the pitch window starts around the notes already there
+  function resetWindow() {
+    const [l, h] = windowFor(row, trackLen, DEFAULT_NOTES[kind]?.[0] ?? 60);
+    lo = l;
+    hi = h;
+    sel = null;
+  }
+  let shownTrack = -1;
+  $effect(() => {
+    if (shownTrack === track) return;
+    shownTrack = track;
+    untrack(resetWindow);
+  });
+  onMount(() => {
+    const top = bars.length ? Math.max(...bars.map((b) => b.pitch)) : hi - 12;
+    const r = rows.indexOf(top);
+    if (r > 0) scroller.scrollTop = Math.max(0, (r - 1) * CELL);
+  });
+
+  const rows = $derived(rowsFor(project.key, fold, lo, hi, bars.map((b) => b.pitch)));
+  const rowOf = (pitch: number) => rows.indexOf(pitch);
+  const selBar = $derived(sel ? noteAt(row, trackLen, sel.step, sel.pitch) : null);
+  const selStep = $derived(selBar ? row[selBar.step] : null);
+
+  // --- gestures on the surface ---
+  type Drag = { step: number; pitch: number; startX: number; moved: boolean; wasSelected: boolean; created: boolean };
+  let drag: Drag | null = null;
+
+  function cellAt(e: PointerEvent, el: HTMLElement) {
+    const r = el.getBoundingClientRect();
+    const step = Math.floor((e.clientX - r.left) / CELL);
+    const rowIdx = Math.floor((e.clientY - r.top) / CELL);
+    return { step, pitch: rows[rowIdx] };
+  }
+
+  function down(e: PointerEvent) {
+    const { step, pitch } = cellAt(e, e.currentTarget as HTMLElement);
+    if (pitch === undefined || step < 0 || step >= trackLen) return;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    const hit = noteAt(row, trackLen, step, pitch);
+    if (hit) {
+      const was = !!sel && sel.step === hit.step && sel.pitch === hit.pitch;
+      sel = { step: hit.step, pitch: hit.pitch };
+      drag = { step: hit.step, pitch, startX: e.clientX, moved: false, wasSelected: was, created: false };
+      void engine.audition(track, [hit.pitch]);
+    } else {
+      const len = clampLen(lastLen, step, trackLen);
+      store.setStep(track, step, addNote(row, step, pitch, len, poly));
+      sel = { step, pitch };
+      drag = { step, pitch, startX: e.clientX, moved: false, wasSelected: false, created: true };
+      void engine.audition(track, [pitch]);
+    }
+  }
+
+  function move(e: PointerEvent) {
+    if (!drag) return;
+    if (Math.abs(e.clientX - drag.startX) > 8) drag.moved = true;
+    if (!drag.moved) return;
+    const { step } = cellAt(e, e.currentTarget as HTMLElement);
+    const len = clampLen(step - drag.step + 1, drag.step, trackLen);
+    if (row[drag.step]?.len !== len && !(len === 1 && row[drag.step]?.len === undefined)) {
+      store.setStep(track, drag.step, { len });
+      lastLen = len;
+    }
+  }
+
+  function up() {
+    if (!drag) return;
+    const d = drag;
+    drag = null;
+    // a plain tap on the note that was already selected removes it
+    if (!d.moved && d.wasSelected && !d.created) removeSelected();
+  }
+
+  function removeSelected() {
+    if (!selBar) return;
+    store.setStep(track, selBar.step, removePitch(row[selBar.step], selBar.pitch));
+    sel = null;
+  }
+
+  // --- selected-note toolbar ---
+  function setLen(delta: number) {
+    if (!selBar) return;
+    const len = clampLen(selBar.len + delta, selBar.step, trackLen);
+    store.setStep(track, selBar.step, { len });
+    lastLen = len;
+  }
+  function shiftTime(delta: number) {
+    if (!selBar) return;
+    const to = selBar.step + delta;
+    if (to < 0 || to >= trackLen) return;
+    store.moveStep(track, selBar.step, to);
+    sel = { step: to, pitch: selBar.pitch };
+  }
+  function shiftRow(delta: number) {
+    if (!selBar || !selStep) return;
+    const next = shiftPitch(rows, selBar.pitch, delta);
+    if (next === selBar.pitch) return;
+    const notes = selStep.notes.map((n) => (n === selBar.pitch ? next : n));
+    store.setStepNotes(track, selBar.step, [...new Set(notes)]);
+    sel = { step: selBar.step, pitch: next };
+    void engine.audition(track, [next]);
+  }
+  function key(e: KeyboardEvent) {
+    if (!selBar) return;
+    const map: Record<string, () => void> = {
+      ArrowUp: () => shiftRow(1), ArrowDown: () => shiftRow(-1),
+      ArrowLeft: () => (e.shiftKey ? setLen(-1) : shiftTime(-1)), ArrowRight: () => (e.shiftKey ? setLen(1) : shiftTime(1)),
+      Delete: removeSelected, Backspace: removeSelected,
+    };
+    const fn = map[e.key];
+    if (fn) { e.preventDefault(); e.stopPropagation(); fn(); }
+  }
+
+  function octave(d: number) {
+    lo = Math.max(0, Math.min(96, lo + d * 12));
+    hi = lo + 36 - 1;
+  }
+
+  // follow the playhead horizontally while playing and nothing is being touched
+  const head = $derived(pos < 0 ? -1 : pos % trackLen);
+  $effect(() => {
+    if (head < 0 || drag || !scroller) return;
+    const x = head * CELL;
+    const w = scroller.clientWidth - KEYS_W;
+    if (x < scroller.scrollLeft || x > scroller.scrollLeft + w - CELL) scroller.scrollLeft = Math.max(0, x - CELL);
+  });
+  function page(d: number) {
+    scroller.scrollBy({ left: d * CELL * 4, behavior: 'smooth' });
+  }
+
+  const barStyle = (b: NoteRect) => `left:${b.step * CELL + 1}px;top:${rowOf(b.pitch) * CELL + 1}px;width:${b.len * CELL - 2}px;height:${CELL - 2}px`;
+</script>
+
+<section class="roll">
+  <div class="bar">
+    <div class="chips" role="tablist" aria-label="Трек">
+      {#each project.tracks as t, i}
+        <button role="tab" class="chip" class:sel={i === track} aria-selected={i === track} onclick={() => onSel(i)}>{t.name}</button>
+      {/each}
+    </div>
+    <div class="seg" role="group" aria-label="Вигляд">
+      <button onclick={onGrid}>Крок</button>
+      <button class="sel" aria-pressed="true">Роль</button>
+    </div>
+  </div>
+
+  <div class="tools">
+    <button onclick={() => octave(-1)} aria-label="Октава нижче">−8ва</button>
+    <button onclick={() => octave(1)} aria-label="Октава вище">+8ва</button>
+    <button class:sel={fold} aria-pressed={fold} onclick={() => (fold = !fold)}>Лад</button>
+    <button onclick={() => page(-1)} aria-label="Назад по кроках">◀</button>
+    <button onclick={() => page(1)} aria-label="Вперед по кроках">▶</button>
+  </div>
+
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+  <div class="scroller" bind:this={scroller} tabindex="0" role="application" aria-label="Піаноролл" onkeydown={key}>
+    <div class="inner" style:width={`${KEYS_W + trackLen * CELL}px`} style:height={`${RULER_H + rows.length * CELL}px`}>
+      <div class="ruler" style:height={`${RULER_H}px`}>
+        {#each Array.from({ length: trackLen }, (_, i) => i) as i}
+          <span class:beat={i % 4 === 0} style:left={`${KEYS_W + i * CELL}px`} style:width={`${CELL}px`}>{i % 4 === 0 ? i + 1 : ''}</span>
+        {/each}
+      </div>
+      <div class="keys">
+        {#each rows as p}
+          <span class="key" class:black={isBlackKey(p)} class:c={p % 12 === 0} style:height={`${CELL}px`}>{noteName(p)}</span>
+        {/each}
+      </div>
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div
+        class="surface"
+        style:left={`${KEYS_W}px`}
+        style:top={`${RULER_H}px`}
+        style:width={`${trackLen * CELL}px`}
+        style:height={`${rows.length * CELL}px`}
+        style:--cell={`${CELL}px`}
+        onpointerdown={down}
+        onpointermove={move}
+        onpointerup={up}
+        onpointercancel={() => (drag = null)}
+        oncontextmenu={(e) => e.preventDefault()}
+      >
+        {#each rows as p, r}
+          <i class="lane" class:black={isBlackKey(p)} style:top={`${r * CELL}px`} style:height={`${CELL}px`}></i>
+        {/each}
+        {#if head >= 0}<i class="play" style:left={`${head * CELL}px`} style:width={`${CELL}px`}></i>{/if}
+        {#each bars as b (`${b.step}:${b.pitch}`)}
+          {#if rowOf(b.pitch) >= 0}
+            <i
+              class="note"
+              class:sel={!!sel && sel.step === b.step && sel.pitch === b.pitch}
+              style={barStyle(b)}
+              style:background={`var(--clip-${project.tracks[track].color})`}
+            >{noteName(b.pitch)}</i>
+          {/if}
+        {/each}
+      </div>
+    </div>
+  </div>
+
+  <div class="note-bar" aria-label="Вибрана нота">
+    <span class="what">{selBar ? `${noteName(selBar.pitch)} · крок ${selBar.step + 1} · ${selBar.len}` : 'Торкніться клітинки — нота'}</span>
+    <div class="btns">
+      <button disabled={!selBar} onclick={() => setLen(-1)} aria-label="Коротша нота">Довж −</button>
+      <button disabled={!selBar} onclick={() => setLen(1)} aria-label="Довша нота">Довж +</button>
+      <button disabled={!selBar} onclick={() => shiftRow(1)} aria-label="Вище">▲</button>
+      <button disabled={!selBar} onclick={() => shiftRow(-1)} aria-label="Нижче">▼</button>
+      <button disabled={!selBar} onclick={() => shiftTime(-1)} aria-label="Раніше">◀</button>
+      <button disabled={!selBar} onclick={() => shiftTime(1)} aria-label="Пізніше">▶</button>
+      <button disabled={!selBar} class="danger" onclick={removeSelected}>Видалити</button>
+    </div>
+    <div class="props">
+      <Slider label="Гучність" value={selStep?.vel ?? 0.9} min={0.05} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => selBar && store.setStep(track, selBar.step, { vel: v })} />
+      {#if mono}
+        <div class="toggles">
+          <button disabled={!selBar} class:sel={!!selStep?.slide} aria-pressed={!!selStep?.slide} onclick={() => selBar && store.setStep(track, selBar.step, { slide: !selStep?.slide })}>Слайд</button>
+          <button disabled={!selBar} class:sel={!!selStep?.accent} aria-pressed={!!selStep?.accent} onclick={() => selBar && store.setStep(track, selBar.step, { accent: !selStep?.accent })}>Акцент</button>
+        </div>
+      {/if}
+    </div>
+  </div>
+  <p class="hint">Тап — нота · тягніть вправо — довжина · повторний тап по вибраній — видалити</p>
+</section>
+
+<style>
+  .roll { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 4px; display: flex; flex-direction: column; gap: 6px; }
+  .bar { display: flex; flex-direction: column; gap: 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 2px; }
+  .chip { min-height: 44px; padding: 0 8px; font-size: 14px; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+  .tools { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; }
+  .sel { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
+
+  .scroller { position: relative; overflow: auto; height: min(52vh, 420px); border: 1px solid var(--line); border-radius: var(--r-cell); background: var(--bg); overscroll-behavior: contain; }
+  .inner { position: relative; }
+  .ruler { position: sticky; top: 0; z-index: 3; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .ruler span { position: absolute; top: 0; height: 100%; font-size: 13px; line-height: 28px; padding-left: 4px; color: var(--dim); box-sizing: border-box; }
+  .ruler span.beat { border-left: 1px solid var(--line); color: var(--text); }
+  .keys { position: sticky; left: 0; z-index: 2; width: 48px; background: var(--panel); }
+  .key { display: flex; align-items: center; justify-content: flex-end; padding-right: 4px; box-sizing: border-box; font-size: 13px; color: var(--text); background: var(--panel-2); border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); }
+  .key.black { background: var(--key-black); color: var(--dim); }
+  .key.c { font-weight: 700; }
+  .surface { position: absolute; touch-action: pan-y; user-select: none; -webkit-touch-callout: none; cursor: crosshair;
+    background-image: linear-gradient(to right, var(--line) 1px, transparent 1px);
+    background-size: var(--cell) var(--cell); }
+  .surface::after { content: ''; position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(to right, var(--beat) 2px, transparent 2px); background-size: calc(var(--cell) * 4) 100%; }
+  .lane { position: absolute; left: 0; right: 0; border-bottom: 1px solid var(--line); background: transparent; pointer-events: none; }
+  .lane.black { background: rgba(0, 0, 0, .18); }
+  .play { position: absolute; top: 0; bottom: 0; background: var(--accent); opacity: .16; pointer-events: none; }
+  .note { position: absolute; box-sizing: border-box; border-radius: var(--r-cell); border: 1px solid rgba(0, 0, 0, .35); color: var(--on-hit); font-size: 13px; font-style: normal; line-height: 1; padding: 4px; overflow: hidden; pointer-events: none; }
+  .note.sel { outline: 2px solid var(--text); outline-offset: 1px; z-index: 1; }
+
+  .note-bar { display: flex; flex-direction: column; gap: 4px; min-height: 196px; }
+  .what { font-size: 14px; color: var(--dim); height: 22px; line-height: 22px; }
+  .btns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
+  .btns button { min-height: 44px; padding: 0 2px; font-size: 14px; }
+  .danger { color: var(--err); }
+  .props { display: flex; flex-direction: column; gap: 2px; }
+  .toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+  .hint { margin: 0 4px; font-size: 13px; color: var(--dim); }
+</style>

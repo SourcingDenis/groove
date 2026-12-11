@@ -11,6 +11,8 @@ export interface Trigger {
   slide: boolean;
   /** the next step of this track slides in: hold this note into it */
   legato: boolean;
+  /** steps the note sounds for (1 = the usual single step) */
+  len: number;
   accent: boolean;
   locks?: StepLocks;
 }
@@ -75,6 +77,20 @@ export function audibleTracks(project: Project): boolean[] {
   return project.tracks.map((t) => (anySolo ? t.solo : !t.muted));
 }
 
+/** Loop length of one track inside its pattern. */
+export const trackLength = (pattern: Project['patterns'][number], track: number) => Math.max(1, Math.min(pattern.trackLen?.[track] ?? pattern.length, pattern.length));
+
+/**
+ * How many steps the note at `i` sounds: its own `len`, cut short on a mono track by the next
+ * switched-on step (a mono voice can't hold two notes). Chords may overlap freely.
+ */
+export function noteGate(row: Step[], i: number, trackLen: number, len: number, mono: boolean): number {
+  const want = Math.max(1, Math.min(Math.round(len), trackLen));
+  if (!mono || want === 1) return want;
+  for (let k = 1; k < want; k++) if (row[(i + k) % trackLen]?.on) return k;
+  return want;
+}
+
 /** Which step of track `track` plays at `pos` steps into the pattern: each track loops over its own length. */
 export function trackStep(pattern: Project['patterns'][number], track: number, pos: number): number {
   const len = Math.max(1, Math.min(pattern.trackLen?.[track] ?? pattern.length, pattern.length));
@@ -92,8 +108,11 @@ export function triggerForTrack(project: Project, patternIndex: number, track: n
   const plays = (s: Step | undefined) => !!s?.on && (s.cond === 'fill' ? !!opts.fill : s.cond === 'nofill' ? !opts.fill : true);
   const s = row[trackStep(pattern, track, pos)];
   if (!plays(s) || !audible[track]) return null;
-  const mono = canSlide(project.tracks[track].kind);
-  const next = row[trackStep(pattern, track, pos + 1)];
+  const kind = project.tracks[track].kind;
+  const mono = canSlide(kind);
+  const ratchet = s.ratchet ?? 1;
+  const len = ratchet === 1 ? noteGate(row, trackStep(pattern, track, pos), trackLength(pattern, track), s.len ?? 1, mono) : 1;
+  const next = row[trackStep(pattern, track, pos + len)];
   return {
     track,
     notes: s.notes,
@@ -102,7 +121,8 @@ export function triggerForTrack(project: Project, patternIndex: number, track: n
     ratchet: s.ratchet ?? 1,
     nudge: s.nudge ?? 0,
     slide: mono && !!s.slide,
-    legato: mono && (s.ratchet ?? 1) === 1 && plays(next) && !!next.slide,
+    len,
+    legato: mono && ratchet === 1 && plays(next) && !!next.slide,
     accent: !!s.accent,
     locks: s.locks,
   };

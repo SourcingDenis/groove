@@ -20,8 +20,10 @@
     onEdit: (track: number, step: number) => void;
     onMute: (track: number) => void;
     onSolo: (track: number) => void;
+    /** switch the selected (melodic) track to the piano roll */
+    onRoll?: (track: number) => void;
   }
-  let { tracks, steps, length, trackLen, pos, sel, onSel, onLength, onTrackLen, onToggle, onEdit, onMute, onSolo }: Props = $props();
+  let { tracks, steps, length, trackLen, pos, sel, onSel, onLength, onTrackLen, onToggle, onEdit, onMute, onSolo, onRoll }: Props = $props();
 
   const LONG_PRESS_MS = 350;
 
@@ -147,6 +149,12 @@
         <button class:sel={n === length} aria-pressed={n === length} onclick={() => onLength(n)}>{n}</button>
       {/each}
     </div>
+    {#if onRoll && narrow && MELODIC(tracks[sel]?.kind)}
+      <div class="seg" role="group" aria-label="Вигляд">
+        <button class="sel" aria-pressed="true">Крок</button>
+        <button onclick={() => onRoll(sel)}>Роль</button>
+      </div>
+    {/if}
     {#if pages > 1}
       <div class="seg" role="group" aria-label="Сторінка кроків">
         {#each Array.from({ length: pages }, (_, i) => i) as i}
@@ -170,6 +178,7 @@
     <div class="row">
       <div class="head">
         <span class="label">{track.name}</span>
+        {#if onRoll && !narrow && MELODIC(track.kind)}<button class="rollbtn" onclick={() => onRoll(t)}>Роль</button>{/if}
         <button class="len" aria-label={`Коротше: ${track.name}`} disabled={trackLen[t] <= 1} onclick={() => onTrackLen(t, trackLen[t] - 1)}>−</button>
         <span class="lenv" aria-label={`Довжина треку ${track.name}`}>{trackLen[t]}</span>
         <button class="len" aria-label={`Довше: ${track.name}`} disabled={trackLen[t] >= length} onclick={() => onTrackLen(t, trackLen[t] + 1)}>+</button>

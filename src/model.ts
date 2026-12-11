@@ -37,6 +37,8 @@ export interface Step {
   nudge: number;
   /** bass/lead: glide into this note from the one before instead of a new attack */
   slide?: boolean;
+  /** how many steps the note lasts (melodic tracks); 1 or unset = one step */
+  len?: number;
   /** louder and brighter */
   accent?: boolean;
   cond?: StepCond;

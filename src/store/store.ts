@@ -149,6 +149,21 @@ export class Store {
     if (notes.length && isMelodic(this.project.tracks[track].kind)) this.lastNotes[track] = [...notes];
   }
 
+  /** Moves a step (notes, length, locks and all) to another position; whatever was there is replaced. */
+  moveStep(track: number, from: number, to: number) {
+    if (from === to) return;
+    this.edit(
+      (p) => {
+        const row = p.patterns[p.current].steps[track];
+        if (!row[from]?.on || !row[to]) return;
+        row[to] = row[from];
+        row[from] = emptyStep();
+      },
+      true,
+      `move:${this.project.current}:${track}`,
+    );
+  }
+
   /** Lock one sound parameter on a step; `undefined` removes the lock. */
   setLock(track: number, step: number, key: keyof StepLocks, value: number | undefined) {
     this.edit(

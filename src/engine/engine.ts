@@ -72,6 +72,8 @@ export class Engine {
 
   private step = 0;
   private sendsLocked = new Set<number>();
+  /** per track: audio time until which a long legato note stays held */
+  private holdUntil: number[] = [];
   /** the last few steps played, for placing live hits */
   private marks: { time: number; scenes: (number | null)[]; pos: number[]; g: number }[] = [];
   /** steps a live hit was recorded into before they played: their recorded hits are already heard */
@@ -232,6 +234,7 @@ export class Engine {
   private resetPosition(project: Project, from: 'current' | 'none') {
     this.g = 0;
     this.marks = [];
+    this.holdUntil = [];
     this.skip.clear();
     this.songStart = 0;
     this.songIdx = 0;
@@ -549,7 +552,8 @@ export class Engine {
 
     // a held (legato) note ends here unless this step glides on from it
     const gliding = new Set(triggers.filter((t, i) => t.slide && hits[i].length).map((t) => t.track));
-    this.voices.forEach((v, i) => { if (!gliding.has(i)) v.releaseHeld?.(time); });
+    // a note longer than a step keeps its voice held until its last step is over
+    this.voices.forEach((v, i) => { if (!gliding.has(i) && time >= (this.holdUntil[i] ?? 0) - stepSeconds * 0.4) v.releaseHeld?.(time); });
 
     const sendLocked = new Set<number>();
     triggers.forEach((trig, n) => {
@@ -565,7 +569,10 @@ export class Engine {
         try {
           const at = Math.max(time + h.offset, floor);
           const vel = trig.accent ? Math.min(1, h.vel + ACCENT_VEL) : h.vel;
-          this.voices[trig.track]?.trigger(at, vel, h.notes, { params, slide: trig.slide && k === 0, hold: trig.legato });
+          const long = trig.len > 1 && hits[n].length === 1 && track.arp === 'off';
+          const gate = long ? trig.len * stepSeconds * 0.98 : undefined;
+          if (long && trig.legato) this.holdUntil[trig.track] = time + trig.len * stepSeconds;
+          this.voices[trig.track]?.trigger(at, vel, h.notes, { params, slide: trig.slide && k === 0, hold: trig.legato, gate });
           if (track.kind === 'kick') this.duck(at, project);
         } catch (e) {
           // a voice refusing a retrigger must not take the whole transport down
