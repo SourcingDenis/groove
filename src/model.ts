@@ -102,6 +102,16 @@ export interface Pattern {
   steps: Step[][];
   /** has[track]: this scene holds a clip for the track (a slot of the Session grid) */
   has: boolean[];
+  /** automation curves of this scene's clips; they loop with the clip */
+  auto?: Envelope[];
+}
+
+/** One parameter's curve inside a clip: points sit at steps from the clip start, v is the real value. */
+export interface Envelope {
+  track: number;
+  /** vol | pan | sendA | sendB | tone | decay | tune | d:<deviceId>.<key> */
+  param: string;
+  points: { t: number; v: number }[];
 }
 
 export interface SongEntry {

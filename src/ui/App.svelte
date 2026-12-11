@@ -10,6 +10,7 @@
   import MixerPage from './MixerPage.svelte';
   import MorePage from './MorePage.svelte';
   import PatternPads from './PatternPads.svelte';
+  import AutomationLane from './AutomationLane.svelte';
   import PianoRoll from './PianoRoll.svelte';
   import SessionView from './SessionView.svelte';
   import SongPage from './SongPage.svelte';
@@ -26,6 +27,7 @@
   const store = new Store();
   const engine = new Engine(store);
   const performer = new Performer(engine, store);
+  store.paramHook = (t, p, v) => performer.move(t, p, v);
 
   let project = $state(store.get());
   let playing = $state(false);
@@ -246,6 +248,12 @@
       onRoll={(t) => { if (melodic(t)) { gridTrack = t; view = 'roll'; } }}
     />
     {/if}
+    <AutomationLane
+      {project}
+      {store}
+      track={gridTrack}
+      pos={playing && pos.tracks[gridTrack]?.clip === project.current ? pos.tracks[gridTrack].pos : -1}
+    />
   {:else if tab === 'sound'}
     <SoundPage
       {project}

@@ -4,9 +4,10 @@ import type { Store } from '../store/store';
 import { setupContext, unlock } from './context';
 import { buildDevice, type BuiltDevice } from './devices';
 import { chainSignature } from '../devices';
+import { activeValues, storedValue, withAutomation } from '../automation';
 import { createVoice, type Voice } from './instruments';
 import { getSample } from './samples';
-import { ACCENT_VEL, advanceSong, applyLaunches, duckPoints, effectiveParams, expandHits, type Placement, queuedSceneOf, queueScene, quantizeHit, STOP, type TickMark, type TrackLaunch, type Trigger, triggerForTrack, audibleTracks, clipsOf } from './sequencer';
+import { ACCENT_VEL, advanceSong, applyLaunches, duckPoints, effectiveParams, expandHits, type Placement, queuedSceneOf, queueScene, quantizeHit, STOP, type TickMark, type TrackLaunch, type Trigger, triggerForTrack, audibleTracks, clipsOf, trackLength } from './sequencer';
 
 /** One Session column as the screen shows it. */
 export interface TrackState {
@@ -79,6 +80,8 @@ export class Engine {
 
   private step = 0;
   private sendsLocked = new Set<number>();
+  /** parameters a curve drove on the last step: "track|param" -> value */
+  private autoVals = new Map<string, number>();
   /** per track: audio time until which a long legato note stays held */
   private holdUntil: number[] = [];
   /** the last few steps played, for placing live hits */
@@ -163,6 +166,7 @@ export class Engine {
     this.skip.clear();
     this.setRepeat(null);
     this.setPerf(null, 0, 0);
+    this.releaseAutomation(Tone.now());
     this.onPosition({ ...NO_POSITION, pattern: this.lastScene });
   }
 
@@ -487,12 +491,13 @@ export class Engine {
     p.tracks.forEach((track, i) => {
       if (!this.channels[i]) return;
       if (this.voicePreset[i] !== track.preset) this.swapVoice(i, p);
-      this.channels[i].volume.value = track.vol <= -60 ? -Infinity : track.vol;
-      this.channels[i].pan.value = track.pan;
-      this.sendA[i].gain.value = track.sendA;
-      this.sendB[i].gain.value = track.sendB;
-      this.voices[i].setParams(track.params);
-      this.syncChain(i, track.devices);
+      const eff = withAutomation(track, this.autoOf(i));
+      if (!this.autoVals.has(`${i}|vol`)) this.channels[i].volume.value = track.vol <= -60 ? -Infinity : track.vol;
+      if (!this.autoVals.has(`${i}|pan`)) this.channels[i].pan.value = track.pan;
+      if (!this.autoVals.has(`${i}|sendA`)) this.sendA[i].gain.value = track.sendA;
+      if (!this.autoVals.has(`${i}|sendB`)) this.sendB[i].gain.value = track.sendB;
+      this.voices[i].setParams(eff.params);
+      this.syncChain(i, eff.devices);
     });
   }
 
@@ -532,6 +537,72 @@ export class Engine {
       chain.devices[k].apply(d.params);
       chain.devices[k].setOn(d.on);
     });
+  }
+
+  /** values the curves hold for track i right now */
+  private autoOf(i: number): { param: string; v: number }[] {
+    const out: { param: string; v: number }[] = [];
+    const prefix = `${i}|`;
+    for (const [k, v] of this.autoVals) if (k.startsWith(prefix)) out.push({ param: k.slice(prefix.length), v });
+    return out;
+  }
+
+  private setMixerAt(i: number, param: string, v: number, at: number, ramp?: number) {
+    const target = param === 'vol' ? this.channels[i]?.volume : param === 'pan' ? this.channels[i]?.pan : param === 'sendA' ? this.sendA[i]?.gain : param === 'sendB' ? this.sendB[i]?.gain : undefined;
+    if (!target) return;
+    const val = param === 'vol' && v <= -60 ? -Infinity : v;
+    target.setValueAtTime(val, at);
+    if (ramp !== undefined) target.linearRampToValueAtTime(param === 'vol' && ramp <= -60 ? -Infinity : ramp, at + this.stepSec());
+  }
+
+  private stepSec() { return 60 / this.store.get().bpm / 4; }
+
+  /** Curves of the clips playing now: ramps for the mixer, direct sets for macros and devices; what lost its curve goes back. */
+  private runAutomation(project: Project, launch: TrackLaunch[], posOf: number[], time: number) {
+    const now = new Map<string, number>();
+    const touched = new Set<number>();
+    launch.forEach((l, i) => {
+      if (l.clip === null) return;
+      const pattern = project.patterns[l.clip];
+      const len = trackLength(pattern, i);
+      for (const a of activeValues(pattern, i, posOf[i] % len, len)) {
+        now.set(`${i}|${a.param}`, a.v0);
+        touched.add(i);
+        if (a.param === 'vol' || a.param === 'pan' || a.param === 'sendA' || a.param === 'sendB') this.setMixerAt(i, a.param, a.v0, time, a.v1);
+      }
+    });
+    for (const k of this.autoVals.keys()) {
+      if (now.has(k)) continue;
+      const bar = k.indexOf('|');
+      const i = Number(k.slice(0, bar));
+      const param = k.slice(bar + 1);
+      touched.add(i);
+      const stored = storedValue(project.tracks[i], param);
+      if (stored !== undefined && (param === 'vol' || param === 'pan' || param === 'sendA' || param === 'sendB')) this.setMixerAt(i, param, stored, time);
+    }
+    this.autoVals = now;
+    for (const i of touched) {
+      const eff = withAutomation(project.tracks[i], this.autoOf(i));
+      this.voices[i]?.setParams(eff.params);
+      const chain = this.chains[i];
+      if (chain && chain.ids.length === eff.devices.length) eff.devices.forEach((d, k) => chain.devices[k].apply(d.params, time));
+    }
+  }
+
+  /** Playback ended: every automated parameter goes back to what the project stores. */
+  private releaseAutomation(at: number) {
+    if (!this.built) { this.autoVals.clear(); return; }
+    const mixer = new Set<string>();
+    for (const k of this.autoVals.keys()) {
+      const bar = k.indexOf('|');
+      mixer.add(`${k.slice(0, bar)}`);
+      const i = Number(k.slice(0, bar));
+      const param = k.slice(bar + 1);
+      const target = param === 'vol' ? this.channels[i]?.volume : param === 'pan' ? this.channels[i]?.pan : param === 'sendA' ? this.sendA[i]?.gain : param === 'sendB' ? this.sendB[i]?.gain : undefined;
+      target?.cancelScheduledValues(at);
+    }
+    this.autoVals.clear();
+    this.sync(this.store.get());
   }
 
   private tick(time: number) {
@@ -598,6 +669,8 @@ export class Engine {
     const posOf = launch.map((l) => (l.clip === null ? -1 : Math.max(0, heard - l.started)));
     this.marks.push({ time, scenes: launch.map((l) => l.clip), pos: posOf, g });
     if (this.marks.length > 4) this.marks.shift();
+
+    this.runAutomation(project, launch, posOf, time);
 
     const triggers: (Trigger & { pos: number })[] = [];
     launch.forEach((l, track) => {

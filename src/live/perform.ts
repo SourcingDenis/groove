@@ -25,6 +25,16 @@ export class Performer {
     }
   }
 
+  /** A knob moved (mixer, macro, device): with REC on while playing it leaves a point on that parameter's curve. */
+  move(track: number, param: string, value: number) {
+    if (!this.rec) return;
+    const place = this.engine.placeHit(track);
+    if (!place) return;
+    const pattern = this.store.get().patterns[place.pattern];
+    if (!pattern) return;
+    this.store.recordMove(place.pattern, track, param, trackStep(pattern, track, place.pos), value, this.pass);
+  }
+
   /** Notes a pad plays for a track when none are given: the track's own default. */
   defaultNotes(track: number): number[] {
     const kind = this.store.get().tracks[track]?.kind;

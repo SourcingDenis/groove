@@ -6,7 +6,7 @@ import type { Device } from '../model';
 export interface BuiltDevice {
   input: Tone.ToneAudioNode;
   output: Tone.ToneAudioNode;
-  apply(params: Record<string, number>): void;
+  apply(params: Record<string, number>, at?: number): void;
   setOn(on: boolean): void;
   dispose(): void;
   /** resolves once a convolution reverb has built its impulse response */
@@ -19,7 +19,7 @@ interface Core {
   /** where the wet path starts and ends */
   head: Tone.ToneAudioNode;
   tail: Tone.ToneAudioNode;
-  apply(p: Record<string, number>): void;
+  apply(p: Record<string, number>, at?: number): void;
   nodes: Tone.ToneAudioNode[];
   ready?: Promise<unknown>;
 }
@@ -30,10 +30,10 @@ function core(d: Device): Core {
       const fx = new Tone.EQ3();
       return {
         head: fx, tail: fx, nodes: [fx],
-        apply: (p) => {
-          fx.low.rampTo(p.low, RAMP);
-          fx.mid.rampTo(p.mid, RAMP);
-          fx.high.rampTo(p.high, RAMP);
+        apply: (p, at) => {
+          fx.low.rampTo(p.low, RAMP, at);
+          fx.mid.rampTo(p.mid, RAMP, at);
+          fx.high.rampTo(p.high, RAMP, at);
           fx.lowFrequency.value = p.lowFreq;
           fx.highFrequency.value = p.highFreq;
         },
@@ -45,12 +45,12 @@ function core(d: Device): Core {
       fx.connect(makeup);
       return {
         head: fx, tail: makeup, nodes: [fx, makeup],
-        apply: (p) => {
-          fx.threshold.rampTo(p.threshold, RAMP);
+        apply: (p, at) => {
+          fx.threshold.rampTo(p.threshold, RAMP, at);
           fx.ratio.value = p.ratio;
           fx.attack.value = p.attack / 1000;
           fx.release.value = p.release / 1000;
-          makeup.gain.rampTo(Tone.dbToGain(p.makeup), RAMP);
+          makeup.gain.rampTo(Tone.dbToGain(p.makeup), RAMP, at);
         },
       };
     }
@@ -58,10 +58,10 @@ function core(d: Device): Core {
       const fx = new Tone.Filter(2000, 'lowpass');
       return {
         head: fx, tail: fx, nodes: [fx],
-        apply: (p) => {
+        apply: (p, at) => {
           fx.type = FILTER_TYPES[Math.round(p.type)] ?? 'lowpass';
-          fx.frequency.rampTo(p.cutoff, RAMP);
-          fx.Q.rampTo(p.q, RAMP);
+          fx.frequency.rampTo(p.cutoff, RAMP, at);
+          fx.Q.rampTo(p.q, RAMP, at);
         },
       };
     }
@@ -71,10 +71,10 @@ function core(d: Device): Core {
       fx.connect(out);
       return {
         head: fx, tail: out, nodes: [fx, out],
-        apply: (p) => {
+        apply: (p, at) => {
           fx.distortion = p.drive;
-          fx.wet.rampTo(p.mix, RAMP);
-          out.gain.rampTo(Tone.dbToGain(p.out), RAMP);
+          fx.wet.rampTo(p.mix, RAMP, at);
+          out.gain.rampTo(Tone.dbToGain(p.out), RAMP, at);
         },
       };
     }
@@ -82,10 +82,10 @@ function core(d: Device): Core {
       const fx = new Tone.FeedbackDelay({ delayTime: '8n.', feedback: 0.4, wet: 0.35 });
       return {
         head: fx, tail: fx, nodes: [fx],
-        apply: (p) => {
+        apply: (p, at) => {
           fx.delayTime.value = DELAY_TIMES[Math.round(p.time)] ?? '8n.';
-          fx.feedback.rampTo(p.feedback, RAMP);
-          fx.wet.rampTo(p.mix, RAMP);
+          fx.feedback.rampTo(p.feedback, RAMP, at);
+          fx.wet.rampTo(p.mix, RAMP, at);
         },
       };
     }
@@ -94,10 +94,10 @@ function core(d: Device): Core {
       let decay = 2.5;
       return {
         head: fx, tail: fx, nodes: [fx], ready: fx.ready,
-        apply: (p) => {
+        apply: (p, at) => {
           // a new decay rebuilds the impulse response: only do it when it really changed
           if (Math.abs(p.decay - decay) > 0.04) { decay = p.decay; fx.decay = p.decay; }
-          fx.wet.rampTo(p.mix, RAMP);
+          fx.wet.rampTo(p.mix, RAMP, at);
         },
       };
     }
@@ -105,10 +105,10 @@ function core(d: Device): Core {
       const fx = new Tone.Chorus({ frequency: 1.5, delayTime: 3.5, depth: 0.5, wet: 0.5 }).start();
       return {
         head: fx, tail: fx, nodes: [fx],
-        apply: (p) => {
+        apply: (p, at) => {
           fx.frequency.value = p.rate;
           fx.depth = p.depth;
-          fx.wet.rampTo(p.mix, RAMP);
+          fx.wet.rampTo(p.mix, RAMP, at);
         },
       };
     }

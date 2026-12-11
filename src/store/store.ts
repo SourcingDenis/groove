@@ -1,5 +1,6 @@
 import { getPreset, KITS, presetParams, type UserPreset } from '../presets';
 import { transposeInScale } from '../notes';
+import { findParam, movePoint, removePoint, setPoint, snapT } from '../automation';
 import { canAddDevice, clampParams, defaultDevice, moveDevice } from '../devices';
 import { type ArpMode, type DeviceKind, isMelodic, isPoly, type Key, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, LENGTHS, type Project, type SoundParams, type Step, type StepLocks } from '../model';
 
@@ -18,6 +19,8 @@ export class Store {
   private lastAt = 0;
   /** last notes the user set per track, so a freshly switched-on step repeats them */
   private lastNotes: Record<number, number[]> = {};
+  /** told about every knob move (mixer, macros, devices): App uses it to record movements while REC runs */
+  paramHook: ((track: number, param: string, value: number) => void) | null = null;
 
   constructor(initial: Project = defaultProject()) {
     this.project = initial;
@@ -54,9 +57,9 @@ export class Store {
       this.lastKey = key;
       this.lastAt = now;
       this.future = [];
-    } else {
-      this.lastKey = '';
     }
+    // an edit without an undo entry (a knob drag) leaves the coalescing key alone, so a recorded
+    // movement keeps joining one entry while the knob keeps moving
     this.project = next;
     this.emit();
   }
@@ -206,6 +209,7 @@ export class Store {
       pt.has[track] = false;
       pt.steps[track] = Array.from({ length: pt.length }, emptyStep);
       pt.trackLen[track] = pt.length;
+      if (pt.auto) pt.auto = pt.auto.filter((e) => e.track !== track);
     });
   }
 
@@ -225,8 +229,88 @@ export class Store {
       if (dst.length < src.length) { dst.length = src.length; dst.trackLen = dst.trackLen.map((n) => Math.min(n, dst.length)); }
       ensureRows(dst, dst.length);
       dst.trackLen[track] = Math.min(src.trackLen[track], dst.length);
+      dst.auto = (dst.auto ?? []).filter((e) => e.track !== track).concat(structuredClone((src.auto ?? []).filter((e) => e.track === track)));
     });
     return to;
+  }
+
+  // --- automation: curves live in the scene's pattern, per track and parameter ---
+
+  /** Puts a point on a curve (t in steps from the clip start); creates the curve if needed. Same-curve edits share an undo step. */
+  setEnvPoint(scene: number, track: number, param: string, t: number, v: number, key = '') {
+    const info = findParam(this.project.tracks[track], param);
+    const pt0 = this.project.patterns[scene];
+    if (!info || !pt0) return;
+    const len = Math.max(1, Math.min(pt0.trackLen[track] ?? pt0.length, pt0.length));
+    this.edit(
+      (p) => {
+        const pt = p.patterns[scene];
+        pt.auto ??= [];
+        let env = pt.auto.find((e) => e.track === track && e.param === param);
+        if (!env) pt.auto.push((env = { track, param, points: [] }));
+        const value = Math.min(info.max, Math.max(info.min, v));
+        env.points = setPoint(env.points, snapT(t, len), value);
+      },
+      true,
+      key || `auto:${scene}:${track}:${param}`,
+    );
+  }
+
+  /** Drags one point of a curve. */
+  moveEnvPoint(scene: number, track: number, param: string, index: number, t: number, v: number) {
+    const info = findParam(this.project.tracks[track], param);
+    const pt0 = this.project.patterns[scene];
+    if (!info || !pt0) return;
+    const len = Math.max(1, Math.min(pt0.trackLen[track] ?? pt0.length, pt0.length));
+    this.edit(
+      (p) => {
+        const env = p.patterns[scene].auto?.find((e) => e.track === track && e.param === param);
+        if (env) env.points = movePoint(env.points, index, snapT(t, len), Math.min(info.max, Math.max(info.min, v)));
+      },
+      true,
+      `automove:${scene}:${track}:${param}`,
+    );
+  }
+
+  removeEnvPoint(scene: number, track: number, param: string, index: number) {
+    this.edit((p) => {
+      const pt = p.patterns[scene];
+      const env = pt.auto?.find((e) => e.track === track && e.param === param);
+      if (!env) return;
+      env.points = removePoint(env.points, index);
+      if (!env.points.length) pt.auto = pt.auto!.filter((e) => e !== env);
+    });
+  }
+
+  /** Removes a whole curve. */
+  clearEnv(scene: number, track: number, param: string) {
+    this.edit((p) => {
+      const pt = p.patterns[scene];
+      if (pt.auto) pt.auto = pt.auto.filter((e) => !(e.track === track && e.param === param));
+    });
+  }
+
+  /**
+   * While REC runs, a moved knob leaves a point on its curve at the clip's current step (several moves inside
+   * one step leave the last); one pass is one undo entry.
+   */
+  recordMove(scene: number, track: number, param: string, t: number, v: number, pass: number) {
+    const info = findParam(this.project.tracks[track], param);
+    const pt0 = this.project.patterns[scene];
+    if (!info || !pt0) return;
+    const len = Math.max(1, Math.min(pt0.trackLen[track] ?? pt0.length, pt0.length));
+    this.edit(
+      (p) => {
+        const pt = p.patterns[scene];
+        pt.auto ??= [];
+        let env = pt.auto.find((e) => e.track === track && e.param === param);
+        if (!env) pt.auto.push((env = { track, param, points: [] }));
+        const at = snapT(t, len);
+        env.points = setPoint(env.points, at, Math.min(info.max, Math.max(info.min, v)));
+      },
+      true,
+      `autorec:${pass}`,
+    );
   }
 
   // --- device chain ---
@@ -264,6 +348,7 @@ export class Store {
       true,
       `dev:${track}:${id}:${key}`,
     );
+    this.paramHook?.(track, `d:${id}.${key}`, value);
   }
 
   setQuant(steps: number) {
@@ -387,6 +472,7 @@ export class Store {
 
   setParam(track: number, key: keyof SoundParams, value: number) {
     this.edit((p) => { p.tracks[track].params[key] = value; }, false);
+    this.paramHook?.(track, key, value);
   }
 
   setMaster(db: number) {
@@ -395,6 +481,7 @@ export class Store {
 
   setMix(track: number, key: 'vol' | 'pan' | 'sendA' | 'sendB', value: number) {
     this.edit((p) => { p.tracks[track][key] = value; }, false);
+    this.paramHook?.(track, key, value);
   }
 
   /** Switch a track to a built-in preset; its macros reset to the preset's starting values. */
