@@ -207,17 +207,17 @@
 </section>
 
 <style>
-  .grid { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 4px; display: flex; flex-direction: column; gap: 10px; }
+  .grid { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 4px; display: flex; flex-direction: column; gap: 10px; }
   .row { display: flex; flex-direction: column; gap: 4px; }
   .head { display: flex; align-items: center; gap: 6px; }
   .label { flex: 1; font-size: 14px; color: var(--dim); }
   .m, .s { min-width: 44px; font-size: 14px; }
-  .m.active { background: #5a2323; border-color: #a33; }
+  .m.active { background: var(--mute); border-color: var(--mute-line); }
   .s.active { background: var(--accent); color: #000; border-color: var(--accent); }
   .bar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
   .seg { display: flex; gap: 2px; }
   .seg button { min-width: 44px; padding: 0 6px; font-size: 14px; }
-  .seg button.sel, .follow.sel { background: var(--hit); color: #000; border-color: var(--hit); }
+  .seg button.sel, .follow.sel { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
   .cap { align-self: center; font-size: 13px; color: var(--dim); padding: 0 4px; }
   .follow { font-size: 14px; padding: 0 10px; }
   .len { min-width: 44px; font-size: 16px; padding: 0; }
@@ -225,24 +225,24 @@
   .cell.out { opacity: .25; }
   .chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
   .chip { position: relative; min-width: 0; padding: 0 2px; font-size: 14px; }
-  .chip.sel { background: var(--hit); color: #000; border-color: var(--hit); }
+  .chip.sel { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
   .dot { position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
   .hint { margin: 0; padding: 0 4px 2px; font-size: 13px; color: var(--dim); }
   /* 2 rows of 8 on phones, one row of 16 on wide screens */
   .cells { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; touch-action: none; }
   .cell {
-    position: relative; min-width: 0; min-height: 44px; padding: 0; border-radius: 8px; background: var(--panel-2);
-    touch-action: none; font-size: 13px; color: #000; font-weight: 600;
+    position: relative; min-width: 0; min-height: 44px; padding: 0; border-radius: var(--r-cell); background: var(--panel-2);
+    touch-action: none; font-size: 13px; color: var(--on-hit); font-weight: 600;
     -webkit-touch-callout: none; user-select: none;
   }
-  .cell.beat { background: #26262c; }
+  .cell.beat { background: var(--beat); }
   .cell.on { background: var(--hit); border-color: var(--hit); }
-  .cell.chance { border-style: dashed; border-color: #666; background: #b9b9bf; }
+  .cell.chance { border-style: dashed; border-color: #666; background: var(--chance); }
   .cell.play { outline: 2px solid var(--accent); outline-offset: -2px; }
   .cell.play.on { background: var(--accent); border-color: var(--accent); }
   .cell.acc { box-shadow: inset 0 0 0 3px #000; }
-  .mark { position: absolute; left: 3px; top: 1px; font-style: normal; font-size: 13px; font-weight: 700; line-height: 1; color: #000; opacity: .75; }
-  .rat { position: absolute; right: 3px; bottom: 1px; font-style: normal; font-size: 13px; font-weight: 700; line-height: 1; color: #000; opacity: .7; }
+  .mark { position: absolute; left: 3px; top: 1px; font-style: normal; font-size: 13px; font-weight: 700; line-height: 1; color: var(--on-hit); opacity: .75; }
+  .rat { position: absolute; right: 3px; bottom: 1px; font-style: normal; font-size: 13px; font-weight: 700; line-height: 1; color: var(--on-hit); opacity: .7; }
   /* 8 cells can't be 44px wide below ~385px: go 4 x 4 */
   @media (max-width: 384px) { .cells { grid-template-columns: repeat(4, 1fr); } }
   @media (min-width: 760px) { .cells { grid-template-columns: repeat(16, 1fr); } }

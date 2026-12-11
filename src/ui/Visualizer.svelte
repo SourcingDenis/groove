@@ -64,5 +64,5 @@
 <canvas bind:this={canvas} style:height={`${height}px`} aria-hidden="true"></canvas>
 
 <style>
-  canvas { width: 100%; display: block; background: #060607; border: 1px solid var(--line); border-radius: 14px; }
+  canvas { width: 100%; display: block; background: #060607; border: 1px solid var(--line); border-radius: var(--r-panel); }
 </style>

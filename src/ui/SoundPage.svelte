@@ -152,7 +152,7 @@
 </section>
 
 <style>
-  .page { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .page { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
   .chips button { flex: 1; min-width: 56px; }
   .arp { display: flex; flex-direction: column; gap: 6px; }
@@ -166,10 +166,10 @@
   .user { display: grid; grid-template-columns: 1fr 44px; gap: 4px; }
   .apply { text-align: left; }
   .save { display: grid; grid-template-columns: 1fr auto auto; gap: 4px; }
-  .save input { min-width: 0; min-height: 44px; font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; user-select: text; -webkit-user-select: text; }
+  .save input { min-width: 0; min-height: 44px; font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-ctl); padding: 0 10px; user-select: text; -webkit-user-select: text; }
   .keyrow { display: grid; grid-template-columns: 1fr 2fr; gap: 4px; }
-  .keyrow select { min-height: 44px; font: inherit; font-size: 15px; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 0 8px; }
+  .keyrow select { min-height: 44px; font: inherit; font-size: 15px; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-ctl); padding: 0 8px; }
   .tr { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
   .tr button { min-width: 0; }
-  .sel { background: var(--hit); color: #000; border-color: var(--hit); }
+  .sel { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
 </style>

@@ -178,14 +178,14 @@
 
 <style>
   .page { display: flex; flex-direction: column; gap: 6px; }
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 8px; display: flex; flex-direction: column; gap: 8px; }
   .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .reps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .fill { font-weight: 700; }
   .scenes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .scenes button { min-height: 52px; font-size: 17px; touch-action: none; user-select: none; -webkit-touch-callout: none; }
   .scenes button:not(.full) { color: var(--dim); border-style: dashed; }
-  .scenes .on { background: var(--hit); color: #000; border-color: var(--hit); }
+  .scenes .on { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
   .scenes .queued { outline: 2px solid var(--accent); outline-offset: -2px; animation: blink .5s steps(2) infinite; }
   @keyframes blink { 50% { outline-color: transparent; } }
   .reps button { min-height: 56px; touch-action: none; user-select: none; }
@@ -193,10 +193,10 @@
   .playhead { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
   .timing { font-size: 14px; padding: 0 12px; }
   .hint { margin: 0; font-size: 13px; color: var(--dim); }
-  .sel { background: var(--hit); color: #000; border-color: var(--hit); }
+  .sel { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
   .mutes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
   .mute { display: grid; grid-template-columns: 1fr 44px; gap: 4px; }
   .big { min-height: 52px; }
-  .big.muted { background: #5a2323; border-color: #a33; text-decoration: line-through; }
+  .big.muted { background: var(--mute); border-color: var(--mute-line); text-decoration: line-through; }
   .solo.active { background: var(--accent); color: #000; border-color: var(--accent); }
 </style>

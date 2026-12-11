@@ -48,7 +48,7 @@
 </div>
 
 <style>
-  .pad { position: relative; width: 100%; aspect-ratio: 1.6; max-height: 320px; touch-action: none; background: #060607; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: grid; place-items: center; }
+  .pad { position: relative; width: 100%; aspect-ratio: 1.6; max-height: 320px; touch-action: none; background: #060607; border: 1px solid var(--line); border-radius: var(--r-panel); overflow: hidden; display: grid; place-items: center; }
   .pad.on { border-color: var(--accent); }
   span { color: var(--dim); font-size: 14px; pointer-events: none; }
   i { position: absolute; background: rgba(224,179,65,.5); pointer-events: none; }

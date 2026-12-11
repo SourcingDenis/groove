@@ -6,6 +6,7 @@
   import { install, isIos, onPwa, type PwaState } from '../pwa/pwa';
 
   import { SHORTCUTS } from '../live/input';
+  import { applyTheme, loadTheme, type Theme } from './theme';
 
   interface Props {
     project: Project;
@@ -24,6 +25,11 @@
 
   let pwa = $state<PwaState>({ update: false, canInstall: false, installed: false });
   $effect(() => onPwa((s) => (pwa = s)));
+  let theme = $state<Theme>(loadTheme());
+  function setTheme(t: Theme) {
+    theme = t;
+    applyTheme(t);
+  }
   const ios = isIos();
   // shortcuts only matter with a physical keyboard, which comes with a mouse or trackpad
   const finePointer = typeof matchMedia !== 'undefined' && matchMedia('(any-pointer: fine)').matches;
@@ -90,6 +96,14 @@
     <button class:rec={recording} onclick={toggleRecord} disabled={busy}>{recording ? '■ Стоп і зберегти' : '● Почати запис'}</button>
   </div>
 
+  <div class="card">
+    <h3>Вигляд</h3>
+    <div class="seg2" role="group" aria-label="Тема">
+      <button class:sel={theme === 'dark'} aria-pressed={theme === 'dark'} onclick={() => setTheme('dark')}>Темна</button>
+      <button class:sel={theme === 'light'} aria-pressed={theme === 'light'} onclick={() => setTheme('light')}>Світла</button>
+    </div>
+  </div>
+
   {#if midiSupported}
     <div class="card">
       <h3>MIDI-клавіатура</h3>
@@ -134,12 +148,15 @@
   .page { display: flex; flex-direction: column; gap: 8px; }
   h2 { margin: 4px 4px 0; font-size: 18px; }
   h3 { margin: 0; font-size: 15px; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 10px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
   p { margin: 0; font-size: 14px; color: var(--dim); }
   dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 14px; }
   dt { font-variant-numeric: tabular-nums; color: var(--text); }
   dd { margin: 0; color: var(--dim); }
+  .seg2 { display: flex; gap: 4px; }
+  .seg2 button { min-width: 96px; }
+  .seg2 .sel { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
   .status { padding: 0 4px; }
-  .err { padding: 0 4px; color: #ff8a80; }
+  .err { padding: 0 4px; color: var(--err); }
   .rec { background: #7a1f1f; border-color: #c33; }
 </style>

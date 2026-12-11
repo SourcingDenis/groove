@@ -129,16 +129,16 @@
 <style>
   section { display: flex; flex-direction: column; gap: 8px; }
   .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-  .btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+  .btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-ctl); cursor: pointer; }
   .btn.off { opacity: .5; }
   .lbl { color: var(--dim); font-size: 14px; margin-right: 4px; }
   .name { margin: 0; font-size: 14px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .err { margin: 0; font-size: 14px; color: #ff8a80; }
+  .err { margin: 0; font-size: 14px; color: var(--err); }
   .hint { margin: 0; font-size: 13px; color: var(--dim); }
-  canvas { width: 100%; height: 80px; background: #060607; border: 1px solid var(--line); border-radius: 10px; }
+  canvas { width: 100%; height: 80px; background: #060607; border: 1px solid var(--line); border-radius: var(--r-ctl); }
   .slices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
   .slices.wide { grid-template-columns: repeat(8, 1fr); }
   .slices button { min-width: 0; padding: 0; }
-  .sel { background: var(--hit); color: #000; border-color: var(--hit); }
+  .sel { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
   .rec { background: #7a1f1f; border-color: #c33; }
 </style>

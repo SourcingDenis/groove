@@ -46,11 +46,11 @@
 </section>
 
 <style>
-  .page { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+  .page { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 8px; display: flex; flex-direction: column; gap: 8px; }
   .top { display: flex; align-items: center; gap: 10px; }
   .dim, .hint { color: var(--dim); font-size: 13px; margin: 0; }
   ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-  li { display: flex; align-items: center; gap: 4px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 2px 4px; }
+  li { display: flex; align-items: center; gap: 4px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-ctl); padding: 2px 4px; }
   li.now { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
   .n { width: 1.6em; text-align: center; color: var(--dim); font-size: 14px; }
   .pname { flex: 1; min-width: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -58,5 +58,5 @@
   output { min-width: 2.4em; text-align: center; font-variant-numeric: tabular-nums; }
   li button { padding: 0; }
   .add { display: flex; flex-direction: column; gap: 6px; }
-  .sel { background: var(--hit); color: #000; border-color: var(--hit); }
+  .sel { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
 </style>

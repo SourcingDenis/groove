@@ -275,7 +275,7 @@
     padding: 6px 6px 6px 14px;
     background: var(--panel);
     border: 1px solid var(--line);
-    border-radius: 14px;
+    border-radius: var(--r-panel);
     font-size: 14px;
     z-index: 20;
   }

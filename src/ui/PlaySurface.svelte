@@ -92,7 +92,7 @@
   .surface { display: flex; flex-direction: column; gap: 6px; }
   .targets { display: flex; flex-wrap: wrap; gap: 4px; }
   .targets button { flex: 1; min-width: 64px; font-size: 14px; }
-  .sel { background: var(--hit); color: #000; border-color: var(--hit); }
+  .sel { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
   .oct { display: flex; align-items: center; gap: 8px; font-size: 14px; }
   .oct span { flex: 1; text-align: center; }
   .pads { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; touch-action: none; }
@@ -103,7 +103,7 @@
     touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
     transition: none;
   }
-  .pad.black { background: #0d0d10; }
+  .pad.black { background: var(--key-black); }
   .pad.tonic { border-color: var(--accent); }
   .pad.down { background: var(--accent); color: #000; border-color: var(--accent); }
   .hint { margin: 0; font-size: 13px; color: var(--dim); }

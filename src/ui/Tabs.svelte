@@ -24,6 +24,6 @@
     padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
     background: var(--panel); border-top: 1px solid var(--line);
   }
-  button { min-width: 0; padding: 0 2px; font-size: 13px; min-height: 48px; border-radius: 10px; color: var(--dim); background: transparent; border-color: transparent; }
+  button { min-width: 0; padding: 0 2px; font-size: 13px; min-height: 48px; border-radius: var(--r-ctl); color: var(--dim); background: transparent; border-color: transparent; }
   .sel { background: var(--panel-2); color: var(--text); border-color: var(--line); box-shadow: inset 0 -3px 0 var(--accent); }
 </style>

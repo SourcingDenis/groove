@@ -57,13 +57,13 @@
 
 <style>
   .page { display: flex; flex-direction: column; gap: 6px; }
-  .strip { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 8px; }
+  .strip { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 8px; }
   .head { display: flex; align-items: center; gap: 6px; }
   .name { font-weight: 600; min-width: 4.5em; }
   .meter { flex: 1; height: 10px; background: var(--panel-2); border-radius: 5px; overflow: hidden; }
   .meter i { display: block; height: 100%; background: var(--accent); }
   .clk { margin-left: auto; }
-  .clk.active { background: var(--hit); color: #000; border-color: var(--hit); }
-  .m.active { background: #5a2323; border-color: #a33; }
+  .clk.active { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
+  .m.active { background: var(--mute); border-color: var(--mute-line); }
   .s.active { background: var(--accent); color: #000; border-color: var(--accent); }
 </style>

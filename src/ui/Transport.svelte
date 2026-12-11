@@ -69,12 +69,12 @@
 </section>
 
 <style>
-  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; position: sticky; top: 0; z-index: 5; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 8px; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; position: sticky; top: 0; z-index: 5; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 8px; }
   .play { width: 56px; min-height: 52px; font-size: 20px; }
-  .play.on { background: var(--hit); color: #000; }
+  .play.on { background: var(--hit); color: var(--on-hit); }
   .bpm { display: flex; align-items: center; gap: 4px; }
   .bpm-num { min-width: 3.4em; font-size: 18px; font-variant-numeric: tabular-nums; background: transparent; border-color: transparent; }
-  .bpm-in { width: 4.6em; min-height: 44px; font: inherit; font-size: 18px; text-align: center; color: var(--text); background: var(--panel-2); border: 1px solid var(--accent); border-radius: 10px; user-select: text; -webkit-user-select: text; }
+  .bpm-in { width: 4.6em; min-height: 44px; font: inherit; font-size: 18px; text-align: center; color: var(--text); background: var(--panel-2); border: 1px solid var(--accent); border-radius: var(--r-ctl); user-select: text; -webkit-user-select: text; }
   .spacer { flex: 1; }
   .rec { color: #ff6b6b; font-size: 14px; padding: 0 10px; }
   .rec.on { background: #c62828; color: #fff; border-color: #ff5252; }

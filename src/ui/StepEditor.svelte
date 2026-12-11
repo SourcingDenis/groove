@@ -170,7 +170,7 @@
   .sheet {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 21;
     max-width: 960px; margin: 0 auto; max-height: 85vh; overflow: auto;
-    background: var(--panel); border: 1px solid var(--line); border-radius: 16px 16px 0 0;
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel) var(--r-panel) 0 0;
     padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
     display: flex; flex-direction: column; gap: 6px;
   }
@@ -181,10 +181,10 @@
   .notes { margin-left: auto; color: var(--accent); font-variant-numeric: tabular-nums; }
   .keys { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
   .key { min-width: 0; padding: 0; min-height: 48px; }
-  .key.black { background: #0d0d10; }
+  .key.black { background: var(--key-black); }
   .key:disabled { opacity: .3; }
   .key.tonic:not(.sel) { border-color: var(--accent); }
-  .sel, .key.black.sel { background: var(--hit); color: #000; border-color: var(--hit); }
+  .sel, .key.black.sel { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
   .chords { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
   .chords .lbl { flex: 1 0 100%; font-size: 14px; color: var(--dim); }
   .chords button { flex: 1; min-width: 44px; padding: 0 6px; }
