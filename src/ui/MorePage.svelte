@@ -10,10 +10,14 @@
   import { shareData, shareLink } from '../share';
   import { layout, setLayoutPref } from './layout.svelte';
   import { applyTheme, loadTheme, type Theme } from './theme';
+  import ProjectsPanel from './ProjectsPanel.svelte';
+  import type { Library } from '../store/library';
 
   interface Props {
     project: Project;
     engine: Engine;
+    library: Library;
+    libVersion: number;
     midiSupported: boolean;
     midiState: 'off' | 'on' | 'denied';
     midiInputs: string[];
@@ -21,7 +25,7 @@
     onTour: () => void;
     onVisuals: () => void;
   }
-  let { project, engine, midiSupported, midiState, midiInputs, onConnectMidi, onTour, onVisuals }: Props = $props();
+  let { project, engine, library, libVersion, midiSupported, midiState, midiInputs, onConnectMidi, onTour, onVisuals }: Props = $props();
 
   let busy = $state(false);
   let recording = $state(false);
@@ -95,6 +99,8 @@
 </script>
 
 <section class="page">
+  <ProjectsPanel {library} {project} version={libVersion} />
+
   <h2>{tl('Export WAV')}</h2>
 
   <div class="card" data-tour="export">
