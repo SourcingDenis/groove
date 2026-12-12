@@ -26,9 +26,17 @@
     const el = find(step);
     if (!el) { rect = null; return; }
     const vh = window.innerHeight;
+    // desktop panes scroll on their own: bring the target into its pane and keep the hole inside it
+    let pane: HTMLElement | null = el.parentElement;
+    while (pane && !(/(auto|scroll)/.test(getComputedStyle(pane).overflowY) && pane.scrollHeight > pane.clientHeight + 1)) pane = pane.parentElement;
+    if (pane) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     let r = el.getBoundingClientRect();
+    if (pane) {
+      const pr = pane.getBoundingClientRect();
+      r = new DOMRect(r.left, Math.max(r.top, pr.top), r.width, Math.max(24, Math.min(r.bottom, pr.bottom) - Math.max(r.top, pr.top)));
+    }
     const fixed = getComputedStyle(el).position === 'fixed' || !!el.closest('.tabs');
-    if (!fixed && (r.top < 72 || r.bottom > vh * 0.58)) {
+    if (!fixed && !pane && (r.top < 72 || r.bottom > vh * 0.58)) {
       window.scrollBy(0, r.top - 76);
       r = el.getBoundingClientRect();
     }

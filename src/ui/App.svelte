@@ -24,6 +24,8 @@
   import type { VoiceConfig } from '../presets';
   import { applyUpdate, keepAwake, onPwa } from '../pwa/pwa';
   import Tour from './Tour.svelte';
+  import DesktopShell from './desktop/DesktopShell.svelte';
+  import { isDesktop } from './layout.svelte';
   import { markTourSeen, shouldAutoStart, type TourStep } from '../tour';
   import { Performer } from '../live/perform';
   import { keyAction, noteTarget, notesFor, parseMidi, routeMidi } from '../live/input';
@@ -192,7 +194,7 @@
     gridTrack = track;
     soundTrack = track;
     view = melodic(track) ? 'roll' : 'grid';
-    tab = 'steps';
+    if (!desktop) tab = 'steps';
   }
 
   async function saveUser(name: string, config?: VoiceConfig) {
@@ -212,26 +214,13 @@
     queued = engine.queuedPattern;
   }
 
+  const desktop = $derived(isDesktop());
   const playingPattern = $derived(playing ? pos.pattern : -1);
 </script>
 
 <svelte:window onkeydown={onKey} />
 
-<main>
-  <Transport
-    {playing}
-    bpm={project.bpm}
-    {canUndo}
-    {canRedo}
-    onToggle={toggle}
-    onBpm={(b) => store.setBpm(b)}
-    onUndo={() => store.undo()}
-    onRedo={() => store.redo()}
-    {rec}
-    onRec={() => setRec(!rec)}
-  />
-
-  {#if tab === 'session'}
+{#snippet sessionPane()}
     <div class="seg2" role="group" aria-label={tl('Session or Arrangement')} data-tour="arr-switch">
       <button class:sel={sessionView === 'clips'} aria-pressed={sessionView === 'clips'} onclick={() => (sessionView = 'clips')}>{tl('Clips')}</button>
       <button class:sel={sessionView === 'arr'} aria-pressed={sessionView === 'arr'} onclick={() => (sessionView = 'arr')}>{tl('Arrangement')}</button>
@@ -239,10 +228,12 @@
     {#if sessionView === 'arr'}
       <ArrangementView {project} {store} {engine} {pos} {playing} />
     {:else}
-      <SessionView {project} {store} {engine} {pos} {playing} onEdit={editClip} />
+      <SessionView {project} {store} {engine} {pos} {playing} onEdit={editClip} onSelect={desktop ? editClip : undefined} selTrack={gridTrack} />
     {/if}
-  {:else if tab === 'steps'}
-    {#if !rollOn}
+{/snippet}
+
+{#snippet stepsPane()}
+    {#if !rollOn && !desktop}
     <Visualizer bins={() => engine.bins()} height={56} />
     <PatternPads
       patterns={project.patterns}
@@ -289,7 +280,9 @@
       track={gridTrack}
       pos={playing && pos.tracks[gridTrack]?.clip === project.current ? pos.tracks[gridTrack].pos : -1}
     />
-  {:else if tab === 'sound'}
+{/snippet}
+
+{#snippet soundPane()}
     <SoundPage
       {project}
       {store}
@@ -305,16 +298,73 @@
       onSaveUser={saveUser}
       onDeleteUser={deleteUser}
     />
-  {:else if tab === 'mixer'}
+{/snippet}
+
+{#snippet mixerPane()}
     <MixerPage {project} {store} {engine} />
-  {:else if tab === 'live'}
+{/snippet}
+
+{#snippet livePane()}
     <LivePage {project} {store} {engine} {playingPattern} {queued} onPick={pickPattern} pos={pos.pos}
       {performer} {rec} {playTarget} onPlayTarget={pickPlayTarget} {playOctave} onPlayOctave={(o) => (playOctave = o)}
       {keepTiming} onKeepTiming={(on) => { keepTiming = on; performer.keepTiming = on; }} />
-  {:else}
+{/snippet}
+
+{#snippet morePane()}
     <MorePage {project} {engine} {midiSupported} {midiState} {midiInputs} onConnectMidi={connectMidi} onTour={startTour} />
+{/snippet}
+
+{#if desktop}
+  <DesktopShell
+    {tab}
+    {playing}
+    bpm={project.bpm}
+    {canUndo}
+    {canRedo}
+    onToggle={toggle}
+    onBpm={(b) => store.setBpm(b)}
+    onUndo={() => store.undo()}
+    onRedo={() => store.redo()}
+    {rec}
+    onRec={() => setRec(!rec)}
+    onTab={(t) => (tab = t)}
+    {sessionPane}
+    {stepsPane}
+    {soundPane}
+    {mixerPane}
+    {livePane}
+    {morePane}
+  />
+{:else}
+<main>
+  <Transport
+    {playing}
+    bpm={project.bpm}
+    {canUndo}
+    {canRedo}
+    onToggle={toggle}
+    onBpm={(b) => store.setBpm(b)}
+    onUndo={() => store.undo()}
+    onRedo={() => store.redo()}
+    {rec}
+    onRec={() => setRec(!rec)}
+  />
+
+  {#if tab === 'session'}
+    {@render sessionPane()}
+  {:else if tab === 'steps'}
+    {@render stepsPane()}
+  {:else if tab === 'sound'}
+    {@render soundPane()}
+  {:else if tab === 'mixer'}
+    {@render mixerPane()}
+  {:else if tab === 'live'}
+    {@render livePane()}
+  {:else}
+    {@render morePane()}
   {/if}
 </main>
+{/if}
 
 {#if editing}
   {@const ed = editing}
@@ -339,7 +389,7 @@
   </div>
 {/if}
 
-<Tabs {tab} onTab={(t) => (tab = t)} />
+{#if !desktop}<Tabs {tab} onTab={(t) => (tab = t)} />{/if}
 
 {#if touring}
   <Tour onShow={showTourStep} onClose={endTour} />

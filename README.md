@@ -71,3 +71,13 @@ tests/                vitest
 ## Roadmap
 
 Project export / import (JSON) and several projects, stems export, share a beat as a link, MIDI CC for the XY pad, a soft clipper after the limiter (very dense patterns can touch 0 dBFS).
+
+## Desktop layout
+
+Wide screens with a mouse (≥1024 px, `hover: hover`, `pointer: fine`) get a separate desktop shell
+(`src/ui/desktop/DesktopShell.svelte`) instead of the phone layout: a top bar with the transport, a left rail
+(Session / Mixer / Live / More), the clip grid in the main area, a resizable editor dock below it
+(step grid or piano roll plus automation, the dock height is remembered), and a right inspector with the
+sound panels (presets, Evolve, Voice, devices, sampler). Clicking a clip launches it and shows it in the dock;
+right-click opens the clip menu. The phone layout is untouched; both share one store and engine, and the
+panes are the same components. Override the choice in More → Layout (Auto / Desktop / Mobile).

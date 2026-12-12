@@ -188,8 +188,8 @@
   </div>
 
   <div class="tools">
-    <button onclick={() => octave(-1)} aria-label={tl('Octave down')}>−8ва</button>
-    <button onclick={() => octave(1)} aria-label={tl('Octave up')}>+8ва</button>
+    <button onclick={() => octave(-1)} aria-label={tl('Octave down')}>−8va</button>
+    <button onclick={() => octave(1)} aria-label={tl('Octave up')}>+8va</button>
     <button class:sel={fold} aria-pressed={fold} onclick={() => (fold = !fold)}>{tl('Scale')}</button>
     <button onclick={() => page(-1)} aria-label={tl('Back through steps')}>◀</button>
     <button onclick={() => page(1)} aria-label={tl('Forward through steps')}>▶</button>

@@ -8,6 +8,7 @@
 
   import { SHORTCUTS } from '../live/input';
   import { shareData, shareLink } from '../share';
+  import { layout, setLayoutPref } from './layout.svelte';
   import { applyTheme, loadTheme, type Theme } from './theme';
 
   interface Props {
@@ -112,6 +113,16 @@
     <div class="seg2" role="group" aria-label={tl('Theme')}>
       <button class:sel={theme === 'dark'} aria-pressed={theme === 'dark'} onclick={() => setTheme('dark')}>{tl('Dark')}</button>
       <button class:sel={theme === 'light'} aria-pressed={theme === 'light'} onclick={() => setTheme('light')}>{tl('Light')}</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>{tl('Layout')}</h3>
+    <p>{tl('Wide screens with a mouse get a desktop layout. Pick one to override.')}</p>
+    <div class="seg2" role="group" aria-label={tl('Layout')}>
+      {#each ['auto', 'desktop', 'mobile'] as l}
+        <button class:sel={layout.pref === l} aria-pressed={layout.pref === l} onclick={() => setLayoutPref(l as 'auto' | 'desktop' | 'mobile')}>{tl(l === 'auto' ? 'Auto' : l === 'desktop' ? 'Desktop' : 'Mobile')}</button>
+      {/each}
     </div>
   </div>
 

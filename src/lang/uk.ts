@@ -384,4 +384,13 @@ export const UK: Record<string, string> = {
   "Link copied": "Посилання скопійовано",
   "Could not share: copy the link below": "Не вдалося поділитися: скопіюй посилання нижче",
   "Link": "Посилання",
+  "Views": "Розділи",
+  "Main view": "Головний вигляд",
+  "Editor": "Редактор",
+  "Resize the editor": "Змінити висоту редактора",
+  "Layout": "Вигляд",
+  "Auto": "Авто",
+  "Desktop": "Комп'ютер",
+  "Mobile": "Телефон",
+  "Wide screens with a mouse get a desktop layout. Pick one to override.": "На широких екранах з мишею вмикається комп'ютерний вигляд. Обери інший, щоб змінити.",
 };

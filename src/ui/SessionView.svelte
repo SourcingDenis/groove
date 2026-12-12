@@ -14,8 +14,11 @@
     playing: boolean;
     /** open the clip in the step editor */
     onEdit: (track: number, scene: number) => void;
+    /** wide screens: a clip you touch is also the one the editor shows */
+    onSelect?: (track: number, scene: number) => void;
+    selTrack?: number;
   }
-  let { project, store, engine, pos, playing, onEdit }: Props = $props();
+  let { project, store, engine, pos, playing, onEdit, onSelect, selTrack = -1 }: Props = $props();
 
   const LONG_PRESS_MS = 400;
   const QUANT_LABEL: Record<number, string> = { 1: 'None', 4: '1/4', 8: '1/2', 16: '1 bar', 32: '2 bars', 64: '4 bars' };
@@ -79,8 +82,10 @@
     press = null;
   }
   function tap(t: number, s: number) {
-    if (project.patterns[s].has[t]) engine.launchClip(t, s);
-    else {
+    if (project.patterns[s].has[t]) {
+      engine.launchClip(t, s);
+      onSelect?.(t, s);
+    } else {
       store.createClip(t, s);
       onEdit(t, s);
     }
@@ -163,6 +168,7 @@
           class:has
           class:playing={isPlaying(t, s)}
           class:queued={isQueued(t, s)}
+          class:sel={selTrack === t && project.current === s}
           style:--c={color(t)}
           aria-label={`${project.tracks[t].name}, ${pt.name}: ${has ? tl('clip') : tl('empty')}`}
           onpointerdown={(e) => down(e, t, s)}
@@ -170,7 +176,7 @@
           onpointerup={up}
           onpointercancel={cancel}
           onpointerleave={cancel}
-          oncontextmenu={(e) => e.preventDefault()}
+          oncontextmenu={(e) => { e.preventDefault(); if (onSelect) menu = { track: t, scene: s }; }}
           onclick={(e) => click(e, t, s)}
         >
           {#if has}
@@ -258,6 +264,7 @@
   }
   .slot.has { background: color-mix(in srgb, var(--c) 45%, var(--panel-2)); border-color: transparent; color: var(--on-hit); }
   .slot.playing { background: var(--c); }
+  .slot.sel { box-shadow: inset 0 0 0 2px var(--text); }
   .slot.queued { outline: 2px solid var(--accent); outline-offset: -2px; animation: blink .5s steps(2) infinite; }
   .glyph { font-size: 15px; }
   .plus { font-size: 20px; color: var(--dim); }
