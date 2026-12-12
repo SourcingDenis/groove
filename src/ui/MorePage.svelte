@@ -19,8 +19,9 @@
     midiInputs: string[];
     onConnectMidi: () => void;
     onTour: () => void;
+    onVisuals: () => void;
   }
-  let { project, engine, midiSupported, midiState, midiInputs, onConnectMidi, onTour }: Props = $props();
+  let { project, engine, midiSupported, midiState, midiInputs, onConnectMidi, onTour, onVisuals }: Props = $props();
 
   let busy = $state(false);
   let recording = $state(false);
@@ -114,6 +115,12 @@
       <button class:sel={theme === 'dark'} aria-pressed={theme === 'dark'} onclick={() => setTheme('dark')}>{tl('Dark')}</button>
       <button class:sel={theme === 'light'} aria-pressed={theme === 'light'} onclick={() => setTheme('light')}>{tl('Light')}</button>
     </div>
+  </div>
+
+  <div class="card">
+    <h3>{tl('Visuals')}</h3>
+    <p>{tl('Psychedelic pictures that move with the sound.')}</p>
+    <button onclick={onVisuals}>{tl('Open visuals')}</button>
   </div>
 
   <div class="card">

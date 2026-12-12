@@ -124,6 +124,8 @@ export class Engine {
   metronome = false;
 
   onPosition: (pos: PlayPosition) => void = () => {};
+  /** a hit is about to sound (for visuals); called on the draw clock, never from the audio callback */
+  onHit: (track: number, vel: number) => void = () => {};
 
   constructor(private store: Store, private offline = false) {
     store.subscribe((p) => this.sync(p));
@@ -306,6 +308,7 @@ export class Engine {
     await this.ensureBuilt();
     try {
       this.voices[track]?.trigger(Tone.now() + 0.005, vel, notes);
+      this.onHit(track, vel);
     } catch (e) {
       this.droppedHits++;
       console.warn('dropped hit', e);
@@ -739,6 +742,7 @@ export class Engine {
           if (long && trig.legato) this.holdUntil[trig.track] = time + trig.len * stepSeconds;
           this.voices[trig.track]?.trigger(at, vel, h.notes, { params, slide: trig.slide && k === 0, hold: trig.legato, gate });
           if (track.kind === 'kick') this.duck(at, project);
+          if (!this.offline) Tone.getDraw().schedule(() => this.onHit(trig.track, vel), at);
         } catch (e) {
           // a voice refusing a retrigger must not take the whole transport down
           this.droppedHits++;

@@ -81,3 +81,13 @@ Wide screens with a mouse (≥1024 px, `hover: hover`, `pointer: fine`) get a se
 sound panels (presets, Evolve, Voice, devices, sampler). Clicking a clip launches it and shows it in the dock;
 right-click opens the clip menu. The phone layout is untouched; both share one store and engine, and the
 panes are the same components. Override the choice in More → Layout (Auto / Desktop / Mobile).
+
+## Visuals (Lumen)
+
+A WebGL scene that moves with the music: **Visuals** in the desktop rail, or More → Open visuals on a phone.
+`src/visual/signal.ts` turns the analyser (bass/mid/high, spectral flux, beat) and the sequencer's own hits
+(`engine.onHit`, so a kick is a kick, not a guess) into smooth envelopes, and a map (`DEFAULT_MAP`: kick → zoom,
+bass → warp, brightness → hue, highs → glitch, …) turns those into scene parameters. Scenes are fragment shaders
+in `src/visual/shaders.ts` (Kaleido, Bloom) with four palettes and an intensity slider; full-screen is one tap.
+Without WebGL it falls back to a plain Canvas2D version, it pauses when the tab is hidden, lowers its own
+resolution when frames get slow, and keeps envelopes on a bounded slope (≤ 3 flashes/s, soft) for photosensitive viewers.

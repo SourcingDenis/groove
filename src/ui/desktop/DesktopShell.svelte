@@ -23,17 +23,19 @@
     soundPane: Snippet;
     mixerPane: Snippet;
     livePane: Snippet;
+    visualsPane: Snippet;
     morePane: Snippet;
   }
-  let { tab, onTab, sessionPane, stepsPane, soundPane, mixerPane, livePane, morePane, ...bar }: Props = $props();
+  let { tab, onTab, sessionPane, stepsPane, soundPane, mixerPane, livePane, visualsPane, morePane, ...bar }: Props = $props();
 
   // the tour (and the rail) speak in tabs; on a wide screen several of them share one view
-  const main = $derived<'session' | 'mixer' | 'live' | 'more'>(tab === 'live' ? 'live' : tab === 'more' ? 'more' : tab === 'mixer' ? 'mixer' : 'session');
+  const main = $derived<'session' | 'mixer' | 'live' | 'visuals' | 'more'>(tab === 'live' ? 'live' : tab === 'visuals' ? 'visuals' : tab === 'more' ? 'more' : tab === 'mixer' ? 'mixer' : 'session');
 
   const RAIL: { id: TabId; label: string; icon: string; on: (t: TabId) => boolean }[] = [
     { id: 'session', label: 'Session', icon: '▦', on: (t) => t === 'session' || t === 'steps' || t === 'sound' },
     { id: 'mixer', label: 'Mixer', icon: '☰', on: (t) => t === 'mixer' },
     { id: 'live', label: 'Live', icon: '◉', on: (t) => t === 'live' },
+    { id: 'visuals', label: 'Visuals', icon: '✺', on: (t) => t === 'visuals' },
     { id: 'more', label: 'More', icon: '⋯', on: (t) => t === 'more' },
   ];
 
@@ -93,10 +95,11 @@
   </div>
 
   <div class="center" bind:this={root}>
-    <section class="main" class:live={main === 'live'} class:more={main === 'more'} aria-label={tl('Main view')}>
+    <section class="main" class:live={main === 'live'} class:more={main === 'more'} class:visuals={main === 'visuals'} aria-label={tl('Main view')}>
       {#if main === 'session'}{@render sessionPane()}
       {:else if main === 'mixer'}{@render mixerPane()}
       {:else if main === 'live'}{@render livePane()}
+      {:else if main === 'visuals'}{@render visualsPane()}
       {:else}{@render morePane()}{/if}
     </section>
 
@@ -172,6 +175,7 @@
   .main :global(.seg2 button), .main :global(.quant select), .main :global(.stopall) { min-height: 34px; }
   .main.live :global(.page) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
   .main.live :global(.page > :nth-child(-n + 2)) { grid-column: 1 / -1; }
+  .main.visuals :global(.stage) { height: auto; }
   .main.more :global(.page) { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); align-items: start; gap: 8px; }
   .main.more :global(.page > *) { height: 100%; }
   .main > :global(*), .dock-body > :global(*), .inspector > :global(*) { flex-shrink: 0; }

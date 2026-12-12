@@ -24,6 +24,8 @@
   import type { VoiceConfig } from '../presets';
   import { applyUpdate, keepAwake, onPwa } from '../pwa/pwa';
   import Tour from './Tour.svelte';
+  import Visuals from './Visuals.svelte';
+  import { SignalTracker } from '../visual/signal';
   import DesktopShell from './desktop/DesktopShell.svelte';
   import { isDesktop } from './layout.svelte';
   import { markTourSeen, shouldAutoStart, type TourStep } from '../tour';
@@ -33,6 +35,8 @@
   const store = new Store();
   const engine = new Engine(store);
   const performer = new Performer(engine, store);
+  const tracker = new SignalTracker();
+  engine.onHit = (t, v) => tracker.hit(t, v, store.get().tracks[t]?.kind === 'kick');
   store.paramHook = (t, p, v) => performer.move(t, p, v);
 
   let project = $state(store.get());
@@ -310,8 +314,12 @@
       {keepTiming} onKeepTiming={(on) => { keepTiming = on; performer.keepTiming = on; }} />
 {/snippet}
 
+{#snippet visualsPane()}
+    <Visuals {engine} {tracker} bpm={project.bpm} {playing} />
+{/snippet}
+
 {#snippet morePane()}
-    <MorePage {project} {engine} {midiSupported} {midiState} {midiInputs} onConnectMidi={connectMidi} onTour={startTour} />
+    <MorePage {project} {engine} {midiSupported} {midiState} {midiInputs} onConnectMidi={connectMidi} onTour={startTour} onVisuals={() => (tab = 'visuals')} />
 {/snippet}
 
 {#if desktop}
@@ -333,6 +341,7 @@
     {soundPane}
     {mixerPane}
     {livePane}
+    {visualsPane}
     {morePane}
   />
 {:else}
@@ -360,6 +369,8 @@
     {@render mixerPane()}
   {:else if tab === 'live'}
     {@render livePane()}
+  {:else if tab === 'visuals'}
+    {@render visualsPane()}
   {:else}
     {@render morePane()}
   {/if}

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { i18n, setLang, tl } from '../i18n.svelte';
-  export type TabId = 'session' | 'steps' | 'sound' | 'mixer' | 'live' | 'more';
+  export type TabId = 'session' | 'steps' | 'sound' | 'mixer' | 'live' | 'more' | 'visuals';
   const TABS: { id: TabId; label: string }[] = [
     { id: 'session', label: 'Session' },
     { id: 'steps', label: 'Steps' },
