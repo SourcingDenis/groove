@@ -127,6 +127,12 @@ export interface ArrBlock {
   bars: number;
 }
 
+/** A stretch of the timeline that plays over and over instead of the whole arrangement. */
+export interface ArrLoop {
+  start: number;
+  bars: number;
+}
+
 export type ScaleId = 'chromatic' | 'major' | 'minor' | 'dorian' | 'phrygian' | 'pentaMinor' | 'blues';
 
 export interface Key {
@@ -146,6 +152,8 @@ export interface Project {
   /** the timeline; plays instead of the Session launches while `mode` is 'arrangement' */
   arr: ArrBlock[];
   mode: 'session' | 'arrangement';
+  /** loop range of the timeline; null = the whole arrangement loops */
+  arrLoop?: ArrLoop | null;
   /** seconds for a ducked track to come back up after a kick */
   duckRelease: number;
   /** note editor and keyboards offer only the notes of this key */
@@ -309,6 +317,7 @@ export function migrate(raw: unknown): Project | null {
     p.mode = old.songMode && p.arr.length ? 'arrangement' : 'session';
   }
   if (p.mode !== 'arrangement') p.mode = 'session';
+  if (p.arrLoop && (typeof p.arrLoop.start !== 'number' || typeof p.arrLoop.bars !== 'number')) p.arrLoop = null;
   delete old.song;
   delete old.songMode;
   p.version = PROJECT_VERSION;

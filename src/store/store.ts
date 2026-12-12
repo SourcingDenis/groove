@@ -1,10 +1,10 @@
 import { getPreset, KITS, presetParams, type UserPreset, type VoiceConfig } from '../presets';
 import { clampPatch } from '../lab/genome';
 import { transposeInScale } from '../notes';
-import { arrBars, BAR_STEPS, MAX_BARS, moveBlock, placeBlock, removeBlock, resizeBlock } from '../arrangement';
+import { arrBars, BAR_STEPS, MAX_BARS, moveBlock, placeBlock, recordBar, removeBlock, resizeBlock, validLoop } from '../arrangement';
 import { findParam, movePoint, removePoint, setPoint, snapT } from '../automation';
 import { canAddDevice, clampParams, defaultDevice, moveDevice } from '../devices';
-import { type ArpMode, type ArrBlock, type DeviceKind, isMelodic, isPoly, type Key, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, LENGTHS, type Project, type SoundParams, type Step, type StepLocks } from '../model';
+import { type ArpMode, type ArrBlock, type ArrLoop, type DeviceKind, isMelodic, isPoly, type Key, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, LENGTHS, type Project, type SoundParams, type Step, type StepLocks } from '../model';
 
 type Listener = (p: Project) => void;
 const HISTORY_LIMIT = 100;
@@ -51,7 +51,10 @@ export class Store {
     fn(next);
     if (record) {
       const now = Date.now();
-      const coalesce = key !== '' && key === this.lastKey && now - this.lastAt < COALESCE_MS && this.past.length > 0;
+      // a recording take (key `rec:` / `autorec:` / `arrrec:` + pass) stays one entry however long it runs;
+      // other keys (knob drags) only join edits that follow within COALESCE_MS
+      const take = /^(rec|autorec|arrrec):/.test(key);
+      const coalesce = key !== '' && key === this.lastKey && (take || now - this.lastAt < COALESCE_MS) && this.past.length > 0;
       if (!coalesce) {
         this.past.push(this.project);
         if (this.past.length > HISTORY_LIMIT) this.past.shift();
@@ -634,7 +637,28 @@ export class Store {
   }
 
   arrClear() {
-    this.edit((p) => { p.arr = []; p.mode = 'session'; });
+    this.edit((p) => { p.arr = []; p.mode = 'session'; p.arrLoop = null; });
+  }
+
+  /** Moves and resizes a block in one undo step (a drag on the timeline). */
+  arrSet(track: number, start: number, to: number, bars: number) {
+    const b = this.project.arr.find((x) => x.track === track && x.start === start);
+    if (!b || (to === start && bars === b.bars)) return;
+    this.edit((p) => {
+      const rest = p.arr.filter((x) => !(x.track === track && x.start === start));
+      p.arr = placeBlock(rest, { ...b, start: Math.max(0, Math.min(MAX_BARS - 1, to)), bars });
+    });
+  }
+
+  /** The timeline loops this range; null loops the whole arrangement. Not an undo step, like a locator. */
+  arrSetLoop(loop: ArrLoop | null) {
+    this.edit((p) => { p.arrLoop = validLoop(loop); }, false);
+  }
+
+  /** Recording Session launches into the timeline: one take (`pass`) is one undo step. */
+  arrRecord(bars: { track: number; scene: number }[], bar: number, pass: number) {
+    if (!bars.length || bar >= MAX_BARS) return;
+    this.edit((p) => { for (const b of bars) p.arr = recordBar(p.arr, b.track, b.scene, bar); }, true, `arrrec:${pass}`);
   }
 
   /** Arrangement plays the timeline, Session plays what you launch. Switching is not an undo step. */

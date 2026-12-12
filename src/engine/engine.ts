@@ -153,6 +153,7 @@ export class Engine {
     this.transport.scheduleRepeat((time) => this.tick(time), '16n');
     this.transport.start('+0.05');
     this.running = true;
+    if (this.arrRec) this.setArrangementRecord(true);
   }
 
   /** Offline rendering: start the transport at 0 of the offline clock. */
@@ -645,6 +646,28 @@ export class Engine {
     this.sync(this.store.get());
   }
 
+  // --- recording Session launches into the arrangement ---
+  private arrRec = false;
+  private arrRecPass = 0;
+  /** global step of the bar the take started on, -1 until its first bar */
+  private arrRecFrom = -1;
+  get recordingArrangement() { return this.arrRec; }
+
+  /** While on and playing in Session, every bar writes the clips that play into the timeline, from bar 1. */
+  setArrangementRecord(on: boolean) {
+    this.arrRec = on;
+    this.arrRecFrom = -1;
+    if (on) this.arrRecPass++;
+  }
+
+  private recordArrangementBar(launch: TrackLaunch[], g: number, time: number) {
+    if (this.arrRecFrom < 0) this.arrRecFrom = g;
+    const bar = (g - this.arrRecFrom) / 16;
+    const playing = launch.flatMap((l, track) => (l.clip === null ? [] : [{ track, scene: l.clip }]));
+    const pass = this.arrRecPass;
+    Tone.getDraw().schedule(() => this.store.arrRecord(playing, bar, pass), time);
+  }
+
   private tick(time: number) {
     let project = this.store.get();
     const g = this.g;
@@ -670,7 +693,8 @@ export class Engine {
 
     if (arrOn) {
       // the timeline drives every track: each lane plays the block under the playhead, and the whole thing loops
-      const at = arrangementAt(project.arr, project.tracks.length, g);
+      // a loop range is for playing; a render goes through the whole arrangement
+      const at = arrangementAt(project.arr, project.tracks.length, g, this.offline ? null : project.arrLoop);
       bar = at.bar;
       launch = at.tracks.map((tr, i) => {
         const has = tr.scene !== null && clipsOf(project.patterns[tr.scene])[i];
@@ -678,6 +702,7 @@ export class Engine {
       });
     } else {
       launch = applyLaunches(launch, g, project.quant);
+      if (this.arrRec && !this.offline && g % 16 === 0) this.recordArrangementBar(launch, g, time);
     }
     this.launch = launch;
     if (this.follow !== null && launch.some((l) => l.clip === this.follow)) {

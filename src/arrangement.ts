@@ -1,4 +1,4 @@
-import type { ArrBlock, Pattern, Project } from './model';
+import type { ArrBlock, ArrLoop, Pattern, Project } from './model';
 
 /** Arrangement bars are 16 steps; the timeline is at most this long. */
 export const BAR_STEPS = 16;
@@ -94,16 +94,30 @@ export interface ArrangementState {
   tracks: { scene: number | null; started: number }[];
 }
 
+/** The loop range if it is usable (inside the timeline, at least a bar), else null. */
+export function validLoop(loop: ArrLoop | null | undefined): ArrLoop | null {
+  if (!loop) return null;
+  const start = Math.max(0, Math.min(MAX_BARS - 1, Math.round(loop.start)));
+  const bars = Math.max(0, Math.min(MAX_BARS - start, Math.round(loop.bars)));
+  return bars >= 1 ? { start, bars } : null;
+}
+
+/** The loop between two bars that were dragged across, in either direction (both included). */
+export const loopBetween = (a: number, b: number): ArrLoop => ({ start: Math.min(a, b), bars: Math.abs(a - b) + 1 });
+
 /**
- * What the timeline plays at global step `g`. The arrangement loops over its own length; a clip restarts
- * at the beginning of its block, so `started` is the block's first step in the current pass.
+ * What the timeline plays at global step `g`. The arrangement loops over its own length, or over `loop`
+ * when one is set. A clip restarts at the beginning of its block, so `started` is the block's first step
+ * in the current pass (before the loop's start when the loop begins inside the block).
  */
-export function arrangementAt(arr: ArrBlock[], trackCount: number, g: number): ArrangementState {
-  const total = Math.max(1, arrBars(arr));
+export function arrangementAt(arr: ArrBlock[], trackCount: number, g: number, loop?: ArrLoop | null): ArrangementState {
+  const lp = validLoop(loop);
+  const from = lp ? lp.start : 0;
+  const total = lp ? lp.bars : Math.max(1, arrBars(arr));
   const loopSteps = total * BAR_STEPS;
   const inLoop = g % loopSteps;
-  const base = g - inLoop;
-  const bar = Math.floor(inLoop / BAR_STEPS);
+  const base = g - inLoop - from * BAR_STEPS;
+  const bar = from + Math.floor(inLoop / BAR_STEPS);
   return {
     bar,
     tracks: Array.from({ length: trackCount }, (_, track) => {
@@ -111,4 +125,18 @@ export function arrangementAt(arr: ArrBlock[], trackCount: number, g: number): A
       return b ? { scene: b.scene, started: base + b.start * BAR_STEPS } : { scene: null, started: 0 };
     }),
   };
+}
+
+/**
+ * Recording Session launches: `scene` played on `track` during `bar`. The block that ends right there with
+ * the same scene grows by a bar; anything else starts a one-bar block (overwriting what was under it).
+ */
+export function recordBar(arr: ArrBlock[], track: number, scene: number, bar: number): ArrBlock[] {
+  if (bar < 0 || bar >= MAX_BARS) return arr;
+  const cur = blockAt(arr, track, bar);
+  // already covered by a block of this scene (grown earlier in this take, or an older one): keep it
+  if (cur && cur.scene === scene) return arr;
+  const prev = arr.find((b) => b.track === track && blockEnd(b) === bar && b.scene === scene);
+  if (prev) return placeBlock(arr.filter((b) => b !== prev), { ...prev, bars: prev.bars + 1 });
+  return placeBlock(arr, { track, scene, start: bar, bars: 1 });
 }

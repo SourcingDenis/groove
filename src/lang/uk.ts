@@ -437,4 +437,11 @@ export const UK: Record<string, string> = {
   "Export file": "Експорт файлу",
   "Import file": "Імпорт файлу",
   "A link carries the whole beat; a .groove file also keeps your samples.": "Посилання несе весь біт; файл .groove зберігає ще й семпли.",
+  // arrangement 2.0
+  "Drag across the bar numbers to loop part of the arrangement.": "Проведи по номерах тактів, щоб зациклити частину аранжування.",
+  "● Record launches": "● Запис запусків",
+  "Recording: clips you launch in Clips are written here bar by bar, from bar 1.": "Запис: кліпи, які ти запускаєш у «Кліпах», пишуться сюди такт за тактом, з 1-го такту.",
+  "Press Play and launch clips in Clips: they are written here bar by bar, from bar 1.": "Натисни Play і запускай кліпи в «Кліпах»: вони запишуться сюди такт за тактом, з 1-го такту.",
+  "Bar {bar}: drag to set the loop": "Такт {bar}: проведи, щоб задати цикл",
+  "Tap an empty bar to place the chosen scene’s clip there. Tap a block to edit it, then drag it to move or drag its right edge to stretch it.": "Торкнись порожнього такту, щоб поставити туди кліп обраної сцени. Торкнись блока, щоб редагувати; потім тягни його, щоб пересунути, або тягни правий край, щоб розтягнути.",
 };
