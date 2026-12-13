@@ -14,6 +14,10 @@ export interface GenHit {
   len: number;
   slide?: boolean;
   accent?: boolean;
+  /** drums: chance the step plays (ghost notes), ratchet 1..4, nudge -0.5..0.5 of a step */
+  prob?: number;
+  ratchet?: number;
+  nudge?: number;
 }
 
 export type GenKind = 'bass' | 'melody' | 'chords';
@@ -37,6 +41,13 @@ export const CHORD_STYLES: GenStyle[] = [
   { id: 'whole', label: 'Whole bar' },
   { id: 'stabs', label: 'Offbeat stabs' },
   { id: 'synco', label: 'Syncopated' },
+];
+export const DRUM_STYLES: GenStyle[] = [
+  { id: 'four', label: 'Four on the floor' },
+  { id: 'break', label: 'Breakbeat' },
+  { id: 'hiphop', label: 'Hip-hop' },
+  { id: 'half', label: 'Half-time' },
+  { id: 'trap', label: 'Trap' },
 ];
 export const STYLES: Record<GenKind, GenStyle[]> = { bass: BASS_STYLES, melody: MELODY_STYLES, chords: CHORD_STYLES };
 
@@ -306,6 +317,96 @@ export function generateChords(o: GenOptions): GenHit[] {
   return fitLengths(hits, o.bars * 16);
 }
 
+// --------------------------------------------------------------- drums
+
+export interface DrumHits { kick: GenHit[]; snare: GenHit[]; hat: GenHit[] }
+
+/** A candidate step of a drum: weight, loudness and the optional ghost / ratchet / nudge. */
+interface DSlot { step: number; w: number; vel: number; prob?: number; ratchet?: number; nudge?: number }
+
+const eighths = (vel: (s: number) => number, w = 1): DSlot[] => Array.from({ length: 8 }, (_, i) => ({ step: i * 2, w, vel: vel(i * 2) }));
+const sixteenths = (vel: (s: number) => number, w: (s: number) => number): DSlot[] => Array.from({ length: 16 }, (_, s) => ({ step: s, w: w(s), vel: vel(s) }));
+
+/** One bar of each drum per style; `density` thins the optional steps (weight below 1). */
+const DRUM_BARS: Record<string, (rng: () => number) => { kick: DSlot[]; snare: DSlot[]; hat: DSlot[] }> = {
+  four: () => ({
+    kick: [0, 4, 8, 12].map((step) => ({ step, w: 1, vel: 1 })),
+    snare: [4, 12].map((step) => ({ step, w: 1, vel: 0.9 })),
+    hat: [
+      ...[2, 6, 10, 14].map((step) => ({ step, w: 1, vel: 0.75 })),
+      ...[1, 3, 5, 7, 9, 11, 13, 15].map((step) => ({ step, w: 0.4, vel: 0.35 })),
+    ],
+  }),
+  break: (rng) => ({
+    kick: [{ step: 0, w: 1, vel: 1 }, { step: 10, w: 1, vel: 0.95 }, { step: pick(rng, [3, 7]), w: 0.55, vel: 0.8 }, { step: 14, w: 0.3, vel: 0.7 }],
+    snare: [{ step: 4, w: 1, vel: 0.95 }, { step: 12, w: 1, vel: 0.95 }, { step: 7, w: 0.35, vel: 0.4, prob: 0.6 }, { step: 15, w: 0.35, vel: 0.4, prob: 0.6 }],
+    hat: eighths((s) => (s % 4 === 0 ? 0.75 : 0.55)),
+  }),
+  hiphop: () => ({
+    kick: [{ step: 0, w: 1, vel: 1 }, { step: 7, w: 0.7, vel: 0.85 }, { step: 10, w: 0.9, vel: 0.9 }, { step: 13, w: 0.25, vel: 0.7 }],
+    snare: [{ step: 4, w: 1, vel: 0.95, nudge: 0.1 }, { step: 12, w: 1, vel: 0.95, nudge: 0.1 }, { step: 15, w: 0.3, vel: 0.35, prob: 0.5 }],
+    hat: [
+      ...Array.from({ length: 8 }, (_, i) => ({ step: i * 2, w: 1, vel: i % 2 ? 0.45 : 0.7, nudge: i % 2 ? 0.12 : 0 })),
+      ...[3, 11].map((step) => ({ step, w: 0.4, vel: 0.3, prob: 0.6 })),
+    ],
+  }),
+  half: () => ({
+    kick: [{ step: 0, w: 1, vel: 1 }, { step: 6, w: 0.35, vel: 0.8 }, { step: 11, w: 0.45, vel: 0.85 }],
+    snare: [{ step: 8, w: 1, vel: 1 }, { step: 14, w: 0.2, vel: 0.35, prob: 0.5 }],
+    hat: eighths((s) => (s % 4 === 0 ? 0.6 : 0.4)),
+  }),
+  trap: () => ({
+    kick: [{ step: 0, w: 1, vel: 1 }, { step: 3, w: 0.45, vel: 0.85 }, { step: 7, w: 0.35, vel: 0.8 }, { step: 10, w: 0.8, vel: 0.9 }, { step: 14, w: 0.3, vel: 0.8 }],
+    snare: [{ step: 8, w: 1, vel: 1 }, { step: 15, w: 0.25, vel: 0.45, prob: 0.6 }],
+    hat: [
+      // rolls come first: a step takes the first slot that plays, so a skipped roll leaves the plain hat
+      { step: 14, w: 0.6, vel: 0.6, ratchet: 3 },
+      { step: 11, w: 0.35, vel: 0.5, ratchet: 2 },
+      ...sixteenths((s) => (s % 4 === 0 ? 0.8 : s % 2 === 0 ? 0.55 : 0.35), (s) => (s % 2 === 0 ? 1 : 0.55)),
+    ],
+  }),
+};
+
+/**
+ * A drum set (kick, snare, hat) for `bars` bars. Optional steps follow density; ghost notes are quieter and
+ * may not play (`prob`), the hat swings or rolls by style. In a longer phrase the last bar turns into a fill.
+ */
+export function generateDrums(o: Pick<GenOptions, 'bars' | 'style' | 'density' | 'seed'>): DrumHits {
+  const rng = mulberry32(o.seed ^ 0x2f6e2b1);
+  const out: DrumHits = { kick: [], snare: [], hat: [] };
+  const make = DRUM_BARS[o.style] ?? DRUM_BARS.four;
+  for (let bar = 0; bar < o.bars; bar++) {
+    const slots = make(rng);
+    const fill = o.bars > 1 && bar === o.bars - 1;
+    const snare = fill
+      ? [...slots.snare, { step: 13, w: 0.7, vel: 0.6 }, { step: 14, w: 0.8, vel: 0.7 }, { step: 15, w: 0.9, vel: 0.85, ratchet: 2 }]
+      : slots.snare;
+    const emit = (kind: keyof DrumHits, list: DSlot[]) => {
+      const used = new Set<number>();
+      for (const sl of list) {
+        if (used.has(sl.step)) continue;
+        if (sl.w < 1 && !chosen(rng, sl.w, o.density)) continue;
+        // ratchets are an extra: they only appear from a fairly dense setting
+        if (sl.ratchet && o.density < 0.5) continue;
+        used.add(sl.step);
+        const h: GenHit = { step: bar * 16 + sl.step, notes: [], vel: Math.round(Math.min(1, Math.max(0.1, sl.vel - rng() * 0.1)) * 100) / 100, len: 1 };
+        if (sl.prob !== undefined) h.prob = sl.prob;
+        if (sl.ratchet) h.ratchet = sl.ratchet;
+        if (sl.nudge) h.nudge = sl.nudge;
+        out[kind].push(h);
+      }
+      out[kind].sort((a, b) => a.step - b.step);
+    };
+    emit('kick', fill ? slots.kick.filter((k) => k.step <= 12) : slots.kick);
+    emit('snare', snare);
+    emit('hat', fill ? slots.hat.filter((h) => h.step < 14) : slots.hat);
+  }
+  return out;
+}
+
+/** The steps of the first bar where a kick plays for sure (ghost notes left out), for the bass to lock to. */
+export const kickStepsOf = (kick: GenHit[]): number[] => kick.filter((h) => h.step < 16 && (h.prob ?? 1) >= 1).map((h) => h.step);
+
 export function generate(kind: GenKind, o: GenOptions): GenHit[] {
   return kind === 'bass' ? generateBass(o) : kind === 'melody' ? generateMelody(o) : generateChords(o);
 }
@@ -326,11 +427,13 @@ export const chordsFromHits = (hits: GenHit[], bars: number): number[][] =>
   Array.from({ length: bars }, (_, b) => hits.find((h) => h.step >= b * 16 && h.step < b * 16 + 16)?.notes ?? []);
 
 export interface SceneResult {
+  /** only when the scene was asked to include drums */
+  drums?: DrumHits;
   chords: GenHit[];
   bass: GenHit[];
   melody: GenHit[];
   /** the styles picked, by kind */
-  styles: Record<GenKind, string>;
+  styles: Record<GenKind, string> & { drums: string };
 }
 
 /**
@@ -341,19 +444,25 @@ export function generateScene(
   o: Omit<GenOptions, 'style' | 'range' | 'chords'>,
   ranges: { bass?: [number, number]; melody?: [number, number]; chords?: [number, number] } = {},
   /** hits to keep as they are (a locked kind is not generated again; the others still fit it) */
-  locked: Partial<Record<GenKind, GenHit[]>> = {},
+  locked: Partial<Record<GenKind, GenHit[]>> & { drums?: DrumHits } = {},
+  /** include a drum set; the bass then locks to the generated kick */
+  withDrums = false,
 ): SceneResult {
   const rng = mulberry32(o.seed ^ 0x51ed270b);
-  const styles: Record<GenKind, string> = {
+  const styles = {
     bass: pick(rng, BASS_STYLES).id,
     melody: pick(rng, MELODY_STYLES).id,
     chords: pick(rng, CHORD_STYLES).id,
+    drums: pick(rng, DRUM_STYLES).id,
   };
+  const drums = locked.drums ?? (withDrums ? generateDrums({ bars: o.bars, style: styles.drums, density: o.density, seed: o.seed }) : undefined);
+  const kickSteps = drums ? kickStepsOf(drums.kick) : o.kickSteps;
   const chords = locked.chords ?? generateChords({ ...o, style: styles.chords, range: ranges.chords });
   const per = chordsFromHits(chords, o.bars);
   return {
     chords,
-    bass: locked.bass ?? generateBass({ ...o, style: styles.bass, range: ranges.bass, chords: per }),
+    drums,
+    bass: locked.bass ?? generateBass({ ...o, kickSteps, style: styles.bass, range: ranges.bass, chords: per }),
     melody: locked.melody ?? generateMelody({ ...o, style: styles.melody, range: ranges.melody, chords: per }),
     styles,
   };

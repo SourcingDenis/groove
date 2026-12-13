@@ -517,4 +517,13 @@ export const UK: Record<string, string> = {
   "Chords": "Акорди",
   "Bass": "Бас",
   "Melody": "Мелодія",
+  // drum generator
+  "Drums · {bars} · seed {seed}": "Ударні · {bars} · seed {seed}",
+  "Include drums in Generate all": "Додати ударні до «Усе разом»",
+  "Four on the floor": "Чотири долі",
+  "Breakbeat": "Брейкбіт",
+  "Hip-hop": "Хіп-хоп",
+  "Half-time": "Половинний темп",
+  "Trap": "Трэп",
+  "Drums": "Ударні",
 };

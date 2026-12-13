@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { tl } from '../i18n.svelte';
-  import { chordsFromSteps, generate, generateScene, newSeed, STYLES, stepsOn, type GenHit, type GenKind } from '../lab/generate';
+  import { chordsFromSteps, DRUM_STYLES, generate, generateDrums, generateScene, kickStepsOf, newSeed, STYLES, stepsOn, type DrumHits, type GenHit, type GenKind } from '../lab/generate';
   import { RANGE } from '../lab/phrase';
   import { pitchClassName, SCALES } from '../notes';
   import type { Project } from '../model';
@@ -17,22 +17,25 @@
   }
   let { project, store, engine, selected }: Props = $props();
 
+  type PartKind = GenKind | 'drums';
+  interface Part { kind: PartKind; track: number; hits: GenHit[] }
   interface Cand {
     id: number;
     scene: boolean;
     bars: number;
     seed: number;
-    /** what each kind would write, and where */
-    byKind: Partial<Record<GenKind, { track: number; hits: GenHit[] }>>;
+    /** what each line would write, and on which track */
+    parts: Part[];
     note: string;
   }
 
   const track = $derived(project.tracks[selected]);
-  const kind = $derived<GenKind>(track.kind === 'bass' ? 'bass' : track.kind === 'chord' ? 'chords' : 'melody');
-  const styles = $derived(STYLES[kind]);
+  const isDrum = $derived(['kick', 'snare', 'hat'].includes(track.kind));
+  const kind = $derived<PartKind>(isDrum ? 'drums' : track.kind === 'bass' ? 'bass' : track.kind === 'chord' ? 'chords' : 'melody');
+  const styles = $derived(kind === 'drums' ? DRUM_STYLES : STYLES[kind]);
   const firstOf = (kinds: string[]) => project.tracks.findIndex((t) => kinds.includes(t.kind));
 
-  let styleOf = $state<Record<GenKind, string>>({ bass: 'root', melody: 'stepwise', chords: 'whole' });
+  let styleOf = $state<Record<PartKind, string>>({ bass: 'root', melody: 'stepwise', chords: 'whole', drums: 'four' });
   let bars = $state(2);
   let density = $state(0.6);
   let seed = $state(newSeed());
@@ -40,12 +43,14 @@
   let cand = $state<Cand | null>(null);
   let history = $state<Cand[]>([]);
   let previewing = $state(false);
-  let locked = $state<Record<GenKind, boolean>>({ chords: false, bass: false, melody: false });
+  let withDrums = $state(true);
+  let locked = $state<Record<PartKind, boolean>>({ chords: false, bass: false, melody: false, drums: false });
   let counter = 0;
 
   const style = $derived(styleOf[kind]);
-  const writes = $derived(cand ? (Object.values(cand.byKind) as { track: number; hits: GenHit[] }[]) : []);
-  const KINDS: { id: GenKind; label: string }[] = [
+  const writes = $derived(cand ? cand.parts.map((p) => ({ track: p.track, hits: p.hits })) : []);
+  const KINDS: { id: PartKind; label: string }[] = [
+    { id: 'drums', label: 'Drums' },
     { id: 'chords', label: 'Chords' },
     { id: 'bass', label: 'Bass' },
     { id: 'melody', label: 'Melody' },
@@ -58,26 +63,49 @@
     return `${pitchClassName(k.root)} ${tl(SCALES[k.scale as keyof typeof SCALES].label)}`;
   }
 
+  /** The kick, snare and hat tracks of the project that a drum set can be written to. */
+  function drumParts(d: DrumHits): Part[] {
+    return (['kick', 'snare', 'hat'] as const).flatMap((k) => {
+      const t = firstOf([k]);
+      return t >= 0 ? [{ kind: 'drums' as const, track: t, hits: d[k] }] : [];
+    });
+  }
+
   /** Builds a candidate from the clip's kick and chords and starts hearing it; nothing is written yet. */
   function make(scene: boolean, roll: boolean) {
     if (roll) seed = newSeed();
     const pt = project.patterns[project.current];
-    const kickTrack = project.tracks.findIndex((t) => t.kind === 'kick');
+    const kickTrack = firstOf(['kick']);
     const kickSteps = kickTrack >= 0 && pt.has[kickTrack] ? stepsOn(pt.steps[kickTrack]) : undefined;
     const key = $state.snapshot(project.key);
     let c: Cand;
     if (scene) {
-      const tracks = { chords: firstOf(['chord']), bass: firstOf(['bass']), melody: firstOf(['lead']) };
-      // a locked kind keeps the hits of the candidate on screen
-      const keep: Partial<Record<GenKind, GenHit[]>> = {};
-      for (const k of KINDS) if (locked[k.id] && cand?.scene && cand.byKind[k.id]) keep[k.id] = cand.byKind[k.id]!.hits;
-      const r = generateScene({ key, bars, density, seed, kickSteps }, { bass: RANGE.bass, melody: RANGE.lead, chords: RANGE.chord }, keep);
-      const byKind: Cand['byKind'] = {};
-      if (tracks.chords >= 0) byKind.chords = { track: tracks.chords, hits: r.chords };
-      if (tracks.bass >= 0) byKind.bass = { track: tracks.bass, hits: r.bass };
-      if (tracks.melody >= 0) byKind.melody = { track: tracks.melody, hits: r.melody };
-      if (!Object.keys(byKind).length) { note = tl('This project has no bass, lead or chord track.'); return; }
-      c = { id: ++counter, scene: true, bars, seed, byKind, note: tl('Scene · {key} · {bars} · seed {seed}', { key: keyText(), bars: barsText(bars), seed }) };
+      // a locked kind keeps the lines of the candidate on screen
+      const keep: Partial<Record<GenKind, GenHit[]>> & { drums?: DrumHits } = {};
+      if (cand?.scene) {
+        for (const k of ['chords', 'bass', 'melody'] as const) {
+          const part = cand.parts.find((p) => p.kind === k);
+          if (locked[k] && part) keep[k] = part.hits;
+        }
+        const dr = cand.parts.filter((p) => p.kind === 'drums');
+        if (locked.drums && dr.length) {
+          const by = (k: string) => dr.find((p) => project.tracks[p.track].kind === k)?.hits ?? [];
+          keep.drums = { kick: by('kick'), snare: by('snare'), hat: by('hat') };
+        }
+      }
+      const useDrums = withDrums && firstOf(['kick', 'snare', 'hat']) >= 0;
+      const r = generateScene({ key, bars, density, seed, kickSteps }, { bass: RANGE.bass, melody: RANGE.lead, chords: RANGE.chord }, keep, useDrums);
+      const parts: Part[] = [];
+      if (r.drums) parts.push(...drumParts(r.drums));
+      const add = (k: GenKind, kinds: string[], hits: GenHit[]) => { const t = firstOf(kinds); if (t >= 0) parts.push({ kind: k, track: t, hits }); };
+      add('chords', ['chord'], r.chords);
+      add('bass', ['bass'], r.bass);
+      add('melody', ['lead'], r.melody);
+      if (!parts.length) { note = tl('This project has no bass, lead or chord track.'); return; }
+      c = { id: ++counter, scene: true, bars, seed, parts, note: tl('Scene · {key} · {bars} · seed {seed}', { key: keyText(), bars: barsText(bars), seed }) };
+    } else if (kind === 'drums') {
+      const parts = drumParts(generateDrums({ bars, style, density, seed }));
+      c = { id: ++counter, scene: false, bars, seed, parts, note: tl('Drums · {bars} · seed {seed}', { bars: barsText(bars), seed }) };
     } else {
       const chordTrack = firstOf(['chord']);
       const chords = kind !== 'chords' && chordTrack >= 0 && pt.has[chordTrack] ? chordsFromSteps(pt.steps[chordTrack], bars) : undefined;
@@ -92,7 +120,7 @@
         chords: chords?.some((x) => x.length) ? chords : undefined,
         expressive: track.kind === 'bass' || track.kind === 'lead',
       });
-      c = { id: ++counter, scene: false, bars, seed, byKind: { [kind]: { track: selected, hits } }, note: tl('{key} · {bars} · {n} notes · seed {seed}', { key: keyText(), bars: barsText(bars), n: hits.length, seed }) };
+      c = { id: ++counter, scene: false, bars, seed, parts: [{ kind, track: selected, hits }], note: tl('{key} · {bars} · {n} notes · seed {seed}', { key: keyText(), bars: barsText(bars), n: hits.length, seed }) };
     }
     show(c);
     history = [c, ...history.filter((h) => h.id !== c.id)].slice(0, 8);
@@ -107,7 +135,7 @@
   async function play() {
     if (!cand) return;
     previewing = true;
-    await engine.previewPhrase(Object.values(cand.byKind) as { track: number; hits: GenHit[] }[], cand.bars, true);
+    await engine.previewPhrase(writes, cand.bars, true);
   }
 
   function stop() {
@@ -128,6 +156,7 @@
 
   const cells = $derived(cand ? cand.bars * 16 : 0);
   const rowOf = (hits: GenHit[]) => Array.from({ length: cells }, (_, i) => hits.some((h) => h.step === i));
+  const hasKind = (k: PartKind) => !!cand?.parts.some((p) => p.kind === k);
 </script>
 
 <div class="gen">
@@ -153,11 +182,12 @@
     <button class="go" onclick={() => make(true, false)}>{tl('Generate all: bass + melody + chords')}</button>
     <button onclick={() => make(true, true)}>{tl('🎲 Roll all')}</button>
   </div>
+  <label class="inc"><input type="checkbox" bind:checked={withDrums} /> {tl('Include drums in Generate all')}</label>
   <p class="hint">{tl('Everything fits together: one progression, the bass plays its roots, the melody lands on its notes. Styles are picked by the seed.')}</p>
 
   {#if cand}
     <div class="cand" role="group" aria-label={tl('Candidate')}>
-      {#each writes as w (w.track)}
+      {#each cand.parts as w (w.track)}
         <div class="lane">
           <span class="who">{project.tracks[w.track].name}</span>
           <div class="strip" style:grid-template-columns="repeat({cells}, 1fr)">
@@ -168,7 +198,7 @@
       {#if cand.scene}
         <div class="seg locks" role="group" aria-label={tl('Keep when rolling')}>
           {#each KINDS as k (k.id)}
-            {#if cand.byKind[k.id]}
+            {#if hasKind(k.id)}
               <button class:sel={locked[k.id]} aria-pressed={locked[k.id]} onclick={() => (locked[k.id] = !locked[k.id])}>{locked[k.id] ? '🔒' : '🔓'} {tl(k.label)}</button>
             {/if}
           {/each}
@@ -212,6 +242,7 @@
   .strip span { background: var(--surface-1, var(--border)); border-radius: 1px; }
   .strip span.beat { background: var(--border); }
   .strip span.on { background: var(--accent); }
+  .inc { display: flex; gap: 8px; align-items: center; font-size: var(--fs-body); color: var(--text-2); min-height: var(--ctl); }
   .hist { display: flex; gap: 4px; flex-wrap: wrap; }
   .hist button { min-height: var(--ctl); padding: 0 10px; font-size: var(--fs-label); }
   .hist .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
