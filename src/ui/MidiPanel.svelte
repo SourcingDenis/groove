@@ -31,10 +31,12 @@
     const b = bindingOf(st.map, target);
     return b ? tl('CC {cc} · ch {ch}', { cc: b.cc, ch: b.channel }) : '—';
   };
+  import Hint from './Hint.svelte';
 </script>
 
 <div class="card">
   <h3>{tl('MIDI')}</h3>
+  <Hint id="midi" text="Pick Learn, then move a knob on your controller to bind it to a control." />
   {#if st.state === 'on'}
     <p>{st.inputs.length ? tl('Connected: {names}', { names: st.inputs.join(', ') }) : tl('Access granted, but no device found — plug one in and it will appear.')}</p>
     <p>{tl('Notes play the track chosen in Live → Play; channel 10 plays drums (36 kick, 38 snare, 42 hat). ● REC records them.')}</p>

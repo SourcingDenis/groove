@@ -31,7 +31,7 @@
   import { SignalTracker } from '../visual/signal';
   import DesktopShell from './desktop/DesktopShell.svelte';
   import { isDesktop } from './layout.svelte';
-  import { markTourSeen, shouldAutoStart, type TourStep } from '../tour';
+  import { markTourSeen, tourSeenVersion, tourSteps, tourToOffer, type TourMode, type TourStep } from '../tour';
   import { Performer } from '../live/perform';
   import { keyAction, noteTarget, notesFor } from '../live/input';
   import { Midi } from '../live/midi';
@@ -90,9 +90,13 @@
   // welcome tour: offered once, replayable from Settings; it opens views as it goes and puts the view back
   let touring = $state(false);
   let tourFrom = { section: 'create' as ViewId, pane: 'clips' as 'clips' | 'steps' | 'sound' };
-  function startTour() {
+  let tourList = $state<TourStep[]>([]);
+  function startTour(mode: TourMode = 'full') {
     tourFrom = { section, pane };
-    touring = true;
+    let storage: Storage | null = null;
+    try { storage = localStorage; } catch { /* storage blocked */ }
+    tourList = tourSteps(mode, tourSeenVersion(storage));
+    touring = tourList.length > 0;
   }
   function showTourStep(s: TourStep) {
     sheet = null;
@@ -110,8 +114,9 @@
   onMount(() => {
     let storage: Storage | null = null;
     try { storage = localStorage; } catch { /* storage blocked */ }
-    if (!shouldAutoStart({ storage, webdriver: navigator.webdriver })) return;
-    const t = setTimeout(() => { if (!updateReady) startTour(); }, 800);
+    const offer = tourToOffer({ storage, webdriver: navigator.webdriver });
+    if (!offer) return;
+    const t = setTimeout(() => { if (!updateReady) startTour(offer); }, 800);
     return () => clearTimeout(t);
   });
   let rec = $state(false);
@@ -494,7 +499,7 @@
 {#if sheet === 'project'}
   <ProjectSheet {project} {library} {libVersion} onClose={() => (sheet = null)} />
 {:else if sheet === 'settings'}
-  <SettingsSheet {project} {midi} {midiVersion} onTour={startTour} onClose={() => (sheet = null)} />
+  <SettingsSheet {project} {midi} {midiVersion} onTour={() => startTour('full')} onClose={() => (sheet = null)} />
 {/if}
 
 {#if notice || failure}
@@ -505,7 +510,7 @@
 {/if}
 
 {#if touring}
-  <Tour onShow={showTourStep} onClose={endTour} />
+  <Tour steps={tourList} onShow={showTourStep} onClose={endTour} />
 {/if}
 
 <style>

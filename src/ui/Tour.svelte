@@ -1,15 +1,17 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { tl } from '../i18n.svelte';
-  import { TOUR, type TourStep } from '../tour';
+  import type { TourStep } from '../tour';
 
   interface Props {
     /** open the tab (and Session sub-view) a step needs */
     onShow: (step: TourStep) => void;
     /** finished = reached the end; false = skipped */
     onClose: (finished: boolean) => void;
+    /** the steps to walk through (the whole tour, or only what is new) */
+    steps: TourStep[];
   }
-  let { onShow, onClose }: Props = $props();
+  let { onShow, onClose, steps: TOUR }: Props = $props();
 
   let i = $state(0);
   let rect = $state<{ x: number; y: number; w: number; h: number } | null>(null);

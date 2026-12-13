@@ -447,6 +447,8 @@ export function generateScene(
   locked: Partial<Record<GenKind, GenHit[]>> & { drums?: DrumHits } = {},
   /** include a drum set; the bass then locks to the generated kick */
   withDrums = false,
+  /** styles to use instead of the ones the seed picks (a genre's own) */
+  force: Partial<Record<GenKind | 'drums', string>> = {},
 ): SceneResult {
   const rng = mulberry32(o.seed ^ 0x51ed270b);
   const styles = {
@@ -454,6 +456,7 @@ export function generateScene(
     melody: pick(rng, MELODY_STYLES).id,
     chords: pick(rng, CHORD_STYLES).id,
     drums: pick(rng, DRUM_STYLES).id,
+    ...force,
   };
   const drums = locked.drums ?? (withDrums ? generateDrums({ bars: o.bars, style: styles.drums, density: o.density, seed: o.seed }) : undefined);
   const kickSteps = drums ? kickStepsOf(drums.kick) : o.kickSteps;

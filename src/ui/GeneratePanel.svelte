@@ -157,9 +157,11 @@
   const cells = $derived(cand ? cand.bars * 16 : 0);
   const rowOf = (hits: GenHit[]) => Array.from({ length: cells }, (_, i) => hits.some((h) => h.step === i));
   const hasKind = (k: PartKind) => !!cand?.parts.some((p) => p.kind === k);
+  import Hint from './Hint.svelte';
 </script>
 
 <div class="gen">
+  <Hint id="generate" text="Roll a line, press ▶ to hear it in your sound, and Use to keep it. Undo takes it back." />
   <p class="hint">{tl('Try a line first: it plays through the track without touching the clip. Press Use to write it.')}</p>
 
   <div class="seg" role="group" aria-label={tl('Style')}>
