@@ -5,13 +5,125 @@ import type { UserPreset } from '../presets';
 const KEY = 'project';
 
 const db = () =>
-  openDB('groove', 3, {
+  openDB('groove', 4, {
     upgrade(d) {
       if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv');
       if (!d.objectStoreNames.contains('samples')) d.createObjectStore('samples');
       if (!d.objectStoreNames.contains('presets')) d.createObjectStore('presets');
+      if (!d.objectStoreNames.contains('projects')) d.createObjectStore('projects');
     },
   });
+
+// --- several projects ---
+
+export interface ProjectMeta {
+  id: string;
+  name: string;
+  /** ms since epoch of the last save */
+  updated: number;
+}
+
+interface ProjectRecord extends ProjectMeta {
+  project: Project;
+}
+
+const CURRENT = 'currentId';
+export const FIRST_NAME = 'My beat';
+
+const newProjectId = () => `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+
+/**
+ * The project to open at start-up: the one last open. On the first run after projects arrived, the single
+ * autosaved project becomes the first entry of the list.
+ */
+export async function openCurrent(): Promise<{ meta: ProjectMeta; project: Project } | null> {
+  try {
+    const d = await db();
+    const id = (await d.get('kv', CURRENT)) as string | undefined;
+    if (id) {
+      const rec = (await d.get('projects', id)) as ProjectRecord | undefined;
+      const project = rec && migrate(rec.project);
+      if (rec && project) return { meta: { id: rec.id, name: rec.name, updated: rec.updated }, project };
+    }
+    const all = await listProjects();
+    if (all.length) {
+      const opened = await openProject(all[0].id);
+      if (opened) return { meta: all[0], project: opened };
+    }
+    const old = migrate(await d.get('kv', KEY));
+    if (!old) return null;
+    const meta = await createProject(FIRST_NAME, old);
+    return meta ? { meta, project: old } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Every saved project, newest first (without the project data). */
+export async function listProjects(): Promise<ProjectMeta[]> {
+  try {
+    const all = (await (await db()).getAll('projects')) as ProjectRecord[];
+    return all.map(({ id, name, updated }) => ({ id, name, updated })).sort((a, b) => b.updated - a.updated);
+  } catch {
+    return [];
+  }
+}
+
+/** Loads a project and makes it the one opened next time. */
+export async function openProject(id: string): Promise<Project | null> {
+  try {
+    const d = await db();
+    const rec = (await d.get('projects', id)) as ProjectRecord | undefined;
+    const project = rec ? migrate(rec.project) : null;
+    if (project) await d.put('kv', id, CURRENT);
+    return project;
+  } catch {
+    return null;
+  }
+}
+
+/** Saves a new project and makes it current; null when storage is blocked. */
+export async function createProject(name: string, project: Project): Promise<ProjectMeta | null> {
+  try {
+    const d = await db();
+    const meta: ProjectMeta = { id: newProjectId(), name: name.trim() || FIRST_NAME, updated: Date.now() };
+    await d.put('projects', { ...meta, project } satisfies ProjectRecord, meta.id);
+    await d.put('kv', meta.id, CURRENT);
+    return meta;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveProjectTo(id: string, project: Project): Promise<void> {
+  try {
+    const d = await db();
+    const rec = (await d.get('projects', id)) as ProjectRecord | undefined;
+    await d.put('projects', { id, name: rec?.name ?? FIRST_NAME, updated: Date.now(), project } satisfies ProjectRecord, id);
+  } catch {
+    /* ignore */
+  }
+}
+
+export async function renameProject(id: string, name: string): Promise<void> {
+  try {
+    const d = await db();
+    const rec = (await d.get('projects', id)) as ProjectRecord | undefined;
+    if (rec && name.trim()) await d.put('projects', { ...rec, name: name.trim() }, id);
+  } catch {
+    /* ignore */
+  }
+}
+
+export async function deleteProject(id: string): Promise<void> {
+  try {
+    const d = await db();
+    await d.delete('projects', id);
+    if ((await d.get('kv', CURRENT)) === id) await d.delete('kv', CURRENT);
+  } catch {
+    /* ignore */
+  }
+}
 
 /** Storage can be blocked (private mode); never let that break playback. */
 export async function loadProject(): Promise<Project | null> {
@@ -71,10 +183,28 @@ export async function deleteUserPreset(id: string): Promise<void> {
   }
 }
 
-export function autosave(subscribe: (fn: (p: Project) => void) => () => void, delay = 400) {
+/**
+ * Saves the project a moment after each change. `currentId` names the project the change belongs to
+ * (read when the change happens, not when it is written); null = the old single-project slot.
+ * `flush` writes a pending change at once: call it before switching projects.
+ */
+export function autosave(subscribe: (fn: (p: Project) => void) => () => void, currentId: () => string | null = () => null, delay = 400) {
   let t: ReturnType<typeof setTimeout> | undefined;
-  return subscribe((p) => {
+  let pending: (() => Promise<void>) | null = null;
+  const write = (id: string | null, p: Project) => (id ? saveProjectTo(id, p) : saveProject(p));
+  const stop = subscribe((p) => {
     clearTimeout(t);
-    t = setTimeout(() => void saveProject(p), delay);
+    const id = currentId();
+    pending = () => write(id, p);
+    t = setTimeout(() => { const w = pending; pending = null; void w?.(); }, delay);
   });
+  return {
+    stop,
+    async flush() {
+      clearTimeout(t);
+      const w = pending;
+      pending = null;
+      await w?.();
+    },
+  };
 }

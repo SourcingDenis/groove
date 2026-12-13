@@ -3,7 +3,7 @@
   import type { Project } from '../model';
   import type { Store } from '../store/store';
   import type { Engine, PlayPosition } from '../engine/engine';
-  import { arrBars, blockAt, blockEnd, clipBars, MAX_BARS } from '../arrangement';
+  import { arrBars, blockAt, blockEnd, clipBars, loopBetween, MAX_BARS, validLoop } from '../arrangement';
 
   interface Props {
     project: Project;
@@ -69,6 +69,89 @@
     if (at < 0) note = tl('Nothing to add: the scene is empty or the timeline is full.');
   }
 
+  // --- dragging the selected block: the body moves it, the last bar's right edge stretches it ---
+  const CELL = 45; // 44 px cell + 1 px gap
+  const EDGE = 14;
+  let drag = $state<{ track: number; start: number; bars: number; x0: number; resize: boolean; d: number; id: number } | null>(null);
+  let dragged = false;
+  const ghost = $derived.by(() => {
+    if (!drag || !drag.d) return null;
+    if (drag.resize) return { track: drag.track, start: drag.start, bars: Math.max(1, Math.min(MAX_BARS - drag.start, drag.bars + drag.d)) };
+    return { track: drag.track, start: Math.max(0, Math.min(MAX_BARS - drag.bars, drag.start + drag.d)), bars: drag.bars };
+  });
+  const inGhost = (track: number, bar: number) => !!ghost && ghost.track === track && bar >= ghost.start && bar < ghost.start + ghost.bars;
+
+  function dragStart(e: PointerEvent, track: number, bar: number) {
+    const b = blockAt(arr, track, bar);
+    if (!b || !sel || sel.track !== track || sel.start !== b.start) return;
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const resize = bar === blockEnd(b) - 1 && e.clientX > r.right - EDGE;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    drag = { track, start: b.start, bars: b.bars, x0: e.clientX, resize, d: 0, id: e.pointerId };
+    dragged = false;
+  }
+  function dragMove(e: PointerEvent) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = Math.round((e.clientX - drag.x0) / CELL);
+    if (d !== drag.d) { drag = { ...drag, d }; dragged = true; }
+  }
+  function dragEnd(e: PointerEvent) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const g = ghost;
+    const { track, start } = drag;
+    drag = null;
+    if (!g) return;
+    store.arrSet(track, start, g.start, g.bars);
+    sel = { track, start: g.start };
+  }
+  function cellClick(track: number, bar: number) {
+    if (dragged) { dragged = false; return; }
+    tapCell(track, bar);
+  }
+
+  // --- loop range: drag across the bar numbers; a tap clears it ---
+  const loop = $derived(validLoop(project.arrLoop));
+  let loopFrom = $state<number | null>(null);
+  let loopTo = $state(0);
+  const loopShown = $derived(loopFrom !== null ? loopBetween(loopFrom, loopTo) : loop);
+  const inLoop = (bar: number) => !!loopShown && bar >= loopShown.start && bar < loopShown.start + loopShown.bars;
+  function barAt(e: PointerEvent): number | null {
+    const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
+    const v = el?.closest<HTMLElement>('[data-bar]')?.dataset.bar;
+    return v === undefined ? null : Number(v);
+  }
+  function loopDown(e: PointerEvent, bar: number) {
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    loopFrom = bar;
+    loopTo = bar;
+  }
+  function loopMove(e: PointerEvent) {
+    if (loopFrom === null) return;
+    const b = barAt(e);
+    if (b !== null) loopTo = b;
+  }
+  function loopUp() {
+    if (loopFrom === null) return;
+    const from = loopFrom;
+    loopFrom = null;
+    if (from === loopTo) {
+      if (loop) store.arrSetLoop(null);
+      else note = tl('Drag across the bar numbers to loop part of the arrangement.');
+      return;
+    }
+    store.arrSetLoop(loopBetween(from, loopTo));
+    note = '';
+  }
+
+  // --- recording Session launches onto the timeline ---
+  let recArr = $state(false);
+  $effect(() => { recArr = engine.recordingArrangement; });
+  function toggleRecArr() {
+    recArr = !recArr;
+    engine.setArrangementRecord(recArr);
+    if (recArr && project.mode === 'arrangement') store.setMode('session');
+  }
+
   function toggleMode() {
     if (project.mode === 'arrangement') { store.setMode('session'); return; }
     store.setMode('arrangement');
@@ -82,8 +165,10 @@
       {project.mode === 'arrangement' ? tl('Arrangement: on') : tl('Arrangement: off')}
     </button>
     <span class="dim">{total ? tl('{n} bars', { n: total }) : tl('empty')}</span>
+    <button class="recarr" class:on={recArr} aria-pressed={recArr} onclick={toggleRecArr}>{tl('● Record launches')}</button>
     <button class="clear" disabled={!arr.length} onclick={() => { store.arrClear(); sel = null; }}>{tl('Clear')}</button>
   </div>
+  {#if recArr}<p class="hint rec-hint">{playing ? tl('Recording: clips you launch in Clips are written here bar by bar, from bar 1.') : tl('Press Play and launch clips in Clips: they are written here bar by bar, from bar 1.')}</p>{/if}
 
   <div class="brush" role="group" aria-label={tl('Scene to place')}>
     <button aria-label={tl('Previous scene')} disabled={brush <= 0} onclick={() => (brush = Math.max(0, brush - 1))}>◀</button>
@@ -96,7 +181,9 @@
     <div class="grid" style:grid-template-columns="56px repeat({cols}, 44px)">
       <span class="corner"></span>
       {#each Array.from({ length: cols }, (_, i) => i) as bar (bar)}
-        <span class="num" class:now={bar === nowBar}>{bar + 1}</span>
+        <span class="num" class:now={bar === nowBar} class:loop={inLoop(bar)} data-bar={bar}
+          role="button" tabindex="-1" aria-label={tl('Bar {bar}: drag to set the loop', { bar: bar + 1 })}
+          onpointerdown={(e) => loopDown(e, bar)} onpointermove={loopMove} onpointerup={loopUp} onpointercancel={() => (loopFrom = null)}>{bar + 1}</span>
       {/each}
       {#each project.tracks as tr, track (track)}
         <span class="name" style:--c="var(--clip-{tr.color})">{tr.name}</span>
@@ -108,10 +195,17 @@
             class:first={b && b.start === bar}
             class:last={b && blockEnd(b) - 1 === bar}
             class:sel={b && sel && sel.track === track && sel.start === b.start}
+            class:ghost={inGhost(track, bar)}
+            class:dragging={!!drag && b && drag.track === track && drag.start === b.start}
+            class:grab={b && sel && sel.track === track && sel.start === b.start}
             class:now={bar === nowBar}
             style:--c="var(--clip-{tr.color})"
             aria-label={b ? tl('{name}, scene {n}, bar {bar}', { name: tr.name, n: b.scene + 1, bar: bar + 1 }) : tl('{name}, bar {bar}: empty', { name: tr.name, bar: bar + 1 })}
-            onclick={() => tapCell(track, bar)}
+            onclick={() => cellClick(track, bar)}
+            onpointerdown={(e) => dragStart(e, track, bar)}
+            onpointermove={dragMove}
+            onpointerup={dragEnd}
+            onpointercancel={() => (drag = null)}
           >{#if b && b.start === bar}{b.scene + 1}{/if}</button>
         {/each}
       {/each}
@@ -132,7 +226,7 @@
         <button class="danger" onclick={remove}>{tl('Delete')}</button>
       </div>
     {:else}
-      <p class="hint">{note || tl('Tap an empty bar to place the chosen scene’s clip there. Tap a block to edit it.')}</p>
+      <p class="hint">{note || tl('Tap an empty bar to place the chosen scene’s clip there. Tap a block to edit it, then drag it to move or drag its right edge to stretch it.')}</p>
     {/if}
   </div>
 </section>
@@ -152,7 +246,16 @@
   .corner, .name { position: sticky; left: 0; z-index: 1; }
   .name { display: flex; align-items: center; padding: 0 4px; height: 44px; font-size: 13px; border-left: 4px solid var(--c); overflow: hidden; white-space: nowrap; }
   .num { display: grid; place-items: center; height: 28px; font-size: 13px; color: var(--dim); }
+  .num { touch-action: none; cursor: col-resize; user-select: none; -webkit-user-select: none; }
+  .num.loop { background: color-mix(in srgb, var(--accent) 35%, var(--panel)); color: var(--text); }
   .num.now { background: var(--accent); color: #000; }
+  .cell.grab { touch-action: none; cursor: grab; }
+  .cell.grab.last { box-shadow: inset -5px 0 0 rgba(0, 0, 0, 0.35); cursor: ew-resize; }
+  .cell.dragging { opacity: 0.45; }
+  .cell.ghost { outline: 2px dashed var(--hit); outline-offset: -2px; }
+  .recarr { white-space: nowrap; }
+  .recarr.on { background: #7a1f1f; border-color: #c33; color: #fff; }
+  .rec-hint { color: var(--err); }
   .cell { height: 44px; width: 44px; padding: 0; border: 0; border-radius: 0; background: var(--panel); font-size: 13px; color: #000; font-weight: 600; }
   .cell.blk { background: var(--c); }
   .cell.blk:not(.last) { margin-right: -1px; }

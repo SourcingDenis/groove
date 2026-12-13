@@ -63,13 +63,35 @@ export function notesFor(project: Project, track: number, midi: number): number[
 
 export interface MidiNote { on: boolean; note: number; vel: number; channel: number }
 
+export type MidiMessage =
+  | ({ type: 'note' } & MidiNote)
+  | { type: 'cc'; channel: number; cc: number; value: number }
+  | { type: 'clock' }
+  | { type: 'start' }
+  | { type: 'continue' }
+  | { type: 'stop' };
+
 /** Note on/off from a raw MIDI message; anything else is null. Note-on with velocity 0 is a note-off. */
 export function parseMidi(data: ArrayLike<number>): MidiNote | null {
+  const m = parseMessage(data);
+  return m?.type === 'note' ? { on: m.on, note: m.note, vel: m.vel, channel: m.channel } : null;
+}
+
+/** Notes, controller changes and the realtime clock / start / continue / stop; anything else is null. */
+export function parseMessage(data: ArrayLike<number>): MidiMessage | null {
+  if (!data.length) return null;
+  switch (data[0]) {
+    case 0xf8: return { type: 'clock' };
+    case 0xfa: return { type: 'start' };
+    case 0xfb: return { type: 'continue' };
+    case 0xfc: return { type: 'stop' };
+  }
   if (data.length < 3) return null;
   const kind = data[0] & 0xf0;
   const channel = (data[0] & 0x0f) + 1;
-  if (kind === 0x90) return { on: data[2] > 0, note: data[1], vel: data[2] / 127, channel };
-  if (kind === 0x80) return { on: false, note: data[1], vel: 0, channel };
+  if (kind === 0x90) return { type: 'note', on: data[2] > 0, note: data[1], vel: data[2] / 127, channel };
+  if (kind === 0x80) return { type: 'note', on: false, note: data[1], vel: 0, channel };
+  if (kind === 0xb0) return { type: 'cc', channel, cc: data[1], value: data[2] };
   return null;
 }
 

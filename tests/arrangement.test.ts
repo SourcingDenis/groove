@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrangementAt, arrBars, arrFromSong, blockAt, clipBars, moveBlock, placeBlock, removeBlock, resizeBlock } from '../src/arrangement';
+import { arrangementAt, arrBars, arrFromSong, blockAt, clipBars, loopBetween, moveBlock, placeBlock, recordBar, removeBlock, resizeBlock, validLoop } from '../src/arrangement';
 import { defaultProject, migrate, type ArrBlock } from '../src/model';
 import { renderSeconds } from '../src/export/render';
 import { Store } from '../src/store/store';
@@ -136,5 +136,80 @@ describe('Store: arrangement', () => {
     p.arr = [b(0, 0, 0, 3)];
     expect(renderSeconds(p)).toBe(3 * 16 * 0.25);
     expect(plain).toBe(16 * 4 * 0.25);
+  });
+});
+
+describe('arrangement 2.0', () => {
+  it('loops a range instead of the whole timeline', () => {
+    const arr = [b(0, 1, 0, 4), b(0, 2, 4, 4)];
+    const loop = { start: 2, bars: 3 }; // bars 3..5
+    expect(arrangementAt(arr, 1, 0, loop).bar).toBe(2);
+    expect(arrangementAt(arr, 1, 16 * 2, loop).bar).toBe(4);
+    expect(arrangementAt(arr, 1, 16 * 3, loop).bar).toBe(2); // wrapped
+    // the loop begins inside the first block: its clip runs as if the block had started two bars earlier
+    const at = arrangementAt(arr, 1, 0, loop);
+    expect(at.tracks[0]).toEqual({ scene: 1, started: -32 });
+    const later = arrangementAt(arr, 1, 16 * 2, loop);
+    expect(later.tracks[0]).toEqual({ scene: 2, started: 32 }); // the second block starts with this pass's bar 5
+    // no loop, or an unusable one: the whole arrangement
+    expect(arrangementAt(arr, 1, 16 * 9).bar).toBe(1);
+    expect(arrangementAt(arr, 1, 16 * 9, { start: 3, bars: 0 }).bar).toBe(1);
+  });
+
+  it('validLoop and loopBetween', () => {
+    expect(validLoop(null)).toBeNull();
+    expect(validLoop({ start: 70, bars: 4 })).toEqual({ start: 63, bars: 1 });
+    expect(loopBetween(5, 2)).toEqual({ start: 2, bars: 4 });
+  });
+
+  it('records launches bar by bar: a clip that keeps playing grows one block', () => {
+    let arr: ArrBlock[] = [];
+    arr = recordBar(arr, 0, 1, 0);
+    arr = recordBar(arr, 0, 1, 1);
+    arr = recordBar(arr, 0, 1, 2);
+    expect(arr).toEqual([b(0, 1, 0, 3)]);
+    arr = recordBar(arr, 0, 2, 3); // another clip launched
+    arr = recordBar(arr, 0, 2, 4);
+    // bar 5: the track was stopped, nothing written; bar 6: scene 1 again
+    arr = recordBar(arr, 0, 1, 6);
+    expect(arr).toEqual([b(0, 1, 0, 3), b(0, 2, 3, 2), b(0, 1, 6, 1)]);
+    expect(recordBar(arr, 0, 1, 64)).toBe(arr);
+  });
+
+  it('recording over an older block of another scene overwrites it bar by bar', () => {
+    let arr = [b(0, 5, 0, 8)];
+    arr = recordBar(arr, 0, 1, 2);
+    arr = recordBar(arr, 0, 1, 3);
+    expect(arr).toEqual([b(0, 5, 0, 2), b(0, 1, 2, 2), b(0, 5, 4, 4)]);
+    // the same scene already there is kept as it is
+    expect(recordBar(arr, 0, 5, 5)).toBe(arr);
+  });
+
+  it('a recording take is one undo step however long it runs', async () => {
+    const s = new Store();
+    s.arrRecord([{ track: 0, scene: 0 }], 0, 1);
+    await new Promise((r) => setTimeout(r, 750)); // longer than the knob coalescing window
+    s.arrRecord([{ track: 0, scene: 0 }, { track: 1, scene: 0 }], 1, 1);
+    expect(s.get().arr).toEqual([b(0, 0, 0, 2), b(1, 0, 1, 1)]);
+    s.undo();
+    expect(s.get().arr).toEqual([]);
+  });
+
+  it('a drag moves and stretches a block in one undo step; the loop is not an undo step', () => {
+    const s = new Store();
+    s.arrPlace(b(0, 0, 0, 2));
+    s.arrPlace(b(0, 1, 6, 2));
+    s.arrSet(0, 0, 5, 3);
+    expect(s.get().arr).toEqual([b(0, 0, 5, 3)]); // it landed over the other block and covered it
+    expect(blockAt(s.get().arr, 0, 7)?.scene).toBe(0); // the dragged block covers what it lands on
+    expect(blockAt(s.get().arr, 0, 0)).toBeUndefined();
+    s.undo();
+    expect(s.get().arr).toEqual([b(0, 0, 0, 2), b(0, 1, 6, 2)]);
+    const fresh = new Store();
+    fresh.arrSetLoop({ start: 1, bars: 2 });
+    expect(fresh.get().arrLoop).toEqual({ start: 1, bars: 2 });
+    expect(fresh.canUndo).toBe(false);
+    s.arrClear();
+    expect(s.get().arrLoop).toBeNull();
   });
 });

@@ -2,10 +2,12 @@
   import { tl } from '../i18n.svelte';
   import { onMount } from 'svelte';
   import { Engine, NO_POSITION, type PlayPosition } from '../engine/engine';
-  import { registerSample } from '../engine/samples';
   import { Store } from '../store/store';
   import { newId } from '../engine/samples';
-  import { autosave, deleteUserPreset, listUserPresets, loadProject, loadSample, saveUserPreset } from '../store/persist';
+  import { deleteUserPreset, listUserPresets, saveUserPreset } from '../store/persist';
+  import { Library } from '../store/library';
+  import { decodeShare, SHARE_PREFIX } from '../projects';
+  import type { Project } from '../model';
   import type { UserPreset } from '../presets';
   import LivePage from './LivePage.svelte';
   import MixerPage from './MixerPage.svelte';
@@ -30,7 +32,8 @@
   import { isDesktop } from './layout.svelte';
   import { markTourSeen, shouldAutoStart, type TourStep } from '../tour';
   import { Performer } from '../live/perform';
-  import { keyAction, noteTarget, notesFor, parseMidi, routeMidi } from '../live/input';
+  import { keyAction, noteTarget, notesFor } from '../live/input';
+  import { Midi } from '../live/midi';
 
   const store = new Store();
   const engine = new Engine(store);
@@ -38,6 +41,26 @@
   const tracker = new SignalTracker();
   engine.onHit = (t, v) => tracker.hit(t, v, store.get().tracks[t]?.kind === 'kick');
   store.paramHook = (t, p, v) => performer.move(t, p, v);
+  const library = new Library(store);
+  let libVersion = $state(0);
+  library.onChange = () => libVersion++;
+  library.beforeSwitch = () => { if (engine.isPlaying) engine.stop(); playing = false; editing = null; };
+  library.onSamples = () => sampleVersion++;
+  // a beat link (#beat=…) offers to open the beat as a new project
+  let shared = $state<Project | null>(null);
+  let sharedError = $state(false);
+  async function readSharedLink() {
+    if (!location.hash.startsWith(SHARE_PREFIX)) return;
+    const p = await decodeShare(location.hash);
+    history.replaceState(null, '', location.pathname + location.search);
+    if (p) shared = p;
+    else sharedError = true;
+  }
+  async function openShared() {
+    const p = shared;
+    shared = null;
+    if (p) await library.create(tl('Shared beat'), p);
+  }
 
   let project = $state(store.get());
   let playing = $state(false);
@@ -119,33 +142,10 @@
     }
   }
 
-  // --- Web MIDI (Chrome, Edge, Android; not iOS) ---
-  const midiSupported = typeof navigator !== 'undefined' && 'requestMIDIAccess' in navigator;
-  let midiState = $state<'off' | 'on' | 'denied'>('off');
-  let midiInputs = $state<string[]>([]);
-  async function connectMidi() {
-    try {
-      const access = await (navigator as Navigator & { requestMIDIAccess(): Promise<MIDIAccess> }).requestMIDIAccess();
-      const attach = () => {
-        const list = [...access.inputs.values()];
-        midiInputs = list.map((i) => i.name ?? 'MIDI');
-        for (const input of list) {
-          input.onmidimessage = (ev) => {
-            if (!ev.data) return;
-            const msg = parseMidi(ev.data);
-            if (!msg) return;
-            const r = routeMidi(store.get(), playTarget, msg);
-            if (r) performer.hit(r.track, r.notes, Math.max(0.05, msg.vel));
-          };
-        }
-      };
-      attach();
-      access.onstatechange = attach;
-      midiState = 'on';
-    } catch {
-      midiState = 'denied';
-    }
-  }
+  // --- Web MIDI (Chrome, Edge, Android; not iOS): notes, mapped knobs, clock ---
+  const midi = new Midi({ store, engine, performer, playTarget: () => playTarget, selTrack: () => soundTrack });
+  let midiVersion = $state(0);
+  midi.onChange = () => midiVersion++;
 
   function setRec(on: boolean) {
     rec = on;
@@ -168,19 +168,8 @@
 
   onMount(() => {
     void listUserPresets().then((l) => (userPresets = l));
-    void (async () => {
-      const saved = await loadProject();
-      if (!saved) return;
-      store.replace(saved);
-      // decode stored samples back into memory
-      for (const t of saved.tracks) {
-        if (!t.sample) continue;
-        const blob = await loadSample(t.sample);
-        if (blob) await registerSample(t.sample, blob).catch(() => {});
-      }
-      sampleVersion++;
-    })();
-    return autosave((fn) => store.subscribe(fn));
+    void library.start().then(readSharedLink);
+    return () => library.stop();
   });
 
   async function toggle() {
@@ -319,7 +308,7 @@
 {/snippet}
 
 {#snippet morePane()}
-    <MorePage {project} {engine} {midiSupported} {midiState} {midiInputs} onConnectMidi={connectMidi} onTour={startTour} onVisuals={() => (tab = 'visuals')} />
+    <MorePage {project} {engine} {library} {libVersion} {midi} {midiVersion} onTour={startTour} onVisuals={() => (tab = 'visuals')} />
 {/snippet}
 
 {#if desktop}
@@ -391,6 +380,19 @@
     onPreview={(notes) => void engine.audition(ed.track, notes)}
     onClose={() => (editing = null)}
   />
+{/if}
+
+{#if shared}
+  <div class="update" role="dialog" aria-label={tl('Shared beat')}>
+    <span>{tl('Someone shared a beat with you. Open it as a new project?')}</span>
+    <button onclick={openShared}>{tl('Open')}</button>
+    <button onclick={() => (shared = null)}>{tl('Cancel')}</button>
+  </div>
+{:else if sharedError}
+  <div class="update" role="alert">
+    <span>{tl('This beat link is broken or incomplete.')}</span>
+    <button onclick={() => (sharedError = false)}>{tl('OK')}</button>
+  </div>
 {/if}
 
 {#if updateReady && !playing}

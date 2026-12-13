@@ -126,6 +126,12 @@ export class Engine {
   onPosition: (pos: PlayPosition) => void = () => {};
   /** a hit is about to sound (for visuals); called on the draw clock, never from the audio callback */
   onHit: (track: number, vel: number) => void = () => {};
+  /** every 16th while playing (not offline): its audio time, its length in seconds and the step since Play (for MIDI clock out) */
+  onStep: ((time: number, stepSec: number, g: number) => void) | null = null;
+  /** the transport stopped (for MIDI clock out) */
+  onStopped: (() => void) | null = null;
+  /** the XY pad's last effect, so a MIDI knob moves the same one */
+  perfMode: PerfMode = 'filter';
 
   constructor(private store: Store, private offline = false) {
     store.subscribe((p) => this.sync(p));
@@ -153,6 +159,7 @@ export class Engine {
     this.transport.scheduleRepeat((time) => this.tick(time), '16n');
     this.transport.start('+0.05');
     this.running = true;
+    if (this.arrRec) this.setArrangementRecord(true);
   }
 
   /** Offline rendering: start the transport at 0 of the offline clock. */
@@ -165,6 +172,7 @@ export class Engine {
   }
 
   stop() {
+    if (this.running && !this.offline) this.onStopped?.();
     const now = Tone.now();
     this.voices.forEach((v) => v.releaseHeld?.(now));
     this.transport.stop();
@@ -283,6 +291,13 @@ export class Engine {
     this.pending = null;
   }
 
+  /** Milliseconds on the performance.now() clock at which audio time `time` is heard (for timestamped MIDI out). */
+  audioToPerf(time: number): number {
+    const raw = Tone.getContext().rawContext as AudioContext;
+    const latency = (raw.outputLatency ?? 0) + (raw.baseLatency ?? 0);
+    return performance.now() + (time - raw.currentTime + latency) * 1000;
+  }
+
   /** Level 0..1 per track, for meters. */
   levels(): number[] {
     return this.meters.map((m) => {
@@ -369,6 +384,7 @@ export class Engine {
 
   /** XY performance FX on the master. x and y are 0..1 (y = 1 at the top); null mode resets. */
   setPerf(mode: PerfMode | null, x: number, y: number) {
+    if (mode) this.perfMode = mode;
     if (!this.built) return;
     const ramp = 0.03;
     let cutoff = 20000;
@@ -645,9 +661,32 @@ export class Engine {
     this.sync(this.store.get());
   }
 
+  // --- recording Session launches into the arrangement ---
+  private arrRec = false;
+  private arrRecPass = 0;
+  /** global step of the bar the take started on, -1 until its first bar */
+  private arrRecFrom = -1;
+  get recordingArrangement() { return this.arrRec; }
+
+  /** While on and playing in Session, every bar writes the clips that play into the timeline, from bar 1. */
+  setArrangementRecord(on: boolean) {
+    this.arrRec = on;
+    this.arrRecFrom = -1;
+    if (on) this.arrRecPass++;
+  }
+
+  private recordArrangementBar(launch: TrackLaunch[], g: number, time: number) {
+    if (this.arrRecFrom < 0) this.arrRecFrom = g;
+    const bar = (g - this.arrRecFrom) / 16;
+    const playing = launch.flatMap((l, track) => (l.clip === null ? [] : [{ track, scene: l.clip }]));
+    const pass = this.arrRecPass;
+    Tone.getDraw().schedule(() => this.store.arrRecord(playing, bar, pass), time);
+  }
+
   private tick(time: number) {
     let project = this.store.get();
     const g = this.g;
+    if (!this.offline) this.onStep?.(time, 60 / project.bpm / 4, g);
     if (g % 16 === 0 && this.sceneQueued !== null) {
       const idx = this.sceneQueued;
       this.sceneQueued = null;
@@ -670,7 +709,8 @@ export class Engine {
 
     if (arrOn) {
       // the timeline drives every track: each lane plays the block under the playhead, and the whole thing loops
-      const at = arrangementAt(project.arr, project.tracks.length, g);
+      // a loop range is for playing; a render goes through the whole arrangement
+      const at = arrangementAt(project.arr, project.tracks.length, g, this.offline ? null : project.arrLoop);
       bar = at.bar;
       launch = at.tracks.map((tr, i) => {
         const has = tr.scene !== null && clipsOf(project.patterns[tr.scene])[i];
@@ -678,6 +718,7 @@ export class Engine {
       });
     } else {
       launch = applyLaunches(launch, g, project.quant);
+      if (this.arrRec && !this.offline && g % 16 === 0) this.recordArrangementBar(launch, g, time);
     }
     this.launch = launch;
     if (this.follow !== null && launch.some((l) => l.clip === this.follow)) {

@@ -1,0 +1,114 @@
+import 'fake-indexeddb/auto';
+import { describe, expect, it } from 'vitest';
+import { defaultProject, hit } from '../src/model';
+import { compact, decodeShare, encodeShare, expand, fileName, fromFile, SHARE_PREFIX, shareUrl, toFile } from '../src/projects';
+import {
+  createProject, deleteProject, listProjects, openCurrent, openProject, renameProject, saveProject, saveProjectTo,
+} from '../src/store/persist';
+
+function busyProject() {
+  const p = defaultProject();
+  p.patterns[2].length = 32;
+  p.patterns[2].trackLen = p.tracks.map((_, i) => (i === 2 ? 12 : 32));
+  p.patterns[2].steps.forEach((r) => { while (r.length < 32) r.push({ ...r[0], on: false, notes: [] }); });
+  p.patterns[2].steps[3][17] = { ...hit([40], 0.7), len: 3, slide: true, locks: { tone: 0.2 } };
+  p.patterns[2].has[3] = true;
+  p.patterns[2].auto = [{ track: 3, param: 'vol', points: [{ t: 0, v: -10 }, { t: 8, v: -2 }] }];
+  p.arr = [{ track: 0, scene: 0, start: 0, bars: 2 }];
+  return JSON.parse(JSON.stringify(p));
+}
+
+describe('compact form', () => {
+  it('round-trips a project exactly', () => {
+    const p = busyProject();
+    expect(expand(compact(p))).toEqual(p);
+  });
+
+  it('keeps only the steps that are not empty', () => {
+    const c = compact(defaultProject());
+    const on = defaultProject().patterns[0].steps.flat().filter((s) => s.on).length;
+    expect(c.patterns[0].s.length).toBe(on);
+    expect(c.patterns[5].s.length).toBe(0);
+  });
+});
+
+describe('beat links', () => {
+  it('encodes and decodes a project, without sampler audio', async () => {
+    const p = busyProject();
+    p.tracks[7].sample = 'abc';
+    p.tracks[7].sampleName = 'vox.wav';
+    const code = await encodeShare(p);
+    expect(code[0]).toBe('z');
+    expect(code).toMatch(/^[A-Za-z0-9_-]+$/);
+    const back = await decodeShare(SHARE_PREFIX + code);
+    expect(back?.patterns[2].steps[3][17]).toEqual(p.patterns[2].steps[3][17]);
+    expect(back?.tracks[7].sample).toBeNull();
+    expect(back?.tracks[7].sampleName).toBe('vox.wav');
+    expect(back?.arr).toEqual(p.arr);
+  });
+
+  it('keeps the default project short enough for a chat message', async () => {
+    const url = shareUrl({ origin: 'https://x.io', pathname: '/groove/' }, await encodeShare(defaultProject()));
+    expect(url.length).toBeLessThan(3000);
+  });
+
+  it('returns null for a broken link', async () => {
+    expect(await decodeShare('#beat=zAAAA')).toBeNull();
+    expect(await decodeShare('#beat=q123')).toBeNull();
+    expect(await decodeShare('')).toBeNull();
+  });
+});
+
+describe('.groove files', () => {
+  it('carries the project and its samples', async () => {
+    const p = defaultProject();
+    p.tracks[7].sample = 's1';
+    const text = await toFile('My jam', p, { s1: new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/wav' }) });
+    const back = fromFile(text);
+    expect(back.name).toBe('My jam');
+    expect(back.project.tracks[7].sample).toBe('s1');
+    expect([...new Uint8Array(await back.samples.s1.arrayBuffer())]).toEqual([1, 2, 3]);
+    expect(back.samples.s1.type).toBe('audio/wav');
+  });
+
+  it('refuses other files', () => {
+    expect(() => fromFile('hello')).toThrow();
+    expect(() => fromFile('{"format":"other"}')).toThrow();
+    expect(() => fromFile('{"format":"groove","project":{"version":99,"tracks":[],"patterns":[]}}')).toThrow();
+  });
+
+  it('makes a safe file name', () => {
+    expect(fileName('Мій біт #2!')).toBe('мій-біт-2.groove');
+    expect(fileName('  ')).toBe('beat.groove');
+  });
+});
+
+describe('saved projects', () => {
+  it('turns the old single autosave into the first project, then lists, renames, opens and deletes', async () => {
+    const old = defaultProject();
+    old.bpm = 99;
+    await saveProject(old);
+    const first = await openCurrent();
+    expect(first?.meta.name).toBe('My beat');
+    expect(first?.project.bpm).toBe(99);
+
+    const b = defaultProject();
+    b.bpm = 140;
+    const meta = await createProject('Second', b);
+    expect(meta).not.toBeNull();
+    expect((await openCurrent())?.project.bpm).toBe(140);
+
+    b.bpm = 141;
+    await saveProjectTo(meta!.id, b);
+    await renameProject(meta!.id, 'Renamed');
+    const list = await listProjects();
+    expect(list.map((m) => m.name).sort()).toEqual(['My beat', 'Renamed']);
+    expect((await openProject(meta!.id))?.bpm).toBe(141);
+
+    await openProject(first!.meta.id);
+    expect((await openCurrent())?.project.bpm).toBe(99);
+    await deleteProject(first!.meta.id);
+    expect((await listProjects()).length).toBe(1);
+    expect((await openCurrent())?.meta.name).toBe('Renamed');
+  });
+});
