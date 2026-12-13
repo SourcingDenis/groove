@@ -126,6 +126,12 @@ export class Engine {
   onPosition: (pos: PlayPosition) => void = () => {};
   /** a hit is about to sound (for visuals); called on the draw clock, never from the audio callback */
   onHit: (track: number, vel: number) => void = () => {};
+  /** every 16th while playing (not offline): its audio time, its length in seconds and the step since Play (for MIDI clock out) */
+  onStep: ((time: number, stepSec: number, g: number) => void) | null = null;
+  /** the transport stopped (for MIDI clock out) */
+  onStopped: (() => void) | null = null;
+  /** the XY pad's last effect, so a MIDI knob moves the same one */
+  perfMode: PerfMode = 'filter';
 
   constructor(private store: Store, private offline = false) {
     store.subscribe((p) => this.sync(p));
@@ -166,6 +172,7 @@ export class Engine {
   }
 
   stop() {
+    if (this.running && !this.offline) this.onStopped?.();
     const now = Tone.now();
     this.voices.forEach((v) => v.releaseHeld?.(now));
     this.transport.stop();
@@ -284,6 +291,13 @@ export class Engine {
     this.pending = null;
   }
 
+  /** Milliseconds on the performance.now() clock at which audio time `time` is heard (for timestamped MIDI out). */
+  audioToPerf(time: number): number {
+    const raw = Tone.getContext().rawContext as AudioContext;
+    const latency = (raw.outputLatency ?? 0) + (raw.baseLatency ?? 0);
+    return performance.now() + (time - raw.currentTime + latency) * 1000;
+  }
+
   /** Level 0..1 per track, for meters. */
   levels(): number[] {
     return this.meters.map((m) => {
@@ -370,6 +384,7 @@ export class Engine {
 
   /** XY performance FX on the master. x and y are 0..1 (y = 1 at the top); null mode resets. */
   setPerf(mode: PerfMode | null, x: number, y: number) {
+    if (mode) this.perfMode = mode;
     if (!this.built) return;
     const ramp = 0.03;
     let cutoff = 20000;
@@ -671,6 +686,7 @@ export class Engine {
   private tick(time: number) {
     let project = this.store.get();
     const g = this.g;
+    if (!this.offline) this.onStep?.(time, 60 / project.bpm / 4, g);
     if (g % 16 === 0 && this.sceneQueued !== null) {
       const idx = this.sceneQueued;
       this.sceneQueued = null;

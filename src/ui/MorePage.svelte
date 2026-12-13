@@ -11,6 +11,8 @@
   import { layout, setLayoutPref } from './layout.svelte';
   import { applyTheme, loadTheme, type Theme } from './theme';
   import ProjectsPanel from './ProjectsPanel.svelte';
+  import MidiPanel from './MidiPanel.svelte';
+  import { Midi } from '../live/midi';
   import type { Library } from '../store/library';
 
   interface Props {
@@ -18,14 +20,12 @@
     engine: Engine;
     library: Library;
     libVersion: number;
-    midiSupported: boolean;
-    midiState: 'off' | 'on' | 'denied';
-    midiInputs: string[];
-    onConnectMidi: () => void;
+    midi: Midi;
+    midiVersion: number;
     onTour: () => void;
     onVisuals: () => void;
   }
-  let { project, engine, library, libVersion, midiSupported, midiState, midiInputs, onConnectMidi, onTour, onVisuals }: Props = $props();
+  let { project, engine, library, libVersion, midi, midiVersion, onTour, onVisuals }: Props = $props();
 
   let busy = $state(false);
   let recording = $state(false);
@@ -153,17 +153,8 @@
     <button data-tour="tour-again" onclick={onTour}>{tl('Show the tour again')}</button>
   </div>
 
-  {#if midiSupported}
-    <div class="card">
-      <h3>{tl('MIDI keyboard')}</h3>
-      {#if midiState === 'on'}
-        <p>{midiInputs.length ? tl('Connected: {names}', { names: midiInputs.join(', ') }) : tl('Access granted, but no device found — plug one in and it will appear.')}</p>
-        <p>{tl('Notes play the track chosen in Live → Play; channel 10 plays drums (36 kick, 38 snare, 42 hat). ● REC records them.')}</p>
-      {:else}
-        <p>{midiState === 'denied' ? tl('The browser did not allow MIDI access.') : tl('Play from a USB or Bluetooth keyboard.')}</p>
-        <button onclick={onConnectMidi}>{tl('Connect MIDI')}</button>
-      {/if}
-    </div>
+  {#if Midi.supported}
+    <MidiPanel {midi} version={midiVersion} {project} />
   {/if}
 
   {#if finePointer}
