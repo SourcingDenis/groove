@@ -3,6 +3,8 @@
   import { onMount } from 'svelte';
   import { noteName } from '../notes';
   import { LENGTHS, type Step, type Track } from '../model';
+  import { copySteps, euclidFill, humanize, pasteSteps, randomize, rotate, clearSteps } from '../stepops';
+  import { mulberry32, newSeed } from '../lab/generate';
 
   interface Props {
     tracks: Track[];
@@ -23,10 +25,22 @@
     onSolo: (track: number) => void;
     /** switch the selected (melodic) track to the piano roll */
     onRoll?: (track: number) => void;
+    /** replace a track's steps with the result of an operation, as one undo step */
+    onRow: (track: number, op: (row: Step[], n: number, template: Step) => Step[]) => void;
   }
-  let { tracks, steps, length, trackLen, pos, sel, onSel, onLength, onTrackLen, onToggle, onEdit, onMute, onSolo, onRoll }: Props = $props();
+  let { tracks, steps, length, trackLen, pos, sel, onSel, onLength, onTrackLen, onToggle, onEdit, onMute, onSolo, onRoll, onRow }: Props = $props();
 
   const LONG_PRESS_MS = 350;
+
+  // Tools for the selected track: rotate, humanize, Euclid, randomize, copy/paste a page
+  let hum = $state(0.5);
+  let euK = $state(4);
+  let dens = $state(0.4);
+  let clip = $state<Step[] | null>(null);
+  const tt = $derived(Math.min(sel, tracks.length - 1));
+  const rng = () => mulberry32(newSeed());
+  const range = () => ({ from: first, count: Math.max(0, Math.min(PAGE, trackLen[tt] - first)) });
+  const toolMax = $derived(Math.max(1, trackLen[tt] ?? 16));
 
   // Phones show one track at a time (8 rows won't fit); wide screens show them all.
   let narrow = $state(false);
@@ -165,6 +179,37 @@
       <button class="follow" class:sel={follow} aria-pressed={follow} onclick={() => (follow = !follow)}>{tl('Follow')}</button>
     {/if}
   </div>
+  <details class="tools" data-tour="step-tools">
+    <summary>{tl('Tools')} · {tracks[tt]?.name}</summary>
+    <div class="trow">
+      <span class="cap">{tl('Rotate')}</span>
+      <button aria-label={tl('Rotate left')} onclick={() => onRow(tt, (r, n) => rotate(r, n, -1))}>◀</button>
+      <button aria-label={tl('Rotate right')} onclick={() => onRow(tt, (r, n) => rotate(r, n, 1))}>▶</button>
+      <button onclick={() => onRow(tt, (r, n) => rotate(r, n, 4))}>+4</button>
+    </div>
+    <div class="trow">
+      <label class="cap" for="hum">{tl('Humanize')}</label>
+      <input id="hum" type="range" min="0" max="1" step="0.05" bind:value={hum} />
+      <button onclick={() => onRow(tt, (r, n) => humanize(r, n, hum, rng()))}>{tl('Apply')}</button>
+    </div>
+    <div class="trow">
+      <label class="cap" for="euk">{tl('Euclid')}</label>
+      <input id="euk" type="range" min="1" max={toolMax} step="1" bind:value={euK} />
+      <span class="lenv">{Math.min(euK, toolMax)}/{toolMax}</span>
+      <button onclick={() => onRow(tt, (r, n, tpl) => euclidFill(r, n, Math.min(euK, n), 0, tpl))}>{tl('Fill')}</button>
+    </div>
+    <div class="trow">
+      <label class="cap" for="dens">{tl('Random')}</label>
+      <input id="dens" type="range" min="0.05" max="1" step="0.05" bind:value={dens} />
+      <button onclick={() => onRow(tt, (r, n, tpl) => randomize(r, n, dens, rng(), tpl))}>{tl('Roll')}</button>
+    </div>
+    <div class="trow">
+      <span class="cap">{tl('Page')}</span>
+      <button onclick={() => { const { from, count } = range(); clip = copySteps(steps[tt], from, count); }}>{tl('Copy')}</button>
+      <button disabled={!clip} onclick={() => { const { from } = range(); const c = clip; if (c) onRow(tt, (r, n) => pasteSteps(r, n, from, c)); }}>{tl('Paste')}</button>
+      <button onclick={() => { const { from, count } = range(); onRow(tt, (r) => clearSteps(r, from, count)); }}>{tl('Clear')}</button>
+    </div>
+  </details>
   {#if narrow}
     <div class="chips" role="tablist" aria-label={tl('Track')}>
       {#each tracks as track, t}
@@ -258,4 +303,9 @@
   /* 8 cells can't be 44px wide below ~385px: go 4 x 4 */
   @media (max-width: 384px) { .cells { grid-template-columns: repeat(4, 1fr); } }
   @media (min-width: 760px) { .cells { grid-template-columns: repeat(16, 1fr); } }
+  .tools { margin: 4px 0; font-size: var(--fs-label); }
+  .tools summary { cursor: pointer; padding: 6px 2px; color: var(--text-2, inherit); }
+  .trow { display: flex; align-items: center; gap: 8px; margin: 4px 0; flex-wrap: wrap; }
+  .trow input[type='range'] { flex: 1; min-width: 80px; }
+  .trow button { min-height: var(--ctl, 36px); min-width: 40px; }
 </style>

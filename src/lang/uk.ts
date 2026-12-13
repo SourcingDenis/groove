@@ -543,4 +543,13 @@ export const UK: Record<string, string> = {
   "Dismiss": "Закрити",
   "Roll a line, press ▶ to hear it in your sound, and Use to keep it. Undo takes it back.": "Згенеруйте партію, натисніть ▶, щоб почути її у вашому звучанні, і Use, щоб залишити. Скасування поверне все назад.",
   "Pick Learn, then move a knob on your controller to bind it to a control.": "Натисніть Learn, потім поверніть кноб на контролері, щоб прив'язати його до елемента керування.",
+  "Tools": "Інструменти",
+  "Rotate": "Зсув",
+  "Rotate left": "Зсунути вліво",
+  "Rotate right": "Зсунути вправо",
+  "Humanize": "Оживити",
+  "Apply": "Застосувати",
+  "Euclid": "Евклід",
+  "Fill": "Заповнити",
+  "Page": "Сторінка",
 };

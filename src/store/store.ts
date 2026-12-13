@@ -115,6 +115,27 @@ export class Store {
     );
   }
 
+  /**
+   * Replace one track's steps in the current scene with the result of a pure step operation (see `stepops.ts`),
+   * as one undo step. `template` is a copy of the step new hits are made from: the first one that is on, else a default.
+   */
+  editRow(track: number, op: (row: Step[], n: number, template: Step) => Step[]) {
+    const pt0 = this.project.patterns[this.project.current];
+    if (!pt0?.steps[track]) return;
+    this.edit((p) => {
+      const pt = p.patterns[p.current];
+      const n = pt.trackLen[track] ?? pt.length;
+      const row = pt.steps[track];
+      const kind = p.tracks[track].kind;
+      const on = row.find((x) => x.on);
+      const template: Step = on
+        ? { ...on, notes: [...on.notes] }
+        : { ...emptyStep(), notes: kind === 'sampler' ? [0] : [...(this.lastNotes[track] ?? DEFAULT_NOTES[kind] ?? [])] };
+      pt.steps[track] = op(row, n, template);
+      pt.has[track] = pt.steps[track].some((x) => x.on) || pt.has[track];
+    });
+  }
+
   /** Sets the notes of a step (and switches it on). */
   setStepNotes(track: number, step: number, notes: number[]) {
     const sorted = [...notes].sort((a, b) => a - b);

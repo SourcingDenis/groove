@@ -352,6 +352,7 @@
       onMute={(t) => store.toggleMute(t)}
       onSolo={(t) => store.toggleSolo(t)}
       onRoll={(t) => { if (melodic(t)) { gridTrack = t; view = 'roll'; } }}
+      onRow={(t, op) => store.editRow(t, op)}
     />
     {/if}
     <AutomationLane
