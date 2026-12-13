@@ -5,6 +5,8 @@
   import { CLIP_COLORS, QUANTS, type Project } from '../model';
   import type { Store } from '../store/store';
   import { STOP } from '../engine/sequencer';
+  import { KIND_LABEL, MAX_TRACKS } from '../tracks';
+  import type { TrackKind } from '../model';
 
   interface Props {
     project: Project;
@@ -20,6 +22,7 @@
   }
   let { project, store, engine, pos, playing, onEdit, onSelect, selTrack = -1 }: Props = $props();
 
+  let addKind = $state<TrackKind>('lead');
   const LONG_PRESS_MS = 400;
   const QUANT_LABEL: Record<number, string> = { 1: 'None', 4: '1/4', 8: '1/2', 16: '1 bar', 32: '2 bars', 64: '4 bars' };
 
@@ -125,6 +128,33 @@
     </label>
     <button class="stopall" disabled={!playing} onclick={() => engine.stopAll()} aria-label={tl('Stop all clips')}>{tl('■ All')}</button>
   </div>
+
+  <details class="mgr" data-tour="tracks">
+    <summary>{tl('Tracks')} · {project.tracks.length}</summary>
+    <ul>
+      {#each project.tracks as tr, i (i)}
+        <li style:--c={color(i)}>
+          <input
+            class="nm"
+            aria-label={tl('Track name {n}', { n: i + 1 })}
+            maxlength="24"
+            value={tr.name}
+            onchange={(e) => { store.renameTrack(i, e.currentTarget.value); e.currentTarget.value = project.tracks[i]?.name ?? tr.name; }}
+          />
+          <button aria-label={tl('Move {name} up', { name: tr.name })} disabled={i === 0} onclick={() => store.moveTrack(i, i - 1)}>◀</button>
+          <button aria-label={tl('Move {name} down', { name: tr.name })} disabled={i === project.tracks.length - 1} onclick={() => store.moveTrack(i, i + 1)}>▶</button>
+          <button aria-label={tl('Remove {name}', { name: tr.name })} disabled={project.tracks.length <= 1} onclick={() => store.removeTrack(i)}>✕</button>
+        </li>
+      {/each}
+    </ul>
+    <div class="add">
+      <select aria-label={tl('New track type')} bind:value={addKind}>
+        {#each Object.keys(KIND_LABEL) as k}<option value={k}>{tl(KIND_LABEL[k as TrackKind])}</option>{/each}
+      </select>
+      <button disabled={project.tracks.length >= MAX_TRACKS} onclick={() => store.addTrack(addKind)}>{tl('Add track')}</button>
+      {#if project.tracks.length >= MAX_TRACKS}<span class="dim">{tl('Up to {n} tracks.', { n: MAX_TRACKS })}</span>{/if}
+    </div>
+  </details>
 
   {#if pages > 1}
     <div class="pager" role="tablist" aria-label={tl('Tracks')}>
@@ -288,4 +318,11 @@
   .colors { display: flex; flex-wrap: wrap; gap: 4px; }
   .swatch { width: var(--ctl); height: var(--ctl); min-width: var(--ctl); padding: 0; border-radius: var(--r-ctl); border: 2px solid var(--border); }
   .swatch.sel { border-color: var(--text-1); box-shadow: inset 0 0 0 2px var(--surface-0); }
+  .mgr { margin: 4px 0 8px; font-size: var(--fs-label); }
+  .mgr summary { cursor: pointer; padding: 6px 2px; }
+  .mgr ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+  .mgr li { display: flex; gap: 6px; align-items: center; border-left: 4px solid var(--c); padding-left: 6px; }
+  .mgr .nm { flex: 1; min-width: 0; min-height: var(--ctl, 36px); }
+  .mgr button { min-width: 36px; min-height: var(--ctl, 36px); }
+  .mgr .add { display: flex; gap: 8px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
 </style>

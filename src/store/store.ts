@@ -1,5 +1,6 @@
 import { getPreset, KITS, presetParams, type UserPreset, type VoiceConfig } from '../presets';
 import { clampPatch } from '../lab/genome';
+import { addTrack, moveTrack, removeTrack, renameTrack } from '../tracks';
 import { transposeInScale } from '../notes';
 import { arrBars, BAR_STEPS, MAX_BARS, moveBlock, placeBlock, recordBar, removeBlock, resizeBlock, validLoop } from '../arrangement';
 import { findParam, movePoint, removePoint, setPoint, snapT } from '../automation';
@@ -113,6 +114,25 @@ export class Store {
       true,
       `step:${this.project.current}:${track}:${step}:${Object.keys(patch).sort().join()}`,
     );
+  }
+
+  /** Track management (see `tracks.ts`): each is one undo step. */
+  addTrack(kind: Project['tracks'][number]['kind']) {
+    if (this.project.tracks.length >= 16) return;
+    this.edit((p) => void addTrack(p, kind));
+  }
+  removeTrack(i: number) {
+    if (this.project.tracks.length <= 1 || !this.project.tracks[i]) return;
+    this.edit((p) => void removeTrack(p, i));
+    this.lastNotes = {};
+  }
+  moveTrack(from: number, to: number) {
+    this.edit((p) => void moveTrack(p, from, to));
+    this.lastNotes = {};
+  }
+  renameTrack(i: number, name: string) {
+    if (!name.trim() || this.project.tracks[i]?.name === name.trim().slice(0, 24)) return;
+    this.edit((p) => void renameTrack(p, i, name));
   }
 
   /**

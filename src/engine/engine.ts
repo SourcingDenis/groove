@@ -135,7 +135,7 @@ export class Engine {
   perfMode: PerfMode = 'filter';
 
   constructor(private store: Store, private offline = false) {
-    store.subscribe((p) => this.sync(p));
+    store.subscribe((p) => { this.relayout(p); this.sync(p); });
   }
 
   get isPlaying() { return this.running; }
@@ -499,6 +499,16 @@ export class Engine {
       g.linearRampToValueAtTime(dip.gain, dip.time);
       g.linearRampToValueAtTime(back.gain, back.time);
     });
+  }
+
+  /** The track list changed (added, removed, moved): stop the song and rebuild the graph for the new layout. */
+  private relayout(p: Project) {
+    if (!this.built || p.tracks.map((t) => t.kind).join() === this.builtFor) return;
+    if (this.running) this.stop();
+    this.launch = [];
+    this.holdUntil = [];
+    this.stopPreview();
+    this.build(p);
   }
 
   private build(p: Project) {

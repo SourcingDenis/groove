@@ -82,6 +82,12 @@
   const melodic = (t: number) => ['bass', 'lead', 'chord', 'bell'].includes(project.tracks[t]?.kind);
   const rollOn = $derived(view === 'roll' && melodic(gridTrack));
   let soundTrack = $state(0);
+  // removing tracks can leave a selection past the end
+  $effect(() => {
+    const last = project.tracks.length - 1;
+    if (gridTrack > last) gridTrack = last;
+    if (soundTrack > last) soundTrack = last;
+  });
   let activeSlice = $state(0);
   let sampleVersion = $state(0);
   let userPresets = $state<UserPreset[]>([]);
