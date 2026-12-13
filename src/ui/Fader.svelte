@@ -65,11 +65,11 @@
 
 <style>
   .fader { display: flex; gap: 4px; justify-content: center; }
-  .track { position: relative; width: 44px; height: 100%; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-ctl); touch-action: none; cursor: ns-resize; }
+  .track { position: relative; width: var(--ctl); height: 100%; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); touch-action: none; cursor: ns-resize; }
   .track:focus-visible { outline: 2px solid var(--accent); }
   .fill { position: absolute; left: 0; right: 0; bottom: 0; opacity: .35; pointer-events: none; }
-  .zero { position: absolute; left: 0; right: 0; height: 1px; background: var(--dim); pointer-events: none; }
-  .cap { position: absolute; left: 3px; right: 3px; height: 14px; background: var(--hit); border-radius: 2px; pointer-events: none; box-shadow: 0 1px 2px rgba(0, 0, 0, .5); }
-  .meter { position: relative; width: 8px; height: 100%; background: var(--panel-2); border-radius: 2px; overflow: hidden; }
-  .meter i { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(to top, #1aff2f 0%, #1aff2f 62%, #f7f47c 82%, #ff5a5a 100%); background-size: 100% 200px; background-position: bottom; }
+  .zero { position: absolute; left: 0; right: 0; height: 1px; background: var(--text-2); pointer-events: none; }
+  .cap { position: absolute; left: 3px; right: 3px; height: 14px; background: var(--on); border-radius: 2px; pointer-events: none; box-shadow: 0 1px 2px rgba(0, 0, 0, .5); }
+  .meter { position: relative; width: 8px; height: 100%; background: var(--surface-2); border-radius: 2px; overflow: hidden; }
+  .meter i { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(to top, var(--meter-ok) 0%, var(--meter-ok) 62%, var(--meter-warn) 82%, var(--meter-clip) 100%); background-size: 100% 200px; background-position: bottom; }
 </style>

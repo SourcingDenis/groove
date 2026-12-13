@@ -86,13 +86,13 @@
 </Sheet>
 
 <style>
-  h3 { margin: 0; font-size: 15px; }
-  p { margin: 0; font-size: 14px; color: var(--dim); }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 10px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
-  dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 14px; }
-  dt { font-variant-numeric: tabular-nums; color: var(--text); }
-  dd { margin: 0; color: var(--dim); }
+  h3 { margin: 0; font-size: var(--fs-body); }
+  p { margin: 0; font-size: var(--fs-body); color: var(--text-2); }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 10px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+  dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: var(--fs-body); }
+  dt { font-variant-numeric: tabular-nums; color: var(--text-1); }
+  dd { margin: 0; color: var(--text-2); }
   .seg2 { display: flex; gap: 4px; flex-wrap: wrap; }
   .seg2 button { min-width: 96px; }
-  .seg2 .sel { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
+  .seg2 .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
 </style>

@@ -11,6 +11,6 @@ export function loadTheme(): Theme {
 
 export function applyTheme(t: Theme) {
   document.documentElement.dataset.theme = t;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'light' ? '#d6d6d6' : '#1b1b1b');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'light' ? '#e4e4e4' : '#141414');
   try { localStorage.setItem(KEY, t); } catch { /* ignore */ }
 }

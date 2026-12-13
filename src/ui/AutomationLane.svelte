@@ -213,29 +213,29 @@
 </section>
 
 <style>
-  .lane { margin-top: 12px; padding: 8px; background: var(--panel); border-radius: var(--r-panel); display: grid; gap: 8px; }
+  .lane { margin-top: 12px; padding: 8px; background: var(--surface-1); border-radius: var(--r-panel); display: grid; gap: 8px; }
   header { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
   .pick { display: grid; gap: 2px; flex: 1 1 180px; min-width: 0; }
-  .cap { font-size: 13px; color: var(--dim); }
-  select { min-height: 44px; font-size: 16px; background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-ctl); padding: 0 8px; width: 100%; }
+  .cap { font-size: var(--fs-label); color: var(--text-2); }
+  select { min-height: var(--ctl); font-size: var(--fs-title); background: var(--surface-2); color: var(--text-1); border: 1px solid var(--border); border-radius: var(--r-ctl); padding: 0 8px; width: 100%; }
   .pages { display: flex; gap: 4px; }
-  .pages button, .btns button { min-height: 44px; min-width: 44px; font-size: 14px; background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-ctl); }
-  .pages button.on { background: var(--accent); color: #000; border-color: var(--accent); }
-  .area { position: relative; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-ctl); touch-action: none; overflow: hidden; user-select: none; outline-offset: 2px; }
+  .pages button, .btns button { min-height: var(--ctl); min-width: var(--ctl); font-size: var(--fs-body); background: var(--surface-2); color: var(--text-1); border: 1px solid var(--border); border-radius: var(--r-ctl); }
+  .pages button.on { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
+  .area { position: relative; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); touch-action: none; overflow: hidden; user-select: none; outline-offset: 2px; }
   .area.off { opacity: 0.6; }
   svg { display: block; position: absolute; inset: 0; pointer-events: none; }
-  line { stroke: var(--beat); stroke-width: 1; }
-  line.beat { stroke: var(--line); }
+  line { stroke: var(--surface-3); stroke-width: 1; }
+  line.beat { stroke: var(--border); }
   line.play { stroke: var(--accent); stroke-width: 2; }
   polyline { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; }
-  circle { fill: var(--accent); stroke: var(--bg); stroke-width: 2; }
-  circle.sel { fill: var(--hit); stroke: var(--accent); }
-  .end { position: absolute; right: 6px; font-size: 13px; color: var(--dim); pointer-events: none; }
+  circle { fill: var(--accent); stroke: var(--surface-0); stroke-width: 2; }
+  circle.sel { fill: var(--on); stroke: var(--accent); }
+  .end { position: absolute; right: 6px; font-size: var(--fs-label); color: var(--text-2); pointer-events: none; }
   .end.top { top: 2px; }
   .end.bottom { bottom: 2px; }
-  .hint { position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px; color: var(--dim); pointer-events: none; }
+  .hint { position: absolute; inset: 0; display: grid; place-items: center; font-size: var(--fs-body); color: var(--text-2); pointer-events: none; }
   .panel { display: grid; gap: 4px; min-height: 160px; align-content: start; }
-  .val { font-size: 14px; min-height: 20px; color: var(--text); font-variant-numeric: tabular-nums; }
+  .val { font-size: var(--fs-body); min-height: 20px; color: var(--text-1); font-variant-numeric: tabular-nums; }
   .btns { display: flex; gap: 8px; }
   .btns button { flex: 1; }
   button:disabled { opacity: 0.4; }

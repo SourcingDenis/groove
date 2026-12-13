@@ -18,8 +18,8 @@
 </label>
 
 <style>
-  label { display: grid; grid-template-columns: 6.5em 1fr 3.6em; align-items: center; gap: 8px; min-height: 44px; }
-  .name { font-size: 14px; color: var(--dim); }
-  output { font-size: 14px; text-align: right; font-variant-numeric: tabular-nums; }
-  input { width: 100%; height: 44px; margin: 0; accent-color: var(--accent); touch-action: pan-y; }
+  label { display: grid; grid-template-columns: 6.5em 1fr 3.6em; align-items: center; gap: 8px; min-height: var(--ctl); }
+  .name { font-size: var(--fs-body); color: var(--text-2); }
+  output { font-size: var(--fs-body); text-align: right; font-variant-numeric: tabular-nums; }
+  input { width: 100%; height: var(--ctl); margin: 0; accent-color: var(--accent); touch-action: pan-y; }
 </style>

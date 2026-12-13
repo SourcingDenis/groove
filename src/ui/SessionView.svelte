@@ -228,64 +228,64 @@
 <style>
   .page { display: flex; flex-direction: column; gap: 6px; }
   .bar { display: flex; gap: 6px; align-items: center; }
-  .quant { display: flex; align-items: center; gap: 8px; flex: 1; font-size: 14px; color: var(--dim); }
-  .quant select { flex: 1; min-height: 44px; font-size: 15px; }
-  .stopall { min-height: 44px; min-width: 76px; }
+  .quant { display: flex; align-items: center; gap: 8px; flex: 1; font-size: var(--fs-body); color: var(--text-2); }
+  .quant select { flex: 1; min-height: var(--ctl); font-size: var(--fs-body); }
+  .stopall { min-height: var(--ctl); min-width: 76px; }
   .pager { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; }
-  .pager button { min-height: 44px; }
-  .pager .sel { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
+  .pager button { min-height: var(--ctl); }
+  .pager .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
 
   .grid {
     display: grid;
-    grid-template-columns: 48px repeat(var(--n), minmax(0, 1fr));
+    grid-template-columns: calc(var(--ctl) + 4px) repeat(var(--n), minmax(0, 1fr));
     gap: 2px;
-    background: var(--panel);
-    border: 1px solid var(--line);
+    background: var(--surface-1);
+    border: 1px solid var(--border);
     border-radius: var(--r-panel);
     padding: 2px;
   }
-  .head { display: flex; flex-direction: column; gap: 2px; min-width: 0; border-top: 4px solid var(--c); background: var(--panel-2); }
-  .name { font-size: 13px; line-height: 20px; height: 20px; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
-  .stop { min-height: 44px; padding: 0; font-size: 15px; }
+  .head { display: flex; flex-direction: column; gap: 2px; min-width: 0; border-top: 4px solid var(--c); background: var(--surface-2); }
+  .name { font-size: var(--fs-label); line-height: 20px; height: 20px; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
+  .stop { min-height: var(--ctl); padding: 0; font-size: var(--fs-body); }
   .stop.stopping { outline: 2px solid var(--accent); outline-offset: -2px; animation: blink .5s steps(2) infinite; }
   .stop:disabled { opacity: .35; }
 
   .scene { min-height: 52px; padding: 0; display: flex; align-items: center; justify-content: center; gap: 3px; min-width: 0; }
-  .scene .tri { font-size: 13px; color: var(--dim); }
-  .scene .num { font-size: 15px; font-weight: 600; }
-  .scene.live { background: var(--accent); color: var(--on-hit); border-color: var(--accent); }
-  .scene.live .tri { color: var(--on-hit); }
+  .scene .tri { font-size: var(--fs-label); color: var(--text-2); }
+  .scene .num { font-size: var(--fs-body); font-weight: 600; }
+  .scene.live { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
+  .scene.live .tri { color: var(--on-selected); }
   .scene.queued { outline: 2px solid var(--accent); outline-offset: -2px; animation: blink .5s steps(2) infinite; }
 
   .slot {
     position: relative; min-width: 0; min-height: 52px; padding: 0; overflow: hidden;
-    background: var(--panel-2); border-radius: var(--r-cell);
+    background: var(--surface-2); border-radius: var(--r-cell);
     touch-action: manipulation; -webkit-touch-callout: none; user-select: none;
   }
-  .slot.has { background: color-mix(in srgb, var(--c) 45%, var(--panel-2)); border-color: transparent; color: var(--on-hit); }
-  .slot.playing { background: var(--c); }
-  .slot.sel { box-shadow: inset 0 0 0 2px var(--text); }
+  .slot.has { background: color-mix(in srgb, var(--c) 45%, var(--surface-2)); border-color: transparent; color: var(--text-1); }
+  .slot.playing { background: var(--c); color: var(--on-track); }
+  .slot.sel { box-shadow: inset 0 0 0 2px var(--text-1); }
   .slot.queued { outline: 2px solid var(--accent); outline-offset: -2px; animation: blink .5s steps(2) infinite; }
-  .glyph { font-size: 15px; }
-  .plus { font-size: 20px; color: var(--dim); }
-  .prog { position: absolute; left: 0; bottom: 0; height: 5px; background: var(--on-hit); opacity: .55; pointer-events: none; }
-  .hint { margin: 2px 4px 0; font-size: 13px; }
-  .dim { color: var(--dim); }
+  .glyph { font-size: var(--fs-body); }
+  .plus { font-size: var(--fs-display); color: var(--text-2); }
+  .prog { position: absolute; left: 0; bottom: 0; height: 5px; background: var(--text-1); opacity: .55; pointer-events: none; }
+  .hint { margin: 2px 4px 0; font-size: var(--fs-label); }
+  .dim { color: var(--text-2); }
   @keyframes blink { 50% { outline-color: transparent; } }
   @media (prefers-reduced-motion: reduce) { .slot.queued, .scene.queued, .stop.stopping { animation: none; } }
 
-  .scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, .5); z-index: 30; }
+  .scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 30; }
   .sheet {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; max-width: 480px; margin: 0 auto;
-    background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel) var(--r-panel) 0 0;
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel) var(--r-panel) 0 0;
     padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px;
   }
-  header { display: flex; align-items: center; gap: 6px; font-size: 15px; }
-  header .close { margin-left: auto; min-width: 44px; min-height: 44px; }
+  header { display: flex; align-items: center; gap: 6px; font-size: var(--fs-body); }
+  header .close { margin-left: auto; min-width: var(--ctl); min-height: var(--ctl); }
   .actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px; }
-  .actions button { min-height: 48px; }
-  .danger { color: var(--err); }
+  .actions button { min-height: var(--ctl); }
+  .danger { color: var(--danger); }
   .colors { display: flex; flex-wrap: wrap; gap: 4px; }
-  .swatch { width: 44px; height: 44px; min-width: 44px; padding: 0; border-radius: var(--r-ctl); border: 2px solid var(--line); }
-  .swatch.sel { border-color: var(--text); box-shadow: inset 0 0 0 2px var(--bg); }
+  .swatch { width: var(--ctl); height: var(--ctl); min-width: var(--ctl); padding: 0; border-radius: var(--r-ctl); border: 2px solid var(--border); }
+  .swatch.sel { border-color: var(--text-1); box-shadow: inset 0 0 0 2px var(--surface-0); }
 </style>

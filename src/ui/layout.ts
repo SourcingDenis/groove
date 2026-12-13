@@ -14,3 +14,7 @@ export function readPref(storage: Pick<Storage, 'getItem'> | null): LayoutPref {
 export function useDesktop(pref: LayoutPref, matches: boolean): boolean {
   return pref === 'desktop' ? true : pref === 'mobile' ? false : matches;
 }
+
+export type Density = 'touch' | 'pointer';
+/** Touch (44 px targets) on the mobile layout, Pointer (24 px) on the desktop layout. */
+export const densityFor = (desktop: boolean): Density => (desktop ? 'pointer' : 'touch');

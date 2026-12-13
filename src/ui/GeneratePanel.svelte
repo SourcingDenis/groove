@@ -116,11 +116,12 @@
 
 <style>
   .gen { display: flex; flex-direction: column; gap: 8px; padding: 6px 0; }
-  .hint, .note { margin: 0; font-size: 13px; color: var(--dim); }
-  .note { color: var(--hit); }
+  .hint, .note { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
+  .note { color: var(--on); }
   .seg { display: flex; gap: 4px; flex-wrap: wrap; }
-  .seg button { flex: 1; min-width: 0; min-height: 44px; }
-  .seg .sel, .go { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
-  .seed { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--dim); }
-  .seed input { width: 110px; min-height: 44px; font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-ctl); padding: 0 10px; }
+  .seg button { flex: 1; min-width: 0; min-height: var(--ctl); }
+  .seg .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
+  .go { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .seed { display: flex; gap: 8px; align-items: center; font-size: var(--fs-body); color: var(--text-2); }
+  .seed input { width: 110px; min-height: var(--ctl); font: inherit; color: var(--text-1); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); padding: 0 10px; }
 </style>

@@ -28,13 +28,13 @@
 
 <style>
   .sheet {
-    padding: 0; border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--bg); color: var(--text);
+    padding: 0; border: 1px solid var(--border); border-radius: var(--r-panel); background: var(--surface-0); color: var(--text-1);
     width: min(560px, 100vw - 16px); max-height: calc(100dvh - 16px); margin: auto;
   }
-  .sheet::backdrop { background: rgba(0, 0, 0, 0.6); }
+  .sheet::backdrop { background: var(--scrim); }
   .sheet[open] { display: flex; flex-direction: column; }
-  header { display: flex; align-items: center; justify-content: space-between; padding: 6px 6px 6px 14px; background: var(--panel); border-bottom: 1px solid var(--line); flex: 0 0 auto; }
-  h2 { margin: 0; font-size: 18px; }
-  .x { min-width: 44px; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 6px 6px 6px 14px; background: var(--surface-1); border-bottom: 1px solid var(--border); flex: 0 0 auto; }
+  h2 { margin: 0; font-size: var(--fs-value); }
+  .x { min-width: var(--ctl); }
   .body { overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
 </style>

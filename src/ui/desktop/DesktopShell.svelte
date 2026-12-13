@@ -112,14 +112,14 @@
   .center { min-height: 0; display: flex; flex-direction: column; }
   .main { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
   .split { flex: 0 0 10px; cursor: row-resize; display: flex; align-items: center; justify-content: center; touch-action: none; }
-  .split::before { content: ''; width: 64px; height: 3px; border-radius: 2px; background: var(--line); }
+  .split::before { content: ''; width: 64px; height: 3px; border-radius: 2px; background: var(--border); }
   .split:hover::before, .split:focus-visible::before { background: var(--accent); }
   .split:focus-visible { outline: none; }
-  .dock { flex: 0 0 var(--dock); min-height: 0; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); }
-  .dock-title { padding: 6px 10px 0; font-size: 13px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; }
+  .dock { flex: 0 0 var(--dock); min-height: 0; display: flex; flex-direction: column; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); }
+  .dock-title { padding: 6px 10px 0; font-size: var(--fs-label); color: var(--text-2); text-transform: uppercase; letter-spacing: .08em; }
   .dock-body { flex: 1; min-height: 0; overflow: auto; padding: 6px; display: flex; flex-direction: column; gap: 6px; }
 
-  .inspector { min-height: 0; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 6px; display: flex; flex-direction: column; gap: 6px; }
+  .inspector { min-height: 0; overflow: auto; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 6px; display: flex; flex-direction: column; gap: 6px; }
   /* a mouse needs less room than a finger: the clip grid shrinks so a whole scene list fits */
   .main :global(.slot), .main :global(.scene) { min-height: 36px; }
   .main :global(.stop) { min-height: 30px; }

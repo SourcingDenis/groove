@@ -81,26 +81,26 @@
 
 <style>
   .chain { display: flex; flex-direction: column; gap: 6px; }
-  .lbl { font-size: 14px; color: var(--dim); }
-  .flow { margin: 0; font-size: 13px; color: var(--dim); line-height: 1.5; overflow-wrap: anywhere; }
+  .lbl { font-size: var(--fs-body); color: var(--text-2); }
+  .flow { margin: 0; font-size: var(--fs-label); color: var(--text-2); line-height: 1.5; overflow-wrap: anywhere; }
   .flow i { font-style: normal; margin: 0 4px; }
-  .card { background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-ctl); }
-  .card.off .title { color: var(--dim); }
+  .card { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); }
+  .card.off .title { color: var(--text-2); }
   .head { display: flex; gap: 2px; padding: 2px; }
-  .head button { min-width: 44px; padding: 0 2px; }
-  .title { flex: 1; min-width: 0; text-align: left; padding: 0 8px; display: flex; align-items: center; gap: 6px; background: transparent; border-color: transparent; font-size: 15px; }
-  .caret { color: var(--dim); }
-  .on.active { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
-  .del { color: var(--err); }
+  .head button { min-width: var(--ctl); padding: 0 2px; }
+  .title { flex: 1; min-width: 0; text-align: left; padding: 0 8px; display: flex; align-items: center; gap: 6px; background: transparent; border-color: transparent; font-size: var(--fs-body); }
+  .caret { color: var(--text-2); }
+  .on.active { background: var(--on); color: var(--on-text); border-color: var(--on); }
+  .del { color: var(--danger); }
   .body { display: flex; flex-direction: column; gap: 2px; padding: 4px 8px 8px; }
-  .row { display: grid; grid-template-columns: 6.5em 1fr 4.6em; align-items: center; gap: 8px; min-height: 44px; }
-  .name { font-size: 14px; color: var(--dim); }
-  output { font-size: 14px; text-align: right; font-variant-numeric: tabular-nums; }
-  input[type='range'] { width: 100%; height: 44px; margin: 0; accent-color: var(--accent); touch-action: pan-y; }
-  .opt { display: grid; grid-template-columns: 6.5em 1fr; align-items: center; gap: 8px; min-height: 44px; }
+  .row { display: grid; grid-template-columns: 6.5em 1fr 4.6em; align-items: center; gap: 8px; min-height: var(--ctl); }
+  .name { font-size: var(--fs-body); color: var(--text-2); }
+  output { font-size: var(--fs-body); text-align: right; font-variant-numeric: tabular-nums; }
+  input[type='range'] { width: 100%; height: var(--ctl); margin: 0; accent-color: var(--accent); touch-action: pan-y; }
+  .opt { display: grid; grid-template-columns: 6.5em 1fr; align-items: center; gap: 8px; min-height: var(--ctl); }
   .seg { display: flex; gap: 2px; }
   .seg button { flex: 1; min-width: 0; padding: 0; }
-  .sel { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
+  .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
   .kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 4px; }
-  .add { min-height: 44px; }
+  .add { min-height: var(--ctl); }
 </style>

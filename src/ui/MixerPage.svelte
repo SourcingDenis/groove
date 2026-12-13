@@ -89,23 +89,23 @@
 <style>
   .page { display: flex; flex-direction: column; gap: 6px; }
   .pager { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; }
-  .pager button { min-height: 44px; }
-  .sel { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
-  .board { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)) minmax(0, 1fr); gap: 2px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 2px; }
-  .strip { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 4px 2px; background: var(--panel-2); border-top: 4px solid var(--c, var(--line)); }
-  .master { border-top-color: var(--text); }
-  .name { font-size: 13px; line-height: 20px; height: 20px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .db { min-height: 44px; padding: 0; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .pager button { min-height: var(--ctl); }
+  .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
+  .board { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)) minmax(0, 1fr); gap: 2px; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 2px; }
+  .strip { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 4px 2px; background: var(--surface-2); border-top: 4px solid var(--c, var(--border)); }
+  .master { border-top-color: var(--text-1); }
+  .name { font-size: var(--fs-label); line-height: 20px; height: 20px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .db { min-height: var(--ctl); padding: 0; font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
   .ms { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
   .ms button { min-width: 0; padding: 0; }
   /* a phone column is too narrow for two 44px buttons side by side */
   @media (max-width: 759px) { .ms { grid-template-columns: 1fr; } }
-  .m.active { background: var(--mute); border-color: var(--mute-line); }
-  .s.active { background: var(--accent); color: #000; border-color: var(--accent); }
+  .m.active { background: var(--mute); color: var(--on-mute); border-color: var(--mute); }
+  .s.active { background: var(--solo); color: var(--on-solo); border-color: var(--solo); }
   .knob { display: flex; flex-direction: column; height: 64px; min-width: 0; }
-  .knob span { font-size: 13px; line-height: 20px; text-align: center; color: var(--dim); white-space: nowrap; overflow: hidden; }
-  .knob input { width: 100%; height: 44px; margin: 0; accent-color: var(--accent); touch-action: pan-y; }
-  .gr { font-size: 13px; text-align: center; color: var(--dim); font-variant-numeric: tabular-nums; }
-  .global { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 4px 8px; display: flex; flex-direction: column; gap: 2px; }
-  .hint { margin: 0 4px; font-size: 13px; color: var(--dim); }
+  .knob span { font-size: var(--fs-label); line-height: 20px; text-align: center; color: var(--text-2); white-space: nowrap; overflow: hidden; }
+  .knob input { width: 100%; height: var(--ctl); margin: 0; accent-color: var(--accent); touch-action: pan-y; }
+  .gr { font-size: var(--fs-label); text-align: center; color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .global { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 4px 8px; display: flex; flex-direction: column; gap: 2px; }
+  .hint { margin: 0 4px; font-size: var(--fs-label); color: var(--text-2); }
 </style>

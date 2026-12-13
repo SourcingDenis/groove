@@ -116,16 +116,16 @@
   .card {
     position: absolute; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); max-width: 460px; margin: 0 auto;
     max-height: 40vh; overflow-y: auto; box-sizing: border-box;
-    background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 12px;
+    background: var(--surface-1); color: var(--text-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 12px;
     display: flex; flex-direction: column; gap: 6px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
   }
   .card.top { bottom: auto; top: calc(8px + env(safe-area-inset-top)); }
   .card.mid { bottom: auto; top: 50%; transform: translateY(-50%); max-height: 80vh; }
-  .count { font-size: 13px; color: var(--dim); }
-  h2 { margin: 0; font-size: 18px; }
-  p { margin: 0; font-size: 15px; line-height: 1.4; }
+  .count { font-size: var(--fs-label); color: var(--text-2); }
+  h2 { margin: 0; font-size: var(--fs-value); }
+  p { margin: 0; font-size: var(--fs-body); line-height: 1.4; }
   .btns { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; margin-top: 4px; }
-  .btns button { min-height: 44px; min-width: 64px; }
-  .skip { background: transparent; color: var(--dim); }
-  .next { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
+  .btns button { min-height: var(--ctl); min-width: 64px; }
+  .skip { background: transparent; color: var(--text-2); }
+  .next { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 </style>

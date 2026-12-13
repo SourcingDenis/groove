@@ -1,4 +1,4 @@
-import { DESKTOP_QUERY, LAYOUT_KEY, readPref, useDesktop, type LayoutPref } from './layout';
+import { DESKTOP_QUERY, LAYOUT_KEY, densityFor, readPref, useDesktop, type LayoutPref } from './layout';
 
 function storage(): Storage | null {
   try { return localStorage; } catch { return null; }
@@ -11,6 +11,12 @@ export const layout = $state({ pref: readPref(storage()) as LayoutPref, wide: mq
 mq?.addEventListener('change', () => (layout.wide = mq.matches));
 
 export const isDesktop = () => useDesktop(layout.pref, layout.wide);
+
+const applyDensity = () => {
+  if (typeof document !== 'undefined') document.documentElement.dataset.density = densityFor(isDesktop());
+};
+applyDensity();
+$effect.root(() => { $effect(applyDensity); });
 
 export function setLayoutPref(pref: LayoutPref) {
   layout.pref = pref;

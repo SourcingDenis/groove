@@ -142,16 +142,17 @@
 {/if}
 
 <style>
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
-  .lbl { font-size: 14px; color: var(--dim); }
-  .hint { margin: 0; font-size: 13px; color: var(--dim); }
-  .err { margin: 0; font-size: 14px; color: var(--hit); }
-  .flash { margin: 0; font-size: 14px; min-height: 18px; color: var(--hit); }
+  .panel { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .lbl { font-size: var(--fs-body); color: var(--text-2); }
+  .hint { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
+  .err { margin: 0; font-size: var(--fs-body); color: var(--on); }
+  .flash { margin: 0; font-size: var(--fs-body); min-height: 18px; color: var(--on); }
   .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
   .row button { min-width: 0; }
   .row2 { display: grid; grid-template-columns: 88px 1fr; gap: 8px; }
   .col { display: flex; flex-direction: column; gap: 4px; }
-  .pad { position: relative; width: 88px; height: 88px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-ctl); }
-  .pad i { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--hit); }
-  .sel, .primary { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
+  .pad { position: relative; width: 88px; height: 88px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); }
+  .pad i { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--on); }
+  .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
+  .primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 </style>
