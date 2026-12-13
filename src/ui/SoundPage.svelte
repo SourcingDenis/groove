@@ -10,6 +10,7 @@
   import DeviceView from './DeviceView.svelte';
   import EvolvePanel from './EvolvePanel.svelte';
   import VoicePanel from './VoicePanel.svelte';
+  import GeneratePanel from './GeneratePanel.svelte';
   import { canEvolve } from '../lab/genome';
 
   interface Props {
@@ -156,6 +157,13 @@
     <details class="fold" data-tour="evolve">
       <summary>{tl('Evolve')}{track.patch ? ' ●' : ''}</summary>
       <EvolvePanel {track} index={selected} keySig={project.key} {store} {engine} onSave={(n, cfg) => onSaveUser(n, cfg)} />
+    </details>
+  {/if}
+
+  {#if ['bass', 'lead', 'chord', 'bell'].includes(track.kind)}
+    <details class="fold" data-tour="generate">
+      <summary>{tl('Generate')}</summary>
+      <GeneratePanel {project} {store} {selected} />
     </details>
   {/if}
 

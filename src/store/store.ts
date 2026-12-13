@@ -135,7 +135,7 @@ export class Store {
    * Write a whole phrase (a beatbox or hummed take) into a scene as one undo step. The tracks in
    * `writes` are cleared first and get the phrase's length (1, 2 or 4 bars); the scene grows to fit.
    */
-  setPhrase(scene: number, bars: number, writes: { track: number; hits: { step: number; notes: number[]; vel: number; len?: number }[] }[]) {
+  setPhrase(scene: number, bars: number, writes: { track: number; hits: { step: number; notes: number[]; vel: number; len?: number; slide?: boolean; accent?: boolean }[] }[]) {
     const length = bars * 16;
     if (!LENGTHS.includes(length) || !this.project.patterns[scene]) return;
     this.edit((p) => {
@@ -156,6 +156,8 @@ export class Store {
           st.notes = [...h.notes];
           st.vel = Math.min(1, Math.max(0.05, h.vel));
           if (h.len && h.len > 1) st.len = Math.min(h.len, length - h.step);
+          if (h.slide) st.slide = true;
+          if (h.accent) st.accent = true;
         }
         pt.has[w.track] = true;
       }
