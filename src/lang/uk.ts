@@ -490,4 +490,10 @@ export const UK: Record<string, string> = {
   "Whole bar": "На весь такт",
   "Offbeat stabs": "Офбіт-удари",
   "Syncopated": "Синкопи",
+  // generate all
+  "This project has no bass, lead or chord track.": "У цьому проєкті немає доріжки басу, ліду чи акордів.",
+  "Scene written: {n} tracks · {bars} · seed {seed}": "Записано сцену: доріжок {n} · {bars} · seed {seed}",
+  "Generate all: bass + melody + chords": "Усе разом: бас + мелодія + акорди",
+  "🎲 Roll all": "🎲 Усе ще раз",
+  "Everything fits together: one progression, the bass plays its roots, the melody lands on its notes. Styles are picked by the seed.": "Усе підходить одне до одного: одна прогресія, бас грає її корені, мелодія лягає на її ноти. Стилі обирає seed.",
 };

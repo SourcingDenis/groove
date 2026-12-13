@@ -320,3 +320,36 @@ export function chordsFromSteps(row: Step[], bars: number): number[][] {
 
 /** The steps of a drum track that are on, within the first bar. */
 export const stepsOn = (row: Step[]): number[] => row.slice(0, 16).flatMap((s, i) => (s.on ? [i] : []));
+
+/** The chord of each bar from generated hits: the notes of the first hit in the bar. */
+export const chordsFromHits = (hits: GenHit[], bars: number): number[][] =>
+  Array.from({ length: bars }, (_, b) => hits.find((h) => h.step >= b * 16 && h.step < b * 16 + 16)?.notes ?? []);
+
+export interface SceneResult {
+  chords: GenHit[];
+  bass: GenHit[];
+  melody: GenHit[];
+  /** the styles picked, by kind */
+  styles: Record<GenKind, string>;
+}
+
+/**
+ * A bass line, a melody and chords that belong together: one seed gives one progression, the bass plays the
+ * chord roots (and the kick's rhythm), the melody lands on chord tones. Styles come from the seed too.
+ */
+export function generateScene(o: Omit<GenOptions, 'style' | 'range' | 'chords'>, ranges: { bass?: [number, number]; melody?: [number, number]; chords?: [number, number] } = {}): SceneResult {
+  const rng = mulberry32(o.seed ^ 0x51ed270b);
+  const styles: Record<GenKind, string> = {
+    bass: pick(rng, BASS_STYLES).id,
+    melody: pick(rng, MELODY_STYLES).id,
+    chords: pick(rng, CHORD_STYLES).id,
+  };
+  const chords = generateChords({ ...o, style: styles.chords, range: ranges.chords });
+  const per = chordsFromHits(chords, o.bars);
+  return {
+    chords,
+    bass: generateBass({ ...o, style: styles.bass, range: ranges.bass, chords: per }),
+    melody: generateMelody({ ...o, style: styles.melody, range: ranges.melody, chords: per }),
+    styles,
+  };
+}
