@@ -132,17 +132,18 @@
 
 <style>
   .voice { display: flex; flex-direction: column; gap: 6px; }
-  .hint { margin: 0; font-size: 13px; color: var(--dim); }
-  .err { margin: 0; font-size: 14px; color: var(--hit); }
+  .hint { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
+  .err { margin: 0; font-size: var(--fs-body); color: var(--on); }
   .seg { display: flex; gap: 4px; }
   .seg button { flex: 1; min-width: 0; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-  .rec { color: #ff5a5a; }
-  .rec.on { background: #ff5a5a; color: #fff; }
-  .row { display: grid; grid-template-columns: 52px 1fr; gap: 6px; align-items: center; font-size: 13px; }
-  .nm { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rec { color: var(--record); }
+  .rec.on { background: var(--record); color: var(--on-record); }
+  .row { display: grid; grid-template-columns: 52px 1fr; gap: 6px; align-items: center; font-size: var(--fs-label); }
+  .nm { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cells { display: flex; gap: 1px; height: 16px; }
-  .cells i { flex: 1; background: var(--panel-2); border-radius: 1px; }
-  .cells i.on { background: var(--hit); }
-  .sel, .primary { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
+  .cells i { flex: 1; background: var(--surface-2); border-radius: 1px; }
+  .cells i.on { background: var(--on); }
+  .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
+  .primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 </style>

@@ -92,20 +92,20 @@
 <style>
   .surface { display: flex; flex-direction: column; gap: 6px; }
   .targets { display: flex; flex-wrap: wrap; gap: 4px; }
-  .targets button { flex: 1; min-width: 64px; font-size: 14px; }
-  .sel { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
-  .oct { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  .targets button { flex: 1; min-width: 64px; font-size: var(--fs-body); }
+  .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
+  .oct { display: flex; align-items: center; gap: 8px; font-size: var(--fs-body); }
   .oct span { flex: 1; text-align: center; }
   .pads { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; touch-action: none; }
   .pads.keys { grid-template-columns: repeat(6, 1fr); }
   .pads:not(.keys):not(.slices) { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
   .pad {
-    min-width: 0; min-height: 60px; padding: 0 2px; font-size: 14px;
+    min-width: 0; min-height: 60px; padding: 0 2px; font-size: var(--fs-body);
     touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
     transition: none;
   }
   .pad.black { background: var(--key-black); }
   .pad.tonic { border-color: var(--accent); }
-  .pad.down { background: var(--accent); color: #000; border-color: var(--accent); }
-  .hint { margin: 0; font-size: 13px; color: var(--dim); }
+  .pad.down { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
+  .hint { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
 </style>

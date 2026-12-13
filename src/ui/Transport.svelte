@@ -70,13 +70,13 @@
 </section>
 
 <style>
-  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; position: sticky; top: 0; z-index: 5; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 8px; }
-  .play { width: 56px; min-height: 52px; font-size: 20px; }
-  .play.on { background: var(--hit); color: var(--on-hit); }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; position: sticky; top: 0; z-index: 5; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 8px; }
+  .play { width: 56px; min-height: 52px; font-size: var(--fs-display); }
+  .play.on { background: var(--on); color: var(--on-text); }
   .bpm { display: flex; align-items: center; gap: 4px; }
-  .bpm-num { min-width: 3.4em; font-size: 18px; font-variant-numeric: tabular-nums; background: transparent; border-color: transparent; }
-  .bpm-in { width: 4.6em; min-height: 44px; font: inherit; font-size: 18px; text-align: center; color: var(--text); background: var(--panel-2); border: 1px solid var(--accent); border-radius: var(--r-ctl); user-select: text; -webkit-user-select: text; }
+  .bpm-num { min-width: 3.4em; font-size: var(--fs-value); font-variant-numeric: tabular-nums; background: transparent; border-color: transparent; }
+  .bpm-in { width: 4.6em; min-height: var(--ctl); font: inherit; font-size: var(--fs-value); text-align: center; color: var(--text-1); background: var(--surface-2); border: 1px solid var(--accent); border-radius: var(--r-ctl); user-select: text; -webkit-user-select: text; }
   .spacer { flex: 1; }
-  .rec { color: #ff6b6b; font-size: 14px; padding: 0 10px; }
-  .rec.on { background: #c62828; color: #fff; border-color: #ff5252; }
+  .rec { color: var(--record); padding: 0 var(--s-2); }
+  .rec.on { background: var(--record); color: var(--on-record); border-color: var(--record); }
 </style>

@@ -421,15 +421,15 @@
     justify-content: space-between;
     gap: 8px;
     padding: 6px 6px 6px 14px;
-    background: var(--panel);
-    border: 1px solid var(--line);
+    background: var(--surface-1);
+    border: 1px solid var(--border);
     border-radius: var(--r-panel);
-    font-size: 14px;
+    font-size: var(--fs-body);
     z-index: 20;
   }
   .seg2 { display: flex; gap: 2px; }
-  .seg2 button { flex: 1; min-height: 44px; font-size: 14px; }
-  .seg2 .sel { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
+  .seg2 button { flex: 1; min-height: var(--ctl); font-size: var(--fs-body); }
+  .seg2 .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
   main {
     max-width: 960px;
     margin: 0 auto;

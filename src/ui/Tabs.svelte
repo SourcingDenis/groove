@@ -27,11 +27,11 @@
 <style>
   .tabs {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
-    display: grid; grid-template-columns: repeat(6, 1fr) 44px; gap: 0;
+    display: grid; grid-template-columns: repeat(6, 1fr) var(--ctl); gap: 0;
     padding: 4px 0 calc(4px + env(safe-area-inset-bottom));
-    background: var(--panel); border-top: 1px solid var(--line);
+    background: var(--surface-1); border-top: 1px solid var(--border);
   }
-  button { min-width: 0; padding: 0; font-size: 13px; letter-spacing: -0.3px; border-width: 0; min-height: 48px; border-radius: var(--r-ctl); color: var(--dim); background: transparent; border-color: transparent; }
-  .lang { padding: 0; border-width: 1px; font-size: 13px; font-weight: 600; color: var(--accent); border-color: var(--line); }
-  .sel { background: var(--panel-2); color: var(--text); border-color: var(--line); box-shadow: inset 0 -3px 0 var(--accent); }
+  button { min-width: 0; padding: 0; font-size: var(--fs-label); letter-spacing: -0.3px; border-width: 0; min-height: var(--ctl); border-radius: var(--r-ctl); color: var(--text-2); background: transparent; border-color: transparent; }
+  .lang { padding: 0; border-width: 1px; font-size: var(--fs-label); font-weight: 600; color: var(--accent); border-color: var(--border); }
+  .sel { background: var(--surface-2); color: var(--text-1); border-color: var(--border); box-shadow: inset 0 -3px 0 var(--accent); }
 </style>

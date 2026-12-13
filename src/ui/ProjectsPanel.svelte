@@ -124,20 +124,20 @@
 </div>
 
 <style>
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 10px; display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
-  h3 { margin: 0; font-size: 15px; }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 10px; display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+  h3 { margin: 0; font-size: var(--fs-body); }
   .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow: auto; }
   .list li { display: flex; gap: 4px; align-items: center; }
   .open { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; min-width: 0; }
   .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .dt { color: var(--dim); font-size: 12px; white-space: nowrap; }
-  .cur .open { border-color: var(--hit); color: var(--hit); }
-  .ic { min-width: 44px; }
-  .name-in, .url { flex: 1; min-height: 44px; font: inherit; font-size: 15px; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-ctl); padding: 0 10px; }
+  .dt { color: var(--text-2); font-size: var(--fs-caption); white-space: nowrap; }
+  .cur .open { border-color: var(--on); color: var(--on); }
+  .ic { min-width: var(--ctl); }
+  .name-in, .url { flex: 1; min-height: var(--ctl); font: inherit; font-size: var(--fs-body); color: var(--text-1); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); padding: 0 10px; }
   .url { user-select: text; -webkit-user-select: text; }
   .row { display: flex; gap: 4px; flex-wrap: wrap; }
-  p { margin: 0; font-size: 14px; color: var(--dim); }
-  .note { color: var(--hit); }
-  .err { color: var(--err); }
-  .dim { color: var(--dim); font-size: 14px; }
+  p { margin: 0; font-size: var(--fs-body); color: var(--text-2); }
+  .note { color: var(--on); }
+  .err { color: var(--danger); }
+  .dim { color: var(--text-2); font-size: var(--fs-body); }
 </style>

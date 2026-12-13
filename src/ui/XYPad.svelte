@@ -49,11 +49,11 @@
 </div>
 
 <style>
-  .pad { position: relative; width: 100%; aspect-ratio: 1.6; max-height: 320px; touch-action: none; background: #060607; border: 1px solid var(--line); border-radius: var(--r-panel); overflow: hidden; display: grid; place-items: center; }
+  .pad { position: relative; width: 100%; aspect-ratio: 1.6; max-height: 320px; touch-action: none; background: var(--canvas); border: 1px solid var(--border); border-radius: var(--r-panel); overflow: hidden; display: grid; place-items: center; }
   .pad.on { border-color: var(--accent); }
-  span { color: var(--dim); font-size: 14px; pointer-events: none; }
-  i { position: absolute; background: rgba(224,179,65,.5); pointer-events: none; }
+  span { color: var(--text-2); font-size: var(--fs-body); pointer-events: none; }
+  i { position: absolute; background: color-mix(in srgb, var(--accent) 50%, transparent); pointer-events: none; }
   .h { left: 0; right: 0; height: 1px; }
   .v { top: 0; bottom: 0; width: 1px; }
-  b { position: absolute; width: 36px; height: 36px; margin: -18px 0 0 -18px; border-radius: 50%; background: var(--accent); pointer-events: none; box-shadow: 0 0 24px rgba(224,179,65,.6); }
+  b { position: absolute; width: 36px; height: 36px; margin: -18px 0 0 -18px; border-radius: 50%; background: var(--accent); pointer-events: none; box-shadow: 0 0 24px color-mix(in srgb, var(--accent) 60%, transparent); }
 </style>

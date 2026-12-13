@@ -1,68 +1,124 @@
-/* Live-style theme: flat grey panels, one yellow accent, saturated clip colours.
-   Text stays >= 13px and controls >= 44px (phone first); everything else is tokens. */
+/* Groove design system.
+   Roles, not appearances: every colour below says what it is FOR.
+   - accent: brand, primary action and keyboard focus. Never shows state.
+   - selected / on: what is chosen or lit. mute / solo / record have their own hues.
+   - track-0..7: identity of a track only (3:1 against surfaces 0-2, checked in tests/tokens.test.ts).
+   - meter-*: one fixed green/yellow/red scale. danger: destructive actions and errors.
+   Density (data-density on <html>, set from the Layout setting): touch = 44 px targets, pointer = 24 px.
+   Everything else is a 4 px grid. */
 :root {
-  --bg: #1b1b1b;
-  --panel: #262626;
-  --panel-2: #313131;
-  --line: #3d3d3d;
-  --text: #ececec;
-  --dim: #9a9a9a;
+  /* surfaces, darkest to lightest */
+  --surface-0: #141414;
+  --surface-1: #1e1e1e;
+  --surface-2: #282828;
+  --surface-3: #333333;
+  --border: #7a7a7a;          /* control boundaries, 3:1 */
+  --divider: #3d3d3d;         /* decorative separators only */
+  --text-1: #f2f2f2;
+  --text-2: #b4b4b4;
+  --text-3: #6f6f6f;          /* disabled: exempt from contrast */
   --accent: #ffb400;
-  --hit: #f4f4f4;
-  --on-hit: #000;
-  --ok: #7ed957;
-  --rec: #ff4d4d;
-  --beat: #343434;
-  --key-black: #161616;
-  --mute: #5a2323;
-  --mute-line: #aa3333;
-  --chance: #b9b9bf;
-  --err: #ff8a80;
+  --on-accent: #000000;
+  --selected: #3a6fd8;
+  --on-selected: #ffffff;
+  --on: #f4f4f4;              /* lit step / toggled on */
+  --on-text: #000000;
+  --mute: #9aa4b8;
+  --on-mute: #000000;
+  --solo: #ff4fd8;
+  --on-solo: #000000;
+  --record: #ff5252;
+  --on-record: #000000;
+  --danger: #ff8a80;
+  --meter-ok: #1fdc3a;
+  --meter-warn: #f7e04a;
+  --meter-clip: #ff5252;
+  --track-0: #5cb8ff; --track-1: #ff9f5a; --track-2: #7ddc7a; --track-3: #c79bff;
+  --track-4: #d9b38c; --track-5: #4de0d0; --track-6: #c2e05a; --track-7: #dcdcdc;
+  --on-track: #000000;
+  --scrim: rgba(0, 0, 0, .6);
+  --canvas: #060607;          /* drawing areas (sampler wave, XY pad) */
+  --key-black: var(--surface-0);
+
+  /* shape and space (4 px grid) */
   --r-panel: 4px;
-  --r-ctl: 3px;
+  --r-ctl: 4px;
   --r-cell: 2px;
-  /* Live's clip palette */
-  --clip-0: #ff94a6; --clip-1: #ffa529; --clip-2: #cc9927; --clip-3: #f7f47c;
-  --clip-4: #bffb00; --clip-5: #1aff2f; --clip-6: #25ffa8; --clip-7: #5cffe8;
-  --clip-8: #8bc5ff; --clip-9: #5480e4; --clip-10: #92a7ff; --clip-11: #d86ce4;
-  --clip-12: #e553a0; --clip-13: #ffffff;
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-6: 24px; --s-8: 32px;
+
+  /* type: one family, tabular numerals, six sizes by role */
+  --font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --fs-caption: 12px;  /* hints, units */
+  --fs-label: 13px;    /* control labels, dense cells */
+  --fs-body: 14px;     /* default text and buttons */
+  --fs-title: 16px;    /* section headings */
+  --fs-value: 18px;    /* tempo, big readouts */
+  --fs-display: 22px;  /* brand, empty states */
+
+  /* density: Touch is the default */
+  --ctl: 44px;         /* minimum target size */
+  --ctl-pad: var(--s-3);
+
+  /* legacy clip indices (a track stores 0-13) fold onto the 8 track colours */
+  --clip-0: var(--track-0); --clip-1: var(--track-1); --clip-2: var(--track-2); --clip-3: var(--track-3);
+  --clip-4: var(--track-4); --clip-5: var(--track-5); --clip-6: var(--track-6); --clip-7: var(--track-7);
+  --clip-8: var(--track-0); --clip-9: var(--track-1); --clip-10: var(--track-2); --clip-11: var(--track-3);
+  --clip-12: var(--track-4); --clip-13: var(--track-5);
   color-scheme: dark;
 }
+:root[data-density='pointer'] {
+  --ctl: 24px;
+  --ctl-pad: var(--s-2);
+}
 :root[data-theme='light'] {
-  --bg: #d6d6d6;
-  --panel: #e6e6e6;
-  --panel-2: #f1f1f1;
-  --line: #b4b4b4;
-  --text: #1a1a1a;
-  --dim: #5f5f5f;
-  --accent: #e08a00;
-  --hit: #1a1a1a;
-  --on-hit: #fff;
-  --ok: #2f8f1f;
-  --rec: #d32020;
-  --beat: #c9c9c9;
-  --key-black: #bdbdbd;
-  --mute: #f0b4b4;
-  --mute-line: #c04040;
-  --chance: #8a8a8a;
-  --err: #b3261e;
+  --surface-0: #e4e4e4;
+  --surface-1: #f0f0f0;
+  --surface-2: #fafafa;
+  --surface-3: #ffffff;
+  --border: #6b6b6b;
+  --divider: #c8c8c8;
+  --text-1: #161616;
+  --text-2: #4a4a4a;
+  --text-3: #8f8f8f;
+  --accent: #9a5b00;
+  --on-accent: #ffffff;
+  --selected: #1f55b8;
+  --on-selected: #ffffff;
+  --on: #161616;
+  --on-text: #ffffff;
+  --mute: #4f5b73;
+  --on-mute: #ffffff;
+  --solo: #b0008f;
+  --on-solo: #ffffff;
+  --record: #c62020;
+  --on-record: #ffffff;
+  --danger: #b3261e;
+  --meter-ok: #1a8a2e;
+  --meter-warn: #a67c00;
+  --meter-clip: #c62020;
+  --track-0: #0b6fc2; --track-1: #b34d00; --track-2: #1a7a2a; --track-3: #7a3bd1;
+  --track-4: #8a5a2b; --track-5: #00796b; --track-6: #5a6b00; --track-7: #555555;
+  --on-track: #ffffff;
+  --scrim: rgba(0, 0, 0, .45);
+  --key-black: #c4c4c4;
   color-scheme: light;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
+html, body { margin: 0; height: 100%; background: var(--surface-0); color: var(--text-1); }
 body {
-  font: 15px/1.3 ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font: var(--fs-body)/1.3 var(--font);
+  font-variant-numeric: tabular-nums;
   overscroll-behavior: none;
   user-select: none;
   -webkit-user-select: none;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 button {
-  font: inherit; color: inherit; background: var(--panel-2);
-  border: 1px solid var(--line); border-radius: var(--r-ctl);
-  min-height: 44px; min-width: 44px; padding: 0 12px;
+  font: inherit; color: inherit; background: var(--surface-2);
+  border: 1px solid var(--border); border-radius: var(--r-ctl);
+  min-height: var(--ctl); min-width: var(--ctl); padding: 0 var(--ctl-pad);
   touch-action: manipulation; cursor: pointer;
 }
 button:active { filter: brightness(1.25); }
 button:disabled { opacity: .4; }
-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

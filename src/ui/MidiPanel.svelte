@@ -85,21 +85,22 @@
 </div>
 
 <style>
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 10px; display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
-  h3 { margin: 0; font-size: 15px; }
-  h4 { margin: 4px 0 0; font-size: 14px; }
-  p { margin: 0; font-size: 14px; color: var(--dim); }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 10px; display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+  h3 { margin: 0; font-size: var(--fs-body); }
+  h4 { margin: 4px 0 0; font-size: var(--fs-body); }
+  p { margin: 0; font-size: var(--fs-body); color: var(--text-2); }
   .seg { display: flex; gap: 4px; flex-wrap: wrap; }
   .seg button { flex: 1; min-width: 96px; }
-  .seg .sel, .on { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
-  .out { display: flex; gap: 8px; align-items: center; font-size: 14px; }
-  select { min-height: 44px; flex: 1; font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-ctl); }
-  .learn { color: var(--hit); }
-  .dim { font-size: 13px; }
+  .seg .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
+  .on { background: var(--on); color: var(--on-text); border-color: var(--on); }
+  .out { display: flex; gap: 8px; align-items: center; font-size: var(--fs-body); }
+  select { min-height: var(--ctl); flex: 1; font: inherit; color: var(--text-1); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); }
+  .learn { color: var(--on); }
+  .dim { font-size: var(--fs-label); }
   .toggle { align-self: flex-start; }
   .map { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-  .map li { display: grid; grid-template-columns: 1fr auto auto 44px; gap: 6px; align-items: center; font-size: 14px; }
+  .map li { display: grid; grid-template-columns: 1fr auto auto var(--ctl); gap: 6px; align-items: center; font-size: var(--fs-body); }
   .what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .cc { color: var(--dim); font-variant-numeric: tabular-nums; font-size: 13px; }
+  .cc { color: var(--text-2); font-variant-numeric: tabular-nums; font-size: var(--fs-label); }
   button:disabled { opacity: 0.4; }
 </style>

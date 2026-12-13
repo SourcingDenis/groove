@@ -145,29 +145,29 @@
     overflow: hidden;
   }
   .desk.full { grid-template-columns: var(--rail) minmax(0, 1fr); }
-  .top { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 0 8px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); }
-  .brand { font-weight: 800; font-size: 18px; letter-spacing: .04em; color: var(--accent); padding: 0 8px; }
+  .top { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 0 8px; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); }
+  .brand { font-weight: 800; font-size: var(--fs-value); letter-spacing: .04em; color: var(--accent); padding: 0 8px; }
   .transport { flex: 1; min-width: 0; }
   .transport :global(.bar) { position: static; border: 0; background: transparent; padding: 0; flex-wrap: nowrap; }
-  .lang { min-width: 48px; color: var(--accent); }
+  .lang { min-width: var(--ctl); color: var(--accent); }
 
-  .rail { display: flex; flex-direction: column; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 4px; }
-  .rail button { min-height: 72px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 13px; background: transparent; border-color: transparent; color: var(--dim); }
-  .rail button:hover { color: var(--text); background: var(--panel-2); }
-  .rail button.sel { color: var(--text); background: var(--panel-2); border-color: var(--line); box-shadow: inset 3px 0 0 var(--accent); }
-  .ico { font-size: 22px; line-height: 1; }
+  .rail { display: flex; flex-direction: column; gap: 4px; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 4px; }
+  .rail button { min-height: 72px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: var(--fs-label); background: transparent; border-color: transparent; color: var(--text-2); }
+  .rail button:hover { color: var(--text-1); background: var(--surface-2); }
+  .rail button.sel { color: var(--text-1); background: var(--surface-2); border-color: var(--border); box-shadow: inset 3px 0 0 var(--accent); }
+  .ico { font-size: var(--fs-display); line-height: 1; }
 
   .center { min-height: 0; display: flex; flex-direction: column; }
   .main { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
   .split { flex: 0 0 10px; cursor: row-resize; display: flex; align-items: center; justify-content: center; touch-action: none; }
-  .split::before { content: ''; width: 64px; height: 3px; border-radius: 2px; background: var(--line); }
+  .split::before { content: ''; width: 64px; height: 3px; border-radius: 2px; background: var(--border); }
   .split:hover::before, .split:focus-visible::before { background: var(--accent); }
   .split:focus-visible { outline: none; }
-  .dock { flex: 0 0 var(--dock); min-height: 0; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); }
-  .dock-title { padding: 6px 10px 0; font-size: 13px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; }
+  .dock { flex: 0 0 var(--dock); min-height: 0; display: flex; flex-direction: column; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); }
+  .dock-title { padding: 6px 10px 0; font-size: var(--fs-label); color: var(--text-2); text-transform: uppercase; letter-spacing: .08em; }
   .dock-body { flex: 1; min-height: 0; overflow: auto; padding: 6px; display: flex; flex-direction: column; gap: 6px; }
 
-  .inspector { min-height: 0; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 6px; display: flex; flex-direction: column; gap: 6px; }
+  .inspector { min-height: 0; overflow: auto; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 6px; display: flex; flex-direction: column; gap: 6px; }
   /* a mouse needs less room than a finger: the clip grid shrinks so a whole scene list fits */
   .main :global(.slot), .main :global(.scene) { min-height: 36px; }
   .main :global(.stop) { min-height: 30px; }

@@ -180,27 +180,27 @@
 </section>
 
 <style>
-  .page { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .page { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
   .chips button { flex: 1; min-width: 56px; }
   .arp { display: flex; flex-direction: column; gap: 6px; }
   .modes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
-  .modes button { min-width: 0; padding: 0; font-size: 13px; }
-  .lbl { font-size: 14px; color: var(--dim); }
-  .hint { margin: 0; font-size: 13px; color: var(--dim); }
+  .modes button { min-width: 0; padding: 0; font-size: var(--fs-label); }
+  .lbl { font-size: var(--fs-body); color: var(--text-2); }
+  .hint { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
   .group { display: flex; flex-direction: column; gap: 6px; }
   .opts { display: flex; flex-wrap: wrap; gap: 4px; }
   .opts button { flex: 1; min-width: 64px; }
-  .user { display: grid; grid-template-columns: 1fr 44px; gap: 4px; }
+  .user { display: grid; grid-template-columns: 1fr var(--ctl); gap: 4px; }
   .apply { text-align: left; }
   .save { display: grid; grid-template-columns: 1fr auto auto; gap: 4px; }
-  .save input { min-width: 0; min-height: 44px; font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-ctl); padding: 0 10px; user-select: text; -webkit-user-select: text; }
+  .save input { min-width: 0; min-height: var(--ctl); font: inherit; color: var(--text-1); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); padding: 0 10px; user-select: text; -webkit-user-select: text; }
   .keyrow { display: grid; grid-template-columns: 1fr 2fr; gap: 4px; }
-  .keyrow select { min-height: 44px; font: inherit; font-size: 15px; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-ctl); padding: 0 8px; }
+  .keyrow select { min-height: var(--ctl); font: inherit; font-size: var(--fs-body); color: var(--text-1); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); padding: 0 8px; }
   .tr { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
   .tr button { min-width: 0; }
-  .fold { border: 1px solid var(--line); border-radius: var(--r-ctl); padding: 0 8px 8px; }
-  .fold summary { min-height: 44px; display: flex; align-items: center; font-size: 15px; cursor: pointer; }
+  .fold { border: 1px solid var(--border); border-radius: var(--r-ctl); padding: 0 8px 8px; }
+  .fold summary { min-height: var(--ctl); display: flex; align-items: center; font-size: var(--fs-body); cursor: pointer; }
   .fold[open] summary { margin-bottom: 4px; }
-  .sel { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
+  .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
 </style>

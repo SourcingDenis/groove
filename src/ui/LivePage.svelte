@@ -183,25 +183,25 @@
 
 <style>
   .page { display: flex; flex-direction: column; gap: 6px; }
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+  .panel { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 8px; display: flex; flex-direction: column; gap: 8px; }
   .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .reps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .fill { font-weight: 700; }
   .scenes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-  .scenes button { min-height: 52px; font-size: 17px; touch-action: none; user-select: none; -webkit-touch-callout: none; }
-  .scenes button:not(.full) { color: var(--dim); border-style: dashed; }
-  .scenes .on { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
+  .scenes button { min-height: 52px; font-size: var(--fs-title); touch-action: none; user-select: none; -webkit-touch-callout: none; }
+  .scenes button:not(.full) { color: var(--text-2); border-style: dashed; }
+  .scenes .on { background: var(--on); color: var(--on-text); border-color: var(--on); }
   .scenes .queued { outline: 2px solid var(--accent); outline-offset: -2px; animation: blink .5s steps(2) infinite; }
   @keyframes blink { 50% { outline-color: transparent; } }
   .reps button { min-height: 56px; touch-action: none; user-select: none; }
-  .lbl { font-size: 14px; color: var(--dim); }
+  .lbl { font-size: var(--fs-body); color: var(--text-2); }
   .playhead { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-  .timing { font-size: 14px; padding: 0 12px; }
-  .hint { margin: 0; font-size: 13px; color: var(--dim); }
-  .sel { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
+  .timing { font-size: var(--fs-body); padding: 0 12px; }
+  .hint { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
+  .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
   .mutes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
-  .mute { display: grid; grid-template-columns: 1fr 44px; gap: 4px; }
+  .mute { display: grid; grid-template-columns: 1fr var(--ctl); gap: 4px; }
   .big { min-height: 52px; }
-  .big.muted { background: var(--mute); border-color: var(--mute-line); text-decoration: line-through; }
-  .solo.active { background: var(--accent); color: #000; border-color: var(--accent); }
+  .big.muted { background: var(--mute); color: var(--on-mute); border-color: var(--mute); text-decoration: line-through; }
+  .solo.active { background: var(--solo); color: var(--on-solo); border-color: var(--solo); }
 </style>

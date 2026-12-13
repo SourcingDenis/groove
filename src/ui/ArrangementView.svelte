@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { isDesktop } from './layout.svelte';
+  import { densityFor } from './layout';
   import { tl } from '../i18n.svelte';
   import type { Project } from '../model';
   import type { Store } from '../store/store';
@@ -70,7 +72,7 @@
   }
 
   // --- dragging the selected block: the body moves it, the last bar's right edge stretches it ---
-  const CELL = 45; // 44 px cell + 1 px gap
+  const CELL = $derived((densityFor(isDesktop()) === 'pointer' ? 24 : 44) + 1); // --ctl cell + 1 px gap
   const EDGE = 14;
   let drag = $state<{ track: number; start: number; bars: number; x0: number; resize: boolean; d: number; id: number } | null>(null);
   let dragged = false;
@@ -178,7 +180,7 @@
   </div>
 
   <div class="scroller" role="grid" aria-label={tl('Arrangement timeline')}>
-    <div class="grid" style:grid-template-columns="56px repeat({cols}, 44px)">
+    <div class="grid" style:grid-template-columns="56px repeat({cols}, var(--ctl))">
       <span class="corner"></span>
       {#each Array.from({ length: cols }, (_, i) => i) as bar (bar)}
         <span class="num" class:now={bar === nowBar} class:loop={inLoop(bar)} data-bar={bar}
@@ -234,37 +236,37 @@
 <style>
   .arr { display: flex; flex-direction: column; gap: 6px; }
   .bar, .brush { display: flex; gap: 6px; align-items: center; }
-  .bar button, .brush button, .btns button { min-height: 44px; min-width: 44px; padding: 0 10px; font-size: 14px; }
+  .bar button, .brush button, .btns button { min-height: var(--ctl); min-width: var(--ctl); padding: 0 10px; font-size: var(--fs-body); }
   .mode { flex: 1; }
-  .mode.sel { background: var(--accent); color: #000; border-color: var(--accent); }
-  .dim { color: var(--dim); font-size: 13px; }
-  .scene { flex: 1; min-width: 0; text-align: center; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mode.sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
+  .dim { color: var(--text-2); font-size: var(--fs-label); }
+  .scene { flex: 1; min-width: 0; text-align: center; font-size: var(--fs-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .add { white-space: nowrap; }
-  .scroller { overflow-x: auto; overscroll-behavior-x: contain; border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--panel); }
-  .grid { display: grid; width: max-content; gap: 1px; background: var(--line); }
-  .grid > * { background: var(--panel); }
+  .scroller { overflow-x: auto; overscroll-behavior-x: contain; border: 1px solid var(--border); border-radius: var(--r-panel); background: var(--surface-1); }
+  .grid { display: grid; width: max-content; gap: 1px; background: var(--border); }
+  .grid > * { background: var(--surface-1); }
   .corner, .name { position: sticky; left: 0; z-index: 1; }
-  .name { display: flex; align-items: center; padding: 0 4px; height: 44px; font-size: 13px; border-left: 4px solid var(--c); overflow: hidden; white-space: nowrap; }
-  .num { display: grid; place-items: center; height: 28px; font-size: 13px; color: var(--dim); }
+  .name { display: flex; align-items: center; padding: 0 4px; height: var(--ctl); font-size: var(--fs-label); border-left: 4px solid var(--c); overflow: hidden; white-space: nowrap; }
+  .num { display: grid; place-items: center; height: 28px; font-size: var(--fs-label); color: var(--text-2); }
   .num { touch-action: none; cursor: col-resize; user-select: none; -webkit-user-select: none; }
-  .num.loop { background: color-mix(in srgb, var(--accent) 35%, var(--panel)); color: var(--text); }
-  .num.now { background: var(--accent); color: #000; }
+  .num.loop { background: color-mix(in srgb, var(--accent) 35%, var(--surface-1)); color: var(--text-1); }
+  .num.now { background: var(--selected); color: var(--on-selected); }
   .cell.grab { touch-action: none; cursor: grab; }
   .cell.grab.last { box-shadow: inset -5px 0 0 rgba(0, 0, 0, 0.35); cursor: ew-resize; }
   .cell.dragging { opacity: 0.45; }
-  .cell.ghost { outline: 2px dashed var(--hit); outline-offset: -2px; }
+  .cell.ghost { outline: 2px dashed var(--on); outline-offset: -2px; }
   .recarr { white-space: nowrap; }
-  .recarr.on { background: #7a1f1f; border-color: #c33; color: #fff; }
-  .rec-hint { color: var(--err); }
-  .cell { height: 44px; width: 44px; padding: 0; border: 0; border-radius: 0; background: var(--panel); font-size: 13px; color: #000; font-weight: 600; }
+  .recarr.on { background: var(--record); border-color: var(--record); color: var(--on-record); }
+  .rec-hint { color: var(--danger); }
+  .cell { height: var(--ctl); width: var(--ctl); padding: 0; border: 0; border-radius: 0; background: var(--surface-1); font-size: var(--fs-label); color: var(--on-track); font-weight: 600; }
   .cell.blk { background: var(--c); }
   .cell.blk:not(.last) { margin-right: -1px; }
-  .cell.now:not(.blk) { background: var(--panel-2); }
+  .cell.now:not(.blk) { background: var(--surface-2); }
   .cell.now.blk { filter: brightness(1.25); }
-  .cell.sel { outline: 3px solid var(--hit); outline-offset: -3px; z-index: 0; }
+  .cell.sel { outline: 3px solid var(--on); outline-offset: -3px; z-index: 0; }
   .panel { min-height: 140px; display: flex; flex-direction: column; gap: 6px; }
-  .what { font-size: 14px; }
+  .what { font-size: var(--fs-body); }
   .btns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
-  .hint { margin: 0; font-size: 13px; color: var(--dim); }
+  .hint { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
   button:disabled { opacity: 0.4; }
 </style>

@@ -89,14 +89,14 @@
 
 <style>
   .page { display: flex; flex-direction: column; gap: 6px; min-height: 0; flex: 1; }
-  .stage { position: relative; height: clamp(260px, 56vh, 640px); flex: 1 1 auto; min-height: 240px; background: #040408; border: 1px solid var(--line); border-radius: var(--r-panel); overflow: hidden; }
+  .stage { position: relative; height: clamp(260px, 56vh, 640px); flex: 1 1 auto; min-height: 240px; background: #040408; border: 1px solid var(--border); border-radius: var(--r-panel); overflow: hidden; }
   .stage.full { border: 0; border-radius: 0; height: 100%; }
   canvas { width: 100%; height: 100%; display: block; }
-  .idle { position: absolute; left: 0; right: 0; bottom: 12px; margin: 0; text-align: center; font-size: 14px; color: #fff; opacity: .7; pointer-events: none; }
+  .idle { position: absolute; left: 0; right: 0; bottom: 12px; margin: 0; text-align: center; font-size: var(--fs-body); color: #fff; opacity: .7; pointer-events: none; }
   .fs { position: absolute; top: 8px; right: 8px; background: rgba(0, 0, 0, .45); border-color: rgba(255, 255, 255, .25); color: #fff; }
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .panel { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chips button { flex: 1; }
-  .sel { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
-  .hint { margin: 0; font-size: 13px; color: var(--dim); }
+  .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
+  .hint { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
 </style>

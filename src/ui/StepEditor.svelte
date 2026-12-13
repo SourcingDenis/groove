@@ -167,41 +167,41 @@
 </div>
 
 <style>
-  .backdrop { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.55); }
+  .backdrop { position: fixed; inset: 0; z-index: 20; background: var(--scrim); }
   .sheet {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 21;
     max-width: 960px; margin: 0 auto; max-height: 85vh; overflow: auto;
-    background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel) var(--r-panel) 0 0;
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel) var(--r-panel) 0 0;
     padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
     display: flex; flex-direction: column; gap: 6px;
   }
   .top { display: flex; align-items: center; gap: 6px; }
-  .top strong { flex: 1; font-size: 15px; }
+  .top strong { flex: 1; font-size: var(--fs-body); }
   .oct { display: flex; align-items: center; gap: 8px; }
-  .oct span { font-size: 14px; }
+  .oct span { font-size: var(--fs-body); }
   .notes { margin-left: auto; color: var(--accent); font-variant-numeric: tabular-nums; }
   .keys { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
-  .key { min-width: 0; padding: 0; min-height: 48px; }
+  .key { min-width: 0; padding: 0; min-height: var(--ctl); }
   .key.black { background: var(--key-black); }
   .key:disabled { opacity: .3; }
   .key.tonic:not(.sel) { border-color: var(--accent); }
-  .sel, .key.black.sel { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
+  .sel, .key.black.sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
   .chords { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-  .chords .lbl { flex: 1 0 100%; font-size: 14px; color: var(--dim); }
-  .chords button { flex: 1; min-width: 44px; padding: 0 6px; }
+  .chords .lbl { flex: 1 0 100%; font-size: var(--fs-body); color: var(--text-2); }
+  .chords button { flex: 1; min-width: var(--ctl); padding: 0 6px; }
   .chords .triad { border-color: var(--accent); }
   @media (min-width: 480px) { .chords .lbl { flex: 1 0 auto; } }
-  .rat { display: flex; align-items: center; gap: 6px; min-height: 44px; }
-  .rat .lbl { flex: 1; font-size: 14px; color: var(--dim); }
+  .rat { display: flex; align-items: center; gap: 6px; min-height: var(--ctl); }
+  .rat .lbl { flex: 1; font-size: var(--fs-body); color: var(--text-2); }
   .clear { margin-top: 4px; }
   .flags { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 4px; }
   .cond { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-  .cond .lbl { flex: 1 0 100%; font-size: 14px; color: var(--dim); }
-  .cond button { flex: 1; min-width: 0; padding: 0 4px; font-size: 14px; }
-  .hint { margin: 0; font-size: 13px; color: var(--dim); }
-  .locks { border-top: 1px solid var(--line); padding-top: 4px; }
-  .locks summary { min-height: 44px; display: flex; align-items: center; font-size: 15px; cursor: pointer; }
-  .lock { display: grid; grid-template-columns: 1fr 44px; gap: 4px; align-items: center; }
-  .lock:not(.set) :global(output) { color: var(--dim); }
+  .cond .lbl { flex: 1 0 100%; font-size: var(--fs-body); color: var(--text-2); }
+  .cond button { flex: 1; min-width: 0; padding: 0 4px; font-size: var(--fs-body); }
+  .hint { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
+  .locks { border-top: 1px solid var(--border); padding-top: 4px; }
+  .locks summary { min-height: var(--ctl); display: flex; align-items: center; font-size: var(--fs-body); cursor: pointer; }
+  .lock { display: grid; grid-template-columns: 1fr var(--ctl); gap: 4px; align-items: center; }
+  .lock:not(.set) :global(output) { color: var(--text-2); }
   .lock.set :global(.name) { color: var(--accent); }
 </style>
