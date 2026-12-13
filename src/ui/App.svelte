@@ -11,7 +11,6 @@
   import type { UserPreset } from '../presets';
   import LivePage from './LivePage.svelte';
   import MixerPage from './MixerPage.svelte';
-  import MorePage from './MorePage.svelte';
   import PatternPads from './PatternPads.svelte';
   import AutomationLane from './AutomationLane.svelte';
   import PianoRoll from './PianoRoll.svelte';
@@ -20,8 +19,10 @@
   import SoundPage from './SoundPage.svelte';
   import StepEditor from './StepEditor.svelte';
   import StepGrid from './StepGrid.svelte';
-  import Tabs, { type TabId } from './Tabs.svelte';
-  import Transport from './Transport.svelte';
+  import Nav, { type ViewId } from './Nav.svelte';
+  import TopBar from './TopBar.svelte';
+  import ProjectSheet from './ProjectSheet.svelte';
+  import SettingsSheet from './SettingsSheet.svelte';
   import Visualizer from './Visualizer.svelte';
   import type { VoiceConfig } from '../presets';
   import { applyUpdate, keepAwake, onPwa } from '../pwa/pwa';
@@ -34,6 +35,9 @@
   import { Performer } from '../live/perform';
   import { keyAction, noteTarget, notesFor } from '../live/input';
   import { Midi } from '../live/midi';
+  import { arrBars, loopBetween, validLoop } from '../arrangement';
+  import { blobToWav, renderProject, renderSeconds } from '../export/render';
+  import { download } from '../export/wav';
 
   const store = new Store();
   const engine = new Engine(store);
@@ -68,8 +72,11 @@
   let queued = $state<number | null>(null);
   let canUndo = $state(false);
   let canRedo = $state(false);
-  let tab = $state<TabId>('session');
-  let sessionView = $state<'clips' | 'arr'>('clips');
+  let section = $state<ViewId>('create');
+  // on a narrow screen Create shows one of its parts at a time
+  let pane = $state<'clips' | 'steps' | 'sound'>('clips');
+  let visuals = $state(false);
+  let sheet = $state<'project' | 'settings' | null>(null);
   let gridTrack = $state(0);
   let view = $state<'grid' | 'roll'>('grid');
   const melodic = (t: number) => ['bass', 'lead', 'chord', 'bell'].includes(project.tracks[t]?.kind);
@@ -80,22 +87,24 @@
   let userPresets = $state<UserPreset[]>([]);
   let editing = $state<{ track: number; step: number } | null>(null);
   let updateReady = $state(false);
-  // welcome tour: offered once, replayable from More; it opens tabs as it goes and puts the view back
+  // welcome tour: offered once, replayable from Settings; it opens views as it goes and puts the view back
   let touring = $state(false);
-  let tourFrom = { tab: 'session' as TabId, view: 'clips' as 'clips' | 'arr' };
+  let tourFrom = { section: 'create' as ViewId, pane: 'clips' as 'clips' | 'steps' | 'sound' };
   function startTour() {
-    tourFrom = { tab, view: sessionView };
+    tourFrom = { section, pane };
     touring = true;
   }
   function showTourStep(s: TourStep) {
-    tab = s.tab;
-    if (s.view) sessionView = s.view;
+    sheet = null;
+    visuals = false;
+    section = s.tab;
+    if (s.pane) pane = s.pane;
   }
   function endTour() {
     touring = false;
     try { markTourSeen(localStorage); } catch { /* storage blocked */ }
-    tab = tourFrom.tab;
-    sessionView = tourFrom.view;
+    section = tourFrom.section;
+    pane = tourFrom.pane;
     window.scrollTo(0, 0);
   }
   onMount(() => {
@@ -120,7 +129,7 @@
   function onKey(e: KeyboardEvent) {
     const el = e.target as HTMLElement | null;
     if (el && (el.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName))) return;
-    if (editing || touring) return; // the step editor and the tour have their own keys
+    if (editing || touring || sheet) return; // the step editor, the tour and the sheets have their own keys
     const a = keyAction(e);
     if (!a) return;
     if (e.repeat && a.type !== 'undo' && a.type !== 'redo') { e.preventDefault(); return; }
@@ -151,6 +160,83 @@
     rec = on;
     performer.setRec(on);
   }
+
+  // --- recording a live set, rendering the song, and how long a recording has run ---
+  let recSet = $state(false);
+  let busy = $state(false);
+  let notice = $state('');
+  let failure = $state('');
+  let recSince = $state<number | null>(null);
+  let clock = $state(0);
+  $effect(() => {
+    if (!(rec || recSet)) { recSince = null; return; }
+    recSince ??= Date.now();
+    clock = Date.now();
+    const t = setInterval(() => (clock = Date.now()), 500);
+    return () => clearInterval(t);
+  });
+  const recElapsed = $derived(recSince === null ? 0 : Math.max(0, (clock - recSince) / 1000));
+
+  async function toggleSet() {
+    failure = '';
+    if (!recSet) {
+      try {
+        // never leave the button dead: if the browser is slow to confirm, carry on after 2 s
+        await Promise.race([engine.startRecording(), new Promise((r) => setTimeout(r, 2000))]);
+        recSet = true;
+        notice = tl('Recording. Play and mix — press “Stop” when you are done.');
+      } catch {
+        failure = tl('Could not start recording');
+      }
+      return;
+    }
+    recSet = false;
+    busy = true;
+    try {
+      download(await blobToWav(await engine.stopRecording()), 'groove-set.wav');
+      notice = tl('Done: groove-set.wav');
+    } catch (e) {
+      failure = e instanceof Error ? e.message : tl('Could not save the recording');
+      notice = '';
+    } finally {
+      busy = false;
+    }
+  }
+  async function renderSong() {
+    busy = true;
+    failure = '';
+    notice = tl('Rendering…');
+    try {
+      download(await renderProject(project), 'groove-song.wav');
+      notice = tl('Done: groove-song.wav');
+    } catch (e) {
+      failure = e instanceof Error ? e.message : tl('Could not render');
+      notice = '';
+    } finally {
+      busy = false;
+    }
+  }
+  const renderHint = $derived(
+    tl('Faster than real time: {what}, ≈ {seconds} s + tail.', {
+      what: project.arr.length ? tl('the whole arrangement') : tl('the current pattern ×4'),
+      seconds: Math.round(renderSeconds(project)),
+    }),
+  );
+
+  let metro = $state(false);
+  function toggleMetro() {
+    metro = !metro;
+    engine.metronome = metro;
+  }
+  // Loop: on while a loop range is set on the timeline; switching it on loops the first four bars of the arrangement
+  const loopOn = $derived(!!validLoop(project.arrLoop));
+  function toggleLoop() {
+    if (loopOn) { store.arrSetLoop(null); return; }
+    const bars = arrBars(project.arr);
+    if (!bars) { notice = tl('Add blocks in Arrange first, then loop them.'); return; }
+    store.arrSetLoop(loopBetween(0, Math.min(4, bars) - 1));
+  }
+  const projectName = $derived.by(() => { void libVersion; return library.current?.name ?? 'Groove'; });
   onPwa((s) => (updateReady = s.update));
 
   store.subscribe((p) => {
@@ -187,7 +273,7 @@
     gridTrack = track;
     soundTrack = track;
     view = melodic(track) ? 'roll' : 'grid';
-    if (!desktop) tab = 'steps';
+    if (!desktop) { section = 'create'; pane = 'steps'; }
   }
 
   async function saveUser(name: string, config?: VoiceConfig) {
@@ -213,16 +299,12 @@
 
 <svelte:window onkeydown={onKey} />
 
-{#snippet sessionPane()}
-    <div class="seg2" role="group" aria-label={tl('Session or Arrangement')} data-tour="arr-switch">
-      <button class:sel={sessionView === 'clips'} aria-pressed={sessionView === 'clips'} onclick={() => (sessionView = 'clips')}>{tl('Clips')}</button>
-      <button class:sel={sessionView === 'arr'} aria-pressed={sessionView === 'arr'} onclick={() => (sessionView = 'arr')}>{tl('Arrangement')}</button>
-    </div>
-    {#if sessionView === 'arr'}
-      <ArrangementView {project} {store} {engine} {pos} {playing} />
-    {:else}
-      <SessionView {project} {store} {engine} {pos} {playing} onEdit={editClip} onSelect={desktop ? editClip : undefined} selTrack={gridTrack} />
-    {/if}
+{#snippet clipsPane()}
+    <SessionView {project} {store} {engine} {pos} {playing} onEdit={editClip} onSelect={desktop ? editClip : undefined} selTrack={gridTrack} />
+{/snippet}
+
+{#snippet arrangePane()}
+    <div class="arr" data-tour="arr-switch"><ArrangementView {project} {store} {engine} {pos} {playing} /></div>
 {/snippet}
 
 {#snippet stepsPane()}
@@ -297,73 +379,80 @@
     <MixerPage {project} {store} {engine} />
 {/snippet}
 
-{#snippet livePane()}
-    <LivePage {project} {store} {engine} {playingPattern} {queued} onPick={pickPattern} pos={pos.pos}
-      {performer} {rec} {playTarget} onPlayTarget={pickPlayTarget} {playOctave} onPlayOctave={(o) => (playOctave = o)}
-      {keepTiming} onKeepTiming={(on) => { keepTiming = on; performer.keepTiming = on; }} />
+{#snippet performPane()}
+    {#if visuals}
+      <button class="back" onclick={() => (visuals = false)}>← {tl('Back to Perform')}</button>
+      <Visuals {engine} {tracker} bpm={project.bpm} {playing} />
+    {:else}
+      <button class="back" onclick={() => (visuals = true)}>✺ {tl('Open visuals')}</button>
+      <LivePage {project} {store} {engine} {playingPattern} {queued} onPick={pickPattern} pos={pos.pos}
+        {performer} {rec} {playTarget} onPlayTarget={pickPlayTarget} {playOctave} onPlayOctave={(o) => (playOctave = o)}
+        {keepTiming} onKeepTiming={(on) => { keepTiming = on; performer.keepTiming = on; }} />
+    {/if}
 {/snippet}
 
-{#snippet visualsPane()}
-    <Visuals {engine} {tracker} bpm={project.bpm} {playing} />
+{#snippet topBar()}
+  <TopBar
+    {projectName}
+    {playing}
+    g={playing ? pos.g : -1}
+    bpm={project.bpm}
+    swing={project.swing}
+    musicKey={project.key}
+    {loopOn}
+    {metro}
+    {canUndo}
+    {canRedo}
+    recNotes={rec}
+    {recSet}
+    {recElapsed}
+    {busy}
+    {renderHint}
+    onProject={() => (sheet = 'project')}
+    onToggle={toggle}
+    onLoop={toggleLoop}
+    onMetro={toggleMetro}
+    onBpm={(b) => store.setBpm(b)}
+    onSwing={(v) => store.setSwing(v)}
+    onKey={(k) => store.setKey(k)}
+    onRecNotes={() => setRec(!rec)}
+    onRecSet={() => void toggleSet()}
+    onRender={() => void renderSong()}
+    onUndo={() => store.undo()}
+    onRedo={() => store.redo()}
+    onSettings={() => (sheet = 'settings')}
+  />
 {/snippet}
 
-{#snippet morePane()}
-    <MorePage {project} {engine} {library} {libVersion} {midi} {midiVersion} onTour={startTour} onVisuals={() => (tab = 'visuals')} />
+{#snippet createPane()}
+  {@render clipsPane()}
 {/snippet}
 
 {#if desktop}
-  <DesktopShell
-    {tab}
-    {playing}
-    bpm={project.bpm}
-    {canUndo}
-    {canRedo}
-    onToggle={toggle}
-    onBpm={(b) => store.setBpm(b)}
-    onUndo={() => store.undo()}
-    onRedo={() => store.redo()}
-    {rec}
-    onRec={() => setRec(!rec)}
-    onTab={(t) => (tab = t)}
-    {sessionPane}
-    {stepsPane}
-    {soundPane}
-    {mixerPane}
-    {livePane}
-    {visualsPane}
-    {morePane}
-  />
+  <DesktopShell view={section} onView={(v) => { section = v; visuals = false; }} {topBar} {createPane} {stepsPane} {soundPane} {arrangePane} {mixerPane} {performPane} />
 {:else}
-<main>
-  <Transport
-    {playing}
-    bpm={project.bpm}
-    {canUndo}
-    {canRedo}
-    onToggle={toggle}
-    onBpm={(b) => store.setBpm(b)}
-    onUndo={() => store.undo()}
-    onRedo={() => store.redo()}
-    {rec}
-    onRec={() => setRec(!rec)}
-  />
-
-  {#if tab === 'session'}
-    {@render sessionPane()}
-  {:else if tab === 'steps'}
-    {@render stepsPane()}
-  {:else if tab === 'sound'}
-    {@render soundPane()}
-  {:else if tab === 'mixer'}
-    {@render mixerPane()}
-  {:else if tab === 'live'}
-    {@render livePane()}
-  {:else if tab === 'visuals'}
-    {@render visualsPane()}
-  {:else}
-    {@render morePane()}
-  {/if}
-</main>
+  <div class="shell">
+    <Nav view={section} onView={(v) => { section = v; visuals = false; }} />
+    <main>
+      {@render topBar()}
+      {#if section === 'create'}
+        <div class="seg2" role="group" aria-label={tl('Create sections')}>
+          {#each [['clips', 'Clips'], ['steps', 'Steps'], ['sound', 'Sound']] as [id, label]}
+            <button class:sel={pane === id} aria-pressed={pane === id} onclick={() => (pane = id as typeof pane)}>{tl(label)}</button>
+          {/each}
+        </div>
+        {#if pane === 'clips'}{@render clipsPane()}
+        {:else if pane === 'steps'}{@render stepsPane()}
+        {:else}{@render soundPane()}{/if}
+      {:else if section === 'arrange'}
+        {@render arrangePane()}
+      {:else if section === 'mix'}
+        {@render mixerPane()}
+      {:else}
+        {@render performPane()}
+      {/if}
+    </main>
+  </div>
 {/if}
 
 {#if editing}
@@ -402,7 +491,18 @@
   </div>
 {/if}
 
-{#if !desktop}<Tabs {tab} onTab={(t) => (tab = t)} />{/if}
+{#if sheet === 'project'}
+  <ProjectSheet {project} {library} {libVersion} onClose={() => (sheet = null)} />
+{:else if sheet === 'settings'}
+  <SettingsSheet {project} {midi} {midiVersion} onTour={startTour} onClose={() => (sheet = null)} />
+{/if}
+
+{#if notice || failure}
+  <div class="update" role={failure ? 'alert' : 'status'}>
+    <span class:err={!!failure}>{failure || notice}</span>
+    <button onclick={() => { notice = ''; failure = ''; }}>{tl('OK')}</button>
+  </div>
+{/if}
 
 {#if touring}
   <Tour onShow={showTourStep} onClose={endTour} />
@@ -427,9 +527,12 @@
     font-size: var(--fs-body);
     z-index: 20;
   }
+  .err { color: var(--danger); }
   .seg2 { display: flex; gap: 2px; }
   .seg2 button { flex: 1; min-height: var(--ctl); font-size: var(--fs-body); }
   .seg2 .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
+  .back { align-self: flex-start; }
+  .shell { min-height: 100dvh; }
   main {
     max-width: 960px;
     margin: 0 auto;
@@ -437,5 +540,10 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
+  }
+  @media (min-width: 600px) {
+    .shell { --rail: 84px; padding-left: var(--rail); }
+    main { padding-bottom: 8px; }
+    .update { bottom: 12px; }
   }
 </style>

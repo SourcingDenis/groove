@@ -1,43 +1,21 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { tl } from '../../i18n.svelte';
-  import { i18n, setLang } from '../../i18n.svelte';
-  import Transport from '../Transport.svelte';
-  import type { TabId } from '../Tabs.svelte';
+  import Nav, { type ViewId } from '../Nav.svelte';
 
   interface Props {
-    tab: TabId;
-    playing: boolean;
-    bpm: number;
-    canUndo: boolean;
-    canRedo: boolean;
-    onToggle: () => void;
-    onBpm: (bpm: number) => void;
-    onUndo: () => void;
-    onRedo: () => void;
-    rec: boolean;
-    onRec: () => void;
-    onTab: (t: TabId) => void;
-    sessionPane: Snippet;
+    view: ViewId;
+    onView: (v: ViewId) => void;
+    topBar: Snippet;
+    createPane: Snippet;
     stepsPane: Snippet;
     soundPane: Snippet;
+    arrangePane: Snippet;
     mixerPane: Snippet;
-    livePane: Snippet;
-    visualsPane: Snippet;
-    morePane: Snippet;
+    performPane: Snippet;
   }
-  let { tab, onTab, sessionPane, stepsPane, soundPane, mixerPane, livePane, visualsPane, morePane, ...bar }: Props = $props();
-
-  // the tour (and the rail) speak in tabs; on a wide screen several of them share one view
-  const main = $derived<'session' | 'mixer' | 'live' | 'visuals' | 'more'>(tab === 'live' ? 'live' : tab === 'visuals' ? 'visuals' : tab === 'more' ? 'more' : tab === 'mixer' ? 'mixer' : 'session');
-
-  const RAIL: { id: TabId; label: string; icon: string; on: (t: TabId) => boolean }[] = [
-    { id: 'session', label: 'Session', icon: '▦', on: (t) => t === 'session' || t === 'steps' || t === 'sound' },
-    { id: 'mixer', label: 'Mixer', icon: '☰', on: (t) => t === 'mixer' },
-    { id: 'live', label: 'Live', icon: '◉', on: (t) => t === 'live' },
-    { id: 'visuals', label: 'Visuals', icon: '✺', on: (t) => t === 'visuals' },
-    { id: 'more', label: 'More', icon: '⋯', on: (t) => t === 'more' },
-  ];
+  let { view, onView, topBar, createPane, stepsPane, soundPane, arrangePane, mixerPane, performPane }: Props = $props();
+  const create = $derived(view === 'create');
 
   // dock height: dragged with the mouse or the arrow keys, remembered between visits
   const DOCK_KEY = 'groove.dock';
@@ -73,37 +51,20 @@
   }
 </script>
 
-<div class="desk" class:full={main !== 'session'} style:--dock={`${Math.round(dock * 100)}%`}>
-  <header class="top">
-    <span class="brand">Groove</span>
-    <div class="transport"><Transport {...bar} /></div>
-    <button
-      class="lang"
-      onclick={() => setLang(i18n.lang === 'en' ? 'uk' : 'en')}
-      aria-label={i18n.lang === 'en' ? 'Switch to Ukrainian' : 'Перейти на англійську'}
-      lang={i18n.lang === 'en' ? 'uk' : 'en'}
-    >{i18n.lang === 'en' ? 'UA' : 'EN'}</button>
-  </header>
+<div class="desk" class:full={!create} style:--dock={`${Math.round(dock * 100)}%`}>
+  <div class="top">{@render topBar()}</div>
 
-  <div class="rail" role="tablist" aria-label={tl('Views')} data-tour="tabs">
-    {#each RAIL as r}
-      <button role="tab" aria-selected={r.on(tab)} class:sel={r.on(tab)} onclick={() => onTab(r.id)}>
-        <span class="ico" aria-hidden="true">{r.icon}</span>
-        <span>{tl(r.label)}</span>
-      </button>
-    {/each}
-  </div>
+  <Nav {view} {onView} fixed={false} />
 
   <div class="center" bind:this={root}>
-    <section class="main" class:live={main === 'live'} class:more={main === 'more'} class:visuals={main === 'visuals'} aria-label={tl('Main view')}>
-      {#if main === 'session'}{@render sessionPane()}
-      {:else if main === 'mixer'}{@render mixerPane()}
-      {:else if main === 'live'}{@render livePane()}
-      {:else if main === 'visuals'}{@render visualsPane()}
-      {:else}{@render morePane()}{/if}
+    <section class="main" class:perform={view === 'perform'} aria-label={tl('Main view')}>
+      {#if view === 'create'}{@render createPane()}
+      {:else if view === 'arrange'}{@render arrangePane()}
+      {:else if view === 'mix'}{@render mixerPane()}
+      {:else}{@render performPane()}{/if}
     </section>
 
-    {#if main === 'session'}
+    {#if create}
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
       <div
         class="split"
@@ -126,7 +87,7 @@
     {/if}
   </div>
 
-  {#if main === 'session'}
+  {#if create}
     <aside class="inspector" aria-label={tl('Sound')}>{@render soundPane()}</aside>
   {/if}
 </div>
@@ -139,23 +100,14 @@
     height: 100dvh;
     display: grid;
     grid-template-columns: var(--rail) minmax(0, 1fr) var(--inspector);
-    grid-template-rows: 64px minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
     gap: 6px;
     padding: 6px;
     overflow: hidden;
   }
   .desk.full { grid-template-columns: var(--rail) minmax(0, 1fr); }
-  .top { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 0 8px; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); }
-  .brand { font-weight: 800; font-size: var(--fs-value); letter-spacing: .04em; color: var(--accent); padding: 0 8px; }
-  .transport { flex: 1; min-width: 0; }
-  .transport :global(.bar) { position: static; border: 0; background: transparent; padding: 0; flex-wrap: nowrap; }
-  .lang { min-width: var(--ctl); color: var(--accent); }
+  .top { grid-column: 1 / -1; min-width: 0; }
 
-  .rail { display: flex; flex-direction: column; gap: 4px; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 4px; }
-  .rail button { min-height: 72px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: var(--fs-label); background: transparent; border-color: transparent; color: var(--text-2); }
-  .rail button:hover { color: var(--text-1); background: var(--surface-2); }
-  .rail button.sel { color: var(--text-1); background: var(--surface-2); border-color: var(--border); box-shadow: inset 3px 0 0 var(--accent); }
-  .ico { font-size: var(--fs-display); line-height: 1; }
 
   .center { min-height: 0; display: flex; flex-direction: column; }
   .main { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
@@ -173,10 +125,8 @@
   .main :global(.stop) { min-height: 30px; }
   .main :global(.hint) { display: none; }
   .main :global(.seg2 button), .main :global(.quant select), .main :global(.stopall) { min-height: 34px; }
-  .main.live :global(.page) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-  .main.live :global(.page > :nth-child(-n + 2)) { grid-column: 1 / -1; }
-  .main.visuals :global(.stage) { height: auto; }
-  .main.more :global(.page) { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); align-items: start; gap: 8px; }
-  .main.more :global(.page > *) { height: 100%; }
+  .main.perform :global(.page) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .main.perform :global(.page > :nth-child(-n + 2)) { grid-column: 1 / -1; }
+  .main :global(.stage) { height: auto; }
   .main > :global(*), .dock-body > :global(*), .inspector > :global(*) { flex-shrink: 0; }
 </style>

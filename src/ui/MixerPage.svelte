@@ -13,7 +13,6 @@
   let levels = $state<number[]>([]);
   let master = $state({ level: 0, reduction: 0 });
   onMount(() => {
-    metro = engine.metronome;
     const mq = matchMedia('(max-width: 759px)');
     narrow = mq.matches;
     const on = () => (narrow = mq.matches);
@@ -29,7 +28,6 @@
     return () => { cancelAnimationFrame(raf); mq.removeEventListener('change', on); };
   });
 
-  let metro = $state(false);
   let narrow = $state(false);
   let page = $state(0);
   const PER_PAGE = 4;
@@ -83,9 +81,7 @@
   </div>
 
   <div class="global">
-    <Slider label={tl('Swing')} value={project.swing} min={0} max={0.6} step={0.01} format={pct} onChange={(v) => store.setSwing(v)} />
     <Slider label={tl('Sidechain: release')} value={project.duckRelease} min={0.05} max={0.5} step={0.01} format={ms} onChange={(v) => store.setDuckRelease(v)} />
-    <button class="clk" class:active={metro} onclick={() => { metro = !metro; engine.metronome = metro; }} aria-pressed={metro}>{tl('Metronome')}</button>
   </div>
   <p class="hint">{tl('A — delay, B — reverb. Tap the number under a fader to return it to 0 dB.')}</p>
 </section>
@@ -111,7 +107,5 @@
   .knob input { width: 100%; height: var(--ctl); margin: 0; accent-color: var(--accent); touch-action: pan-y; }
   .gr { font-size: var(--fs-label); text-align: center; color: var(--text-2); font-variant-numeric: tabular-nums; }
   .global { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 4px 8px; display: flex; flex-direction: column; gap: 2px; }
-  .clk { align-self: flex-start; }
-  .clk.active { background: var(--on); color: var(--on-text); border-color: var(--on); }
   .hint { margin: 0 4px; font-size: var(--fs-label); color: var(--text-2); }
 </style>
