@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tl } from '../i18n.svelte';
-  import { chordsFromSteps, generate, newSeed, STYLES, stepsOn, type GenKind } from '../lab/generate';
+  import { chordsFromSteps, generate, generateScene, newSeed, STYLES, stepsOn, type GenKind } from '../lab/generate';
   import { RANGE } from '../lab/phrase';
   import { pitchClassName, SCALES } from '../notes';
   import type { Project } from '../model';
@@ -15,6 +15,32 @@
   let { project, store, selected }: Props = $props();
 
   const track = $derived(project.tracks[selected]);
+  const firstOf = (kinds: string[]) => project.tracks.findIndex((t) => kinds.includes(t.kind));
+
+  /** Chords, bass and melody in one go, written to their own tracks in one undo step. */
+  function runScene(roll: boolean) {
+    if (roll) seed = newSeed();
+    const pt = project.patterns[project.current];
+    const kickTrack = project.tracks.findIndex((t) => t.kind === 'kick');
+    const r = generateScene(
+      {
+        key: $state.snapshot(project.key),
+        bars,
+        density,
+        seed,
+        kickSteps: kickTrack >= 0 && pt.has[kickTrack] ? stepsOn(pt.steps[kickTrack]) : undefined,
+      },
+      { bass: RANGE.bass, melody: RANGE.lead, chords: RANGE.chord },
+    );
+    const writes = [
+      { track: firstOf(['chord']), hits: r.chords },
+      { track: firstOf(['bass']), hits: r.bass },
+      { track: firstOf(['lead']), hits: r.melody },
+    ].filter((w) => w.track >= 0);
+    if (!writes.length) { note = tl('This project has no bass, lead or chord track.'); return; }
+    store.setPhrase(project.current, bars, writes);
+    note = tl('Scene written: {n} tracks · {bars} · seed {seed}', { n: writes.length, bars: bars === 1 ? tl('1 bar') : tl('{n} bars', { n: bars }), seed });
+  }
   const kind = $derived<GenKind>(track.kind === 'bass' ? 'bass' : track.kind === 'chord' ? 'chords' : 'melody');
   const styles = $derived(STYLES[kind]);
 
@@ -77,6 +103,11 @@
     <button class="go" onclick={() => run(false)}>{tl('Generate')}</button>
     <button onclick={() => run(true)}>{tl('🎲 Roll again')}</button>
   </div>
+  <div class="seg">
+    <button class="go" onclick={() => runScene(false)}>{tl('Generate all: bass + melody + chords')}</button>
+    <button onclick={() => runScene(true)}>{tl('🎲 Roll all')}</button>
+  </div>
+  <p class="hint">{tl('Everything fits together: one progression, the bass plays its roots, the melody lands on its notes. Styles are picked by the seed.')}</p>
   <label class="seed">{tl('Seed')}
     <input type="number" min="0" max="999999" value={seed} aria-label={tl('Seed')} onchange={(e) => (seed = Math.max(0, Math.floor(+e.currentTarget.value || 0)))} />
   </label>

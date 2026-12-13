@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BASS_STYLES, CHORD_STYLES, chordsFromSteps, generate, generateBass, generateChords, generateMelody, MELODY_STYLES, mulberry32, stepsOn, type GenHit, type GenOptions } from '../src/lab/generate';
+import { BASS_STYLES, CHORD_STYLES, chordsFromSteps, generate, generateBass, generateChords, chordsFromHits, generateMelody, generateScene, MELODY_STYLES, mulberry32, stepsOn, type GenHit, type GenOptions } from '../src/lab/generate';
 import { RANGE } from '../src/lab/phrase';
 import { defaultProject, hit, type Key } from '../src/model';
 import { inScale } from '../src/notes';
@@ -151,5 +151,29 @@ describe('helpers and the store', () => {
     expect(s.get().patterns[0].length).toBe(32);
     s.undo();
     expect(JSON.stringify(s.get().patterns[0].steps[3])).toBe(before);
+  });
+});
+
+describe('scene', () => {
+  const o = { key: Am, bars: 4, density: 0.8, seed: 11 };
+
+  it('is deterministic and picks styles from the seed', () => {
+    const a = generateScene(o);
+    expect(generateScene(o)).toEqual(a);
+    const styles = new Set([1, 2, 3, 4, 5, 6, 7, 8].map((seed) => JSON.stringify(generateScene({ ...o, seed }).styles)));
+    expect(styles.size).toBeGreaterThan(1);
+  });
+
+  it('bass roots and melody ends belong to the chords of each bar', () => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const r = generateScene({ ...o, seed, density: 1 });
+      for (let bar = 0; bar < 4; bar++) {
+        const chord = chordsFromHits(r.chords, 4)[bar].map((n) => n % 12);
+        const down = r.bass.find((h) => h.step === bar * 16);
+        if (down) expect(chord).toContain(down.notes[0] % 12);
+      }
+      const last = r.melody[r.melody.length - 1].notes[0] % 12;
+      expect(chordsFromHits(r.chords, 4)[3].map((n) => n % 12)).toContain(last);
+    }
   });
 });
