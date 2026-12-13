@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BASS_STYLES, CHORD_STYLES, chordsFromSteps, generate, generateBass, generateChords, chordsFromHits, generateMelody, generateScene, MELODY_STYLES, mulberry32, stepsOn, type GenHit, type GenOptions } from '../src/lab/generate';
+import { BASS_STYLES, CHORD_STYLES, chordsFromSteps, generate, generateBass, generateChords, chordsFromHits, generateMelody, generateScene, previewTimes, MELODY_STYLES, mulberry32, stepsOn, type GenHit, type GenOptions } from '../src/lab/generate';
 import { RANGE } from '../src/lab/phrase';
 import { defaultProject, hit, type Key } from '../src/model';
 import { inScale } from '../src/notes';
@@ -175,5 +175,30 @@ describe('scene', () => {
       const last = r.melody[r.melody.length - 1].notes[0] % 12;
       expect(chordsFromHits(r.chords, 4)[3].map((n) => n % 12)).toContain(last);
     }
+  });
+});
+
+describe('preview and locks', () => {
+  it('turns hits into timed events', () => {
+    const ev = previewTimes([{ step: 4, notes: [40], vel: 0.8, len: 2, slide: true }, { step: 0, notes: [36], vel: 1, len: 1 }], 120);
+    expect(ev.map((e) => e.time)).toEqual([0, 4 * 0.125]); // sorted; a 16th at 120 BPM is 0.125 s
+    expect(ev[0].gate).toBeUndefined();
+    expect(ev[1].gate).toBeCloseTo(2 * 0.125 * 0.98, 6);
+    expect(ev[1].slide).toBe(true);
+  });
+
+  it('a locked kind is kept as it is and the others still fit it', () => {
+    const o = { key: Am, bars: 2, density: 0.8, seed: 5 };
+    const first = generateScene(o);
+    const again = generateScene({ ...o, seed: 6 }, {}, { chords: first.chords });
+    expect(again.chords).toBe(first.chords);
+    const per = chordsFromHits(first.chords, 2);
+    const down = again.bass.find((h) => h.step === 0);
+    if (down) expect(per[0].map((n) => n % 12)).toContain(down.notes[0] % 12);
+    // locking bass and melody leaves only the chords to change
+    const keep = generateScene({ ...o, seed: 7 }, {}, { bass: first.bass, melody: first.melody });
+    expect(keep.bass).toBe(first.bass);
+    expect(keep.melody).toBe(first.melody);
+    expect(keep.chords).not.toEqual(first.chords);
   });
 });

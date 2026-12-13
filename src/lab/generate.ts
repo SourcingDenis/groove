@@ -337,19 +337,44 @@ export interface SceneResult {
  * A bass line, a melody and chords that belong together: one seed gives one progression, the bass plays the
  * chord roots (and the kick's rhythm), the melody lands on chord tones. Styles come from the seed too.
  */
-export function generateScene(o: Omit<GenOptions, 'style' | 'range' | 'chords'>, ranges: { bass?: [number, number]; melody?: [number, number]; chords?: [number, number] } = {}): SceneResult {
+export function generateScene(
+  o: Omit<GenOptions, 'style' | 'range' | 'chords'>,
+  ranges: { bass?: [number, number]; melody?: [number, number]; chords?: [number, number] } = {},
+  /** hits to keep as they are (a locked kind is not generated again; the others still fit it) */
+  locked: Partial<Record<GenKind, GenHit[]>> = {},
+): SceneResult {
   const rng = mulberry32(o.seed ^ 0x51ed270b);
   const styles: Record<GenKind, string> = {
     bass: pick(rng, BASS_STYLES).id,
     melody: pick(rng, MELODY_STYLES).id,
     chords: pick(rng, CHORD_STYLES).id,
   };
-  const chords = generateChords({ ...o, style: styles.chords, range: ranges.chords });
+  const chords = locked.chords ?? generateChords({ ...o, style: styles.chords, range: ranges.chords });
   const per = chordsFromHits(chords, o.bars);
   return {
     chords,
-    bass: generateBass({ ...o, style: styles.bass, range: ranges.bass, chords: per }),
-    melody: generateMelody({ ...o, style: styles.melody, range: ranges.melody, chords: per }),
+    bass: locked.bass ?? generateBass({ ...o, style: styles.bass, range: ranges.bass, chords: per }),
+    melody: locked.melody ?? generateMelody({ ...o, style: styles.melody, range: ranges.melody, chords: per }),
     styles,
   };
+}
+
+/** One note of a preview: when to start (seconds from `start`), how long it sounds, and what it plays. */
+export interface PreviewEvent { time: number; gate?: number; vel: number; notes: number[]; slide?: boolean }
+
+/**
+ * The hits of a phrase as timed events, for hearing a candidate without writing it. A note longer than a
+ * step gets a gate of its length (like the sequencer does); a one-step note keeps the voice's own length.
+ */
+export function previewTimes(hits: GenHit[], bpm: number): PreviewEvent[] {
+  const stepSec = 60 / bpm / 4;
+  return [...hits]
+    .sort((a, b) => a.step - b.step)
+    .map((h) => ({
+      time: h.step * stepSec,
+      gate: h.len > 1 ? h.len * stepSec * 0.98 : undefined,
+      vel: h.vel,
+      notes: h.notes,
+      slide: h.slide,
+    }));
 }

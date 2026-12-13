@@ -455,7 +455,6 @@ export const UK: Record<string, string> = {
   "Master": "Майстер",
   // pattern generator
   "{key} · {bars} · {n} notes · seed {seed}": "{key} · {bars} · нот: {n} · seed {seed}",
-  "Writes a new line into this clip in the project key. Undo brings back what was there.": "Пише нову лінію в цей кліп у тональності проєкту. Скасування повертає те, що було.",
   "Style": "Стиль",
   "Density": "Щільність",
   "Generate": "Згенерувати",
@@ -506,4 +505,16 @@ export const UK: Record<string, string> = {
   "Writes what you play and every knob you move into the pattern.": "Пише в патерн те, що ти граєш, і кожен рух ручок.",
   "Back to Perform": "Назад до «Виступ»",
   "Add blocks in Arrange first, then loop them.": "Спершу додай блоки в «Аранжування», потім зациклюй їх.",
+  // generator preview
+  "Scene · {key} · {bars} · seed {seed}": "Сцена · {key} · {bars} · seed {seed}",
+  "Written to the clip: {n} tracks. Undo brings back what was there.": "Записано в кліп: доріжок {n}. Скасування повертає те, що було.",
+  "Try a line first: it plays through the track without touching the clip. Press Use to write it.": "Спершу послухай: лінія грає через доріжку, не чіпаючи кліп. Натисни «Взяти», щоб записати.",
+  "Candidate": "Варіант",
+  "Keep when rolling": "Лишити при перегенерації",
+  "▶ Preview": "▶ Послухати",
+  "Use": "Взяти",
+  "Earlier tries": "Попередні спроби",
+  "Chords": "Акорди",
+  "Bass": "Бас",
+  "Melody": "Мелодія",
 };
