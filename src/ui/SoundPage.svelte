@@ -1,7 +1,6 @@
 <script lang="ts">
   import { tl } from '../i18n.svelte';
-  import { ARP_MODES, hasArp, isMelodic, MACROS, type Project, type ScaleId } from '../model';
-  import { pitchClassName, SCALES } from '../notes';
+  import { ARP_MODES, hasArp, isMelodic, MACROS, type Project } from '../model';
   import { KITS, PRESETS, type UserPreset, type VoiceConfig } from '../presets';
   import type { Engine } from '../engine/engine';
   import type { Store } from '../store/store';
@@ -66,15 +65,6 @@
 
   {#if isMelodic(track.kind)}
     <div class="group">
-      <span class="lbl">{tl('Key (for all tracks)')}</span>
-      <div class="keyrow">
-        <select aria-label={tl('Root')} value={project.key.root} onchange={(e) => store.setKey({ ...project.key, root: +e.currentTarget.value })}>
-          {#each Array.from({ length: 12 }, (_, i) => i) as pc}<option value={pc}>{pitchClassName(pc)}</option>{/each}
-        </select>
-        <select aria-label={tl('Scale')} value={project.key.scale} onchange={(e) => store.setKey({ ...project.key, scale: e.currentTarget.value as ScaleId })}>
-          {#each Object.entries(SCALES) as [id, sc]}<option value={id}>{tl(sc.label)}</option>{/each}
-        </select>
-      </div>
       <span class="lbl">{tl('Transpose pattern')}</span>
       <div class="tr">
         <button onclick={() => store.transpose(-1, 'octave')}>−8va</button>
@@ -195,8 +185,6 @@
   .apply { text-align: left; }
   .save { display: grid; grid-template-columns: 1fr auto auto; gap: 4px; }
   .save input { min-width: 0; min-height: 44px; font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-ctl); padding: 0 10px; user-select: text; -webkit-user-select: text; }
-  .keyrow { display: grid; grid-template-columns: 1fr 2fr; gap: 4px; }
-  .keyrow select { min-height: 44px; font: inherit; font-size: 15px; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-ctl); padding: 0 8px; }
   .tr { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
   .tr button { min-width: 0; }
   .fold { border: 1px solid var(--line); border-radius: var(--r-ctl); padding: 0 8px 8px; }

@@ -1,0 +1,98 @@
+<script lang="ts">
+  import { i18n, setLang, tl } from '../i18n.svelte';
+  import type { Project } from '../model';
+  import { install, isIos, onPwa, type PwaState } from '../pwa/pwa';
+  import { SHORTCUTS } from '../live/input';
+  import { layout, setLayoutPref } from './layout.svelte';
+  import { applyTheme, loadTheme, type Theme } from './theme';
+  import MidiPanel from './MidiPanel.svelte';
+  import Sheet from './Sheet.svelte';
+  import { Midi } from '../live/midi';
+
+  interface Props { project: Project; midi: Midi; midiVersion: number; onTour: () => void; onClose: () => void }
+  let { project, midi, midiVersion, onTour, onClose }: Props = $props();
+
+  let pwa = $state<PwaState>({ update: false, canInstall: false, installed: false });
+  $effect(() => onPwa((s) => (pwa = s)));
+  let theme = $state<Theme>(loadTheme());
+  function setTheme(t: Theme) {
+    theme = t;
+    applyTheme(t);
+  }
+  const ios = isIos();
+  // shortcuts only matter with a physical keyboard, which comes with a mouse or trackpad
+  const finePointer = typeof matchMedia !== 'undefined' && matchMedia('(any-pointer: fine)').matches;
+</script>
+
+<Sheet title={tl('Settings')} {onClose}>
+  <div class="card">
+    <h3>{tl('Language')}</h3>
+    <div class="seg2" role="group" aria-label={tl('Language')}>
+      <button class:sel={i18n.lang === 'en'} aria-pressed={i18n.lang === 'en'} lang="en" onclick={() => setLang('en')}>English</button>
+      <button class:sel={i18n.lang === 'uk'} aria-pressed={i18n.lang === 'uk'} lang="uk" onclick={() => setLang('uk')}>Українська</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>{tl('Appearance')}</h3>
+    <div class="seg2" role="group" aria-label={tl('Theme')}>
+      <button class:sel={theme === 'dark'} aria-pressed={theme === 'dark'} onclick={() => setTheme('dark')}>{tl('Dark')}</button>
+      <button class:sel={theme === 'light'} aria-pressed={theme === 'light'} onclick={() => setTheme('light')}>{tl('Light')}</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>{tl('Layout')}</h3>
+    <p>{tl('Wide screens with a mouse get a desktop layout. Pick one to override.')}</p>
+    <div class="seg2" role="group" aria-label={tl('Layout')}>
+      {#each ['auto', 'desktop', 'mobile'] as l}
+        <button class:sel={layout.pref === l} aria-pressed={layout.pref === l} onclick={() => setLayoutPref(l as 'auto' | 'desktop' | 'mobile')}>{tl(l === 'auto' ? 'Auto' : l === 'desktop' ? 'Desktop' : 'Mobile')}</button>
+      {/each}
+    </div>
+  </div>
+
+  {#if Midi.supported}
+    <MidiPanel {midi} version={midiVersion} {project} />
+  {/if}
+
+  {#if finePointer}
+    <div class="card">
+      <h3>{tl('Computer keyboard')}</h3>
+      <dl>
+        {#each SHORTCUTS as [k, what]}
+          <dt>{tl(k)}</dt><dd>{tl(what)}</dd>
+        {/each}
+      </dl>
+    </div>
+  {/if}
+
+  {#if !pwa.installed && (pwa.canInstall || ios)}
+    <div class="card">
+      <h3>{tl('App')}</h3>
+      {#if pwa.canInstall}
+        <p>{tl('Install Groove: its own window, an icon on the screen, works offline.')}</p>
+        <button onclick={() => void install()}>{tl('Install')}</button>
+      {:else}
+        <p>{tl('On iPhone: the Share button in Safari → “Add to Home Screen”. After the first open it works offline.')}</p>
+      {/if}
+    </div>
+  {/if}
+
+  <div class="card">
+    <h3>{tl('Help')}</h3>
+    <p>{tl('A one-minute walk through every part of the app.')}</p>
+    <button data-tour="tour-again" onclick={() => { onClose(); onTour(); }}>{tl('Show the tour again')}</button>
+  </div>
+</Sheet>
+
+<style>
+  h3 { margin: 0; font-size: 15px; }
+  p { margin: 0; font-size: 14px; color: var(--dim); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 10px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+  dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 14px; }
+  dt { font-variant-numeric: tabular-nums; color: var(--text); }
+  dd { margin: 0; color: var(--dim); }
+  .seg2 { display: flex; gap: 4px; flex-wrap: wrap; }
+  .seg2 button { min-width: 96px; }
+  .seg2 .sel { background: var(--hit); color: var(--on-hit); border-color: var(--hit); }
+</style>
