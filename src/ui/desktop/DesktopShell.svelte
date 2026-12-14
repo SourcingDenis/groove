@@ -20,7 +20,7 @@
   // dock height: dragged with the mouse or the arrow keys, remembered between visits
   const DOCK_KEY = 'groove.dock';
   const clampDock = (v: number) => Math.min(0.62, Math.max(0.22, v));
-  let dock = $state(0.44);
+  let dock = $state(0.55);
   try { const v = parseFloat(localStorage.getItem(DOCK_KEY) ?? ''); if (Number.isFinite(v)) dock = clampDock(v); } catch { /* storage blocked */ }
   let root: HTMLElement | undefined = $state();
   function setDock(v: number) {
