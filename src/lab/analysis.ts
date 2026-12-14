@@ -139,6 +139,43 @@ export function classifyHits(centroids: number[]): DrumKind[] {
   return assign.map((a) => label[a]);
 }
 
+/**
+ * Name hummed notes as drums by pitch, relative to the take: k-means on the semitones, groups
+ * closer than 2 semitones merge, and the survivors are named low to high: kick; kick, snare;
+ * kick, snare, hat. A tune that stays within a couple of semitones is all kick.
+ */
+export function classifyByPitch(midis: number[]): DrumKind[] {
+  const n = midis.length;
+  if (!n) return [];
+  const sorted = [...midis].sort((a, b) => a - b);
+  // start from the lowest, the highest and the note farthest from both (quantiles would collide on repeated notes)
+  const lo = sorted[0];
+  const hi = sorted[n - 1];
+  const mid = sorted.reduce((best, v) => (Math.min(v - lo, hi - v) > Math.min(best - lo, hi - best) ? v : best), lo);
+  let centers = [lo, mid, hi];
+  let assign = new Array<number>(n).fill(0);
+  for (let it = 0; it < 20; it++) {
+    assign = midis.map((x) => centers.reduce((best, c, i) => (Math.abs(x - c) < Math.abs(x - centers[best]) ? i : best), 0));
+    const next = centers.map((c, i) => {
+      const mem = midis.filter((_, j) => assign[j] === i);
+      return mem.length ? mem.reduce((a, b) => a + b, 0) / mem.length : c;
+    });
+    if (next.every((c, i) => Math.abs(c - centers[i]) < 1e-6)) break;
+    centers = next;
+  }
+  const used = [...new Set(assign)].sort((a, b) => centers[a] - centers[b]);
+  const groups: number[][] = [];
+  used.forEach((ci) => {
+    const last = groups[groups.length - 1];
+    if (last && centers[ci] - centers[last[last.length - 1]] < 2) last.push(ci);
+    else groups.push([ci]);
+  });
+  const names: DrumKind[] = ['kick', 'snare', 'hat'];
+  const name = new Map<number, DrumKind>();
+  groups.forEach((g, rank) => g.forEach((ci) => name.set(ci, names[Math.min(rank, 2)])));
+  return assign.map((a) => name.get(a)!);
+}
+
 /** Fundamental frequency of one frame (YIN), or null when there is no clear pitch. */
 export function yin(frame: Float32Array, sr: number, minHz = 70, maxHz = 1000): number | null {
   const half = Math.floor(frame.length / 2);

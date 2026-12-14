@@ -2,7 +2,7 @@
   import { tl } from '../i18n.svelte';
   import { noteName } from '../notes';
   import { recordTake, type CaptureError } from '../lab/capture';
-  import { beatboxPhrase, humPhrase, RANGE, type DrumHit, type NoteHit } from '../lab/phrase';
+  import { beatboxPhrase, humDrumsPhrase, humPhrase, RANGE, type DrumHit, type NoteHit } from '../lab/phrase';
   import { isMelodic, type Project } from '../model';
   import type { Store } from '../store/store';
 
@@ -14,7 +14,7 @@
   }
   let { project, store, selected, playing }: Props = $props();
 
-  type Mode = 'beat' | 'hum';
+  type Mode = 'beat' | 'hum' | 'drumhum';
   let mode = $state<Mode>('beat');
   let bars = $state(1);
   let phase = $state<'idle' | 'count' | 'rec' | 'done'>('idle');
@@ -26,6 +26,8 @@
   let abort: AbortController | null = null;
 
   const track = $derived(project.tracks[selected]);
+  // beatbox and hum-to-drums both end up as drum steps
+  const drumMode = $derived(mode !== 'hum');
   const humOk = $derived(isMelodic(track.kind));
   const DRUMS = ['kick', 'snare', 'hat'] as const;
   const trackOf = (kind: string) => project.tracks.findIndex((t) => t.kind === kind);
@@ -38,8 +40,8 @@
     abort = new AbortController();
     try {
       const take = await recordTake(project.bpm, bars, (n, countIn) => { beatNo = n; phase = countIn ? 'count' : 'rec'; }, abort.signal);
-      if (mode === 'beat') {
-        const r = beatboxPhrase(take.samples, take.sr, project.bpm, bars);
+      if (drumMode) {
+        const r = mode === 'beat' ? beatboxPhrase(take.samples, take.sr, project.bpm, bars) : humDrumsPhrase(take.samples, take.sr, project.bpm, bars);
         drums = r.hits;
         melody = [];
         offsetMs = Math.round(r.offset * 1000);
@@ -65,7 +67,7 @@
   function stop() { abort?.abort(); }
 
   function apply() {
-    if (mode === 'beat') {
+    if (drumMode) {
       const writes = DRUMS.map((d) => ({ track: trackOf(d), hits: drums.filter((h) => h.drum === d).map((h) => ({ step: h.step, notes: [], vel: h.vel })) }))
         .filter((w) => w.track >= 0);
       store.setPhrase(project.current, bars, writes);
@@ -90,7 +92,9 @@
   <div class="seg" role="group" aria-label={tl('Voice')}>
     <button class:sel={mode === 'beat'} aria-pressed={mode === 'beat'} disabled={phase === 'count' || phase === 'rec'} onclick={() => (mode = 'beat')}>{tl('Beatbox')}</button>
     <button class:sel={mode === 'hum'} aria-pressed={mode === 'hum'} disabled={phase === 'count' || phase === 'rec'} onclick={() => (mode = 'hum')}>{tl('Hum')}</button>
+    <button class:sel={mode === 'drumhum'} aria-pressed={mode === 'drumhum'} disabled={phase === 'count' || phase === 'rec'} onclick={() => (mode = 'drumhum')}>{tl('Hum → drums')}</button>
   </div>
+  {#if mode === 'drumhum'}<p class="hint">{tl('Hum any tune: its rhythm becomes the beat. Low notes turn into kicks, middle ones into snares, high ones into hats; louder notes hit harder.')}</p>{/if}
   <div class="seg" role="group" aria-label={tl('Length')}>
     {#each [1, 2, 4] as n}
       <button class:sel={bars === n} aria-pressed={bars === n} disabled={phase === 'count' || phase === 'rec'} onclick={() => (bars = n)}>{n === 1 ? tl('1 bar') : tl('{n} bars', { n })}</button>
@@ -107,8 +111,8 @@
   {#if error}<p class="err" role="alert">{error}</p>{/if}
 
   {#if phase === 'done'}
-    <p class="hint">{mode === 'beat' ? tl('Found {n} hits. Shifted {ms} ms to fit the grid.', { n: drums.length, ms: offsetMs }) : tl('Found {n} notes. Shifted {ms} ms to fit the grid.', { n: melody.length, ms: offsetMs })}</p>
-    {#if mode === 'beat'}
+    <p class="hint">{drumMode ? tl('Found {n} hits. Shifted {ms} ms to fit the grid.', { n: drums.length, ms: offsetMs }) : tl('Found {n} notes. Shifted {ms} ms to fit the grid.', { n: melody.length, ms: offsetMs })}</p>
+    {#if drumMode}
       {#each DRUMS as d}
         <div class="row" aria-label={d}>
           <span class="nm">{d}</span>
