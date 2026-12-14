@@ -91,6 +91,36 @@ export function noteGate(row: Step[], i: number, trackLen: number, len: number, 
   return want;
 }
 
+/** Longest cycle a step's a:b condition may have. */
+export const MAX_EVERY = 8;
+
+/**
+ * Pure: does switched-on step `s` play on pass `pass` (0 = the first time through the track's loop
+ * since its clip started) with FILL held or not? Combines the FILL / first condition with the a:b cycle.
+ */
+export function stepPlays(s: Step | undefined, pass: number, fill: boolean): boolean {
+  if (!s?.on) return false;
+  switch (s.cond) {
+    case 'fill': if (!fill) return false; break;
+    case 'nofill': if (fill) return false; break;
+    case 'first': if (pass !== 0) return false; break;
+    case 'notfirst': if (pass === 0) return false; break;
+  }
+  if (s.every) {
+    const b = Math.max(1, Math.min(MAX_EVERY, Math.round(s.every[1])));
+    const a = Math.max(1, Math.min(b, Math.round(s.every[0])));
+    if (((pass % b) + b) % b !== a - 1) return false;
+  }
+  return true;
+}
+
+/** Short label of a step's condition for the grid ("1:2", "1st", "F"…), empty when it always plays. */
+export function condLabel(s: Step): string {
+  const c = s.cond === 'fill' ? 'F' : s.cond === 'nofill' ? '¬F' : s.cond === 'first' ? '1st' : s.cond === 'notfirst' ? '¬1st' : '';
+  const e = s.every ? `${s.every[0]}:${s.every[1]}` : '';
+  return [c, e].filter(Boolean).join(' ');
+}
+
 /** Which step of track `track` plays at `pos` steps into the pattern: each track loops over its own length. */
 export function trackStep(pattern: Project['patterns'][number], track: number, pos: number): number {
   const len = Math.max(1, Math.min(pattern.trackLen?.[track] ?? pattern.length, pattern.length));
@@ -105,9 +135,10 @@ export function triggerForTrack(project: Project, patternIndex: number, track: n
   const pattern = project.patterns[patternIndex];
   const row = pattern?.steps[track];
   if (!pattern || !row) return null;
-  const plays = (s: Step | undefined) => !!s?.on && (s.cond === 'fill' ? !!opts.fill : s.cond === 'nofill' ? !opts.fill : true);
+  const loop = trackLength(pattern, track);
+  const plays = (s: Step | undefined, at: number) => stepPlays(s, Math.floor(Math.max(0, at) / loop), !!opts.fill);
   const s = row[trackStep(pattern, track, pos)];
-  if (!plays(s) || !audible[track]) return null;
+  if (!plays(s, pos) || !audible[track]) return null;
   const kind = project.tracks[track].kind;
   const mono = canSlide(kind);
   const ratchet = s.ratchet ?? 1;
@@ -122,7 +153,7 @@ export function triggerForTrack(project: Project, patternIndex: number, track: n
     nudge: s.nudge ?? 0,
     slide: mono && !!s.slide,
     len,
-    legato: mono && ratchet === 1 && plays(next) && !!next.slide,
+    legato: mono && ratchet === 1 && plays(next, pos + len) && !!next.slide,
     accent: !!s.accent,
     locks: s.locks,
   };

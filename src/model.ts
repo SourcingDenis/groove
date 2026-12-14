@@ -14,7 +14,8 @@ export const ARP_MODES: { id: ArpMode; label: string }[] = [
 export const hasArp = (kind: TrackKind) => kind === 'chord' || kind === 'bell';
 
 /** When a step plays relative to the FILL button on the Live page. */
-export type StepCond = 'always' | 'fill' | 'nofill';
+/** When a step plays: always, only while FILL is held / not held, only on the clip's first pass / on every other pass. */
+export type StepCond = 'always' | 'fill' | 'nofill' | 'first' | 'notfirst';
 
 /** Per-step sound overrides ("parameter locks"). Unset keys use the track's own value. */
 export interface StepLocks {
@@ -44,6 +45,8 @@ export interface Step {
   /** louder and brighter */
   accent?: boolean;
   cond?: StepCond;
+  /** [a, b]: plays on the a-th of every b passes through the track's loop (1:2, 3:4…); combined with `cond` */
+  every?: [number, number];
   locks?: StepLocks;
 }
 
