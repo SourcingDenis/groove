@@ -9,6 +9,7 @@
   import DeviceView from './DeviceView.svelte';
   import EvolvePanel from './EvolvePanel.svelte';
   import VoicePanel from './VoicePanel.svelte';
+  import VocalFxPanel from './VocalFxPanel.svelte';
   import GeneratePanel from './GeneratePanel.svelte';
   import { canEvolve } from '../lab/genome';
 
@@ -160,6 +161,11 @@
   <details class="fold" data-tour="voice">
     <summary>{tl('Voice')}</summary>
     <VoicePanel {project} {store} {selected} {playing} />
+  </details>
+
+  <details class="fold" data-tour="vocalfx">
+    <summary>{tl('Vocal FX')}</summary>
+    <VocalFxPanel {project} {store} {onLoaded} />
   </details>
 
   {#if track.kind === 'sampler'}
