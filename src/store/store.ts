@@ -70,6 +70,20 @@ export class Store {
     this.emit();
   }
 
+  /**
+   * For continuous controls with no undo entry (faders, macros, BPM, the current scene): a full `structuredClone`
+   * of every pattern per drag tick is wasted work (3 ms on a big project, and every part of the screen reading
+   * `patterns` sees a "new" object). Only the top level and the tracks are copied; patterns, arrangement and
+   * device lists are shared with the previous project, which is safe because every other edit clones before
+   * it writes. `fn` may only assign top-level fields, track fields and `track.params` keys.
+   */
+  private editShallow(fn: (draft: Project) => void) {
+    const next: Project = { ...this.project, tracks: this.project.tracks.map((t) => ({ ...t, params: { ...t.params } })) };
+    fn(next);
+    this.project = next;
+    this.emit();
+  }
+
   replace(p: Project) {
     this.project = p;
     this.past = [];
@@ -434,7 +448,7 @@ export class Store {
   }
 
   setQuant(steps: number) {
-    this.edit((p) => { p.quant = steps; }, false);
+    this.editShallow((p) => { p.quant = steps; });
   }
 
   setTrackColor(track: number, color: number) {
@@ -442,19 +456,19 @@ export class Store {
   }
 
   setBpm(bpm: number) {
-    this.edit((p) => { p.bpm = Math.min(300, Math.max(30, Math.round(bpm))); }, false);
+    this.editShallow((p) => { p.bpm = Math.min(300, Math.max(30, Math.round(bpm))); });
   }
 
   selectPattern(i: number) {
-    this.edit((p) => { p.current = i; }, false);
+    this.editShallow((p) => { p.current = i; });
   }
 
   toggleMute(track: number) {
-    this.edit((p) => { p.tracks[track].muted = !p.tracks[track].muted; }, false);
+    this.editShallow((p) => { p.tracks[track].muted = !p.tracks[track].muted; });
   }
 
   toggleSolo(track: number) {
-    this.edit((p) => { p.tracks[track].solo = !p.tracks[track].solo; }, false);
+    this.editShallow((p) => { p.tracks[track].solo = !p.tracks[track].solo; });
   }
 
   // --- mute scenes: snapshots of mute/solo for the Live page ---
@@ -553,16 +567,16 @@ export class Store {
   // --- sound / mixer: continuous controls, so no undo entry per drag tick ---
 
   setParam(track: number, key: keyof SoundParams, value: number) {
-    this.edit((p) => { p.tracks[track].params[key] = value; }, false);
+    this.editShallow((p) => { p.tracks[track].params[key] = value; });
     this.paramHook?.(track, key, value);
   }
 
   setMaster(db: number) {
-    this.edit((p) => { p.master = Math.max(-60, Math.min(6, db)); }, false);
+    this.editShallow((p) => { p.master = Math.max(-60, Math.min(6, db)); });
   }
 
   setMix(track: number, key: 'vol' | 'pan' | 'sendA' | 'sendB', value: number) {
-    this.edit((p) => { p.tracks[track][key] = value; }, false);
+    this.editShallow((p) => { p.tracks[track][key] = value; });
     this.paramHook?.(track, key, value);
   }
 
@@ -622,15 +636,15 @@ export class Store {
   }
 
   setDuck(track: number, amount: number) {
-    this.edit((p) => { p.tracks[track].duck = Math.min(1, Math.max(0, amount)); }, false);
+    this.editShallow((p) => { p.tracks[track].duck = Math.min(1, Math.max(0, amount)); });
   }
 
   setDuckRelease(seconds: number) {
-    this.edit((p) => { p.duckRelease = Math.min(0.5, Math.max(0.05, seconds)); }, false);
+    this.editShallow((p) => { p.duckRelease = Math.min(0.5, Math.max(0.05, seconds)); });
   }
 
   setSwing(amount: number) {
-    this.edit((p) => { p.swing = Math.min(0.6, Math.max(0, amount)); }, false);
+    this.editShallow((p) => { p.swing = Math.min(0.6, Math.max(0, amount)); });
   }
 
   setSample(track: number, id: string | null, name: string) {
@@ -698,7 +712,7 @@ export class Store {
 
   /** The timeline loops this range; null loops the whole arrangement. Not an undo step, like a locator. */
   arrSetLoop(loop: ArrLoop | null) {
-    this.edit((p) => { p.arrLoop = validLoop(loop); }, false);
+    this.editShallow((p) => { p.arrLoop = validLoop(loop); });
   }
 
   /** Recording Session launches into the timeline: one take (`pass`) is one undo step. */
@@ -709,6 +723,6 @@ export class Store {
 
   /** Arrangement plays the timeline, Session plays what you launch. Switching is not an undo step. */
   setMode(mode: 'session' | 'arrangement') {
-    this.edit((p) => { p.mode = mode === 'arrangement' && p.arr.length ? 'arrangement' : 'session'; }, false);
+    this.editShallow((p) => { p.mode = mode === 'arrangement' && p.arr.length ? 'arrangement' : 'session'; });
   }
 }

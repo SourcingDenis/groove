@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chainSignature, clampParams, DEVICE_DEFS, defaultDevice, formatParam, fromSlider, moveDevice, toSlider, defOf } from '../src/devices';
+import { chainSignature, chainTailSeconds, clampParams, MAX_CHAIN_TAIL, DEVICE_DEFS, defaultDevice, formatParam, fromSlider, moveDevice, toSlider, defOf } from '../src/devices';
 import { defaultProject, MAX_DEVICES, migrate } from '../src/model';
 import { Store } from '../src/store/store';
 
@@ -78,5 +78,37 @@ describe('store: device chain', () => {
     const old = JSON.parse(JSON.stringify(defaultProject()));
     for (const t of old.tracks) delete t.devices;
     expect(migrate(old)!.tracks.every((t) => t.devices.length === 0)).toBe(true);
+  });
+});
+
+describe('chain tail', () => {
+  const dev = (kind: Parameters<typeof defaultDevice>[0], params: Record<string, number> = {}) => {
+    const d = defaultDevice(kind);
+    d.params = { ...d.params, ...params };
+    return d;
+  };
+
+  it('is nothing for an empty chain and for effects that stop with their input', () => {
+    expect(chainTailSeconds([], 120)).toBe(0);
+    expect(chainTailSeconds([dev('eq'), dev('sat'), dev('filter')], 120)).toBe(0);
+  });
+
+  it('a reverb rings for its tail setting', () => {
+    expect(chainTailSeconds([dev('reverb', { decay: 4 })], 120)).toBe(4);
+  });
+
+  it('delay repeats last until they are 60 dB down, longer when slower or with more feedback', () => {
+    const fast = chainTailSeconds([dev('delay', { time: 0, feedback: 0.4 })], 120);
+    const slow = chainTailSeconds([dev('delay', { time: 3, feedback: 0.4 })], 120);
+    const more = chainTailSeconds([dev('delay', { time: 0, feedback: 0.7 })], 120);
+    expect(fast).toBeCloseTo(0.125 * (Math.log(0.001) / Math.log(0.4)), 5);
+    expect(slow).toBeGreaterThan(fast);
+    expect(more).toBeGreaterThan(fast);
+    // a slower tempo stretches the repeats
+    expect(chainTailSeconds([dev('delay', { time: 0, feedback: 0.4 })], 60)).toBeGreaterThan(fast);
+  });
+
+  it('takes the longest effect and is capped', () => {
+    expect(chainTailSeconds([dev('reverb', { decay: 2 }), dev('delay', { time: 3, feedback: 0.9 })], 60)).toBe(MAX_CHAIN_TAIL);
   });
 });
