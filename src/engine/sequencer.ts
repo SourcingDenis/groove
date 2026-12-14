@@ -1,4 +1,4 @@
-import type { ArpMode, Project, Step, StepLocks, TrackKind } from '../model';
+import type { ArpMode, Follow, Project, Step, StepLocks, TrackKind } from '../model';
 
 export interface Trigger {
   track: number;
@@ -210,6 +210,59 @@ export function applyLaunches(tracks: TrackLaunch[], g: number, quant: number): 
 /** Queue scene `scene` on every track that has a clip there; tracks without one stop. */
 export function queueScene(tracks: TrackLaunch[], has: boolean[], scene: number): TrackLaunch[] {
   return tracks.map((t, i) => ({ ...t, queued: has[i] ? scene : STOP }));
+}
+
+/**
+ * Pure: the clip track `track` moves to when the follow action `f` of scene `from` fires — a scene index,
+ * STOP, or null to keep looping (no other clip to go to). `has[s]` = scene s holds a clip on this track.
+ */
+export function followTarget(f: Follow, from: number, has: boolean[], rng: () => number): number | null {
+  const scenes = has.flatMap((h, s) => (h ? [s] : []));
+  const n = has.length;
+  const step = (dir: number) => {
+    for (let k = 1; k < n; k++) {
+      const s = (((from + dir * k) % n) + n) % n;
+      if (has[s]) return s;
+    }
+    return null;
+  };
+  switch (f.action) {
+    case 'stop': return STOP;
+    case 'next': return step(1);
+    case 'prev': return step(-1);
+    case 'first': return scenes.length ? scenes[0] : null;
+    case 'random': return scenes.length ? scenes[Math.floor(rng() * scenes.length) % scenes.length] : null;
+    case 'other': {
+      const others = scenes.filter((s) => s !== from);
+      return others.length ? others[Math.floor(rng() * others.length) % others.length] : null;
+    }
+  }
+}
+
+/**
+ * Pure: applies the follow actions that are due at global step `g`. A playing clip with a follow action and
+ * nothing queued by hand moves on every `bars` bars after it started (if its chance roll passes): the new clip
+ * starts at `g`, and a 'random' landing on the same clip restarts it.
+ */
+export function applyFollow(tracks: TrackLaunch[], project: Project, g: number, rng: () => number = Math.random): TrackLaunch[] {
+  let hasCache: boolean[][] | null = null;
+  const column = (track: number) => {
+    hasCache ??= project.patterns.map((pt) => clipsOf(pt));
+    return hasCache.map((h) => !!h[track]);
+  };
+  return tracks.map((t, track) => {
+    if (t.clip === null || t.queued !== null) return t;
+    const f = project.patterns[t.clip]?.follow?.[track];
+    if (!f) return t;
+    const every = Math.max(1, Math.round(f.bars)) * 16;
+    const ran = g - t.started;
+    if (ran <= 0 || ran % every !== 0) return t;
+    if (rng() >= Math.max(0, Math.min(1, f.chance))) return t;
+    const to = followTarget(f, t.clip, column(track), rng);
+    if (to === null) return t;
+    if (to === STOP) return { clip: null, started: g, queued: null };
+    return { clip: to, started: g, queued: null };
+  });
 }
 
 /** The scene all queued tracks agree on, or null. */

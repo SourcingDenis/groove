@@ -2,7 +2,8 @@
   import { tl } from '../i18n.svelte';
   import { onMount } from 'svelte';
   import type { Engine, PlayPosition } from '../engine/engine';
-  import { CLIP_COLORS, QUANTS, type Project } from '../model';
+  import { CLIP_COLORS, FOLLOW_ACTIONS, FOLLOW_BARS, QUANTS, type Follow, type FollowAction, type Project } from '../model';
+  import Slider from './Slider.svelte';
   import type { Store } from '../store/store';
   import { STOP } from '../engine/sequencer';
   import { KIND_LABEL, MAX_TRACKS } from '../tracks';
@@ -98,6 +99,15 @@
     if (e.detail !== 0) return;
     if (e.shiftKey) menu = { track: t, scene: s };
     else tap(t, s);
+  }
+
+  // follow actions: what a clip does by itself after it has played a while
+  const FOLLOW_LABEL: Record<FollowAction, string> = { next: 'Next', prev: 'Previous', first: 'First', random: 'Random', other: 'Other', stop: 'Stop' };
+  const FOLLOW_GLYPH: Record<FollowAction, string> = { next: '↓', prev: '↑', first: '⤒', random: '?', other: '≠', stop: '■' };
+  const followOf = (t: number, s: number): Follow | null => project.patterns[s]?.follow?.[t] ?? null;
+  function setFollow(t: number, s: number, patch: Partial<Follow> | null) {
+    const cur = followOf(t, s);
+    store.setFollow(t, s, patch === null ? null : { action: 'next', bars: 4, chance: 1, ...cur, ...patch });
   }
 
   function menuDuplicate() {
@@ -211,6 +221,7 @@
         >
           {#if has}
             <span class="glyph">▶</span>
+            {#if followOf(t, s)}<i class="fol" aria-hidden="true">{FOLLOW_GLYPH[followOf(t, s)!.action]}</i>{/if}
             {#if isPlaying(t, s)}<i class="prog" style:width={`${progress(t, s) * 100}%`}></i>{/if}
           {:else}
             <span class="plus">+</span>
@@ -240,6 +251,28 @@
         <button onclick={() => { store.createClip(m.track, m.scene); menuEdit(); }}>{tl('Create')}</button>
       {/if}
     </div>
+    {#if project.patterns[m.scene].has[m.track]}
+      {@const f = followOf(m.track, m.scene)}
+      <div class="follow" role="group" aria-label={tl('Follow action')}>
+        <span class="lbl">{tl('Follow action: then the clip by itself plays…')}</span>
+        <div class="opts">
+          <button class:sel={!f} aria-pressed={!f} onclick={() => setFollow(m.track, m.scene, null)}>{tl('Loop')}</button>
+          {#each FOLLOW_ACTIONS as a}
+            <button class:sel={f?.action === a} aria-pressed={f?.action === a} onclick={() => setFollow(m.track, m.scene, { action: a })}>{FOLLOW_GLYPH[a]} {tl(FOLLOW_LABEL[a])}</button>
+          {/each}
+        </div>
+        {#if f}
+          <div class="opts" role="group" aria-label={tl('After')}>
+            <span class="lbl2">{tl('After')}</span>
+            {#each FOLLOW_BARS as b}
+              <button class:sel={f.bars === b} aria-pressed={f.bars === b} onclick={() => setFollow(m.track, m.scene, { bars: b })}>{b}</button>
+            {/each}
+            <span class="lbl2">{tl('bars')}</span>
+          </div>
+          <Slider label={tl('Chance')} value={f.chance} min={0} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => setFollow(m.track, m.scene, { chance: v })} />
+        {/if}
+      </div>
+    {/if}
     <div class="colors" role="group" aria-label={tl('Track colour')}>
       {#each Array.from({ length: CLIP_COLORS }) as _, c}
         <button
@@ -297,6 +330,13 @@
   .slot.sel { box-shadow: inset 0 0 0 2px var(--text-1); }
   .slot.queued { outline: 2px solid var(--accent); outline-offset: -2px; animation: blink .5s steps(2) infinite; }
   .glyph { font-size: var(--fs-body); }
+  .fol { position: absolute; right: 4px; top: 2px; font-style: normal; font-size: var(--fs-label); font-weight: 700; opacity: .8; pointer-events: none; }
+  .follow { display: flex; flex-direction: column; gap: 6px; }
+  .follow .lbl { font-size: var(--fs-body); color: var(--text-2); }
+  .follow .opts { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .follow .opts button { min-height: var(--ctl); padding: 0 8px; font-size: var(--fs-body); }
+  .follow .opts button.sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
+  .follow .lbl2 { font-size: var(--fs-body); color: var(--text-2); }
   .plus { font-size: var(--fs-display); color: var(--text-2); }
   .prog { position: absolute; left: 0; bottom: 0; height: 5px; background: var(--text-1); opacity: .55; pointer-events: none; }
   .hint { margin: 2px 4px 0; font-size: var(--fs-label); }

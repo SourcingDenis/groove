@@ -111,7 +111,23 @@ export interface Pattern {
   has: boolean[];
   /** automation curves of this scene's clips; they loop with the clip */
   auto?: Envelope[];
+  /** follow[track]: what the clip does after it has played a while (Session only); unset = loop forever */
+  follow?: (Follow | null)[];
 }
+
+/**
+ * A clip's follow action: after `bars` bars, with probability `chance`, the track switches by itself to
+ * another clip in its column (next / previous scene, the first one, any, any other) or stops.
+ */
+export interface Follow {
+  action: FollowAction;
+  bars: number;
+  /** 0..1 */
+  chance: number;
+}
+export type FollowAction = 'next' | 'prev' | 'first' | 'random' | 'other' | 'stop';
+export const FOLLOW_BARS = [1, 2, 4, 8, 16];
+export const FOLLOW_ACTIONS: FollowAction[] = ['next', 'prev', 'first', 'random', 'other', 'stop'];
 
 /** One parameter's curve inside a clip: points sit at steps from the clip start, v is the real value. */
 export interface Envelope {
@@ -306,6 +322,12 @@ export function migrate(raw: unknown): Project | null {
     if (!Array.isArray(pt.trackLen) || pt.trackLen.length !== p.tracks.length) pt.trackLen = p.tracks.map(() => pt.length);
     ensureRows(pt, pt.length);
     if (!Array.isArray(pt.has) || pt.has.length !== p.tracks.length) pt.has = pt.steps.map((row) => row.some((st) => st.on));
+    if (pt.follow !== undefined) {
+      const ok = (f: Follow | null | undefined): f is Follow => !!f && FOLLOW_ACTIONS.includes(f.action) && typeof f.bars === 'number' && typeof f.chance === 'number';
+      const list = Array.isArray(pt.follow) ? p.tracks.map((_, i) => (ok(pt.follow![i]) ? pt.follow![i] : null)) : [];
+      if (list.some((f) => f)) pt.follow = list;
+      else delete pt.follow;
+    }
   }
   p.tracks.forEach((t) => { t.devices ??= []; });
   p.tracks.forEach((t, i) => { if (typeof t.color !== 'number') t.color = [0, 1, 2, 4, 7, 9, 11, 13][i % 8]; });

@@ -5,7 +5,7 @@ import { transposeInScale } from '../notes';
 import { arrBars, BAR_STEPS, MAX_BARS, moveBlock, placeBlock, recordBar, removeBlock, resizeBlock, validLoop } from '../arrangement';
 import { findParam, movePoint, removePoint, setPoint, snapT } from '../automation';
 import { canAddDevice, clampParams, defaultDevice, moveDevice } from '../devices';
-import { type ArpMode, type ArrBlock, type ArrLoop, type DeviceKind, isMelodic, isPoly, type Key, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, LENGTHS, type Project, type SoundParams, type Step, type StepLocks } from '../model';
+import { type ArpMode, type ArrBlock, type ArrLoop, type DeviceKind, type Follow, isMelodic, isPoly, type Key, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, LENGTHS, type Project, type SoundParams, type Step, type StepLocks } from '../model';
 
 type Listener = (p: Project) => void;
 const HISTORY_LIMIT = 100;
@@ -306,7 +306,19 @@ export class Store {
       pt.steps[track] = Array.from({ length: pt.length }, emptyStep);
       pt.trackLen[track] = pt.length;
       if (pt.auto) pt.auto = pt.auto.filter((e) => e.track !== track);
+      if (pt.follow) pt.follow[track] = null;
     });
+  }
+
+  /** Sets (or with null clears) the follow action of the clip of `scene` on `track`. */
+  setFollow(track: number, scene: number, follow: Follow | null) {
+    this.edit((p) => {
+      const pt = p.patterns[scene];
+      if (!pt || track < 0 || track >= p.tracks.length) return;
+      pt.follow = Array.from({ length: p.tracks.length }, (_, i) => pt.follow?.[i] ?? null);
+      pt.follow[track] = follow ? { ...follow } : null;
+      if (pt.follow.every((f) => !f)) delete pt.follow;
+    }, true, `follow:${scene}:${track}`);
   }
 
   /** Copies the clip into the next empty slot below it; returns that scene, or -1 when the column is full. */
@@ -326,6 +338,11 @@ export class Store {
       ensureRows(dst, dst.length);
       dst.trackLen[track] = Math.min(src.trackLen[track], dst.length);
       dst.auto = (dst.auto ?? []).filter((e) => e.track !== track).concat(structuredClone((src.auto ?? []).filter((e) => e.track === track)));
+      const f = src.follow?.[track];
+      if (f || dst.follow) {
+        dst.follow = Array.from({ length: p.tracks.length }, (_, i) => dst.follow?.[i] ?? null);
+        dst.follow[track] = f ? { ...f } : null;
+      }
     });
     return to;
   }

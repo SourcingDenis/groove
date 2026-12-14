@@ -630,4 +630,12 @@ export const UK: Record<string, string> = {
   "first pass only": "лише перший прохід",
   "not on the first pass": "не на першому проході",
   "pass {a} of every {b}": "прохід {a} з кожних {b}",
+  "Follow action": "Дія після кліпу",
+  "Follow action: then the clip by itself plays…": "Дія після кліпу: далі сам собою грає…",
+  "Previous": "Попередній",
+  "First": "Перший",
+  "Other": "Інший",
+  "After": "Через",
+  "bars": "тактів",
+  "Chance": "Шанс",
 };

@@ -20,6 +20,7 @@ interface CompactPattern {
   trackLen?: number[];
   has: boolean[];
   auto?: Pattern['auto'];
+  follow?: Pattern['follow'];
   /** [track, step, the step] for every step that is not an empty one */
   s: [number, number, Step][];
   /** rows are kept at least this long (the step grid grows rows and keeps their tail) */
@@ -45,6 +46,7 @@ export function compact(p: Project): CompactProject {
       const out: CompactPattern = { name: pt.name, length: pt.length, has: pt.has, s, rows: Math.max(0, ...pt.steps.map((r) => r.length)) };
       if (pt.trackLen.some((n) => n !== pt.length)) out.trackLen = pt.trackLen;
       if (pt.auto?.length) out.auto = pt.auto;
+      if (pt.follow?.some((f) => f)) out.follow = pt.follow;
       return out;
     }),
   };
@@ -64,6 +66,7 @@ export function expand(c: CompactProject): Project {
       has: cp.has,
     };
     if (cp.auto) pt.auto = cp.auto;
+    if (Array.isArray(cp.follow)) pt.follow = Array.from({ length: n }, (_, i) => cp.follow![i] ?? null);
     return pt;
   });
   return { ...c.project, patterns } as Project;
