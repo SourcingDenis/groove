@@ -21,6 +21,23 @@ export const CHORDS: Record<ChordType, { label: string; intervals: number[] }> =
 
 export const chordNotes = (root: number, type: ChordType): number[] => CHORDS[type].intervals.map((i) => root + i);
 
+const CHORD_SUFFIX: Record<ChordType, string> = { maj: '', min: 'm', '7': '7', m7: 'm7', sus4: 'sus4' };
+/** [57, 60, 64, 67] -> "Am7"; null when the notes are not one of CHORDS in any inversion */
+export function chordName(notes: number[]): string | null {
+  const pcs = [...new Set(notes.map((n) => ((n % 12) + 12) % 12))];
+  if (pcs.length < 3) return null;
+  // try the lowest note as the root first, so an inversion still names its bass when it can
+  const low = ((Math.min(...notes) % 12) + 12) % 12;
+  const roots = [low, ...pcs.filter((p) => p !== low)];
+  for (const root of roots) {
+    const set = pcs.map((p) => (p - root + 12) % 12).sort((a, b) => a - b).join();
+    for (const [type, c] of Object.entries(CHORDS) as [ChordType, (typeof CHORDS)[ChordType]][]) {
+      if (c.intervals.join() === set) return pitchClassName(root) + CHORD_SUFFIX[type];
+    }
+  }
+  return null;
+}
+
 // --- keys and scales ---
 
 export const SCALES: Record<ScaleId, { label: string; steps: number[] }> = {

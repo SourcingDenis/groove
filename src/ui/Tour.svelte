@@ -42,7 +42,7 @@
       const pr = pane.getBoundingClientRect();
       r = new DOMRect(r.left, Math.max(r.top, pr.top), r.width, Math.max(24, Math.min(r.bottom, pr.bottom) - Math.max(r.top, pr.top)));
     }
-    const fixed = getComputedStyle(el).position === 'fixed' || !!el.closest('.tabs');
+    const fixed = getComputedStyle(el).position === 'fixed' || !!el.closest('.tabs, .dock');
     if (!fixed && !pane && (r.top < 72 || r.bottom > vh * 0.58)) {
       window.scrollBy(0, r.top - 76);
       r = el.getBoundingClientRect();

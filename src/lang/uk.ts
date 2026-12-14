@@ -616,4 +616,17 @@ export const UK: Record<string, string> = {
   "Wobble rate": "Швидкість хитання",
   "▶ Original": "▶ Оригінал",
   "▶ With effects": "▶ З ефектами",
+  // phone dock and display
+  "Lay scenes out on the timeline first, then play them as a song.": "Спершу розкладіть сцени на стрічці, тоді грайте їх як пісню.",
+  "{n} hits · {len} steps": "ударів: {n} · кроків: {len}",
+  "Display": "Дисплей",
+  "pattern {n}": "патерн {n}",
+  "song": "пісня",
+  "session": "сесія",
+  "Transport and views": "Транспорт і розділи",
+  "Play the arrangement": "Грати аранжування",
+  "Song": "Пісня",
+  "Tempo": "Темп",
+  "P{n}": "П{n}",
+  "Timeline": "Стрічка",
 };
