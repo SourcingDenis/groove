@@ -305,6 +305,8 @@ export const UK: Record<string, string> = {
   "Voice": "Голос",
   "Beatbox": "Бітбокс",
   "Hum": "Наспівати",
+  "Hum → drums": "Мелодія → барабани",
+  "Hum any tune: its rhythm becomes the beat. Low notes turn into kicks, middle ones into snares, high ones into hats; louder notes hit harder.": "Наспівай будь-яку мелодію: її ритм стане бітом. Низькі ноти перетворяться на кіки, середні на снейри, високі на хети; гучніші ноти б’ють сильніше.",
   "Record": "Записати",
   "Count-in… {n}": "Відлік… {n}",
   "Recording… bar beat {n}": "Запис… доля {n}",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyHits, hitFeatures, hzToMidi, onsets, pitchTrack, segmentNotes, snapToGrid, yin } from '../src/lab/analysis';
+import { classifyByPitch, classifyHits, hitFeatures, hzToMidi, onsets, pitchTrack, segmentNotes, snapToGrid, yin } from '../src/lab/analysis';
 import { mulberry32 } from '../src/lab/genome';
 
 const SR = 44100;
@@ -82,6 +82,15 @@ describe('pitch', () => {
   });
 });
 
+describe('classifyByPitch', () => {
+  it('ranks groups low to high and merges close pitches', () => {
+    expect(classifyByPitch([])).toEqual([]);
+    expect(classifyByPitch([60, 60, 61])).toEqual(['kick', 'kick', 'kick']);
+    expect(classifyByPitch([48, 60, 48, 60])).toEqual(['kick', 'snare', 'kick', 'snare']);
+    expect(classifyByPitch([48, 60, 72, 48, 72])).toEqual(['kick', 'snare', 'hat', 'kick', 'hat']);
+  });
+});
+
 describe('snapToGrid', () => {
   it('finds a constant recording delay', () => {
     const bpm = 120; // 16th = 125 ms
@@ -97,7 +106,7 @@ describe('snapToGrid', () => {
   });
 });
 
-import { beatboxPhrase, foldInto, humPhrase } from '../src/lab/phrase';
+import { beatboxPhrase, foldInto, humDrumsPhrase, humPhrase } from '../src/lab/phrase';
 
 describe('phrases', () => {
   const bpm = 120; // 16th = 0.125 s
@@ -129,6 +138,29 @@ describe('phrases', () => {
     expect(notes[0].len).toBeLessThanOrEqual(4);
     const bassNotes = humPhrase(x, SR, bpm, 1, key, [28, 52]).notes;
     expect(bassNotes[0].midi).toBe(45);
+  });
+  it('hum to drums: low notes kick, middle snare, high hat, on the rhythm of the tune', () => {
+    const x = silence(2.4);
+    const delay = 0.03;
+    // step -> frequency: A2 (kick), A3 (snare), A4 (hat) — hummed rhythm 0 . 2 . 4 . 6 . 8 . ...
+    const plan: [number, number][] = [[0, 110], [2, 440], [4, 220], [6, 440], [8, 110], [10, 440], [12, 220], [14, 440]];
+    plan.forEach(([s, hz]) => put(x, s * 0.125 + delay, tone(hz, 0.09)));
+    const { hits, offset } = humDrumsPhrase(x, SR, bpm, 1);
+    expect(Math.abs(offset - delay)).toBeLessThanOrEqual(0.02);
+    const at = (d: string) => hits.filter((h) => h.drum === d).map((h) => h.step);
+    expect(at('kick')).toEqual([0, 8]);
+    expect(at('snare')).toEqual([4, 12]);
+    expect(at('hat')).toEqual([2, 6, 10, 14]);
+  });
+  it('hum to drums: a louder note hits harder, silence gives nothing, notes past the end are dropped', () => {
+    const x = silence(3);
+    put(x, 0, tone(110, 0.2, 0.8));
+    put(x, 0.5, tone(110, 0.2, 0.2));
+    put(x, 2.5, tone(110, 0.2));
+    const { hits } = humDrumsPhrase(x, SR, bpm, 1);
+    expect(hits.map((h) => h.step)).toEqual([0, 4]);
+    expect(hits[0].vel).toBeGreaterThan(hits[1].vel);
+    expect(humDrumsPhrase(silence(1), SR, bpm, 1).hits).toEqual([]);
   });
   it('foldInto moves by octaves only', () => {
     expect(foldInto(80, 28, 52)).toBe(44);

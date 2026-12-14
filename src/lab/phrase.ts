@@ -1,6 +1,6 @@
 import type { Key } from '../model';
 import { snapToScale } from '../notes';
-import { classifyHits, hitFeatures, onsets, pitchTrack, segmentNotes, snapToGrid, type DrumKind } from './analysis';
+import { classifyByPitch, classifyHits, hitFeatures, onsets, pitchTrack, segmentNotes, snapToGrid, type DrumKind } from './analysis';
 
 export const STEPS_PER_BAR = 16;
 
@@ -57,6 +57,31 @@ export function humPhrase(x: Float32Array, sr: number, bpm: number, bars: number
   // a note may not run into the next one
   notes.forEach((n, i) => { if (notes[i + 1]) n.len = Math.max(1, Math.min(n.len, notes[i + 1].step - n.step)); });
   return { notes, offset };
+}
+
+/**
+ * Hummed melody -> drum steps. The rhythm of the tune is the rhythm of the beat; the pitch of each
+ * note picks the drum: the lowest notes become kicks, the middle ones snares, the highest hats
+ * (relative to this take, so any voice works). Louder notes hit harder. One drum per step.
+ */
+export function humDrumsPhrase(x: Float32Array, sr: number, bpm: number, bars: number): { hits: DrumHit[]; offset: number } {
+  const total = bars * STEPS_PER_BAR;
+  const found = segmentNotes(pitchTrack(x, sr));
+  if (!found.length) return { hits: [], offset: 0 };
+  const kinds = classifyByPitch(found.map((n) => n.midi));
+  const { offset, steps } = snapToGrid(found.map((n) => n.start), bpm);
+  const levels = found.map((n) => {
+    let peak = 0;
+    for (let i = Math.max(0, Math.floor(n.start * sr)); i < Math.min(x.length, Math.ceil(n.end * sr)); i++) peak = Math.max(peak, Math.abs(x[i]));
+    return peak;
+  });
+  const top = Math.max(...levels, 1e-6);
+  const byStep = new Map<number, DrumHit>();
+  steps.forEach((step, i) => {
+    if (step >= total) return;
+    byStep.set(step, { drum: kinds[i], step, vel: Math.round((0.45 + 0.55 * (levels[i] / top)) * 100) / 100 });
+  });
+  return { hits: [...byStep.values()].sort((a, b) => a.step - b.step), offset };
 }
 
 /** Where each melodic kind sits comfortably. */
