@@ -615,4 +615,9 @@ export const UK: Record<string, string> = {
   "Wobble rate": "Швидкість хитання",
   "▶ Original": "▶ Оригінал",
   "▶ With effects": "▶ З ефектами",
+  "Export stems (ZIP)": "Експорт стемів (ZIP)",
+  "Rendering stems: {done} of {total}": "Рендерю стеми: {done} з {total}",
+  "No tracks to export: every audible track is empty.": "Нема що експортувати: усі чутні доріжки порожні.",
+  "Done: {name}": "Готово: {name}",
+  "One WAV per track ({n}) in a ZIP, each through the same mix.": "WAV на кожну доріжку ({n}) у ZIP, кожна крізь той самий мікс.",
 };

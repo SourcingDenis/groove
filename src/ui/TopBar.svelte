@@ -23,6 +23,7 @@
     recElapsed: number;
     busy: boolean;
     renderHint: string;
+    stemsHint: string;
     onProject: () => void;
     onToggle: () => void;
     onLoop: () => void;
@@ -33,6 +34,7 @@
     onRecNotes: () => void;
     onRecSet: () => void;
     onRender: () => void;
+    onStems: () => void;
     onUndo: () => void;
     onRedo: () => void;
     onSettings: () => void;
@@ -142,6 +144,10 @@
           <button role="menuitem" disabled={p.busy || p.recSet} onclick={pick(p.onRender)}>
             <b>{tl('Render song to WAV')}</b>
             <small>{p.renderHint}</small>
+          </button>
+          <button role="menuitem" disabled={p.busy || p.recSet} onclick={pick(p.onStems)}>
+            <b>{tl('Export stems (ZIP)')}</b>
+            <small>{p.stemsHint}</small>
           </button>
         </div>
       {/if}
