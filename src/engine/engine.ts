@@ -11,6 +11,7 @@ import { createVoice, type Voice } from './instruments';
 import { clampPatch } from '../lab/genome';
 import { getPreset, ringSeconds, type VoiceConfig } from '../presets';
 import { getSample } from './samples';
+import { CLIP_RANGE, softClipCurve } from '../mixer';
 import { ACCENT_VEL, applyLaunches, duckPoints, effectiveParams, expandHits, type Placement, queuedSceneOf, queueScene, quantizeHit, STOP, type TickMark, type TrackLaunch, type Trigger, triggerForTrack, audibleTracks, clipsOf, trackLength } from './sequencer';
 
 /** One Session column as the screen shows it. */
@@ -529,7 +530,13 @@ export class Engine {
 
     this.transport = Tone.getTransport();
     const limiter = new Tone.Limiter(-1).toDestination();
-    const comp = new Tone.Compressor({ threshold: -14, ratio: 3, attack: 0.01, release: 0.2 }).connect(limiter);
+    // soft clipper before the limiter: peaks above about -6 dBFS are rounded off instead of
+    // slamming the limiter (dense patterns used to touch 0 dBFS). The shaper's curve covers
+    // ±CLIP_RANGE, so the signal is scaled down into it first.
+    const clipper = new Tone.WaveShaper(softClipCurve()).connect(limiter);
+    clipper.oversample = '2x';
+    const clipIn = new Tone.Gain(1 / CLIP_RANGE).connect(clipper);
+    const comp = new Tone.Compressor({ threshold: -14, ratio: 3, attack: 0.01, release: 0.2 }).connect(clipIn);
     this.perfFilter = new Tone.Filter(20000, 'lowpass').connect(comp);
     const master = new Tone.Gain(1).connect(this.perfFilter);
     this.masterGain = master;
@@ -552,7 +559,7 @@ export class Engine {
     this.recorder = this.offline ? undefined : new Tone.Recorder();
     if (this.recorder) limiter.connect(this.recorder);
 
-    this.nodes.push(limiter, comp, master, this.masterMeter, dry, this.delay, this.reverb, this.revReturn,
+    this.nodes.push(limiter, clipper, clipIn, comp, master, this.masterMeter, dry, this.delay, this.reverb, this.revReturn,
       this.perfFilter, this.perfDelaySend, this.perfRevSend, this.analyser);
     if (this.recorder) {
       // Chrome stops pulling a graph that is entirely silent, and then MediaRecorder never
