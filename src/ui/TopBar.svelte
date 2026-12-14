@@ -83,14 +83,17 @@
     if (e.key === 'Escape' && menu) { menu = false; e.stopPropagation(); }
   }
   const pick = (fn: () => void) => () => { menu = false; fn(); };
+
+  // on a phone the bar is one row; the rest of the controls fold out under ⋯
+  let more = $state(false);
 </script>
 
 <svelte:window onpointerdown={outside} onkeydown={menuKey} />
 
-<header class="bar" data-tour="transport">
+<header class="bar" class:open={more} data-tour="transport">
   <div class="left">
     <span class="brand">Groove</span>
-    <button class="proj" data-tour="project" onclick={p.onProject} aria-haspopup="dialog" aria-label={tl('Project menu: {name}', { name: p.projectName })}>
+    <button class="proj x" data-tour="project" onclick={p.onProject} aria-haspopup="dialog" aria-label={tl('Project menu: {name}', { name: p.projectName })}>
       <span class="pn">{p.projectName}</span><span aria-hidden="true">▾</span>
     </button>
   </div>
@@ -98,22 +101,22 @@
   <div class="mid">
     <button class="play" class:on={p.playing} onclick={p.onToggle} aria-label={p.playing ? tl('Stop') : tl('Play')}>{p.playing ? '■' : '▶'}</button>
     <span class="count" role="timer" aria-label={tl('Bar and beat')}>{counter}</span>
-    <button class="tg" class:on={p.loopOn} aria-pressed={p.loopOn} onclick={p.onLoop} aria-label={tl('Loop')} title={tl('Loop')}>⟲</button>
-    <button class="tg" class:on={p.metro} aria-pressed={p.metro} onclick={p.onMetro} aria-label={tl('Metronome')} title={tl('Metronome')}>♩</button>
+    <button class="tg x" class:on={p.loopOn} aria-pressed={p.loopOn} onclick={p.onLoop} aria-label={tl('Loop')} title={tl('Loop')}>⟲</button>
+    <button class="tg x" class:on={p.metro} aria-pressed={p.metro} onclick={p.onMetro} aria-label={tl('Metronome')} title={tl('Metronome')}>♩</button>
     <div class="bpm">
-      <button onclick={() => p.onBpm(p.bpm - 1)} aria-label={tl('Slower')}>−</button>
+      <button class="x" onclick={() => p.onBpm(p.bpm - 1)} aria-label={tl('Slower')}>−</button>
       {#if editing}
         <input bind:this={input} bind:value={draft} class="bpm-in" type="number" inputmode="decimal" min="30" max="300" aria-label="BPM" onblur={commit} onkeydown={keydown} />
       {:else}
-        <button class="bpm-num" onclick={startEdit} aria-label={tl('BPM {bpm}, tap to type', { bpm: p.bpm })}>{p.bpm}</button>
+        <button class="bpm-num" onclick={startEdit} aria-label={tl('BPM {bpm}, tap to type', { bpm: p.bpm })}>{p.bpm}<small class="u" aria-hidden="true">BPM</small></button>
       {/if}
-      <button onclick={() => p.onBpm(p.bpm + 1)} aria-label={tl('Faster')}>+</button>
+      <button class="x" onclick={() => p.onBpm(p.bpm + 1)} aria-label={tl('Faster')}>+</button>
     </div>
-    <button onclick={tap}>{tl('Tap')}</button>
-    <label class="swing"><span>{tl('Swing')}</span>
+    <button class="x" onclick={tap}>{tl('Tap')}</button>
+    <label class="swing x"><span>{tl('Swing')}</span>
       <input type="range" min="0" max="0.6" step="0.01" value={p.swing} oninput={(e) => p.onSwing(+e.currentTarget.value)} aria-valuetext={`${Math.round(p.swing * 100)}%`} />
     </label>
-    <div class="key" role="group" aria-label={tl('Key')}>
+    <div class="key x" role="group" aria-label={tl('Key')}>
       <select aria-label={tl('Root')} value={p.musicKey.root} onchange={(e) => p.onKey({ ...p.musicKey, root: +e.currentTarget.value })}>
         {#each Array.from({ length: 12 }, (_, i) => i) as pc}<option value={pc}>{pitchClassName(pc)}</option>{/each}
       </select>
@@ -128,7 +131,7 @@
       <span class="live" role="status" aria-label={tl('Recording {time}', { time: clock })}><i aria-hidden="true"></i>{clock}</span>
     {/if}
     <div class="menu" bind:this={menuEl} data-tour="record" data-lang={i18n.lang}>
-      <button class="rec" class:on={recording} aria-haspopup="menu" aria-expanded={menu} onclick={() => (menu = !menu)}>● {tl('Record')} ▾</button>
+      <button class="rec" class:on={recording} aria-haspopup="menu" aria-expanded={menu} aria-label={tl('Record')} onclick={() => (menu = !menu)}>●<span class="rl">&nbsp;{tl('Record')}</span> ▾</button>
       {#if menu}
         <div class="pop" role="menu" aria-label={tl('Record')}>
           <button role="menuitemcheckbox" aria-checked={p.recNotes} onclick={pick(p.onRecNotes)}>
@@ -147,8 +150,9 @@
       {/if}
     </div>
     <button onclick={p.onUndo} disabled={!p.canUndo} aria-label={tl('Undo')}>↶</button>
-    <button onclick={p.onRedo} disabled={!p.canRedo} aria-label={tl('Redo')}>↷</button>
-    <button data-tour="settings" onclick={p.onSettings} aria-haspopup="dialog" aria-label={tl('Settings')}>⚙</button>
+    <button class="x" onclick={p.onRedo} disabled={!p.canRedo} aria-label={tl('Redo')}>↷</button>
+    <button class="x" data-tour="settings" onclick={p.onSettings} aria-haspopup="dialog" aria-label={tl('Settings')}>⚙</button>
+    <button class="more" class:on={more} data-tour-alt="project settings" aria-expanded={more} aria-label={tl('More controls')} onclick={() => (more = !more)}>⋯</button>
   </div>
 </header>
 
@@ -184,5 +188,30 @@
   .pop button:hover:not(:disabled) { background: var(--surface-2); }
   .pop button[aria-checked='true'] { box-shadow: inset 3px 0 0 var(--rec); }
   .pop small { font-size: var(--fs-label); color: var(--text-2); white-space: normal; }
-  @media (max-width: 599px) { .pop { position: fixed; right: 8px; left: 8px; width: auto; top: auto; } }
+  .u { display: none; }
+  .more { display: none; font-size: var(--fs-value); }
+  .more.on { background: var(--surface-3); }
+  @media (max-width: 599px) {
+    .pop { position: fixed; right: 8px; left: 8px; width: auto; top: auto; }
+    /* one row: play, counter, tempo, record, undo, ⋯; the rest folds out below it */
+    .bar { gap: 4px; padding: 4px; }
+    .left, .mid, .right, .bpm { display: contents; }
+    .brand { display: none; }
+    .bar > * > *, .bpm > * { order: 0; }
+    .play { width: 52px; }
+    .count { min-width: 2.8em; }
+    .bpm-num { min-width: 2.6em; padding: 0 4px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+    .u { display: block; font-size: 10px; color: var(--text-2); letter-spacing: .04em; }
+    .right > :first-child, .live { margin-left: auto; }
+    .rl { display: none; }
+    .more { display: inline-block; }
+    .bar:not(.open) .x { display: none; }
+    .open .x { order: 2; }
+    .open button.x { flex: 1 1 0; padding: 0; }
+    .open .proj.x { flex: 1 1 100%; max-width: none; justify-content: space-between; order: 1; padding: 0 var(--ctl-pad); }
+    .open .swing { flex: 1 1 96px; order: 3; }
+    .open .swing input { flex: 1; width: auto; min-width: 0; }
+    .open .key { order: 3; }
+    .open .key select { max-width: none; }
+  }
 </style>

@@ -305,6 +305,10 @@
   }
 
   const desktop = $derived(isDesktop());
+  // below 600 px the steps pane leaves out the visualizer so the grid starts higher
+  const phoneMq = typeof matchMedia === 'function' ? matchMedia('(max-width: 599px)') : null;
+  let phone = $state(phoneMq?.matches ?? false);
+  phoneMq?.addEventListener('change', () => (phone = phoneMq.matches));
   const playingPattern = $derived(playing ? pos.pattern : -1);
 </script>
 
@@ -320,8 +324,9 @@
 
 {#snippet stepsPane()}
     {#if !rollOn && !desktop}
-    <Visualizer bins={() => engine.bins()} height={56} />
+    {#if !phone}<Visualizer bins={() => engine.bins()} height={56} />{/if}
     <PatternPads
+      strip
       patterns={project.patterns}
       current={project.current}
       {playingPattern}

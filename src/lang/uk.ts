@@ -118,6 +118,7 @@ export const UK: Record<string, string> = {
   "Mix": "Мікс",
   "Mixer": "Мікшер",
   "More": "Ще",
+  "More controls": "Інші елементи",
   "Move earlier": "Зсунути раніше",
   "Move later": "Зсунути пізніше",
   "Moving a slider locks the value for this step only. ↺ goes back to the track’s sound.": "Рух повзунка фіксує значення лише для цього кроку. ↺ повертає звук треку.",

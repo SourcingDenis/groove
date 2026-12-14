@@ -11,14 +11,24 @@
     onPaste?: () => void;
     onClear?: () => void;
     tools?: boolean;
+    /** on a phone, one row that scrolls sideways instead of two (or four) rows of pads */
+    strip?: boolean;
   }
-  let { patterns, current, playingPattern, queued, onPick, onCopy, onPaste, onClear, tools = true }: Props = $props();
+  let { patterns, current, playingPattern, queued, onPick, onCopy, onPaste, onClear, tools = true, strip = false }: Props = $props();
+
+  let padsEl: HTMLElement | undefined = $state();
+  // keep the chosen scene in sight in the strip
+  $effect(() => {
+    const el = padsEl?.children[current] as HTMLElement | undefined;
+    if (!strip || !el || !padsEl || padsEl.scrollWidth <= padsEl.clientWidth) return;
+    padsEl.scrollTo({ left: el.offsetLeft - (padsEl.clientWidth - el.offsetWidth) / 2, behavior: 'smooth' });
+  });
 
   const hasNotes = (p: Pattern) => p.steps.some((row) => row.some((s) => s.on));
 </script>
 
 <section class="panel">
-  <div class="pads">
+  <div class="pads" class:strip bind:this={padsEl}>
     {#each patterns as p, i}
       <button
         class="pad"
@@ -54,10 +64,15 @@
   .sel .dot { background: var(--on-text); }
   .live { border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
   .next { border-color: var(--accent); border-style: dashed; }
+  @media (max-width: 599px) {
+    .pads.strip { display: flex; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; position: relative; }
+    .pads.strip::-webkit-scrollbar { display: none; }
+    .pads.strip .pad { flex: 0 0 56px; min-height: 52px; scroll-snap-align: start; }
+  }
   .tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   /* 8 pads can't be 44px wide below ~385px: go 4 x 4 */
   @media (max-width: 384px) {
-    .pads { grid-template-columns: repeat(4, 1fr); }
+    .pads:not(.strip) { grid-template-columns: repeat(4, 1fr); }
     .pad { min-height: var(--ctl); }
   }
 </style>
