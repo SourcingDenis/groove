@@ -90,7 +90,7 @@
 <header class="bar" data-tour="transport">
   <div class="left">
     <span class="brand">Groove</span>
-    <button class="proj" onclick={p.onProject} aria-haspopup="dialog" aria-label={tl('Project menu: {name}', { name: p.projectName })}>
+    <button class="proj" data-tour="project" onclick={p.onProject} aria-haspopup="dialog" aria-label={tl('Project menu: {name}', { name: p.projectName })}>
       <span class="pn">{p.projectName}</span><span aria-hidden="true">▾</span>
     </button>
   </div>

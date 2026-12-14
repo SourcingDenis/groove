@@ -1,5 +1,6 @@
 import { getPreset, KITS, presetParams, type UserPreset, type VoiceConfig } from '../presets';
 import { clampPatch } from '../lab/genome';
+import { addTrack, moveTrack, removeTrack, renameTrack } from '../tracks';
 import { transposeInScale } from '../notes';
 import { arrBars, BAR_STEPS, MAX_BARS, moveBlock, placeBlock, recordBar, removeBlock, resizeBlock, validLoop } from '../arrangement';
 import { findParam, movePoint, removePoint, setPoint, snapT } from '../automation';
@@ -115,6 +116,46 @@ export class Store {
     );
   }
 
+  /** Track management (see `tracks.ts`): each is one undo step. */
+  addTrack(kind: Project['tracks'][number]['kind']) {
+    if (this.project.tracks.length >= 16) return;
+    this.edit((p) => void addTrack(p, kind));
+  }
+  removeTrack(i: number) {
+    if (this.project.tracks.length <= 1 || !this.project.tracks[i]) return;
+    this.edit((p) => void removeTrack(p, i));
+    this.lastNotes = {};
+  }
+  moveTrack(from: number, to: number) {
+    this.edit((p) => void moveTrack(p, from, to));
+    this.lastNotes = {};
+  }
+  renameTrack(i: number, name: string) {
+    if (!name.trim() || this.project.tracks[i]?.name === name.trim().slice(0, 24)) return;
+    this.edit((p) => void renameTrack(p, i, name));
+  }
+
+  /**
+   * Replace one track's steps in the current scene with the result of a pure step operation (see `stepops.ts`),
+   * as one undo step. `template` is a copy of the step new hits are made from: the first one that is on, else a default.
+   */
+  editRow(track: number, op: (row: Step[], n: number, template: Step) => Step[]) {
+    const pt0 = this.project.patterns[this.project.current];
+    if (!pt0?.steps[track]) return;
+    this.edit((p) => {
+      const pt = p.patterns[p.current];
+      const n = pt.trackLen[track] ?? pt.length;
+      const row = pt.steps[track];
+      const kind = p.tracks[track].kind;
+      const on = row.find((x) => x.on);
+      const template: Step = on
+        ? { ...on, notes: [...on.notes] }
+        : { ...emptyStep(), notes: kind === 'sampler' ? [0] : [...(this.lastNotes[track] ?? DEFAULT_NOTES[kind] ?? [])] };
+      pt.steps[track] = op(row, n, template);
+      pt.has[track] = pt.steps[track].some((x) => x.on) || pt.has[track];
+    });
+  }
+
   /** Sets the notes of a step (and switches it on). */
   setStepNotes(track: number, step: number, notes: number[]) {
     const sorted = [...notes].sort((a, b) => a - b);
@@ -135,7 +176,7 @@ export class Store {
    * Write a whole phrase (a beatbox or hummed take) into a scene as one undo step. The tracks in
    * `writes` are cleared first and get the phrase's length (1, 2 or 4 bars); the scene grows to fit.
    */
-  setPhrase(scene: number, bars: number, writes: { track: number; hits: { step: number; notes: number[]; vel: number; len?: number; slide?: boolean; accent?: boolean }[] }[]) {
+  setPhrase(scene: number, bars: number, writes: { track: number; hits: { step: number; notes: number[]; vel: number; len?: number; slide?: boolean; accent?: boolean; prob?: number; ratchet?: number; nudge?: number }[] }[]) {
     const length = bars * 16;
     if (!LENGTHS.includes(length) || !this.project.patterns[scene]) return;
     this.edit((p) => {
@@ -158,6 +199,9 @@ export class Store {
           if (h.len && h.len > 1) st.len = Math.min(h.len, length - h.step);
           if (h.slide) st.slide = true;
           if (h.accent) st.accent = true;
+          if (h.prob !== undefined) st.prob = Math.min(1, Math.max(0, h.prob));
+          if (h.ratchet && h.ratchet > 1) st.ratchet = Math.min(4, Math.round(h.ratchet));
+          if (h.nudge) st.nudge = Math.min(0.5, Math.max(-0.5, h.nudge));
         }
         pt.has[w.track] = true;
       }

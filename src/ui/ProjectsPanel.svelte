@@ -6,6 +6,7 @@
   import { encodeShare, MAX_SHARE_URL, shareUrl, tracksWithSamples } from '../projects';
   import { shareLink } from '../share';
   import { download } from '../export/wav';
+  import { GENRES, starterProject } from '../lab/starter';
 
   interface Props {
     library: Library;
@@ -110,6 +111,12 @@
   <div class="row">
     <button onclick={() => void library.create(nextName())}>{tl('+ New')}</button>
     <button onclick={() => void library.duplicate(tl('{name} copy', { name: library.current?.name ?? '' }))}>{tl('Duplicate')}</button>
+  </div>
+  <div class="row" role="group" aria-label={tl('Start from a style')}>
+    <span class="dim">{tl('Start from a style')}</span>
+    {#each GENRES as g (g.id)}
+      <button onclick={() => void library.create(tl(g.label), starterProject(g))}>{tl(g.label)}</button>
+    {/each}
   </div>
   <div class="row">
     <button onclick={shareBeat}>{tl('Share this beat')}</button>

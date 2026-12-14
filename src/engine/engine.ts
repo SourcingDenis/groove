@@ -5,6 +5,7 @@ import { setupContext, unlock } from './context';
 import { buildDevice, type BuiltDevice } from './devices';
 import { chainSignature } from '../devices';
 import { arrangementAt } from '../arrangement';
+import { previewTimes, type GenHit } from '../lab/generate';
 import { activeValues, storedValue, withAutomation } from '../automation';
 import { createVoice, type Voice } from './instruments';
 import { clampPatch } from '../lab/genome';
@@ -134,7 +135,7 @@ export class Engine {
   perfMode: PerfMode = 'filter';
 
   constructor(private store: Store, private offline = false) {
-    store.subscribe((p) => this.sync(p));
+    store.subscribe((p) => { this.relayout(p); this.sync(p); });
   }
 
   get isPlaying() { return this.running; }
@@ -330,6 +331,71 @@ export class Engine {
     }
   }
 
+  // --- preview: hear a candidate phrase without writing it ---
+  private previewTimer: ReturnType<typeof setInterval> | null = null;
+  private previewTracks: number[] = [];
+  get previewing() { return this.previewTimer !== null; }
+  /** told when a preview ends by itself (a one-shot) */
+  onPreviewEnd: (() => void) | null = null;
+
+  /**
+   * Plays phrases (one per track, `bars` long) through the tracks' own voices, chains and faders, looping
+   * until `stopPreview`. The project is not touched. Hits are handed to the audio clock a fraction of a
+   * second ahead, so stopping cuts the sound within that. While the transport runs, the preview starts on
+   * the next bar so it stays in time with it.
+   */
+  async previewPhrase(parts: { track: number; hits: GenHit[] }[], bars: number, loop = true) {
+    this.stopPreview();
+    await this.ensureBuilt();
+    const bpm = this.store.get().bpm;
+    const passSec = bars * 16 * (60 / bpm / 4);
+    const lanes = parts.filter((p) => this.voices[p.track]).map((p) => ({ track: p.track, events: previewTimes(p.hits, bpm), next: 0 }));
+    if (!lanes.length) return;
+    let start = Tone.now() + 0.08;
+    if (this.running) {
+      const tp = this.transport;
+      const toBar = (tp.nextSubdivision('1m') as number) - tp.seconds;
+      if (Number.isFinite(toBar) && toBar > 0 && toBar < 8) start = Tone.now() + toBar;
+    }
+    this.previewTracks = lanes.map((l) => l.track);
+    const AHEAD = 0.25;
+    this.previewTimer = setInterval(() => {
+      const horizon = Tone.now() + AHEAD;
+      let done = true;
+      for (const lane of lanes) {
+        while (lane.next < lane.events.length && start + lane.events[lane.next].time < horizon) {
+          const e = lane.events[lane.next++];
+          const at = Math.max(start + e.time, Tone.now() + 0.005);
+          try {
+            this.voices[lane.track]?.trigger(at, e.vel, e.notes, { slide: e.slide, gate: e.gate });
+            if (!this.offline) Tone.getDraw().schedule(() => this.onHit(lane.track, e.vel), at);
+          } catch (err) {
+            this.droppedHits++;
+            console.warn('dropped hit', err);
+          }
+        }
+        if (lane.next < lane.events.length) done = false;
+      }
+      if (done && Tone.now() >= start + passSec - AHEAD) {
+        if (loop) {
+          start += passSec;
+          lanes.forEach((l) => { l.next = 0; });
+        } else {
+          this.stopPreview();
+          this.onPreviewEnd?.();
+        }
+      }
+    }, 40);
+  }
+
+  stopPreview() {
+    if (this.previewTimer !== null) clearInterval(this.previewTimer);
+    this.previewTimer = null;
+    const now = Tone.now();
+    for (const t of this.previewTracks) this.voices[t]?.releaseHeld?.(now);
+    this.previewTracks = [];
+  }
+
   /**
    * Hear a patch on a track without changing the project: a temporary voice plugs into the
    * track's own chain and mixer strip, plays one hit and is freed a few seconds later.
@@ -433,6 +499,16 @@ export class Engine {
       g.linearRampToValueAtTime(dip.gain, dip.time);
       g.linearRampToValueAtTime(back.gain, back.time);
     });
+  }
+
+  /** The track list changed (added, removed, moved): stop the song and rebuild the graph for the new layout. */
+  private relayout(p: Project) {
+    if (!this.built || p.tracks.map((t) => t.kind).join() === this.builtFor) return;
+    if (this.running) this.stop();
+    this.launch = [];
+    this.holdUntil = [];
+    this.stopPreview();
+    this.build(p);
   }
 
   private build(p: Project) {

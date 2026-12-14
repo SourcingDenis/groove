@@ -245,7 +245,7 @@ export function emptyPattern(name: string, trackCount: number, length = STEPS): 
   };
 }
 
-function track(name: string, kind: TrackKind, vol: number, sendA = 0, sendB = 0, duck = 0, color = 0): Track {
+export function track(name: string, kind: TrackKind, vol: number, sendA = 0, sendB = 0, duck = 0, color = 0): Track {
   return {
     name, kind, vol, pan: 0, sendA, sendB, preset: DEFAULT_PRESET[kind], params: defaultParams(), arp: 'off', duck, muted: false, solo: false,
     sample: null, sampleName: '', slices: 8, devices: [], color,

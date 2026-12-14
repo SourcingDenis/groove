@@ -13,32 +13,45 @@ export interface TourStep {
   target?: string;
   /** skipped instead of shown centred when the target is not on this device (e.g. Motion without sensors) */
   optional?: boolean;
+  /** tour version that introduced the step (default 1); returning visitors are shown only the newer ones */
+  since?: number;
+  /** only in the "what's new" tour, as its opening card */
+  newOnly?: boolean;
   /** English source text; the overlay passes both through tl() */
   title: string;
   body: string;
 }
 
+/** Raise this when steps are added: people who saw an older tour are offered just the new steps once. */
+export const TOUR_VERSION = 2;
+
 export const TOUR: TourStep[] = [
   { id: 'welcome', tab: 'create', title: 'Welcome to Groove', body: 'A groovebox for jamming and making beats on your phone or computer. This one-minute tour shows what each part does. You can skip it any time.' },
+  { id: 'whatsnew', tab: 'create', newOnly: true, since: 2, title: "What's new", body: 'Since your last visit: several projects and beat links, generated drums, bass, melody and chords, MIDI knob learn with clock sync, and a draggable arrangement with loop and launch recording. A few steps show where they are.' },
   { id: 'tabs', tab: 'create', target: 'tabs', title: 'Four views', body: 'Create launches clips and edits notes and sounds, Arrange lays out the song, Mix balances tracks and Perform is for playing live.' },
   { id: 'transport', tab: 'create', target: 'transport', title: 'Top bar', body: 'Play starts and stops, the counter shows bar.beat, and tempo, swing and key are always in reach. Tap the BPM number to type a tempo. The project name opens the project menu.' },
   { id: 'clips', tab: 'create', pane: 'clips', target: 'clips', title: 'Create: clips and scenes', body: 'Each column is a track, each row a scene. Tap a clip to launch it on the next beat or bar; ▶ launches a whole scene and ■ stops a track. Tap an empty slot to make a clip, hold a clip for more.' },
   { id: 'arrangement', tab: 'arrange', target: 'arr-switch', title: 'Arrangement', body: 'Open Arrange to lay scenes out on a timeline and play a whole song from the first bar.' },
+  { id: 'arrangement2', tab: 'arrange', target: 'arr-switch', since: 2, title: 'Edit the timeline', body: 'Tap a block, then drag it to move it or drag its right edge to stretch it. Drag across the bar numbers to loop part of the song. ● Record launches writes the clips you launch in Create onto the timeline.' },
   { id: 'grid', tab: 'create', pane: 'steps', target: 'grid', title: 'Steps', body: 'Tap steps to switch them on. Hold a step to open its editor: chance, ratchets, slide, accent, FILL and per-step sound changes. Melodic tracks also have a piano roll with long notes.' },
   { id: 'automation', tab: 'create', pane: 'steps', target: 'automation', title: 'Automation', body: 'Draw a curve for a fader or knob under the clip and it repeats with the clip. With REC on, moving a control while playing records the curve for you.' },
   { id: 'presets', tab: 'create', pane: 'sound', target: 'presets', title: 'Sound: presets', body: 'Pick a preset or a drum kit and shape it with the sliders. Your own sounds are saved under My presets.' },
   { id: 'devices', tab: 'create', pane: 'sound', target: 'devices', title: 'Effects chain', body: 'Add up to six effects after the instrument: EQ, compressor, filter, saturation, delay, reverb and chorus. Reorder or bypass them with the buttons.' },
   { id: 'evolve', tab: 'create', pane: 'sound', target: 'evolve', title: 'Evolve: breed sounds', body: 'Tap tiles to hear random variations, ♥ the ones you like and press Breed to grow the next generation from them.' },
+  { id: 'generate', tab: 'create', pane: 'sound', target: 'generate', since: 2, title: 'Generate: bass, melody, chords, drums', body: 'Open Generate to get a line in the project key and hear it before you keep it. Generate all makes drums, chords, bass and melody that fit together; 🔒 keeps one while you re-roll the rest.' },
   { id: 'voice', tab: 'create', pane: 'sound', target: 'voice', title: 'Voice: play with your mouth', body: 'Beatbox a rhythm or hum a melody and it becomes steps in the current scene. Use headphones so the click stays out of the microphone.' },
   { id: 'mixer', tab: 'mix', target: 'mixer', title: 'Mixer', body: 'Faders in dB, pan, delay and reverb sends, sidechain ducking from the kick, and Master.' },
   { id: 'surface', tab: 'perform', target: 'play-surface', title: 'Play live', body: 'Pads and the keyboard play the selected track. With REC on they are written into the pattern, on the grid or just as you played.' },
   { id: 'xy', tab: 'perform', target: 'xy', title: 'Performance effects', body: 'Hold the XY pad for filter, delay or reverb sweeps. The FILL and repeat buttons below add fills and stutters on the fly.' },
   { id: 'motion', tab: 'perform', target: 'motion', optional: true, title: 'Motion', body: 'Tilt the phone to drive the effect, knock on it to hit the selected instrument and shake it to change the sound.' },
   { id: 'export', tab: 'perform', target: 'record', title: 'Record and export', body: 'The Record menu records the notes you play, records a whole live set, or renders the song to a WAV file.' },
+  { id: 'projects', tab: 'create', target: 'project', since: 2, title: 'Projects and sharing', body: 'The project name opens your beats: keep several, start from a style (Techno, House, Hip-hop…), export a .groove file with its samples, or share a beat as a link.' },
+  { id: 'midi', tab: 'create', target: 'settings', since: 2, title: 'MIDI controllers', body: 'In Settings, connect MIDI to play notes, learn knobs for the XY pad, master and mixer, and send or follow a tempo clock from other gear.' },
   { id: 'done', tab: 'create', target: 'settings', title: "You're ready", body: 'Settings holds language, theme, MIDI and this tour. Start by tapping a clip in Create, then press Play.' },
 ];
 
 const KEY = 'groove.tour';
+const VERSION_KEY = 'groove.tour.v';
 
 export interface Env {
   storage?: Pick<Storage, 'getItem' | 'setItem'> | null;
@@ -46,15 +59,49 @@ export interface Env {
   webdriver?: boolean;
 }
 
-export function tourSeen(storage: Env['storage']): boolean {
-  try { return storage?.getItem(KEY) === 'done'; } catch { return false; }
+/** The newest tour version this browser has seen: 0 = never. A tour finished before versions existed counts as 1. */
+export function tourSeenVersion(storage: Env['storage']): number {
+  try {
+    if (storage?.getItem(KEY) !== 'done') return 0;
+    const v = Number(storage.getItem(VERSION_KEY));
+    return Number.isFinite(v) && v >= 1 ? Math.floor(v) : 1;
+  } catch { return 0; }
 }
 
+export const tourSeen = (storage: Env['storage']) => tourSeenVersion(storage) >= TOUR_VERSION;
+
 export function markTourSeen(storage: Env['storage']) {
-  try { storage?.setItem(KEY, 'done'); } catch { /* no storage: it will be offered again next time */ }
+  try {
+    storage?.setItem(KEY, 'done');
+    storage?.setItem(VERSION_KEY, String(TOUR_VERSION));
+  } catch { /* no storage: it will be offered again next time */ }
+}
+
+export type TourMode = 'full' | 'new';
+
+/** The whole tour for a first visit, only what came after the version seen for a returning one. */
+export function tourSteps(mode: TourMode, seen = 0): TourStep[] {
+  if (mode === 'full') return TOUR.filter((s) => !s.newOnly);
+  return TOUR.filter((s) => (s.since ?? 1) > seen && s.id !== 'done');
+}
+
+/** What to offer on start-up: the full tour once, the "what's new" steps once per tour version, else nothing. */
+export function tourToOffer(env: Env): TourMode | null {
+  if (env.webdriver) return null;
+  const seen = tourSeenVersion(env.storage);
+  if (seen === 0) return 'full';
+  return seen < TOUR_VERSION ? 'new' : null;
 }
 
 /** Offer the tour on the first visit only. */
 export function shouldAutoStart(env: Env): boolean {
-  return !env.webdriver && !tourSeen(env.storage);
+  return tourToOffer(env) === 'full';
+}
+
+/** One-time hints on a panel: dismissed once, remembered in localStorage. */
+export function hintSeen(id: string, storage: Pick<Storage, 'getItem'> | undefined = typeof localStorage === 'undefined' ? undefined : localStorage): boolean {
+  try { return storage?.getItem('groove.hint.' + id) === '1'; } catch { return false; }
+}
+export function dismissHint(id: string, storage: Pick<Storage, 'setItem'> | undefined = typeof localStorage === 'undefined' ? undefined : localStorage): void {
+  try { storage?.setItem('groove.hint.' + id, '1'); } catch { /* private mode */ }
 }
