@@ -113,7 +113,9 @@ function pooled(make: () => Single, size: number): Voice {
 function poly(make: () => Tone.PolySynth, apply: (s: Tone.PolySynth, p: SoundParams) => void, gate: Tone.Unit.Time): Voice {
   const filter = new Tone.Filter(toneHz(1), 'lowpass');
   const synth = make();
-  synth.maxPolyphony = 8;
+  // Tone drops a note outright once all voices are busy, so leave room for chords that overlap
+  // (3-4 notes per hit, each ringing through its release). Voices are only built when needed.
+  synth.maxPolyphony = 24;
   synth.connect(filter);
   let base = defaultParams();
   let applied = base;
@@ -175,6 +177,7 @@ function sampler(source: SamplerSource): Voice {
 }
 
 function kick(c: KickCfg): Voice {
+  // a full 808 tail rings ~1.5 s, so the pool must cover that many hits before a voice is reused
   return pooled(() => {
     const s = new Tone.MembraneSynth({
       pitchDecay: c.pitchDecay,
@@ -183,7 +186,7 @@ function kick(c: KickCfg): Voice {
       envelope: { attack: 0.001, decay: c.decay, sustain: 0, release: 0.1 },
     });
     let tune = 0;
-    let gate = Math.min(0.5, c.decay);
+    let gate = c.decay;
     return {
       node: s,
       trigger: (t, v) => s.triggerAttackRelease(hz(c.base + tune), gate, t, v),
@@ -191,11 +194,13 @@ function kick(c: KickCfg): Voice {
         tune = p.tune;
         const d = c.decay * decayFactor(p.decay);
         s.envelope.decay = d;
-        gate = Math.min(0.5, d); // a long 808 tail is cut at half a second so voices can recycle
+        // hold for the whole decay: the envelope (sustain 0) is some 45 dB down by then, so the release
+        // only rounds off the end. A cap at half a second used to chop long 808 tails off at -25 dB.
+        gate = d;
       },
       dispose: () => s.dispose(),
     };
-  }, 8);
+  }, 12);
 }
 
 function noise(c: NoiseCfg): Voice {

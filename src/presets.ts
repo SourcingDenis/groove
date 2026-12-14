@@ -84,3 +84,26 @@ export function getPreset(kind: TrackKind, id: string): Preset {
 
 /** Macro values a preset starts with. */
 export const presetParams = (p: Preset): SoundParams => ({ ...defaultParams(), ...p.params });
+
+/** The slowest-decaying setting of the decay macro stretches a sound this much (`decayFactor` in engine/instruments.ts at 1). */
+export const MAX_DECAY_STRETCH = 1.75;
+/** A voice's envelope reaches silence about this many times its `decay` setting after it starts. */
+export const DECAY_RING = 1.2;
+
+/**
+ * Seconds a voice of this patch keeps sounding after its note ends, at the longest decay setting.
+ * An old voice is freed only after this, so swapping a preset never cuts the previous sound's tail.
+ */
+export function ringSeconds(cfg: VoiceConfig): number {
+  const s = MAX_DECAY_STRETCH;
+  switch (cfg.kind) {
+    case 'kick': return cfg.decay * s * DECAY_RING + 0.1;
+    case 'snare':
+    case 'hat': return cfg.decay * s * DECAY_RING + 0.1;
+    case 'bass': return cfg.decay * s * DECAY_RING + cfg.release;
+    case 'lead': return 0.15 * s * DECAY_RING + cfg.release;
+    case 'chord': return cfg.decay * s * DECAY_RING + cfg.release * s;
+    case 'bell': return cfg.decay * s * DECAY_RING + cfg.release * s;
+    case 'sampler': return 0;
+  }
+}
