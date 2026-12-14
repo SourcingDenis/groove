@@ -199,3 +199,45 @@ describe('Store: sidechain, swing', () => {
     expect(s.canUndo).toBe(false);
   });
 });
+
+describe('knob moves without undo', () => {
+  it('leave the previous project untouched and share the patterns', () => {
+    const s = new Store();
+    const before = s.get();
+    const vol = before.tracks[1].vol;
+    s.setMix(1, 'vol', vol - 5);
+    s.setParam(2, 'decay', 0.9);
+    s.setMaster(-3);
+    s.setBpm(100);
+    s.toggleMute(0);
+    const after = s.get();
+    expect(after).not.toBe(before);
+    expect(after.tracks[1].vol).toBe(vol - 5);
+    expect(after.tracks[2].params.decay).toBe(0.9);
+    expect(after.master).toBe(-3);
+    expect(after.bpm).toBe(100);
+    expect(after.tracks[0].muted).toBe(true);
+    // the old snapshot (what an undo entry would hold) is unchanged
+    expect(before.tracks[1].vol).toBe(vol);
+    expect(before.tracks[2].params.decay).not.toBe(0.9);
+    expect(before.tracks[0].muted).toBe(false);
+    expect(before.bpm).not.toBe(100);
+    // nothing was cloned that did not change
+    expect(after.patterns).toBe(before.patterns);
+  });
+
+  it('a later recorded edit does not write through to the shared patterns', () => {
+    const s = new Store();
+    const first = s.get();
+    s.setMix(0, 'vol', -9);
+    const shared = s.get();
+    const was = shared.patterns[0].steps[2][1].on;
+    s.toggleStep(2, 1);
+    expect(s.get().patterns[0].steps[2][1].on).toBe(!was);
+    expect(shared.patterns[0].steps[2][1].on).toBe(was);
+    expect(first.patterns[0].steps[2][1].on).toBe(was);
+    s.undo();
+    expect(s.get().patterns[0].steps[2][1].on).toBe(was);
+    expect(s.get().tracks[0].vol).toBe(-9);
+  });
+});

@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_PRESET, defaultProject, type TrackKind } from '../src/model';
-import { getPreset, KITS, PRESETS, presetParams, type UserPreset } from '../src/presets';
+import { getPreset, KITS, PRESETS, presetParams, ringSeconds, type UserPreset } from '../src/presets';
 import { deleteUserPreset, listUserPresets, saveUserPreset } from '../src/store/persist';
 import { Store } from '../src/store/store';
 
@@ -96,5 +96,24 @@ describe('user presets in IndexedDB', () => {
     const list = await listUserPresets();
     expect(list.filter((p) => p.id === 'b')).toHaveLength(1);
     expect(list.find((p) => p.id === 'b')!.name).toBe('Renamed');
+  });
+});
+
+describe('how long a voice rings', () => {
+  it('every sounding preset rings for some time, and the slowest ones outlast the old fixed 1.5 s disposal', () => {
+    for (const kind of KINDS) for (const p of PRESETS[kind]) {
+      if (kind === 'sampler') expect(ringSeconds(p.config)).toBe(0);
+      else expect(ringSeconds(p.config), `${kind}/${p.id}`).toBeGreaterThan(0.1);
+    }
+    // these used to be freed while still audible
+    expect(ringSeconds(getPreset('bell', 'glass').config)).toBeGreaterThan(1.5);
+    expect(ringSeconds(getPreset('bell', 'bell').config)).toBeGreaterThan(1.5);
+    expect(ringSeconds(getPreset('kick', '808').config)).toBeGreaterThan(1.5);
+  });
+
+  it('a slower decay in the patch means a longer ring', () => {
+    const glass = getPreset('bell', 'glass').config;
+    const marimba = getPreset('bell', 'marimba').config;
+    expect(ringSeconds(glass)).toBeGreaterThan(ringSeconds(marimba));
   });
 });

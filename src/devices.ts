@@ -128,3 +128,22 @@ export function formatParam(p: ParamDef, v: number): string {
     default: return String(Math.round(v * 100) / 100);
   }
 }
+
+/** Longest a chain keeps ringing after its input goes quiet (reverb tail, delay repeats); capped so a 90 % feedback does not hold memory for minutes. */
+export const MAX_CHAIN_TAIL = 8;
+const DELAY_BEATS = [0.25, 0.5, 0.75, 1];
+
+/** Seconds until the chain's effects have faded, at tempo `bpm`: what to wait before freeing an old chain. */
+export function chainTailSeconds(devices: Device[], bpm: number): number {
+  let tail = 0;
+  for (const d of devices) {
+    if (d.kind === 'reverb') tail = Math.max(tail, d.params.decay ?? 0);
+    else if (d.kind === 'delay') {
+      const fb = Math.min(0.95, Math.max(0, d.params.feedback ?? 0));
+      const t = (DELAY_BEATS[Math.round(d.params.time ?? 0)] ?? 0.5) * (60 / bpm);
+      // repeats until they are 60 dB down
+      tail = Math.max(tail, fb > 0 ? t * (Math.log(0.001) / Math.log(fb)) : t);
+    } else if (d.kind === 'comp') tail = Math.max(tail, (d.params.release ?? 0) / 1000);
+  }
+  return Math.min(MAX_CHAIN_TAIL, tail);
+}

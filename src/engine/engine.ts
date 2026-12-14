@@ -3,13 +3,13 @@ import type { MuteScene, Project } from '../model';
 import type { Store } from '../store/store';
 import { setupContext, unlock } from './context';
 import { buildDevice, type BuiltDevice } from './devices';
-import { chainSignature } from '../devices';
+import { chainSignature, chainTailSeconds } from '../devices';
 import { arrangementAt } from '../arrangement';
 import { previewTimes, type GenHit } from '../lab/generate';
 import { activeValues, storedValue, withAutomation } from '../automation';
 import { createVoice, type Voice } from './instruments';
 import { clampPatch } from '../lab/genome';
-import type { VoiceConfig } from '../presets';
+import { getPreset, ringSeconds, type VoiceConfig } from '../presets';
 import { getSample } from './samples';
 import { ACCENT_VEL, applyLaunches, duckPoints, effectiveParams, expandHits, type Placement, queuedSceneOf, queueScene, quantizeHit, STOP, type TickMark, type TrackLaunch, type Trigger, triggerForTrack, audibleTracks, clipsOf, trackLength } from './sequencer';
 
@@ -58,6 +58,10 @@ function voiceSpec(t: Project['tracks'][number]): string | VoiceConfig {
   return (t.patch && clampPatch(t.patch, t.kind)) || t.preset;
 }
 /** Changes when the voice must be rebuilt. */
+const ringOf = (t: Project['tracks'][number]) => {
+  const s = voiceSpec(t);
+  return ringSeconds(typeof s === 'string' ? getPreset(t.kind, s).config : s);
+};
 const voiceSig = (t: Project['tracks'][number]) => {
   const s = voiceSpec(t);
   return typeof s === 'string' ? s : `${t.preset}|${JSON.stringify(s)}`;
@@ -69,8 +73,12 @@ export class Engine {
   /** per-track entry gain: voices feed this, it feeds the channel (sidechain ducking automates it) */
   private inputs: Tone.Gain[] = [];
   private voicePreset: string[] = [];
+  /** per track: seconds its current voice keeps sounding after a note (see `ringSeconds`) */
+  private voiceRing: number[] = [];
+  /** per track: what `sync` last pushed to the graph, so an edit elsewhere leaves this track's nodes alone */
+  private syncSig: string[] = [];
   /** per track: the voice plugs into `entry`, the devices follow, the last one feeds `inputs[i]` */
-  private chains: { sig: string; entry: Tone.Gain; devices: BuiltDevice[]; ids: string[] }[] = [];
+  private chains: { sig: string; entry: Tone.Gain; devices: BuiltDevice[]; ids: string[]; tail: number }[] = [];
   private meters: Tone.Meter[] = [];
   private sendA: Tone.Gain[] = [];
   private sendB: Tone.Gain[] = [];
@@ -414,7 +422,7 @@ export class Engine {
       this.droppedHits++;
       console.warn('dropped hit', e);
     }
-    setTimeout(() => voice.dispose(), 3000);
+    setTimeout(() => voice.dispose(), Math.max(3, ringSeconds(cfg) + 0.5) * 1000);
   }
 
   /**
@@ -517,6 +525,7 @@ export class Engine {
     if (sig === this.builtFor) return;
     if (!this.offline) setupContext();
     this.teardown();
+    this.syncSig = [];
 
     this.transport = Tone.getTransport();
     const limiter = new Tone.Limiter(-1).toDestination();
@@ -559,6 +568,7 @@ export class Engine {
 
     this.voices = p.tracks.map((t, i) => this.makeVoice(i, t));
     this.voicePreset = p.tracks.map(voiceSig);
+    this.voiceRing = p.tracks.map(ringOf);
     this.voices.forEach((v) => {
       const ch = new Tone.Channel({ volume: 0 }).connect(dry);
       const input = new Tone.Gain(1).connect(ch);
@@ -596,8 +606,12 @@ export class Engine {
     voice.setParams(track.params);
     this.voices[i] = voice;
     this.voicePreset[i] = voiceSig(track);
-    // let the old voice's tail ring out before freeing it
-    setTimeout(() => old.dispose(), 1500);
+    // a held legato note would otherwise sound until the old voice is freed, then be cut
+    old.releaseHeld?.(Tone.now());
+    // let the old voice's tail ring out before freeing it: as long as its slowest envelope, not a fixed 1.5 s
+    const ring = Math.max(1.5, (this.voiceRing[i] ?? 0) + 0.5);
+    this.voiceRing[i] = ringOf(track);
+    setTimeout(() => old.dispose(), ring * 1000);
   }
 
   private teardown() {
@@ -622,8 +636,16 @@ export class Engine {
     this.masterGain.gain.value = p.master <= -60 ? 0 : Tone.dbToGain(p.master);
     p.tracks.forEach((track, i) => {
       if (!this.channels[i]) return;
-      if (this.voicePreset[i] !== voiceSig(track)) this.swapVoice(i, p);
+      if (this.voicePreset[i] !== voiceSig(track)) {
+        this.swapVoice(i, p);
+        this.syncSig[i] = '';
+      }
       const eff = withAutomation(track, this.autoOf(i));
+      // every edit clones the project and lands here: only a track whose own settings changed is touched,
+      // instead of re-setting every voice and every device (hundreds of AudioParam events) per slider tick
+      const sig = JSON.stringify([eff.vol, eff.pan, eff.sendA, eff.sendB, eff.params, eff.devices.map((d) => [d.id, d.kind, d.on, d.params])]);
+      if (sig === this.syncSig[i]) return;
+      this.syncSig[i] = sig;
       if (!this.autoVals.has(`${i}|vol`)) this.channels[i].volume.value = track.vol <= -60 ? -Infinity : track.vol;
       if (!this.autoVals.has(`${i}|pan`)) this.channels[i].pan.value = track.pan;
       if (!this.autoVals.has(`${i}|sendA`)) this.sendA[i].gain.value = track.sendA;
@@ -644,7 +666,7 @@ export class Engine {
     }
     prev.connect(sink);
     voiceNode?.connect(entry);
-    return { sig: chainSignature(devices), entry, devices: built, ids: devices.map((d) => d.id) };
+    return { sig: chainSignature(devices), entry, devices: built, ids: devices.map((d) => d.id), tail: chainTailSeconds(devices, this.store.get().bpm) };
   }
 
   private disposeChain(c: { entry: Tone.Gain; devices: BuiltDevice[] }) {
@@ -661,14 +683,15 @@ export class Engine {
       const voice = this.voices[i];
       voice.node.disconnect(old.entry);
       this.chains[i] = this.makeChain(devices, voice.node, this.inputs[i]);
-      // let the old chain's tail ring out before freeing it
-      setTimeout(() => this.disposeChain(old), 1500);
+      // let the old chain's tail (reverb, delay repeats) ring out before freeing it
+      setTimeout(() => this.disposeChain(old), Math.max(1.5, old.tail + 0.5) * 1000);
       return;
     }
     devices.forEach((d, k) => {
       chain.devices[k].apply(d.params);
       chain.devices[k].setOn(d.on);
     });
+    chain.tail = chainTailSeconds(devices, this.store.get().bpm);
   }
 
   /** values the curves hold for track i right now */
@@ -692,14 +715,27 @@ export class Engine {
   /** Curves of the clips playing now: ramps for the mixer, direct sets for macros and devices; what lost its curve goes back. */
   private runAutomation(project: Project, launch: TrackLaunch[], posOf: number[], time: number) {
     const now = new Map<string, number>();
-    const touched = new Set<number>();
+    // only what actually moved is pushed to the audio graph: a held curve value (or a mixer-only curve)
+    // used to re-apply every macro and every device of the track on every step
+    const macros = new Set<number>();
+    const devices = new Map<number, Set<string>>();
+    const moved = (i: number, param: string) => {
+      if (param === 'tone' || param === 'decay' || param === 'tune') macros.add(i);
+      else if (param.startsWith('d:')) {
+        const id = param.slice(2, param.indexOf('.'));
+        const ids = devices.get(i) ?? new Set<string>();
+        ids.add(id);
+        devices.set(i, ids);
+      }
+    };
     launch.forEach((l, i) => {
       if (l.clip === null) return;
       const pattern = project.patterns[l.clip];
       const len = trackLength(pattern, i);
       for (const a of activeValues(pattern, i, posOf[i] % len, len)) {
-        now.set(`${i}|${a.param}`, a.v0);
-        touched.add(i);
+        const key = `${i}|${a.param}`;
+        now.set(key, a.v0);
+        if (this.autoVals.get(key) !== a.v0) moved(i, a.param);
         if (a.param === 'vol' || a.param === 'pan' || a.param === 'sendA' || a.param === 'sendB') this.setMixerAt(i, a.param, a.v0, time, a.v1);
       }
     });
@@ -708,16 +744,17 @@ export class Engine {
       const bar = k.indexOf('|');
       const i = Number(k.slice(0, bar));
       const param = k.slice(bar + 1);
-      touched.add(i);
+      moved(i, param);
       const stored = storedValue(project.tracks[i], param);
       if (stored !== undefined && (param === 'vol' || param === 'pan' || param === 'sendA' || param === 'sendB')) this.setMixerAt(i, param, stored, time);
     }
     this.autoVals = now;
-    for (const i of touched) {
+    for (const i of new Set([...macros, ...devices.keys()])) {
       const eff = withAutomation(project.tracks[i], this.autoOf(i));
-      this.voices[i]?.setParams(eff.params);
+      if (macros.has(i)) this.voices[i]?.setParams(eff.params);
+      const ids = devices.get(i);
       const chain = this.chains[i];
-      if (chain && chain.ids.length === eff.devices.length) eff.devices.forEach((d, k) => chain.devices[k].apply(d.params, time));
+      if (ids && chain && chain.ids.length === eff.devices.length) eff.devices.forEach((d, k) => { if (ids.has(d.id)) chain.devices[k].apply(d.params, time); });
     }
   }
 
@@ -734,6 +771,8 @@ export class Engine {
       target?.cancelScheduledValues(at);
     }
     this.autoVals.clear();
+    // curves moved the parameters behind sync's back: write everything back
+    this.syncSig = [];
     this.sync(this.store.get());
   }
 
