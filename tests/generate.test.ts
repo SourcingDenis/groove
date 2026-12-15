@@ -463,8 +463,55 @@ describe('melody techniques', () => {
     }
   });
 
+  it('register answer: the same line an octave away, ending on the chord', () => {
+    for (const mood of moods) for (const seed of seeds) {
+      const out = generateMelody(base({ mood, style: 'register', seed, bars: 2, density: 1 }));
+      const call = half(out, 0, 16), answer = half(out, 16, 32);
+      expect(answer.map((x) => x.step - 16), `${mood} ${seed}`).toEqual(call.map((x) => x.step));
+      const d = answer.slice(0, -1).map((x, i) => x.notes[0] - call[i].notes[0]);
+      expect(new Set(d).size).toBe(1);
+      expect([12, -12, 0]).toContain(d[0] ?? 12);
+      expect(Math.abs(d[0] ?? 12)).toBe(12);
+    }
+  });
+
+  it('development: the first unit returns at the end, the middle ones are turned over', () => {
+    let different = 0;
+    for (const mood of moods) for (const seed of seeds) {
+      const out = generateMelody(base({ mood, style: 'develop', seed, bars: 4, density: 1 }));
+      const bars = [0, 1, 2, 3].map((b) => half(out, b * 16, b * 16 + 16).map((x) => x.step - b * 16));
+      expect(bars[3], `${mood} ${seed}`).toEqual(bars[0]);
+      if (JSON.stringify(bars[1]) !== JSON.stringify(bars[0]) || JSON.stringify(bars[2]) !== JSON.stringify(bars[0])) different++;
+    }
+    expect(different).toBeGreaterThan(5);
+  });
+
+  it('modulation: the contour of the first bar is carried into chords it was not written over', () => {
+    let away = 0;
+    for (const mood of moods) for (const seed of seeds) {
+      const key = Am;
+      const scale = new Set(MOOD_DEFS[mood].scale(false).map((i) => pc(key.root + i)));
+      const out = generateMelody(base({ mood, style: 'modulate', seed, bars: 4, density: 1 }));
+      expect(half(out, 0, 16).length).toBeGreaterThan(1);
+      if (half(out, 16, 48).some((x) => !scale.has(pc(x.notes[0])))) away++;
+    }
+    expect(away).toBeGreaterThan(3);
+  });
+
+  it('displacement: each bar plays the same onsets, rotated along the bar', () => {
+    let moved = 0;
+    for (const mood of moods) for (const seed of seeds) {
+      const out = generateMelody(base({ mood, style: 'displace', seed, bars: 4, density: 1 }));
+      const steps = [0, 1, 2, 3].map((b) => half(out, b * 16, b * 16 + 16).map((x) => x.step - b * 16));
+      const rotations = Array.from({ length: 16 }, (_, r) => steps[0].map((s) => (s + r) % 16).sort((a, b) => a - b).join());
+      for (const b of [1, 2, 3]) expect(rotations, `${mood} ${seed} bar ${b}`).toContain(steps[b].join());
+      if (steps[1].join() !== steps[0].join()) moved++;
+    }
+    expect(moved).toBeGreaterThan(10);
+  });
+
   it('every technique is on offer in the panel and in some mood\'s auto pool', () => {
-    for (const id of ['callresponse', 'question', 'sequence', 'echo']) {
+    for (const id of ['callresponse', 'question', 'sequence', 'echo', 'register', 'develop', 'modulate', 'displace']) {
       expect(MELODY_STYLES.some((x) => x.id === id), id).toBe(true);
       expect(moods.some((mood) => MOOD_DEFS[mood].shapes.melody.includes(id)), id).toBe(true);
     }
