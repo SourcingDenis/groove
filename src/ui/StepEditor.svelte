@@ -68,8 +68,13 @@
     { id: 'always', label: 'Always' },
     { id: 'fill', label: 'FILL only' },
     { id: 'nofill', label: 'No FILL' },
+    { id: 'first', label: 'First pass' },
+    { id: 'notfirst', label: 'Not first' },
   ];
   const cond = $derived(step.cond ?? 'always');
+  // a:b cycle — plays on pass a of every b passes through the loop
+  const CYCLES = [2, 3, 4, 8];
+  const every = $derived(step.every ?? null);
 
   // which sound locks make sense for this instrument
   interface LockDef { key: keyof StepLocks; label: string; min: number; max: number; step: number; base: number; fmt: (v: number) => string }
@@ -150,6 +155,21 @@
       <button class:sel={cond === c.id} aria-pressed={cond === c.id} onclick={() => onPatch({ cond: c.id })}>{tl(c.label)}</button>
     {/each}
   </div>
+  <div class="cond" role="group" aria-label={tl('Cycle')}>
+    <span class="lbl">{tl('Cycle: plays on one pass out of every N')}</span>
+    <button class:sel={!every} aria-pressed={!every} onclick={() => onPatch({ every: undefined })}>{tl('Every pass')}</button>
+    {#each CYCLES as b}
+      <button class:sel={every?.[1] === b} aria-pressed={every?.[1] === b} onclick={() => onPatch({ every: [Math.min(every?.[0] ?? 1, b), b] })}>{tl('of {n}', { n: b })}</button>
+    {/each}
+  </div>
+  {#if every}
+    <div class="cond" role="group" aria-label={tl('Which pass')}>
+      <span class="lbl">{tl('Which pass')}</span>
+      {#each Array.from({ length: every[1] }, (_, k) => k + 1) as a}
+        <button class:sel={every[0] === a} aria-pressed={every[0] === a} onclick={() => onPatch({ every: [a, every[1]] })}>{a}:{every[1]}</button>
+      {/each}
+    </div>
+  {/if}
 
   <details class="locks" bind:open={locksOpen}>
     <summary>{tl('Sound on this step')}{lockCount ? ` · ${lockCount}` : ''}</summary>

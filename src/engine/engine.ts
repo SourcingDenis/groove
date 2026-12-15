@@ -11,7 +11,8 @@ import { createVoice, type Voice } from './instruments';
 import { clampPatch } from '../lab/genome';
 import { getPreset, ringSeconds, type VoiceConfig } from '../presets';
 import { getSample } from './samples';
-import { ACCENT_VEL, applyLaunches, duckPoints, effectiveParams, expandHits, type Placement, queuedSceneOf, queueScene, quantizeHit, STOP, type TickMark, type TrackLaunch, type Trigger, triggerForTrack, audibleTracks, clipsOf, trackLength } from './sequencer';
+import { CLIP_RANGE, softClipCurve } from '../mixer';
+import { ACCENT_VEL, applyFollow, applyLaunches, duckPoints, effectiveParams, expandHits, type Placement, queuedSceneOf, queueScene, quantizeHit, STOP, type TickMark, type TrackLaunch, type Trigger, triggerForTrack, audibleTracks, clipsOf, trackLength } from './sequencer';
 
 /** One Session column as the screen shows it. */
 export interface TrackState {
@@ -358,6 +359,8 @@ export class Engine {
     const bpm = this.store.get().bpm;
     const passSec = bars * 16 * (60 / bpm / 4);
     const lanes = parts.filter((p) => this.voices[p.track]).map((p) => ({ track: p.track, events: previewTimes(p.hits, bpm), next: 0 }));
+    // pass through the phrase, so steps that play only on some passes (a:b) or by chance sound like they will in the clip
+    let pass = 0;
     if (!lanes.length) return;
     let start = Tone.now() + 0.08;
     if (this.running) {
@@ -373,6 +376,8 @@ export class Engine {
       for (const lane of lanes) {
         while (lane.next < lane.events.length && start + lane.events[lane.next].time < horizon) {
           const e = lane.events[lane.next++];
+          if (e.every && pass % e.every[1] !== e.every[0] - 1) continue;
+          if (e.prob !== undefined && Math.random() >= e.prob) continue;
           const at = Math.max(start + e.time, Tone.now() + 0.005);
           try {
             this.voices[lane.track]?.trigger(at, e.vel, e.notes, { slide: e.slide, gate: e.gate });
@@ -387,6 +392,7 @@ export class Engine {
       if (done && Tone.now() >= start + passSec - AHEAD) {
         if (loop) {
           start += passSec;
+          pass++;
           lanes.forEach((l) => { l.next = 0; });
         } else {
           this.stopPreview();
@@ -529,7 +535,13 @@ export class Engine {
 
     this.transport = Tone.getTransport();
     const limiter = new Tone.Limiter(-1).toDestination();
-    const comp = new Tone.Compressor({ threshold: -14, ratio: 3, attack: 0.01, release: 0.2 }).connect(limiter);
+    // soft clipper before the limiter: peaks above about -6 dBFS are rounded off instead of
+    // slamming the limiter (dense patterns used to touch 0 dBFS). The shaper's curve covers
+    // ±CLIP_RANGE, so the signal is scaled down into it first.
+    const clipper = new Tone.WaveShaper(softClipCurve()).connect(limiter);
+    clipper.oversample = '2x';
+    const clipIn = new Tone.Gain(1 / CLIP_RANGE).connect(clipper);
+    const comp = new Tone.Compressor({ threshold: -14, ratio: 3, attack: 0.01, release: 0.2 }).connect(clipIn);
     this.perfFilter = new Tone.Filter(20000, 'lowpass').connect(comp);
     const master = new Tone.Gain(1).connect(this.perfFilter);
     this.masterGain = master;
@@ -552,7 +564,7 @@ export class Engine {
     this.recorder = this.offline ? undefined : new Tone.Recorder();
     if (this.recorder) limiter.connect(this.recorder);
 
-    this.nodes.push(limiter, comp, master, this.masterMeter, dry, this.delay, this.reverb, this.revReturn,
+    this.nodes.push(limiter, clipper, clipIn, comp, master, this.masterMeter, dry, this.delay, this.reverb, this.revReturn,
       this.perfFilter, this.perfDelaySend, this.perfRevSend, this.analyser);
     if (this.recorder) {
       // Chrome stops pulling a graph that is entirely silent, and then MediaRecorder never
@@ -833,6 +845,8 @@ export class Engine {
       });
     } else {
       launch = applyLaunches(launch, g, project.quant);
+      // clips with a follow action move on by themselves (a launch queued by hand wins)
+      launch = applyFollow(launch, project, g);
       if (this.arrRec && !this.offline && g % 16 === 0) this.recordArrangementBar(launch, g, time);
     }
     this.launch = launch;

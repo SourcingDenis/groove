@@ -5,6 +5,7 @@
   import { LENGTHS, type Step, type Track } from '../model';
   import { copySteps, euclidFill, humanize, pasteSteps, randomize, rotate, clearSteps } from '../stepops';
   import { mulberry32, newSeed } from '../lab/generate';
+  import { condLabel } from '../engine/sequencer';
 
   interface Props {
     tracks: Track[];
@@ -149,6 +150,9 @@
       if (step.locks) bits.push(tl('own sound'));
       if (step.cond === 'fill') bits.push(tl('only with FILL'));
       if (step.cond === 'nofill') bits.push(tl('without FILL'));
+      if (step.cond === 'first') bits.push(tl('first pass only'));
+      if (step.cond === 'notfirst') bits.push(tl('not on the first pass'));
+      if (step.every) bits.push(tl('pass {a} of every {b}', { a: step.every[0], b: step.every[1] }));
     }
     return bits.join(', ');
   }
@@ -252,8 +256,8 @@
           >
             {label(track, step)}
             {#if step.on && step.ratchet > 1}<i class="rat">{step.ratchet}</i>{/if}
-            {#if step.on && (step.slide || step.locks || (step.cond && step.cond !== 'always'))}
-              <i class="mark" aria-hidden="true">{step.slide ? '⌒' : ''}{step.locks ? '•' : ''}{step.cond === 'fill' ? 'F' : step.cond === 'nofill' ? '¬F' : ''}</i>
+            {#if step.on && (step.slide || step.locks || condLabel(step))}
+              <i class="mark" aria-hidden="true">{step.slide ? '⌒' : ''}{step.locks ? '•' : ''}{condLabel(step)}</i>
             {/if}
           </button>
         {/each}

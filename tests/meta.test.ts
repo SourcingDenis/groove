@@ -38,6 +38,15 @@ describe('link preview meta', () => {
   });
 });
 
+describe('og-image.svg', () => {
+  const svg = readFileSync('public/og-image.svg', 'utf8');
+  it('is a 1200x630 vector with a title and no embedded raster or script', () => {
+    expect(svg).toMatch(/<svg [^>]*viewBox="0 0 1200 630"/);
+    expect(svg).toContain('<title');
+    expect(svg).not.toMatch(/<image|<script|data:image/);
+  });
+});
+
 describe('siteUrl', () => {
   it('is absolute with one trailing slash, with a default', () => {
     expect(siteUrl('https://a.test/x///')).toBe('https://a.test/x/');

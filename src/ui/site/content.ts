@@ -1,0 +1,173 @@
+/** The site's text: the stages of the feature map and one story per feature. Call inside a component so the language switch re-renders it. */
+import { tl } from '../../i18n.svelte';
+
+export type StageId = 'spark' | 'build' | 'shape' | 'play' | 'keep';
+
+export interface Stage { id: StageId; n: string; title: string; text: string }
+
+export interface Feature {
+  id: string;
+  stage: StageId;
+  title: string;
+  /** one line on the map */
+  short: string;
+  lead: string;
+  items: { t: string; d: string }[];
+  /** where it lives in the app, view by view */
+  where: string[];
+  /** a short recipe */
+  steps: string[];
+}
+
+/** Order of the stories: the map reads left to right, the pages page through in the same order. */
+export const FEATURE_IDS = ['generate', 'voice', 'clips', 'steps', 'sound', 'arrange', 'mix', 'perform', 'keep'] as const;
+
+export function stages(): Stage[] {
+  return [
+    { id: 'spark', n: '01', title: tl('Spark'), text: tl('Start from a mood or your voice') },
+    { id: 'build', n: '02', title: tl('Build'), text: tl('Clips, notes and sounds') },
+    { id: 'shape', n: '03', title: tl('Shape'), text: tl('Song structure and mix') },
+    { id: 'play', n: '04', title: tl('Perform'), text: tl('Perform it live') },
+    { id: 'keep', n: '05', title: tl('Keep'), text: tl('Export and share') },
+  ];
+}
+
+export function features(): Feature[] {
+  return [
+    {
+      id: 'generate',
+      stage: 'spark',
+      title: tl('Generate in a mood'),
+      short: tl('Drums, bass, chords and melody that fit together'),
+      lead: tl('Pick a mood — anxious, nostalgic, obscure, melancholy or hypnotic — and Groove writes a part in it and plays it to you before anything changes. Keep it, roll again, or lock the lines you like.'),
+      items: [
+        { t: tl('Five moods, not genres'), d: tl('Each mood has its own harmony, melodic language and groove: the flat second and rushed hats of Anxious, the major sevenths and lazy snare of Nostalgic.') },
+        { t: tl('Hear it first'), d: tl('The part loops through the track’s own sound and effects. Your clip is untouched until you press Use.') },
+        { t: tl('Generate all'), d: tl('Chords, bass, melody and drums in one go, from one progression. 🔒 keeps a line while 🎲 re-rolls the others around it.') },
+        { t: tl('Start from a style'), d: tl('Techno, House, Hip-hop, Lo-fi, Trap or Dark ambient: a new project with a seeded beat in the genre’s tempo and key.') },
+      ],
+      where: [tl('Create'), tl('Sound'), tl('Generate')],
+      steps: [tl('Choose a melodic or drum track'), tl('Pick a mood, a shape and 1, 2 or 4 bars'), tl('Press Generate, listen, then Use')],
+    },
+    {
+      id: 'voice',
+      stage: 'spark',
+      title: tl('Beatbox and hum'),
+      short: tl('Your voice becomes steps and samples'),
+      lead: tl('Make a part with your mouth. Beatbox a rhythm and it becomes kick, snare and hat steps; hum a tune and it becomes notes in the project key. Or record your voice and turn it into a vocoder choir.'),
+      items: [
+        { t: tl('Beatbox → drums'), d: tl('Sounds are found by their onsets, sorted dark to bright into kick, snare and hat, and placed on the 16th-note grid.') },
+        { t: tl('Hum → melody'), d: tl('Pitch is read frame by frame, snapped to the key and folded into the track’s range, with note lengths kept.') },
+        { t: tl('Hum → drums'), d: tl('The rhythm of a hummed tune becomes a beat: low notes kick, middle snare, high hat.') },
+        { t: tl('Vocal FX'), d: tl('Vocoder, robot, pitch, drive, filter, chorus, echo and reverb on a recorded take, then into the sampler.') },
+      ],
+      where: [tl('Create'), tl('Sound'), tl('Voice')],
+      steps: [tl('Put on headphones so the click stays out of the microphone'), tl('Choose Beatbox or Hum and the length'), tl('Record after the count-in, then Put in scene')],
+    },
+    {
+      id: 'clips',
+      stage: 'build',
+      title: tl('Clips and scenes'),
+      short: tl('Launch loops like a live set'),
+      lead: tl('The clip grid is where a jam starts. Columns are tracks, rows are scenes. Launch one clip or a whole row on the next bar and let tracks of different lengths drift against each other.'),
+      items: [
+        { t: tl('Launch on the beat'), d: tl('Clips start on the next beat, bar or 2–4 bars, so changes always land in time.') },
+        { t: tl('Scenes'), d: tl('A row of clips is a scene: launch it in one tap, sixteen of them per project.') },
+        { t: tl('Follow actions'), d: tl('After a few bars a track can move on by itself — to the next, a random or another clip — with a chance you set.') },
+        { t: tl('Up to 16 tracks'), d: tl('Kick, snare, hat, bass, lead, chord pad, FM bell and sampler, renamed and reordered as you like.') },
+      ],
+      where: [tl('Create'), tl('Clips')],
+      steps: [tl('Tap an empty slot to make a clip'), tl('Press Play, then tap clips to launch them'), tl('Tap a scene button to switch the whole row')],
+    },
+    {
+      id: 'steps',
+      stage: 'build',
+      title: tl('Steps and piano roll'),
+      short: tl('Program every note in detail'),
+      lead: tl('A step grid for drums and a piano roll for melodic tracks. Every step can carry chance, ratchets, slides, accents and its own sound, so a short loop keeps changing.'),
+      items: [
+        { t: tl('Step editor'), d: tl('Hold a step: velocity, probability, nudge, ratchet 1–4×, slide, accent and chords from the key.') },
+        { t: tl('Conditions and cycles'), d: tl('Play a step only with FILL, only on the first pass, or on pass 3 of every 4.') },
+        { t: tl('Polymeter'), d: tl('Patterns of 16, 32 or 64 steps, and every track can have its own length — a 12-step hat against a 16-step bar.') },
+        { t: tl('Automation'), d: tl('Draw a curve for any fader, knob or effect under the clip, or record it by moving controls while playing.') },
+      ],
+      where: [tl('Create'), tl('Steps')],
+      steps: [tl('Tap steps to switch them on, drag to paint'), tl('Hold a step to open its editor'), tl('On a melodic track switch Steps → Roll for long notes')],
+    },
+    {
+      id: 'sound',
+      stage: 'build',
+      title: tl('Sounds and effects'),
+      short: tl('Instruments, sampler, effects, evolution'),
+      lead: tl('Eight instruments with presets and macros, a sampler that slices any file or microphone take, a chain of up to six effects per track — and Evolve, which breeds new sounds from the ones you like.'),
+      items: [
+        { t: tl('Presets and kits'), d: tl('Drum kits 808, 909 and Lo-fi; bass Saw, Sub, Reese, Pluck and Acid; leads, pads, bells and your own saved sounds.') },
+        { t: tl('Sampler'), d: tl('Load a file or record from the microphone, slice it into 4, 8 or 16 and put slices on steps.') },
+        { t: tl('Effect chain'), d: tl('EQ, compressor, filter, saturator, delay, reverb and chorus: reorder them, bypass without clicks, hear them in exports.') },
+        { t: tl('Evolve'), d: tl('Eight variations to audition; ♥ the good ones and Breed the next generation from them.') },
+      ],
+      where: [tl('Create'), tl('Sound')],
+      steps: [tl('Select a track'), tl('Pick a preset, then shape it with the sliders'), tl('Add a device or open Evolve')],
+    },
+    {
+      id: 'arrange',
+      stage: 'shape',
+      title: tl('Arrangement'),
+      short: tl('Turn a jam into a song'),
+      lead: tl('Lay scenes out on a timeline of up to 64 bars and play the whole thing from bar one. Or just jam: Record launches writes what you play in the clip grid onto the timeline.'),
+      items: [
+        { t: tl('Blocks'), d: tl('Place a scene’s clip on any bar; drag to move it, drag its edge to stretch it, duplicate or delete.') },
+        { t: tl('Record launches'), d: tl('While you launch clips, every bar is written to the timeline — one take, one undo.') },
+        { t: tl('Loop a section'), d: tl('Drag across the bar numbers to loop part of the song while you work on it.') },
+        { t: tl('Song mode'), d: tl('With Arrangement on, Play runs the timeline; launching a clip by hand jumps back to the jam.') },
+      ],
+      where: [tl('Arrange')],
+      steps: [tl('Pick a scene with ◀ ▶'), tl('Tap an empty bar to place it, or + Add to end'), tl('Turn Arrangement on and press Play')],
+    },
+    {
+      id: 'mix',
+      stage: 'shape',
+      title: tl('Mixer'),
+      short: tl('Balance, space and pump'),
+      lead: tl('Channel strips in track colours, with faders in dB, pan, delay and reverb sends, and sidechain ducking from the kick. A master strip with its own compressor holds it together.'),
+      items: [
+        { t: tl('Faders in dB'), d: tl('0 dB at three quarters of the travel, +6 at the top; tap the number to return to 0.') },
+        { t: tl('Sends'), d: tl('Shared delay and reverb returns, so every track sits in the same space.') },
+        { t: tl('Sidechain'), d: tl('Duck any track from the kick for a pumping groove, with an adjustable release.') },
+        { t: tl('Master'), d: tl('Output meter, compressor gain reduction, swing, and a metronome that never ends up in a recording.') },
+      ],
+      where: [tl('Mix')],
+      steps: [tl('Play a scene'), tl('Pull the faders until kick and bass sit right'), tl('Send pads to the reverb, sidechain the bass')],
+    },
+    {
+      id: 'perform',
+      stage: 'play',
+      title: tl('Play live'),
+      short: tl('Pads, keys, XY pad, motion and MIDI'),
+      lead: tl('Groove is an instrument, not only an editor. Play pads and a keyboard in the current key, throw effects with the XY pad, switch mute scenes on the bar — and record all of it into the pattern.'),
+      items: [
+        { t: tl('Play surface'), d: tl('A pad per track, a keyboard in key for melodic tracks, sampler slices as pads. Multi-touch.') },
+        { t: tl('XY pad, FILL and repeat'), d: tl('Filter, delay throw and reverb wash under one finger; hold FILL, or repeat in 1/4, 1/8 and 1/16.') },
+        { t: tl('Motion'), d: tl('Tilt the phone to move the effect, knock on it to hit a drum, shake it to mutate the sound.') },
+        { t: tl('MIDI'), d: tl('Play notes from a controller, learn knobs, send or follow a tempo clock.') },
+      ],
+      where: [tl('Perform')],
+      steps: [tl('Press ● REC while playing'), tl('Play pads or keys: the notes land on the grid'), tl('Hold the XY pad for a build-up')],
+    },
+    {
+      id: 'keep',
+      stage: 'keep',
+      title: tl('Keep and share'),
+      short: tl('WAV, stems, links and projects'),
+      lead: tl('Your beats live in this browser, work offline and leave as a file when you want. Render a WAV faster than real time, export stems, or send a beat as a single link.'),
+      items: [
+        { t: tl('Render and stems'), d: tl('The whole arrangement to WAV, or one WAV per track in a ZIP, each through the same mix.') },
+        { t: tl('Record a live set'), d: tl('Capture everything you play and mix, straight to a WAV.') },
+        { t: tl('Share as a link'), d: tl('A whole beat fits in about a kilobyte of link; whoever opens it gets it as a new project.') },
+        { t: tl('Projects, offline'), d: tl('Any number of beats, saved as you go; a .groove file for backups; installable, no network needed.') },
+      ],
+      where: [tl('Record menu'), tl('Project menu')],
+      steps: [tl('Open the Record menu'), tl('Render a WAV or export stems'), tl('Or tap the project name → Share this beat')],
+    },
+  ];
+}

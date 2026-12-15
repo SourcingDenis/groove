@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultProject, emptyStep, hit } from '../src/model';
 import { noteGate, triggerForTrack } from '../src/engine/sequencer';
-import { addNote, clampLen, noteAt, rects, removePitch, rowsFor, shiftPitch } from '../src/pianoroll';
+import { addNote, clampLen, clippedByLoop, gridLevel, noteAt, rects, removePitch, rowsFor, rulerLabel, shiftPitch, soundingLen } from '../src/pianoroll';
 import { Store } from '../src/store/store';
 
 const row = (n = 16) => Array.from({ length: n }, emptyStep);
@@ -74,6 +74,33 @@ describe('piano roll operations', () => {
     expect(shiftPitch(rows, 60, 1)).toBe(62);
     expect(shiftPitch(rows, 72, 5)).toBe(72);
     expect(rowsFor({ root: 0, scale: 'chromatic' }, true, 60, 62)).toEqual([62, 61, 60]);
+  });
+});
+
+describe('roll time and sound markers', () => {
+  it('labels bars and beats, nothing between', () => {
+    expect([0, 1, 4, 8, 16, 20, 32].map(rulerLabel)).toEqual(['1', '', '1.2', '1.3', '2', '2.2', '3']);
+    expect([0, 4, 5, 16].map(gridLevel)).toEqual(['bar', 'beat', 'step', 'bar']);
+  });
+  it('sounding length follows the engine gate', () => {
+    const p = defaultProject();
+    const r = p.patterns[0].steps[3];
+    r.fill(emptyStep());
+    r[0] = { ...hit([36]), len: 6 };
+    r[3] = hit([40]);
+    expect(soundingLen(r, 0, 16, true)).toBe(3);
+    expect(soundingLen(r, 0, 16, false)).toBe(6);
+    expect(triggerForTrack(p, 0, 3, 0)!.len).toBe(soundingLen(r, 0, 16, true));
+    r[8] = { ...hit([36]), len: 4, ratchet: 2 };
+    expect(soundingLen(r, 8, 16, true)).toBe(1);
+    expect(soundingLen(r, 8, 16, false)).toBe(1);
+  });
+  it('flags a note longer than the loop', () => {
+    const r = row();
+    r[14] = { ...hit([60]), len: 4 };
+    expect(clippedByLoop(r[14], 14, 16)).toBe(true);
+    expect(clippedByLoop(r[14], 14, 18)).toBe(false);
+    expect(soundingLen(r, 14, 16, false)).toBe(2);
   });
 });
 
