@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import { onMount } from 'svelte';
   import { tl } from '../i18n.svelte';
@@ -84,7 +85,7 @@
     </div>
     <Slider label={tl('Intensity')} value={look.intensity} min={0} max={1.5} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => { look.intensity = v; save(); }} />
     <p class="hint">{mode === 'webgl' ? tl('Rendering with WebGL') : tl('Simple mode (no WebGL on this device)')}{scale < 1 ? ` · ${tl('resolution lowered to keep it smooth')}` : ''}</p>
-    <p class="hint">{tl('Flashes are kept slow and soft on purpose. Pausing the tab pauses the picture.')}</p>
+    <Help text={tl('Flashes are kept slow and soft on purpose. Pausing the tab pauses the picture.')} />
   </div>
 </section>
 

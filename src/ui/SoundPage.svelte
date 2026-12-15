@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import { ARP_MODES, hasArp, isMelodic, MACROS, type Project } from '../model';
@@ -74,7 +75,7 @@
         <button onclick={() => store.transpose(1, 'step')} aria-label={project.key.scale === 'chromatic' ? tl('Semitone up') : tl('Scale step up')}>+1</button>
         <button onclick={() => store.transpose(1, 'octave')}>+8va</button>
       </div>
-      <p class="hint">{project.key.scale === 'chromatic' ? tl('A step is a semitone.') : tl('A step is a scale degree; notes outside the scale snap to the nearest one.')} {tl('Drums and sampler stay as they are.')}</p>
+      <Help text={`${project.key.scale === 'chromatic' ? tl('A step is a semitone.') : tl('A step is a scale degree; notes outside the scale snap to the nearest one.')} ${tl('Drums and sampler stay as they are.')}`} />
     </div>
   {/if}
 
@@ -120,7 +121,7 @@
           <button class:sel={track.arp === m.id} onclick={() => store.setArp(selected, m.id)} aria-pressed={track.arp === m.id}>{tl(m.label)}</button>
         {/each}
       </div>
-      <p class="hint">{tl('Plays one chord note per step: put a chord on a run of steps to get an arpeggio.')}</p>
+      <Help text={tl('Plays one chord note per step: put a chord on a run of steps to get an arpeggio.')} />
     </div>
   {/if}
 
@@ -184,7 +185,6 @@
   .modes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
   .modes button { min-width: 0; padding: 0; font-size: var(--fs-label); }
   .lbl { font-size: var(--fs-body); color: var(--text-2); }
-  .hint { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
   .group { display: flex; flex-direction: column; gap: 6px; }
   .opts { display: flex; flex-wrap: wrap; gap: 4px; }
   .opts button { flex: 1; min-width: 64px; }

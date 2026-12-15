@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Help from './Help.svelte';
   import { tl } from '../i18n.svelte';
   import { onMount } from 'svelte';
   import { CLIP_COLORS, type Project } from '../model';
@@ -83,7 +84,7 @@
   <div class="global">
     <Slider label={tl('Sidechain: release')} value={project.duckRelease} min={0.05} max={0.5} step={0.01} format={ms} onChange={(v) => store.setDuckRelease(v)} />
   </div>
-  <p class="hint">{tl('A — delay, B — reverb. Tap the number under a fader to return it to 0 dB.')}</p>
+  <Help text={tl('A — delay, B — reverb. Tap the number under a fader to return it to 0 dB.')} />
 </section>
 
 <style>
@@ -108,5 +109,4 @@
   .knob input { width: 100%; height: var(--ctl); margin: 0; accent-color: var(--accent); touch-action: pan-y; }
   .gr { font-size: var(--fs-label); text-align: center; color: var(--text-2); font-variant-numeric: tabular-nums; }
   .global { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 4px 8px; display: flex; flex-direction: column; gap: 2px; }
-  .hint { margin: 0 4px; font-size: var(--fs-label); color: var(--text-2); }
 </style>

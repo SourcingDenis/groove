@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import { onMount, untrack } from 'svelte';
@@ -314,7 +315,7 @@
       {/if}
     </div>
   </div>
-  <p class="hint">{tl('Tap — note · drag right — length · tap the selected note again — delete')}</p>
+  <Help text={tl('Tap — note · drag right — length · tap the selected note again — delete')} />
 </section>
 
 <style>

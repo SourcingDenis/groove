@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Help from './Help.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import * as Tone from 'tone';
   import { onMount } from 'svelte';
@@ -295,7 +296,7 @@
 <section class="ideas" data-tour="ideas">
   <header>
     <h2>{tl('Ideas')}</h2>
-    <p class="hint">{tl('Catch it before it is gone: sing a phrase, spark a random sound, keep the loop that is playing. Good ones become tracks later.')}</p>
+    <Help text={tl('Catch it before it is gone: sing a phrase, spark a random sound, keep the loop that is playing. Good ones become tracks later.')} />
   </header>
 
   <div class="capture">
@@ -406,7 +407,6 @@
 <style>
   .ideas { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-1) 0; }
   header h2 { margin: 0; font-size: var(--fs-display); }
-  .hint { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
   .sub { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
   .err { margin: 0; font-size: var(--fs-body); color: var(--danger); }
   .ok { margin: 0; font-size: var(--fs-body); color: var(--text-1); }

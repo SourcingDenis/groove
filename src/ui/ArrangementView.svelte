@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import { isDesktop } from './layout.svelte';
   import { densityFor } from './layout';
@@ -235,7 +236,7 @@
         <button class="danger" onclick={remove}>{tl('Delete')}</button>
       </div>
     {:else}
-      <p class="hint">{note || tl('Tap an empty bar to place the chosen scene’s clip there. Tap a block to edit it, then drag it to move or drag its right edge to stretch it.')}</p>
+      {#if note}<p class="hint">{note}</p>{/if}<Help text={tl('Tap an empty bar to place the chosen scene’s clip there. Tap a block to edit it, then drag it to move or drag its right edge to stretch it.')} />
     {/if}
   </div>
 </section>

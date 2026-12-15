@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Help from './Help.svelte';
   import { tl } from '../i18n.svelte';
   import type { Project } from '../model';
   import type { Engine, PerfMode } from '../engine/engine';
@@ -106,7 +107,7 @@
       <button class="timing" class:sel={keepTiming} aria-pressed={keepTiming} onclick={() => onKeepTiming(!keepTiming)}>{keepTiming ? tl('As played') : tl('On the grid')}</button>
     </div>
     <PlaySurface {project} {performer} target={playTarget} onTarget={onPlayTarget} octave={playOctave} onOctave={onPlayOctave} />
-    <p class="hint">{tl('● REC at the top: what you play during playback is written into the pattern. “On the grid” snaps to the nearest step, “As played” keeps your timing.')}</p>
+    <Help text={tl('● REC at the top: what you play during playback is written into the pattern. “On the grid” snaps to the nearest step, “As played” keeps your timing.')} />
   </div>
 
   <div class="panel" data-tour="xy">
@@ -116,7 +117,7 @@
       {/each}
     </div>
     <XYPad onChange={perf} />
-    <p class="hint">{tl(MODES.find((m) => m.id === mode)?.hint ?? '')}</p>
+    <Help text={tl(MODES.find((m) => m.id === mode)?.hint ?? '')} />
   </div>
 
   <MotionPanel {project} {store} {performer} target={noteTarget(project, playTarget)} {perf} />
@@ -165,7 +166,7 @@
         >{sc ? i + 1 : '+'}</button>
       {/each}
     </div>
-    <p class="hint">{tl('Empty — save the current mutes · full — apply from the next bar · hold — erase.')}</p>
+    <Help text={tl('Empty — save the current mutes · full — apply from the next bar · hold — erase.')} />
   </div>
 
   <div class="panel">
@@ -197,7 +198,6 @@
   .lbl { font-size: var(--fs-body); color: var(--text-2); }
   .playhead { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
   .timing { font-size: var(--fs-body); padding: 0 12px; }
-  .hint { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
   .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
   .mutes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
   .mute { display: grid; grid-template-columns: 1fr var(--ctl); gap: 4px; }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import { SLICE_OPTIONS, type Track } from '../model';
@@ -130,7 +131,7 @@
       >{i + 1}</button>
     {/each}
   </div>
-  <p class="hint">{tl('Pick a slice and tap steps — the slice is written into the step.')}</p>
+  <Help text={tl('Pick a slice and tap steps — the slice is written into the step.')} />
 </section>
 
 <style>
@@ -141,7 +142,6 @@
   .lbl { color: var(--text-2); font-size: var(--fs-body); margin-right: 4px; }
   .name { margin: 0; font-size: var(--fs-body); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .err { margin: 0; font-size: var(--fs-body); color: var(--danger); }
-  .hint { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
   canvas { width: 100%; height: 80px; background: var(--canvas); border: 1px solid var(--border); border-radius: var(--r-ctl); }
   .slices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
   .slices.wide { grid-template-columns: repeat(8, 1fr); }
