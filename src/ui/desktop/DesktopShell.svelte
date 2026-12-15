@@ -7,6 +7,7 @@
     view: ViewId;
     onView: (v: ViewId) => void;
     topBar: Snippet;
+    ideasPane: Snippet;
     createPane: Snippet;
     stepsPane: Snippet;
     soundPane: Snippet;
@@ -14,13 +15,13 @@
     mixerPane: Snippet;
     performPane: Snippet;
   }
-  let { view, onView, topBar, createPane, stepsPane, soundPane, arrangePane, mixerPane, performPane }: Props = $props();
+  let { view, onView, topBar, ideasPane, createPane, stepsPane, soundPane, arrangePane, mixerPane, performPane }: Props = $props();
   const create = $derived(view === 'create');
 
   // dock height: dragged with the mouse or the arrow keys, remembered between visits
   const DOCK_KEY = 'groove.dock';
   const clampDock = (v: number) => Math.min(0.62, Math.max(0.22, v));
-  let dock = $state(0.44);
+  let dock = $state(0.55);
   try { const v = parseFloat(localStorage.getItem(DOCK_KEY) ?? ''); if (Number.isFinite(v)) dock = clampDock(v); } catch { /* storage blocked */ }
   let root: HTMLElement | undefined = $state();
   function setDock(v: number) {
@@ -58,7 +59,8 @@
 
   <div class="center" bind:this={root}>
     <section class="main" class:perform={view === 'perform'} aria-label={tl('Main view')}>
-      {#if view === 'create'}{@render createPane()}
+      {#if view === 'ideas'}{@render ideasPane()}
+      {:else if view === 'create'}{@render createPane()}
       {:else if view === 'arrange'}{@render arrangePane()}
       {:else if view === 'mix'}{@render mixerPane()}
       {:else}{@render performPane()}{/if}

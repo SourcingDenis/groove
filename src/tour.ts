@@ -1,6 +1,6 @@
 /** The welcome tour: what to show, and when to offer it. Pure data and logic; the overlay is ui/Tour.svelte. */
 
-export type TourTab = 'create' | 'arrange' | 'mix' | 'perform';
+export type TourTab = 'ideas' | 'create' | 'arrange' | 'mix' | 'perform';
 export type TourPane = 'clips' | 'steps' | 'sound';
 
 export interface TourStep {
@@ -23,22 +23,23 @@ export interface TourStep {
 }
 
 /** Raise this when steps are added: people who saw an older tour are offered just the new steps once. */
-export const TOUR_VERSION = 2;
+export const TOUR_VERSION = 3;
 
 export const TOUR: TourStep[] = [
   { id: 'welcome', tab: 'create', title: 'Welcome to Groove', body: 'A groovebox for jamming and making beats on your phone or computer. This one-minute tour shows what each part does. You can skip it any time.' },
-  { id: 'whatsnew', tab: 'create', newOnly: true, since: 2, title: "What's new", body: 'Since your last visit: several projects and beat links, generated drums, bass, melody and chords, MIDI knob learn with clock sync, and a draggable arrangement with loop and launch recording. A few steps show where they are.' },
-  { id: 'tabs', tab: 'create', target: 'tabs', title: 'Four views', body: 'Create launches clips and edits notes and sounds, Arrange lays out the song, Mix balances tracks and Perform is for playing live.' },
+  { id: 'whatsnew', tab: 'create', newOnly: true, since: 2, title: "What's new", body: 'Since your last visit: an Ideas sketchbook to record, spark and keep ideas, several projects and beat links, generated drums, bass, melody and chords, MIDI knob learn with clock sync, and a draggable arrangement with loop and launch recording. A few steps show where they are.' },
+  { id: 'ideas', tab: 'ideas', target: 'ideas', since: 3, title: 'Ideas: catch it first', body: 'Groove opens on Ideas. Record a phrase or a hum in one tap, Spark a random line with a random sound, or keep the loop that is playing. Every idea plays back instantly; the good ones go into the sampler, into this project or start a project of their own.' },
+  { id: 'tabs', tab: 'create', target: 'tabs', title: 'Five views', body: 'Ideas catches sketches, Create launches clips and edits notes and sounds, Arrange lays out the song, Mix balances tracks and Perform is for playing live.' },
   { id: 'transport', tab: 'create', target: 'transport', title: 'Top bar', body: 'Play starts and stops, the counter shows bar.beat, and tempo, swing and key are always in reach. Tap the BPM number to type a tempo. The project name opens the project menu.' },
   { id: 'clips', tab: 'create', pane: 'clips', target: 'clips', title: 'Create: clips and scenes', body: 'Each column is a track, each row a scene. Tap a clip to launch it on the next beat or bar; ▶ launches a whole scene and ■ stops a track. Tap an empty slot to make a clip, hold a clip for more.' },
   { id: 'arrangement', tab: 'arrange', target: 'arr-switch', title: 'Arrangement', body: 'Open Arrange to lay scenes out on a timeline and play a whole song from the first bar.' },
   { id: 'arrangement2', tab: 'arrange', target: 'arr-switch', since: 2, title: 'Edit the timeline', body: 'Tap a block, then drag it to move it or drag its right edge to stretch it. Drag across the bar numbers to loop part of the song. ● Record launches writes the clips you launch in Create onto the timeline.' },
   { id: 'grid', tab: 'create', pane: 'steps', target: 'grid', title: 'Steps', body: 'Tap steps to switch them on. Hold a step to open its editor: chance, ratchets, slide, accent, FILL and per-step sound changes. Melodic tracks also have a piano roll with long notes.' },
   { id: 'automation', tab: 'create', pane: 'steps', target: 'automation', title: 'Automation', body: 'Draw a curve for a fader or knob under the clip and it repeats with the clip. With REC on, moving a control while playing records the curve for you.' },
+  { id: 'generate', tab: 'create', pane: 'steps', target: 'gen-steps', since: 2, title: 'Generate: bass, melody, chords, drums', body: 'Open Generate to get a line in the project key and hear it before you keep it. Generate all makes drums, chords, bass and melody that fit together; 🔒 keeps one while you re-roll the rest.' },
   { id: 'presets', tab: 'create', pane: 'sound', target: 'presets', title: 'Sound: presets', body: 'Pick a preset or a drum kit and shape it with the sliders. Your own sounds are saved under My presets.' },
   { id: 'devices', tab: 'create', pane: 'sound', target: 'devices', title: 'Effects chain', body: 'Add up to six effects after the instrument: EQ, compressor, filter, saturation, delay, reverb and chorus. Reorder or bypass them with the buttons.' },
   { id: 'evolve', tab: 'create', pane: 'sound', target: 'evolve', title: 'Evolve: breed sounds', body: 'Tap tiles to hear random variations, ♥ the ones you like and press Breed to grow the next generation from them.' },
-  { id: 'generate', tab: 'create', pane: 'sound', target: 'generate', since: 2, title: 'Generate: bass, melody, chords, drums', body: 'Open Generate to get a line in the project key and hear it before you keep it. Generate all makes drums, chords, bass and melody that fit together; 🔒 keeps one while you re-roll the rest.' },
   { id: 'voice', tab: 'create', pane: 'sound', target: 'voice', title: 'Voice: play with your mouth', body: 'Beatbox a rhythm or hum a melody and it becomes steps in the current scene. Use headphones so the click stays out of the microphone.' },
   { id: 'mixer', tab: 'mix', target: 'mixer', title: 'Mixer', body: 'Faders in dB, pan, delay and reverb sends, sidechain ducking from the kick, and Master.' },
   { id: 'surface', tab: 'perform', target: 'play-surface', title: 'Play live', body: 'Pads and the keyboard play the selected track. With REC on they are written into the pattern, on the grid or just as you played.' },

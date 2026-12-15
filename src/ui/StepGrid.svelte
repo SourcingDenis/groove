@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import { onMount } from 'svelte';
   import { noteName } from '../notes';
@@ -160,7 +161,8 @@
 
 <svelte:window onpointerup={end} onpointercancel={cancel} />
 
-<section class="grid" data-tour="grid">
+<section class="grid" class:wide={!narrow} data-tour="grid">
+  <div class="topline">
   <div class="bar">
     <div class="seg" role="group" aria-label={tl('Pattern length')}>
       <span class="cap">{tl('Length')}</span>
@@ -187,8 +189,8 @@
     <summary>{tl('Tools')} · {tracks[tt]?.name}</summary>
     <div class="trow">
       <span class="cap">{tl('Rotate')}</span>
-      <button aria-label={tl('Rotate left')} onclick={() => onRow(tt, (r, n) => rotate(r, n, -1))}>◀</button>
-      <button aria-label={tl('Rotate right')} onclick={() => onRow(tt, (r, n) => rotate(r, n, 1))}>▶</button>
+      <button aria-label={tl('Rotate left')} onclick={() => onRow(tt, (r, n) => rotate(r, n, -1))}><Icon name="left" /></button>
+      <button aria-label={tl('Rotate right')} onclick={() => onRow(tt, (r, n) => rotate(r, n, 1))}><Icon name="right" /></button>
       <button onclick={() => onRow(tt, (r, n) => rotate(r, n, 4))}>+4</button>
     </div>
     <div class="trow">
@@ -214,6 +216,7 @@
       <button onclick={() => { const { from, count } = range(); onRow(tt, (r) => clearSteps(r, from, count)); }}>{tl('Clear')}</button>
     </div>
   </details>
+  </div>
   {#if narrow}
     <div class="chips" role="tablist" aria-label={tl('Track')}>
       {#each tracks as track, t}
@@ -269,6 +272,7 @@
 
 <style>
   .grid { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 4px; display: flex; flex-direction: column; gap: 10px; }
+  .topline { display: flex; flex-direction: column; gap: 10px; }
   .row { display: flex; flex-direction: column; gap: 4px; }
   .head { display: flex; align-items: center; gap: 6px; }
   .label { flex: 1; font-size: var(--fs-body); color: var(--text-2); }
@@ -307,6 +311,22 @@
   /* 8 cells can't be 44px wide below ~385px: go 4 x 4 */
   @media (max-width: 384px) { .cells { grid-template-columns: repeat(4, 1fr); } }
   @media (min-width: 760px) { .cells { grid-template-columns: repeat(16, 1fr); } }
+  /* wide screens: all 8 tracks at once, one line each (label and controls left, 16 cells right) */
+  .grid.wide { --ctl: 26px; gap: 3px; }
+  :global(:root[data-density='pointer']) .grid.wide { --ctl: 24px; }
+  .grid.wide .topline { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+  .grid.wide .tools { margin: 0; flex: 1; min-width: 0; }
+  .grid.wide .tools[open] { flex-basis: 100%; }
+  .grid.wide .tools summary { padding: 2px; }
+  .grid.wide { container-type: inline-size; }
+  .grid.wide .head { gap: 3px; }
+  .grid.wide .rollbtn { padding: 0 6px; }
+  /* only when the 16 cells stay at least 24 px wide next to the controls (WCAG 2.2 target size) */
+  @container (min-width: 700px) {
+    .row { display: grid; grid-template-columns: 250px minmax(0, 1fr); align-items: center; gap: 8px; }
+    .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  }
+  .grid.wide .hint { display: none; }
   .tools { margin: 4px 0; font-size: var(--fs-label); }
   .tools summary { cursor: pointer; padding: 6px 2px; color: var(--text-2, inherit); }
   .trow { display: flex; align-items: center; gap: 8px; margin: 4px 0; flex-wrap: wrap; }

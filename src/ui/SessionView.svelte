@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Icon, { type IconName } from './Icon.svelte';
+  import { GEN_KINDS } from './GenerateSheet.svelte';
   import { tl } from '../i18n.svelte';
   import { onMount } from 'svelte';
   import type { Engine, PlayPosition } from '../engine/engine';
@@ -20,8 +22,10 @@
     /** wide screens: a clip you touch is also the one the editor shows */
     onSelect?: (track: number, scene: number) => void;
     selTrack?: number;
+    /** open the generator on a track; the scene to write to is already selected */
+    onGenerate?: (track: number) => void;
   }
-  let { project, store, engine, pos, playing, onEdit, onSelect, selTrack = -1 }: Props = $props();
+  let { project, store, engine, pos, playing, onEdit, onSelect, selTrack = -1, onGenerate }: Props = $props();
 
   let addKind = $state<TrackKind>('lead');
   const LONG_PRESS_MS = 400;
@@ -103,7 +107,7 @@
 
   // follow actions: what a clip does by itself after it has played a while
   const FOLLOW_LABEL: Record<FollowAction, string> = { next: 'Next', prev: 'Previous', first: 'First', random: 'Random', other: 'Other', stop: 'Stop' };
-  const FOLLOW_GLYPH: Record<FollowAction, string> = { next: '↓', prev: '↑', first: '⤒', random: '?', other: '≠', stop: '■' };
+  const FOLLOW_ICON: Record<FollowAction, IconName> = { next: 'arrow-down', prev: 'arrow-up', first: 'to-top', random: 'dice', other: 'not-equal', stop: 'stop' };
   const followOf = (t: number, s: number): Follow | null => project.patterns[s]?.follow?.[t] ?? null;
   function setFollow(t: number, s: number, patch: Partial<Follow> | null) {
     const cur = followOf(t, s);
@@ -136,7 +140,10 @@
         {#each QUANTS as q}<option value={q}>{tl(QUANT_LABEL[q])}</option>{/each}
       </select>
     </label>
-    <button class="stopall" disabled={!playing} onclick={() => engine.stopAll()} aria-label={tl('Stop all clips')}>{tl('■ All')}</button>
+    {#if onGenerate}
+      <button class="gen" data-tour="gen-clips" onclick={() => onGenerate(selTrack >= 0 ? selTrack : 0)}><Icon name="spark" /> {tl('Generate')}</button>
+    {/if}
+    <button class="stopall" disabled={!playing} onclick={() => engine.stopAll()} aria-label={tl('Stop all clips')}><Icon name="stop" />&nbsp;{tl('All')}</button>
   </div>
 
   <details class="mgr" data-tour="tracks">
@@ -151,9 +158,9 @@
             value={tr.name}
             onchange={(e) => { store.renameTrack(i, e.currentTarget.value); e.currentTarget.value = project.tracks[i]?.name ?? tr.name; }}
           />
-          <button aria-label={tl('Move {name} up', { name: tr.name })} disabled={i === 0} onclick={() => store.moveTrack(i, i - 1)}>◀</button>
-          <button aria-label={tl('Move {name} down', { name: tr.name })} disabled={i === project.tracks.length - 1} onclick={() => store.moveTrack(i, i + 1)}>▶</button>
-          <button aria-label={tl('Remove {name}', { name: tr.name })} disabled={project.tracks.length <= 1} onclick={() => store.removeTrack(i)}>✕</button>
+          <button aria-label={tl('Move {name} up', { name: tr.name })} disabled={i === 0} onclick={() => store.moveTrack(i, i - 1)}><Icon name="left" /></button>
+          <button aria-label={tl('Move {name} down', { name: tr.name })} disabled={i === project.tracks.length - 1} onclick={() => store.moveTrack(i, i + 1)}><Icon name="right" /></button>
+          <button aria-label={tl('Remove {name}', { name: tr.name })} disabled={project.tracks.length <= 1} onclick={() => store.removeTrack(i)}><Icon name="close" /></button>
         </li>
       {/each}
     </ul>
@@ -187,7 +194,7 @@
           disabled={!playing || ts(t)?.clip == null}
           aria-label={tl('Stop {name}', { name: project.tracks[t].name })}
           onclick={() => engine.stopTrack(t)}
-        >■</button>
+        ><Icon name="stop" /></button>
       </div>
     {/each}
 
@@ -199,7 +206,7 @@
         aria-label={tl('Launch scene {n}: {name}', { n: s + 1, name: pt.name })}
         onclick={() => engine.launchScene(s, true)}
       >
-        <span class="tri">▶</span><span class="num">{s + 1}</span>
+        <span class="tri"><Icon name="play" size={12} /></span><span class="num">{s + 1}</span>
       </button>
       {#each cols as t}
         {@const has = pt.has[t]}
@@ -220,8 +227,8 @@
           onclick={(e) => click(e, t, s)}
         >
           {#if has}
-            <span class="glyph">▶</span>
-            {#if followOf(t, s)}<i class="fol" aria-hidden="true">{FOLLOW_GLYPH[followOf(t, s)!.action]}</i>{/if}
+            <span class="glyph"><Icon name="play" size={14} /></span>
+            {#if followOf(t, s)}<i class="fol" aria-hidden="true"><Icon name={FOLLOW_ICON[followOf(t, s)!.action]} size={12} /></i>{/if}
             {#if isPlaying(t, s)}<i class="prog" style:width={`${progress(t, s) * 100}%`}></i>{/if}
           {:else}
             <span class="plus">+</span>
@@ -240,7 +247,7 @@
     <header>
       <b>{project.tracks[m.track].name}</b>
       <span class="dim">· {project.patterns[m.scene].name}</span>
-      <button class="close" aria-label={tl('Close')} onclick={() => (menu = null)}>✕</button>
+      <button class="close" aria-label={tl('Close')} onclick={() => (menu = null)}><Icon name="close" /></button>
     </header>
     <div class="actions">
       {#if project.patterns[m.scene].has[m.track]}
@@ -250,6 +257,9 @@
       {:else}
         <button onclick={() => { store.createClip(m.track, m.scene); menuEdit(); }}>{tl('Create')}</button>
       {/if}
+      {#if onGenerate && GEN_KINDS.includes(project.tracks[m.track].kind)}
+        <button class="gen" onclick={() => { menu = null; store.selectPattern(m.scene); onGenerate(m.track); }}><Icon name="spark" /> {tl('Generate')}</button>
+      {/if}
     </div>
     {#if project.patterns[m.scene].has[m.track]}
       {@const f = followOf(m.track, m.scene)}
@@ -258,7 +268,7 @@
         <div class="opts">
           <button class:sel={!f} aria-pressed={!f} onclick={() => setFollow(m.track, m.scene, null)}>{tl('Loop')}</button>
           {#each FOLLOW_ACTIONS as a}
-            <button class:sel={f?.action === a} aria-pressed={f?.action === a} onclick={() => setFollow(m.track, m.scene, { action: a })}>{FOLLOW_GLYPH[a]} {tl(FOLLOW_LABEL[a])}</button>
+            <button class:sel={f?.action === a} aria-pressed={f?.action === a} onclick={() => setFollow(m.track, m.scene, { action: a })}><Icon name={FOLLOW_ICON[a]} /> {tl(FOLLOW_LABEL[a])}</button>
           {/each}
         </div>
         {#if f}
@@ -294,6 +304,7 @@
   .quant { display: flex; align-items: center; gap: 8px; flex: 1; font-size: var(--fs-body); color: var(--text-2); }
   .quant select { flex: 1; min-height: var(--ctl); font-size: var(--fs-body); }
   .stopall { min-height: var(--ctl); min-width: 76px; }
+  .gen { color: var(--accent); border-color: var(--accent); white-space: nowrap; font-weight: 600; }
   .pager { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; }
   .pager button { min-height: var(--ctl); }
   .pager .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }

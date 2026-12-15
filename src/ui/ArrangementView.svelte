@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { isDesktop } from './layout.svelte';
   import { densityFor } from './layout';
   import { tl } from '../i18n.svelte';
@@ -172,15 +173,15 @@
       {project.mode === 'arrangement' ? tl('Arrangement: on') : tl('Arrangement: off')}
     </button>
     <span class="dim">{total ? tl('{n} bars', { n: total }) : tl('empty')}</span>
-    <button class="recarr" class:on={recArr} aria-pressed={recArr} onclick={toggleRecArr}>{tl('● Record launches')}</button>
+    <button class="recarr" class:on={recArr} aria-pressed={recArr} onclick={toggleRecArr}><Icon name="record" /> {tl('Record launches')}</button>
     <button class="clear" disabled={!arr.length} onclick={() => { store.arrClear(); sel = null; }}>{tl('Clear')}</button>
   </div>
   {#if recArr}<p class="hint rec-hint">{playing ? tl('Recording: clips you launch in Clips are written here bar by bar, from bar 1.') : tl('Press Play and launch clips in Clips: they are written here bar by bar, from bar 1.')}</p>{/if}
 
   <div class="brush" role="group" aria-label={tl('Scene to place')}>
-    <button aria-label={tl('Previous scene')} disabled={brush <= 0} onclick={() => (brush = Math.max(0, brush - 1))}>◀</button>
+    <button aria-label={tl('Previous scene')} disabled={brush <= 0} onclick={() => (brush = Math.max(0, brush - 1))}><Icon name="left" /></button>
     <span class="scene">{scene(brush)}</span>
-    <button aria-label={tl('Next scene')} disabled={brush >= project.patterns.length - 1} onclick={() => (brush = Math.min(project.patterns.length - 1, brush + 1))}>▶</button>
+    <button aria-label={tl('Next scene')} disabled={brush >= project.patterns.length - 1} onclick={() => (brush = Math.min(project.patterns.length - 1, brush + 1))}><Icon name="right" /></button>
     <button class="add" onclick={append}>{tl('+ Add to end')}</button>
   </div>
 
@@ -228,8 +229,8 @@
         <button aria-label={tl('Later scene')} onclick={() => store.arrSetScene(selBlock.track, selBlock.start, selBlock.scene + 1)} disabled={selBlock.scene >= project.patterns.length - 1}>{tl('Scene')} +</button>
         <button onclick={() => { store.arrResize(selBlock.track, selBlock.start, selBlock.bars - 1); }} disabled={selBlock.bars <= 1}>{tl('Length')} −</button>
         <button onclick={() => { store.arrResize(selBlock.track, selBlock.start, selBlock.bars + 1); }} disabled={blockEnd(selBlock) >= MAX_BARS}>{tl('Length')} +</button>
-        <button aria-label={tl('Move earlier')} onclick={() => move(-1)} disabled={selBlock.start <= 0}>◀</button>
-        <button aria-label={tl('Move later')} onclick={() => move(1)} disabled={blockEnd(selBlock) >= MAX_BARS}>▶</button>
+        <button aria-label={tl('Move earlier')} onclick={() => move(-1)} disabled={selBlock.start <= 0}><Icon name="left" /></button>
+        <button aria-label={tl('Move later')} onclick={() => move(1)} disabled={blockEnd(selBlock) >= MAX_BARS}><Icon name="right" /></button>
         <button onclick={duplicate} disabled={blockEnd(selBlock) >= MAX_BARS}>{tl('Duplicate')}</button>
         <button class="danger" onclick={remove}>{tl('Delete')}</button>
       </div>

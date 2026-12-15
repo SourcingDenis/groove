@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { tl, i18n } from '../i18n.svelte';
 
   interface Props {
@@ -35,7 +36,7 @@
   {#if p.round}
     <button class="rec round" class:on={recording} aria-haspopup="menu" aria-expanded={open} aria-label={tl('Record')} onclick={() => (open = !open)}><i aria-hidden="true"></i></button>
   {:else}
-    <button class="rec" class:on={recording} aria-haspopup="menu" aria-expanded={open} aria-label={tl('Record')} onclick={() => (open = !open)}>●&nbsp;{tl('Record')} ▾</button>
+    <button class="rec" class:on={recording} aria-haspopup="menu" aria-expanded={open} aria-label={tl('Record')} onclick={() => (open = !open)}><Icon name="record" />&nbsp;{tl('Record')} <Icon name="caret-down" /></button>
   {/if}
   {#if open}
     <div class="pop" role="menu" aria-label={tl('Record')}>
@@ -44,7 +45,7 @@
         <small>{tl('Writes what you play and every knob you move into the pattern.')}</small>
       </button>
       <button role="menuitemcheckbox" aria-checked={p.recSet} disabled={p.busy && !p.recSet} onclick={pick(p.onRecSet)}>
-        <b>{p.recSet ? tl('■ Stop and save') : tl('Record set')}</b>
+        <b>{p.recSet ? tl('Stop and save') : tl('Record set')}</b>
         <small>{tl('Records everything you hear: mutes, XY pad effects, repeats.')}</small>
       </button>
       <button role="menuitem" disabled={p.busy || p.recSet} onclick={pick(p.onRender)}>

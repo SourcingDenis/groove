@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import { onMount, untrack } from 'svelte';
   import type { Engine } from '../engine/engine';
@@ -222,8 +223,8 @@
     <button onclick={() => octave(-1)} aria-label={tl('Octave down')}>−8va</button>
     <button onclick={() => octave(1)} aria-label={tl('Octave up')}>+8va</button>
     <button class:sel={fold} aria-pressed={fold} onclick={() => (fold = !fold)}>{tl('Scale')}</button>
-    <button onclick={() => page(-1)} aria-label={tl('Back through steps')}>◀</button>
-    <button onclick={() => page(1)} aria-label={tl('Forward through steps')}>▶</button>
+    <button onclick={() => page(-1)} aria-label={tl('Back through steps')}><Icon name="left" /></button>
+    <button onclick={() => page(1)} aria-label={tl('Forward through steps')}><Icon name="right" /></button>
   </div>
 
   <div class="map" aria-hidden="true" title={tl('Visible range')}>
@@ -279,7 +280,7 @@
               title={n.cut ? tl('Cut by the next note') : n.loopCut ? tl('Cut by the loop end') : undefined}
             >
               {#if n.cut}<u class="ghost" style:left={`${n.sounding * CELL - 2}px`}></u>{/if}
-              <span class="txt">{noteName(b.pitch)}{#if n.badges.length} <em>{n.badges.join(' ')}</em>{/if}{#if n.cut || n.loopCut} <em>✂</em>{/if}</span>
+              <span class="txt">{noteName(b.pitch)}{#if n.badges.length} <em>{n.badges.join(' ')}</em>{/if}{#if n.cut || n.loopCut} <em><Icon name="scissors" size={12} /></em>{/if}</span>
               <u class="vel" style:width={`${whole(n.vel * 100)}%`}></u>
               {#if on}<u class="grip" style:width={`${GRIP}px`}></u>{/if}
             </i>
@@ -297,10 +298,10 @@
     <div class="btns">
       <button disabled={!selBar} onclick={() => setLen(-1)} aria-label={tl('Shorter note')}>{tl('Len −')}</button>
       <button disabled={!selBar} onclick={() => setLen(1)} aria-label={tl('Longer note')}>{tl('Len +')}</button>
-      <button disabled={!selBar} onclick={() => shiftRow(1)} aria-label={tl('Higher')}>▲</button>
-      <button disabled={!selBar} onclick={() => shiftRow(-1)} aria-label={tl('Lower')}>▼</button>
-      <button disabled={!selBar} onclick={() => shiftTime(-1)} aria-label={tl('Earlier')}>◀</button>
-      <button disabled={!selBar} onclick={() => shiftTime(1)} aria-label={tl('Later')}>▶</button>
+      <button disabled={!selBar} onclick={() => shiftRow(1)} aria-label={tl('Higher')}><Icon name="up" /></button>
+      <button disabled={!selBar} onclick={() => shiftRow(-1)} aria-label={tl('Lower')}><Icon name="down" /></button>
+      <button disabled={!selBar} onclick={() => shiftTime(-1)} aria-label={tl('Earlier')}><Icon name="left" /></button>
+      <button disabled={!selBar} onclick={() => shiftTime(1)} aria-label={tl('Later')}><Icon name="right" /></button>
       <button disabled={!selBar} class="danger" onclick={removeSelected}>{tl('Delete')}</button>
     </div>
     <div class="props">

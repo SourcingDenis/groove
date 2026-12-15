@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import Logo from './Logo.svelte';
   import { tl } from '../i18n.svelte';
   import RecordMenu from './RecordMenu.svelte';
@@ -87,18 +88,18 @@
   <div class="left">
     <a class="brand" href="#/" aria-label={tl('Groove: what it is and how it works')} title={tl('What it is and how it works')}><Logo size={26} at={p.playing ? p.g : -1} /><span class="bt">Groove</span></a>
     <button class="proj" data-tour="project" onclick={p.onProject} aria-haspopup="dialog" aria-label={tl('Project menu: {name}', { name: p.projectName })}>
-      <span class="pn">{p.projectName}</span><span aria-hidden="true">▾</span>
+      <span class="pn">{p.projectName}</span><Icon name="caret-down" />
     </button>
     <i class="brk" aria-hidden="true"></i>
   </div>
 
   <div class="mid">
     {#if !p.docked}
-    <button class="play" class:on={p.playing} onclick={p.onToggle} aria-label={p.playing ? tl('Stop') : tl('Play')}>{p.playing ? '■' : '▶'}</button>
+    <button class="play" class:on={p.playing} onclick={p.onToggle} aria-label={p.playing ? tl('Stop') : tl('Play')}>{#if p.playing}<Icon name="stop" size={20} />{:else}<Icon name="play" size={20} />{/if}</button>
     {/if}
     <span class="count" role="timer" aria-label={tl('Bar and beat')}>{counter}</span>
-    <button class="tg x" class:on={p.loopOn} aria-pressed={p.loopOn} onclick={p.onLoop} aria-label={tl('Loop')} title={tl('Loop')}>⟲</button>
-    <button class="tg x" class:on={p.metro} aria-pressed={p.metro} onclick={p.onMetro} aria-label={tl('Metronome')} title={tl('Metronome')}>♩</button>
+    <button class="tg x" class:on={p.loopOn} aria-pressed={p.loopOn} onclick={p.onLoop} aria-label={tl('Loop')} title={tl('Loop')}><Icon name="loop" size={18} /></button>
+    <button class="tg x" class:on={p.metro} aria-pressed={p.metro} onclick={p.onMetro} aria-label={tl('Metronome')} title={tl('Metronome')}><Icon name="metronome" size={18} /></button>
     {#if !p.docked}
     <div class="bpm">
       <button class="x" onclick={() => p.onBpm(p.bpm - 1)} aria-label={tl('Slower')}>−</button>
@@ -131,9 +132,9 @@
     {#if !p.docked}
       <RecordMenu recNotes={p.recNotes} recSet={p.recSet} busy={p.busy} renderHint={p.renderHint} onRecNotes={p.onRecNotes} onRecSet={p.onRecSet} onRender={p.onRender} stemsHint={p.stemsHint} onStems={p.onStems} />
     {/if}
-    <button onclick={p.onUndo} disabled={!p.canUndo} aria-label={tl('Undo')}>↶</button>
-    <button class="x" onclick={p.onRedo} disabled={!p.canRedo} aria-label={tl('Redo')}>↷</button>
-    <button class="x" data-tour="settings" onclick={p.onSettings} aria-haspopup="dialog" aria-label={tl('Settings')}>⚙</button>
+    <button onclick={p.onUndo} disabled={!p.canUndo} aria-label={tl('Undo')}><Icon name="undo" size={18} /></button>
+    <button class="x" onclick={p.onRedo} disabled={!p.canRedo} aria-label={tl('Redo')}><Icon name="redo" size={18} /></button>
+    <button class="x" data-tour="settings" onclick={p.onSettings} aria-haspopup="dialog" aria-label={tl('Settings')}><Icon name="settings" size={18} /></button>
     <button class="more" class:on={more} data-tour-alt="settings" aria-expanded={more} aria-label={tl('More controls')} onclick={() => (more = !more)}>⋯</button>
   </div>
 </header>
