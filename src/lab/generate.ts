@@ -117,7 +117,7 @@ export const MOOD_DEFS: Record<MoodId, MoodDef> = {
       [[0, 1], [2, 1], [3, 2], [6, 1], [8, 1], [10, 1], [11, 2], [14, 2]],
     ],
     groups: [[3, 3, 2, 3, 3, 2], [3, 3, 3, 3, 2, 2], [3, 3, 2, 2, 3, 3]],
-    shapes: { bass: ['pulse', 'pulse', 'walk'], melody: ['motif', 'motif', 'ostinato'], chords: ['pulse', 'pad'], drums: ['broken', 'straight'] },
+    shapes: { bass: ['pulse', 'pulse', 'walk'], melody: ['motif', 'sequence', 'ostinato', 'callresponse', 'develop', 'displace'], chords: ['pulse', 'pad'], drums: ['broken', 'straight'] },
     vel: [0.55, 0.95],
     spread: false,
   },
@@ -157,7 +157,7 @@ export const MOOD_DEFS: Record<MoodId, MoodDef> = {
       [[0, 2], [3, 3], [6, 2], [8, 6], [14, 2]],
     ],
     groups: [[3, 3, 4, 3, 3], [4, 4, 4, 4], [6, 4, 6]],
-    shapes: { bass: ['walk', 'walk', 'drone'], melody: ['motif', 'motif', 'arp'], chords: ['push', 'pad', 'push'], drums: ['half', 'broken'] },
+    shapes: { bass: ['walk', 'walk', 'drone'], melody: ['motif', 'callresponse', 'question', 'arp', 'register', 'modulate'], chords: ['push', 'pad', 'push'], drums: ['half', 'broken'] },
     vel: [0.45, 0.8],
     spread: true,
   },
@@ -189,7 +189,7 @@ export const MOOD_DEFS: Record<MoodId, MoodDef> = {
       [[0, 3], [5, 2], [13, 3]],
     ],
     groups: [[5, 5, 6], [7, 9], [3, 5, 8]],
-    shapes: { bass: ['drone', 'drone', 'pulse'], melody: ['fragments', 'fragments', 'arp'], chords: ['swell', 'pad'], drums: ['poly', 'broken'] },
+    shapes: { bass: ['drone', 'drone', 'pulse'], melody: ['fragments', 'echo', 'arp', 'modulate', 'displace'], chords: ['swell', 'pad'], drums: ['poly', 'broken'] },
     vel: [0.35, 0.8],
     spread: false,
   },
@@ -226,7 +226,7 @@ export const MOOD_DEFS: Record<MoodId, MoodDef> = {
       [[0, 4], [6, 2], [8, 2], [10, 6]],
     ],
     groups: [[4, 4, 4, 4], [6, 6, 4], [8, 8]],
-    shapes: { bass: ['walk', 'drone'], melody: ['motif', 'motif', 'fragments'], chords: ['pad', 'push'], drums: ['half', 'half', 'broken'] },
+    shapes: { bass: ['walk', 'drone'], melody: ['motif', 'question', 'echo', 'fragments', 'develop', 'register'], chords: ['pad', 'push'], drums: ['half', 'half', 'broken'] },
     vel: [0.4, 0.8],
     spread: true,
   },
@@ -254,7 +254,7 @@ export const MOOD_DEFS: Record<MoodId, MoodDef> = {
     doubt: 0.25,
     cells: [[[0, 2], [3, 2], [6, 2], [9, 2], [12, 2]], [[0, 1], [2, 1], [3, 1], [5, 1], [6, 1], [8, 1], [10, 1], [11, 1], [13, 1], [14, 1]]],
     groups: [[3, 3, 3, 3, 4], [5, 5, 6], [3, 3, 2, 3, 3, 2]],
-    shapes: { bass: ['pulse', 'pulse', 'drone'], melody: ['ostinato', 'ostinato', 'arp'], chords: ['pulse', 'swell'], drums: ['poly', 'straight'] },
+    shapes: { bass: ['pulse', 'pulse', 'drone'], melody: ['ostinato', 'ostinato', 'sequence', 'arp', 'displace'], chords: ['pulse', 'swell'], drums: ['poly', 'straight'] },
     vel: [0.5, 0.9],
     spread: false,
   },
@@ -280,6 +280,14 @@ export const MELODY_STYLES: GenStyle[] = [
   { id: 'arp', label: 'Broken chords', hint: 'The chord tones in a pattern that turns over the bar.' },
   { id: 'ostinato', label: 'Ostinato', hint: 'A short cell that crosses the bar line and changes one note at a time.' },
   { id: 'fragments', label: 'Fragments', hint: 'A few long notes, wide leaps and silence.' },
+  { id: 'callresponse', label: 'Call & response', hint: 'A short phrase that stops on an open note, then an answer that turns it upside down and comes home.' },
+  { id: 'question', label: 'Question & answer', hint: 'The same opening twice: the first ends in the air, the second finds the way back to a chord tone.' },
+  { id: 'sequence', label: 'Sequence', hint: 'A small figure repeated, each time a step higher or lower, then reset.' },
+  { id: 'echo', label: 'Echo', hint: 'A phrase, then its last notes repeated quieter, sometimes an octave up.' },
+  { id: 'register', label: 'Register answer', hint: 'The call low, the answer the same line an octave higher (or the other way round on the second pair).' },
+  { id: 'develop', label: 'Development', hint: 'One idea turned over bar by bar: upside down, backwards, twice as slow, twice as fast, then home.' },
+  { id: 'modulate', label: 'Modulation', hint: 'The same motif carried into the key of each new chord, and back home on the last bar.' },
+  { id: 'displace', label: 'Displacement', hint: 'One motif that slides along the bar line, a little later each bar, so its accents move.' },
 ];
 export const CHORD_STYLES: GenStyle[] = [
   AUTO,
@@ -687,6 +695,247 @@ export function generateMelody(o: GenOptions): GenHit[] {
         else if (i && rng() < m.doubt) h.prob = r2(0.5 + rng() * 0.3);
         hits.push(h);
       });
+    }
+    return finish(hits);
+  }
+
+  // ---- phrase techniques: a figure from the mood's own rhythm cells, placed and answered in different ways
+
+  /** a figure whose onsets all fall before `limit` (a step count); falls back to a tiny cell when the mood's cell is too sparse */
+  const figure = (limit: number): Motif => {
+    const mo = makeMotif(m, rng, o.density);
+    const keep = mo.rhythm.map((_, i) => i).filter((i) => mo.rhythm[i][0] < limit);
+    if (keep.length < 2) return { rhythm: ([[0, 2], [3, 1], [5, 2]] as [number, number][]).filter((r) => r[0] < limit), moves: [0, 1, -1] };
+    return { rhythm: keep.map((i) => mo.rhythm[i]), moves: keep.map((i) => mo.moves[i]) };
+  };
+  /** the first note of a phrase: a chord tone near the middle of the range, picked by the seed */
+  const opening = () => {
+    const near = chordPool(0).filter((n) => Math.abs(n - centre) <= 6);
+    return near.length ? pick(rng, near) : nearest(chordPool(0), centre);
+  };
+  /** puts a figure down at step `at`, starting on `from`; strong beats lean on the chord unless `free` */
+  const lay = (fig: Motif, moves: number[], at: number, from: number, bar: number, free = false, soft = 1, pl: number[] = pool): GenHit[] => {
+    let cur = from;
+    return fig.rhythm.map(([s, len], i) => {
+      cur = i === 0 ? from : stepIn(pl, cur, moves[i]);
+      const strong = s % 4 === 0;
+      if (strong && !free) cur = nearest(chordPool(bar), cur);
+      const h: GenHit = { step: at + s, notes: [cur], vel: r2(clamp((vLo + (vHi - vLo) * (strong ? 0.9 : 0.55) - rng() * 0.06) * soft, 0.1, 1)), len };
+      if (!strong && m.feel) h.nudge = r2(m.feel);
+      if (!strong && i && rng() < m.doubt * 0.4) h.prob = r2(0.6 + rng() * 0.3);
+      return h;
+    });
+  };
+  const drift = m.seq || 1;
+
+  if (shape === 'callresponse' || shape === 'question') {
+    // units of half a bar (one bar when the phrase is longer): even units ask, odd units answer
+    const L = o.bars === 1 ? 8 : 16;
+    const units = Math.floor(total / L);
+    const fig = figure(L - 1);
+    const start0 = opening();
+    let callStart = start0;
+    for (let u = 0; u < units; u++) {
+      const at = u * L;
+      const bar = Math.floor(at / 16);
+      const pair = Math.floor(u / 2);
+      const asks = u % 2 === 0 && u + 1 < units;
+      if (asks) {
+        callStart = nearest(chordPool(bar), stepIn(pool, start0, drift * pair));
+        const call = lay(fig, fig.moves, at, callStart, bar);
+        const last = call[call.length - 1];
+        // an open end: one scale step off a chord tone, cut short so the phrase breathes before the answer
+        const anchor = nearest(chordPool(bar), last.notes[0]);
+        const offChord = pool.filter((n) => !chords[bar].pcs.includes(pc(n)) && Math.abs(n - anchor) <= 3);
+        last.notes = [offChord.length ? nearest(offChord, anchor + pick(rng, [1, 2, -1])) : stepIn(pool, anchor, 1)];
+        last.len = Math.max(1, Math.min(last.len, at + L - 1 - last.step));
+        delete last.prob;
+        hits.push(...call);
+      } else {
+        let moves: number[];
+        let from = callStart;
+        if (shape === 'callresponse') {
+          // contrast: the contour turned upside down, from a step below
+          moves = fig.moves.map((x, i) => (i ? -x : 0));
+          from = nearest(chordPool(bar), stepIn(pool, callStart, -1));
+        } else {
+          // parallel: the same opening, then a path down to the chord
+          const keepN = Math.max(2, Math.ceil(fig.moves.length * 0.6));
+          moves = fig.moves.map((x, i) => (i < keepN ? x : -1));
+        }
+        const answer = lay(fig, moves, at, from, bar, false, 0.92);
+        const last = answer[answer.length - 1];
+        // the answer comes home: the chord's root when it can, else the nearest chord tone, held to the end
+        const roots = chordPool(bar).filter((n) => pc(n) === chords[bar].root);
+        last.notes = [nearest(roots.length && rng() < 0.65 ? roots : chordPool(bar), last.notes[0])];
+        last.len = at + L - last.step;
+        delete last.prob;
+        hits.push(...answer);
+      }
+    }
+    return finish(hits);
+  }
+
+  if (shape === 'sequence') {
+    // a figure of two to four notes repeated every `gap` steps, each time `d` scale steps further; the run resets after a few
+    const gap = pick(rng, [4, 4, 6, 8]);
+    const fig = figure(gap);
+    const dir = m.seq ? Math.sign(m.seq) : pick(rng, [1, -1]);
+    const d = dir * pick(rng, [1, 1, 2]);
+    const runLen = pick(rng, [3, 4]);
+    const start0 = opening();
+    let runStart = start0;
+    for (let k = 0; k * gap < total; k++) {
+      const at = k * gap;
+      const bar = Math.floor(at / 16);
+      const k0 = k % runLen;
+      if (k0 === 0) runStart = nearest(chordPool(bar), stepIn(pool, start0, Math.floor(k / runLen) % 2 ? -d : 0));
+      // the repeat keeps its shape (no snapping to the chord), only the first of a run is anchored
+      const from = stepIn(pool, runStart, d * k0);
+      hits.push(...lay(fig, fig.moves, at, from, bar, k0 > 0));
+    }
+    return finish(hits);
+  }
+
+  if (shape === 'echo') {
+    // each bar: a phrase in the first half, then its last notes again, quieter and further away, sometimes an octave up
+    const start0 = opening();
+    for (let bar = 0; bar < o.bars; bar++) {
+      const fig = figure(8);
+      const from = nearest(chordPool(bar), stepIn(pool, start0, drift * bar));
+      const said = lay(fig, fig.moves, bar * 16, from, bar);
+      const tail = said.slice(-Math.min(3, said.length));
+      const e0 = bar * 16 + 16 - 2 * tail.length;
+      said[said.length - 1].len = Math.max(1, Math.min(said[said.length - 1].len, e0 - 1 - said[said.length - 1].step));
+      const up = rng() < 0.4;
+      tail.forEach((t, j) => {
+        const n = t.notes[0] + (up && t.notes[0] + 12 <= range[1] ? 12 : 0);
+        said.push({ step: e0 + 2 * j, notes: [n], vel: r2(clamp(vLo * 0.85 - j * 0.08, 0.1, 1)), len: 1 });
+      });
+      hits.push(...said);
+    }
+    return finish(hits);
+  }
+
+  if (shape === 'register') {
+    // like call & response, but the answer is the same line in another octave: contrast by register, not by contour
+    const L = o.bars === 1 ? 8 : 16;
+    const units = Math.floor(total / L);
+    const fig = figure(L - 1);
+    const at0 = (frac: number) => nearest(chordPool(0), Math.round(range[0] + (range[1] - range[0]) * frac));
+    for (let pair = 0; pair * 2 < units; pair++) {
+      const at = pair * 2 * L;
+      const bar = Math.floor(at / 16);
+      const highFirst = pair % 2 === 1;
+      const from = nearest(chordPool(bar), stepIn(pool, at0(highFirst ? 0.72 : 0.28), drift * pair));
+      const call = lay(fig, fig.moves, at, from, bar);
+      const lowest = Math.min(...call.map((h) => h.notes[0])), highest = Math.max(...call.map((h) => h.notes[0]));
+      const fits = (d: number) => lowest + d >= range[0] && highest + d <= range[1];
+      const shift = [highFirst ? -12 : 12, highFirst ? 12 : -12].find(fits) ?? 0;
+      const lastCall = call[call.length - 1];
+      lastCall.len = Math.max(1, Math.min(lastCall.len, at + L - 1 - lastCall.step));
+      delete lastCall.prob;
+      hits.push(...call);
+      if (at + L >= total) continue;
+      const answer = call.map((h): GenHit => ({ ...h, step: h.step + L, notes: [h.notes[0] + shift], vel: r2(clamp(h.vel + (shift > 0 ? 0.04 : -0.06), 0.1, 1)) }));
+      const last = answer[answer.length - 1];
+      const home = chordPool(bar).filter((n) => n >= range[0] && n <= range[1]);
+      const roots = home.filter((n) => pc(n) === chords[bar].root);
+      last.notes = [nearest(roots.length && rng() < 0.65 ? roots : home, last.notes[0])];
+      last.len = at + 2 * L - last.step;
+      delete last.prob;
+      hits.push(...answer);
+    }
+    return finish(hits);
+  }
+
+  if (shape === 'develop') {
+    // one idea, turned over in the classical ways, one device per unit; the last unit brings the original back
+    const L = o.bars === 1 ? 8 : 16;
+    const units = Math.floor(total / L);
+    const fig = figure(L === 8 ? 8 : 16);
+    const n = fig.rhythm.length;
+    const pos = fig.moves.reduce<number[]>((acc, mv, i) => [...acc, (acc[i - 1] ?? 0) + (i ? mv : 0)], []);
+    const start0 = opening();
+    const devices = ['invert', 'retrograde', 'augment', 'diminish'];
+    const order: string[] = [];
+    while (order.length < units) {
+      const bag = devices.filter((d) => d !== order[order.length - 1]);
+      order.push(pick(rng, bag));
+    }
+    for (let u = 0; u < units; u++) {
+      const at = u * L;
+      const bar = Math.floor(at / 16);
+      const home = u === 0 || (u === units - 1 && units > 2);
+      const from = nearest(chordPool(bar), start0);
+      if (home) { hits.push(...lay(fig, fig.moves, at, from, bar)); continue; }
+      const dev = order[u];
+      if (dev === 'invert') {
+        hits.push(...lay(fig, fig.moves.map((x) => -x), at, from, bar));
+      } else if (dev === 'retrograde') {
+        const rhythm = fig.rhythm.map((_, j) => { const [s, len] = fig.rhythm[n - 1 - j]; return [Math.max(0, L - (s + len)), len] as [number, number]; });
+        const p = pos.slice().reverse();
+        const moves = p.map((x, j) => (j ? x - p[j - 1] : 0));
+        hits.push(...lay({ rhythm, moves }, moves, at, nearest(chordPool(bar), stepIn(pool, start0, pos[n - 1])), bar));
+      } else if (dev === 'augment') {
+        const keep = fig.rhythm.map((_, i) => i).filter((i) => fig.rhythm[i][0] * 2 < L);
+        const used = keep.length >= 2 ? keep : fig.rhythm.map((_, i) => i).slice(0, 2);
+        const rhythm = used.map((i) => [fig.rhythm[i][0] * 2, fig.rhythm[i][1] * 2] as [number, number]).filter((r) => r[0] < L);
+        hits.push(...lay({ rhythm, moves: used.map((i) => fig.moves[i]) }, used.map((i) => fig.moves[i]), at, from, bar));
+      } else {
+        // twice as fast, played twice: the second time a step further
+        const seen = new Set<number>();
+        const idx = fig.rhythm.map((_, i) => i).filter((i) => { const s = Math.round(fig.rhythm[i][0] / 2); if (seen.has(s)) return false; seen.add(s); return true; });
+        const rhythm = idx.map((i) => [Math.round(fig.rhythm[i][0] / 2), Math.max(1, Math.round(fig.rhythm[i][1] / 2))] as [number, number]);
+        const moves = idx.map((i) => fig.moves[i]);
+        const half = { rhythm, moves };
+        hits.push(...lay(half, moves, at, from, bar));
+        hits.push(...lay(half, moves, at + L / 2, nearest(chordPool(bar), stepIn(pool, from, drift)), bar));
+      }
+    }
+    return finish(hits);
+  }
+
+  if (shape === 'modulate') {
+    // the contour stays, the key moves: each unit is played in the scale of that unit's chord, the last one back home
+    const L = o.bars === 1 ? 8 : 16;
+    const units = Math.floor(total / L);
+    const fig = figure(L === 8 ? 8 : 16);
+    const localPool = (bar: number): number[] => {
+      const ch = chords[bar];
+      const major = ch.pcs.includes(pc(ch.root + 4));
+      const scale = (major ? [0, 2, 4, 5, 7, 9, 11] : [0, 2, 3, 5, 7, 8, 10]).map((i) => pc(ch.root + i));
+      const pcs = [...new Set([...scale.filter((x) => pal.has(x)), ...ch.pcs])];
+      const out = notesIn(pcs, range);
+      return out.length >= 6 ? out : pool;
+    };
+    // no chord change to follow: borrow the key a fifth up, as far as the mood's palette allows
+    const fifth = notesIn([...new Set([0, 2, 4, 5, 7, 9, 11].map((i) => pc(o.key.root + 7 + i)).filter((x) => pal.has(x)))], range);
+    const away = (bar: number) => (chords[bar].root !== chords[0].root ? localPool(bar) : fifth.length >= 6 ? fifth : pool);
+    let from = opening();
+    for (let u = 0; u < units; u++) {
+      const at = u * L;
+      const bar = Math.floor(at / 16);
+      const back = u === 0 || (u === units - 1 && units > 2);
+      const pl = back ? pool : away(bar);
+      from = nearest(chordPool(bar), from);
+      hits.push(...lay(fig, fig.moves, at, from, bar, false, 1, pl));
+    }
+    return finish(hits);
+  }
+
+  if (shape === 'displace') {
+    // a one-bar motif that slides later along the bar line each bar (its notes wrap round): accents move, the idea stays
+    const fig = figure(16);
+    const sh = pick(rng, [2, 3, 5]);
+    const start0 = opening();
+    for (let bar = 0; bar < o.bars; bar++) {
+      const shift = (sh * bar) % 16;
+      const from = nearest(chordPool(bar), start0);
+      for (const h of lay(fig, fig.moves, bar * 16, from, bar)) {
+        h.step = bar * 16 + (((h.step - bar * 16) + shift) % 16);
+        hits.push(h);
+      }
     }
     return finish(hits);
   }
