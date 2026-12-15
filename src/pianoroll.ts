@@ -1,6 +1,7 @@
 import { inScale } from './notes';
 import type { Key, Step } from './model';
 import { emptyStep } from './model';
+import { noteGate } from './engine/sequencer';
 
 /** One bar of the roll: a note of a step. All pitches of a step share its length. */
 export interface NoteRect {
@@ -63,3 +64,28 @@ export function windowFor(row: Step[], trackLen: number, fallback: number): [num
   const lo = Math.max(0, Math.floor((mid - 12) / 12) * 12);
   return [lo, Math.min(127, lo + 36 - 1)];
 }
+
+/** Weight of the grid line before step `i`: a bar every 16 steps, a beat every 4. */
+export function gridLevel(i: number): 'bar' | 'beat' | 'step' {
+  return i % 16 === 0 ? 'bar' : i % 4 === 0 ? 'beat' : 'step';
+}
+
+/** Ruler text for step `i`: "2" on a bar, "2.3" on a beat, nothing between. */
+export function rulerLabel(i: number): string {
+  const lvl = gridLevel(i);
+  if (lvl === 'step') return '';
+  const bar = Math.floor(i / 16) + 1;
+  return lvl === 'bar' ? String(bar) : `${bar}.${((i % 16) / 4) + 1}`;
+}
+
+/** How many steps the note at `step` really sounds: a mono note is cut by the next one, a ratcheted step plays one step. */
+export function soundingLen(row: Step[], step: number, trackLen: number, mono: boolean): number {
+  const s = row[step];
+  if (!s) return 1;
+  if ((s.ratchet ?? 1) > 1) return 1;
+  const drawn = Math.max(1, Math.min(s.len ?? 1, trackLen - step));
+  return Math.min(drawn, noteGate(row, step, trackLen, drawn, mono));
+}
+
+/** The note was asked to last longer than the loop has room for. */
+export const clippedByLoop = (s: Step | undefined, step: number, trackLen: number) => (s?.len ?? 1) > trackLen - step;
