@@ -2,6 +2,7 @@ import { getPreset, KITS, presetParams, type UserPreset, type VoiceConfig } from
 import { clampPatch } from '../lab/genome';
 import { addTrack, moveTrack, removeTrack, renameTrack } from '../tracks';
 import { transposeInScale } from '../notes';
+import { MAX_EVERY } from '../engine/sequencer';
 import { arrBars, BAR_STEPS, MAX_BARS, moveBlock, placeBlock, recordBar, removeBlock, resizeBlock, validLoop } from '../arrangement';
 import { findParam, movePoint, removePoint, setPoint, snapT } from '../automation';
 import { canAddDevice, clampParams, defaultDevice, moveDevice } from '../devices';
@@ -190,7 +191,7 @@ export class Store {
    * Write a whole phrase (a beatbox or hummed take) into a scene as one undo step. The tracks in
    * `writes` are cleared first and get the phrase's length (1, 2 or 4 bars); the scene grows to fit.
    */
-  setPhrase(scene: number, bars: number, writes: { track: number; hits: { step: number; notes: number[]; vel: number; len?: number; slide?: boolean; accent?: boolean; prob?: number; ratchet?: number; nudge?: number }[] }[]) {
+  setPhrase(scene: number, bars: number, writes: { track: number; hits: { step: number; notes: number[]; vel: number; len?: number; slide?: boolean; accent?: boolean; prob?: number; ratchet?: number; nudge?: number; every?: [number, number] }[] }[]) {
     const length = bars * 16;
     if (!LENGTHS.includes(length) || !this.project.patterns[scene]) return;
     this.edit((p) => {
@@ -216,6 +217,10 @@ export class Store {
           if (h.prob !== undefined) st.prob = Math.min(1, Math.max(0, h.prob));
           if (h.ratchet && h.ratchet > 1) st.ratchet = Math.min(4, Math.round(h.ratchet));
           if (h.nudge) st.nudge = Math.min(0.5, Math.max(-0.5, h.nudge));
+          if (h.every) {
+            const b = Math.max(1, Math.min(MAX_EVERY, Math.round(h.every[1])));
+            if (b > 1) st.every = [Math.max(1, Math.min(b, Math.round(h.every[0]))), b];
+          }
         }
         pt.has[w.track] = true;
       }

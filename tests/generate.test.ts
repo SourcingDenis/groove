@@ -1,138 +1,359 @@
 import { describe, expect, it } from 'vitest';
-import { BASS_STYLES, CHORD_STYLES, DRUM_STYLES, generateDrums, kickStepsOf, chordsFromSteps, generate, generateBass, generateChords, chordsFromHits, generateMelody, generateScene, previewTimes, MELODY_STYLES, mulberry32, stepsOn, type GenHit, type GenOptions } from '../src/lab/generate';
+import {
+  BASS_STYLES, CHORD_STYLES, DRUM_STYLES, MELODY_STYLES, MOODS, chordsFromHits, chordsFromSteps, euclid, generate, generateBass, generateChords,
+  generateDrums, generateMelody, generateScene, harmony, kickStepsOf, moodPalette, mulberry32, previewTimes, stepsOn,
+  type GenHit, type GenOptions, type MoodId,
+} from '../src/lab/generate';
 import { RANGE } from '../src/lab/phrase';
-import { defaultProject, hit, type Key } from '../src/model';
-import { inScale } from '../src/notes';
+import { defaultProject, type Key } from '../src/model';
 import { Store } from '../src/store/store';
 
 const Am: Key = { root: 9, scale: 'minor' };
-const base = (o: Partial<GenOptions> = {}): GenOptions => ({ key: Am, bars: 2, style: 'root', density: 0.7, seed: 1, ...o });
+const C: Key = { root: 0, scale: 'major' };
+const base = (o: Partial<GenOptions> = {}): GenOptions => ({ key: Am, bars: 2, style: 'auto', mood: 'nostalgic', density: 0.7, seed: 1, ...o });
+const pc = (n: number) => ((n % 12) + 12) % 12;
+const moods = MOODS.map((m) => m.id as MoodId);
+const all = (h: GenHit[]) => h.flatMap((x) => x.notes);
 
-const notesOf = (h: GenHit[]) => h.flatMap((x) => x.notes);
-
-describe('seeded random', () => {
+describe('seeded random and helpers', () => {
   it('repeats for a seed and differs between seeds', () => {
     const a = mulberry32(5), b = mulberry32(5), c = mulberry32(6);
     expect([a(), a(), a()]).toEqual([b(), b(), b()]);
     expect(a()).not.toBe(c());
   });
+
+  it('euclid spreads k onsets evenly', () => {
+    expect(euclid(4, 16).flatMap((on, i) => (on ? [i] : []))).toEqual([0, 4, 8, 12]);
+    expect(euclid(5, 16).filter(Boolean).length).toBe(5);
+    expect(euclid(3, 8, 1).filter(Boolean).length).toBe(3);
+  });
 });
 
-describe('every generator', () => {
-  const cases: ['bass' | 'melody' | 'chords', string][] = [
-    ...BASS_STYLES.map((s) => ['bass', s.id] as ['bass', string]),
-    ...MELODY_STYLES.map((s) => ['melody', s.id] as ['melody', string]),
-    ...CHORD_STYLES.map((s) => ['chords', s.id] as ['chords', string]),
+describe('every mood, kind and shape', () => {
+  const kinds: ['bass' | 'melody' | 'chords', string[]][] = [
+    ['bass', BASS_STYLES.map((s) => s.id)],
+    ['melody', MELODY_STYLES.map((s) => s.id)],
+    ['chords', CHORD_STYLES.map((s) => s.id)],
   ];
   const range = { bass: RANGE.bass, melody: RANGE.lead, chords: RANGE.chord };
+  const cases = moods.flatMap((mood) => kinds.flatMap(([kind, shapes]) => shapes.map((style) => [mood, kind, style] as const)));
 
-  it.each(cases)('%s / %s is deterministic, in key, in range and inside the phrase', (kind, style) => {
-    for (const bars of [1, 2, 4]) {
-      for (const seed of [1, 2, 3, 4, 5]) {
-        const o = base({ bars, style, seed, density: 0.8 });
-        const a = generate(kind, o);
-        expect(generate(kind, o)).toEqual(a);
-        expect(a.length).toBeGreaterThan(0);
-        for (const h of a) {
-          expect(h.step).toBeGreaterThanOrEqual(0);
-          expect(h.step + h.len).toBeLessThanOrEqual(bars * 16);
-          expect(h.len).toBeGreaterThanOrEqual(1);
-          for (const n of h.notes) {
-            expect(inScale(n, Am)).toBe(true);
-            expect(n).toBeGreaterThanOrEqual(range[kind][0]);
-            expect(n).toBeLessThanOrEqual(range[kind][1]);
+  it.each(cases)('%s / %s / %s is deterministic, in the mood palette, in range and inside the phrase', (mood, kind, style) => {
+    for (const key of [Am, C]) {
+      const palette = moodPalette(mood, key);
+      for (const bars of [1, 2, 4]) {
+        for (const seed of [1, 2, 3, 4]) {
+          const o = base({ key, mood, bars, style, seed, density: 0.8 });
+          const a = generate(kind, o);
+          expect(generate(kind, o)).toEqual(a);
+          expect(a.length).toBeGreaterThan(0);
+          for (const h of a) {
+            expect(h.step).toBeGreaterThanOrEqual(0);
+            expect(h.step + h.len).toBeLessThanOrEqual(bars * 16);
+            expect(h.len).toBeGreaterThanOrEqual(1);
+            expect(h.vel).toBeGreaterThanOrEqual(0.1);
+            expect(h.vel).toBeLessThanOrEqual(1);
+            if (h.prob !== undefined) expect(h.prob).toBeLessThan(1);
+            if (h.every) expect(h.every[0]).toBeLessThanOrEqual(h.every[1]);
+            if (h.nudge !== undefined) expect(Math.abs(h.nudge)).toBeLessThanOrEqual(0.5);
+            for (const n of h.notes) {
+              expect(palette, `${n}`).toContain(pc(n));
+              expect(n).toBeGreaterThanOrEqual(range[kind][0]);
+              expect(n).toBeLessThanOrEqual(range[kind][1]);
+            }
           }
+          // a hit ends where the next begins: no overlaps and no two hits on a step
+          const steps = a.map((h) => h.step);
+          expect(new Set(steps).size).toBe(steps.length);
+          a.forEach((h, i) => { if (a[i + 1]) expect(h.step + h.len).toBeLessThanOrEqual(a[i + 1].step); });
         }
-        // a hit ends where the next begins: no overlaps and no two hits on a step
-        const steps = a.map((h) => h.step);
-        expect(new Set(steps).size).toBe(steps.length);
-        a.forEach((h, i) => { if (a[i + 1]) expect(h.step + h.len).toBeLessThanOrEqual(a[i + 1].step); });
       }
     }
   });
 
-  it('different seeds give different lines', () => {
-    const a = JSON.stringify(generateMelody(base({ style: 'stepwise', seed: 1 })));
-    const b = JSON.stringify(generateMelody(base({ style: 'stepwise', seed: 2 })));
-    expect(a).not.toBe(b);
+  it('different seeds and different moods give different lines', () => {
+    const line = (o: Partial<GenOptions>) => JSON.stringify(generateMelody(base({ style: 'motif', ...o })));
+    expect(line({ seed: 1 })).not.toBe(line({ seed: 2 }));
+    const byMood = new Set(moods.map((mood) => line({ mood, seed: 3 })));
+    expect(byMood.size).toBe(moods.length);
+  });
+});
+
+describe('moods have their own harmony', () => {
+  const chordsOver = (mood: string, key = Am) => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].flatMap((seed) => harmony(key, mood, 4, seed));
+
+  it('anxious leans on the flat second, the tritone or a diminished colour', () => {
+    const tense = chordsOver('anxious').filter((ch) => ch.pcs.includes(pc(Am.root + 1)) || ch.pcs.includes(pc(Am.root + 6)) || ch.pcs.includes(pc(Am.root + 11)));
+    expect(tense.length).toBeGreaterThan(5);
+  });
+
+  it('nostalgic chords are sevenths and ninths, with the borrowed minor four in major', () => {
+    const chords = chordsOver('nostalgic', C);
+    expect(chords.filter((ch) => ch.pcs.length >= 4).length / chords.length).toBeGreaterThan(0.6);
+    expect(moodPalette('nostalgic', C)).toContain(8); // A flat: the minor four
+  });
+
+  it('obscure and hypnotic hold chords for longer', () => {
+    const changes = (mood: string) => [1, 2, 3, 4, 5, 6].reduce((n, seed) => {
+      const h = harmony(Am, mood, 4, seed);
+      return n + h.filter((ch, i) => i && ch.pcs.join() !== h[i - 1].pcs.join()).length;
+    }, 0);
+    expect(changes('obscure')).toBeLessThan(changes('melancholy'));
+    expect(changes('hypnotic')).toBeLessThan(changes('melancholy'));
+  });
+
+  it('chords are voice-led: consecutive voicings move little', () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const out = generateChords(base({ bars: 4, style: 'pad', mood: 'melancholy', seed, density: 1 }));
+      for (let i = 1; i < out.length; i++) {
+        const prev = out[i - 1].notes;
+        const move = out[i].notes.reduce((s, n) => s + Math.min(...prev.map((p) => Math.abs(p - n))), 0) / out[i].notes.length;
+        expect(move).toBeLessThanOrEqual(4);
+      }
+    }
+  });
+
+  it('a held chord is one long hit and a pushed chord lands before its bar', () => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const h = harmony(Am, 'obscure', 4, seed);
+      const out = generateChords(base({ bars: 4, style: 'pad', mood: 'obscure', seed, density: 1 }));
+      const changes = h.filter((ch, i) => !i || ch.pcs.join() !== h[i - 1].pcs.join()).length;
+      expect(out.length).toBe(changes);
+    }
+    const push = generateChords(base({ bars: 2, style: 'push', seed: 2 }));
+    expect(push.some((h) => h.step === 14)).toBe(true);
+    expect(chordsFromHits(push, 2)[1]).toEqual(push.find((h) => h.step === 14)!.notes);
+  });
+});
+
+describe('melody', () => {
+  it('resolving moods end on a tone of the last chord', () => {
+    const chords = [[57, 60, 64], [53, 57, 60]]; // Am, F
+    for (const mood of ['nostalgic', 'melancholy']) {
+      for (const seed of [1, 2, 3, 4, 5, 6]) {
+        const out = generateMelody(base({ mood, style: 'motif', seed, chords, density: 0.8 }));
+        expect([9, 0, 5]).toContain(pc(out[out.length - 1].notes[0]));
+      }
+    }
+  });
+
+  it('a strong-beat tension note resolves down by step on the next note', () => {
+    let found = 0;
+    for (let seed = 1; seed < 30; seed++) {
+      const out = generateMelody(base({ mood: 'nostalgic', style: 'motif', seed, bars: 2, density: 1 }));
+      out.forEach((h, i) => {
+        if (!h.accent || !out[i + 1] || i === out.length - 2) return;
+        found++;
+        const d = h.notes[0] - out[i + 1].notes[0];
+        expect(d).toBeGreaterThan(0);
+        expect(d).toBeLessThanOrEqual(2);
+      });
+    }
+    expect(found).toBeGreaterThan(0);
+  });
+
+  it('an ostinato runs across the bar line', () => {
+    let crossing = 0;
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      const out = generateMelody(base({ mood: 'hypnotic', style: 'ostinato', seed, bars: 2, density: 1 }));
+      const bar = (b: number) => out.filter((h) => h.step >= b * 16 && h.step < b * 16 + 16).map((h) => h.step % 16).join();
+      if (bar(0) !== bar(1)) crossing++;
+    }
+    expect(crossing).toBeGreaterThan(4);
+  });
+
+  it('obscure fragments are sparse and some notes only play on some passes', () => {
+    const outs = [1, 2, 3, 4, 5, 6].map((seed) => generateMelody(base({ mood: 'obscure', style: 'fragments', seed, bars: 4, density: 0.6 })));
+    for (const out of outs) expect(out.length).toBeLessThanOrEqual(16);
+    expect(outs.some((out) => out.some((h) => h.every || h.prob !== undefined))).toBe(true);
+  });
+
+  it('nostalgic and melancholy lines lean back; anxious ones push', () => {
+    const nudges = (mood: string) => [1, 2, 3, 4].flatMap((seed) => generateMelody(base({ mood, style: 'motif', seed, density: 1 })).map((h) => h.nudge ?? 0));
+    expect(nudges('nostalgic').some((n) => n > 0)).toBe(true);
+    expect(nudges('anxious').some((n) => n < 0)).toBe(true);
+    expect(nudges('anxious').some((n) => n > 0)).toBe(false);
+  });
+
+  it('works in pentatonic and in chromatic keys', () => {
+    expect(generateMelody(base({ key: { root: 0, scale: 'pentaMinor' }, density: 1 })).length).toBeGreaterThan(0);
+    expect(generateMelody(base({ key: { root: 0, scale: 'chromatic' }, density: 1 })).length).toBeGreaterThan(0);
   });
 });
 
 describe('bass', () => {
-  it('plays on every kick at full density', () => {
+  it('with the kick, plays on every kick at full density', () => {
     const kick = [0, 3, 8, 11];
-    for (const seed of [1, 2, 3]) {
-      const steps = generateBass(base({ style: 'root', density: 1, seed, kickSteps: kick })).map((h) => h.step % 16);
-      for (const k of kick) expect(steps).toContain(k);
+    for (const mood of moods) {
+      for (const seed of [1, 2, 3]) {
+        const steps = generateBass(base({ mood, style: 'kick', density: 1, seed, kickSteps: kick })).filter((h) => h.step < 16).map((h) => h.step);
+        for (const k of kick) expect(steps).toContain(k);
+      }
     }
   });
 
   it('density thins the line', () => {
-    const total = (d: number) => [1, 2, 3, 4, 5, 6].reduce((n, seed) => n + generateBass(base({ style: 'acid', density: d, seed })).length, 0);
+    const total = (d: number) => [1, 2, 3, 4, 5, 6].reduce((n, seed) => n + generateBass(base({ mood: 'anxious', style: 'pulse', density: d, seed })).length, 0);
     expect(total(1)).toBeGreaterThan(total(0.5));
     expect(total(0.5)).toBeGreaterThan(total(0.05));
   });
 
   it('follows the roots of a chord clip', () => {
     // F in bar 1, G in bar 2: the downbeat roots are F and G
-    const out = generateBass(base({ style: 'root', density: 1, chords: [[53, 57, 60], [55, 59, 62]] }));
-    expect(out.find((h) => h.step === 0)!.notes[0] % 12).toBe(5);
-    expect(out.find((h) => h.step === 16)!.notes[0] % 12).toBe(7);
+    for (const mood of moods) {
+      const out = generateBass(base({ mood, style: 'walk', density: 1, chords: [[53, 57, 60], [55, 59, 62]] }));
+      expect(pc(out.find((h) => h.step === 0)!.notes[0])).toBe(5);
+      expect(pc(out.find((h) => h.step === 16)!.notes[0])).toBe(7);
+    }
   });
 
-  it('slides and accents only come with the acid style and always glide into a next note', () => {
-    for (const style of ['root', 'offbeat', 'octave', 'sub']) {
-      expect(generateBass(base({ style, density: 1 })).some((h) => h.slide || h.accent)).toBe(false);
-    }
+  it('a pulse groups its notes (3+3+2…) with an accent on the first group', () => {
+    const out = generateBass(base({ mood: 'anxious', style: 'pulse', density: 1, seed: 4, bars: 1 }));
+    expect(out[0]).toMatchObject({ step: 0, accent: true });
+    expect(out.length).toBeGreaterThan(5);
+  });
+
+  it('slides always glide into a next note', () => {
     let found = false;
-    for (let seed = 1; seed < 20; seed++) {
-      const out = generateBass(base({ style: 'acid', density: 1, seed }));
-      out.forEach((h, i) => { if (h.slide) { found = true; expect(out[i + 1]?.step).toBe(h.step + h.len); } });
+    for (let seed = 1; seed < 30; seed++) {
+      for (const style of ['walk', 'drone']) {
+        const out = generateBass(base({ style, density: 1, seed, mood: 'obscure' }));
+        out.forEach((h, i) => { if (h.slide) { found = true; expect(out[i + 1]?.step).toBe(h.step + h.len); } });
+      }
     }
     expect(found).toBe(true);
-    expect(generateBass(base({ style: 'acid', density: 1, expressive: false })).some((h) => h.accent)).toBe(false);
+    for (let seed = 1; seed < 10; seed++) expect(generateBass(base({ style: 'pulse', mood: 'anxious', density: 1, seed, expressive: false })).some((h) => h.accent || h.slide)).toBe(false);
   });
 });
 
-describe('chords', () => {
-  it('plays a diatonic triad (or seventh) per bar on the chosen rhythm', () => {
-    const out = generateChords(base({ bars: 4, style: 'whole', density: 0.5 }));
-    expect(out.map((h) => h.step)).toEqual([0, 16, 32, 48]);
-    for (const h of out) expect(h.notes.length).toBe(3);
-    expect(generateChords(base({ bars: 1, style: 'whole', density: 0.9 }))[0].notes.length).toBe(4);
-    expect(generateChords(base({ style: 'stabs', density: 1 })).map((h) => h.step % 16)).toEqual([2, 6, 10, 14, 2, 6, 10, 14]);
-  });
+describe('drums', () => {
+  const d = (o: Partial<{ bars: number; style: string; density: number; seed: number; mood: string }> = {}) =>
+    generateDrums({ bars: 2, style: 'auto', density: 0.8, seed: 1, mood: 'nostalgic', ...o });
 
-  it('uses a major progression in a major key', () => {
-    const out = generateChords({ ...base({ bars: 1, style: 'whole', density: 0.5 }), key: { root: 0, scale: 'major' } });
-    expect(out[0].notes.map((n) => n % 12).sort()).toEqual([0, 4, 7].sort()); // C major triad: the progression starts on I
-  });
-});
-
-describe('melody', () => {
-  it('ends on a tone of the last chord', () => {
-    const chords = [[57, 60, 64], [53, 57, 60]]; // Am, F
-    for (const seed of [1, 2, 3, 4, 5, 6]) {
-      const out = generateMelody(base({ style: 'stepwise', seed, chords, density: 0.8 }));
-      expect([9, 0, 5]).toContain(out[out.length - 1].notes[0] % 12);
+  it('is deterministic and stays inside the phrase with sane values', () => {
+    for (const mood of moods) {
+      for (const style of DRUM_STYLES.map((s) => s.id)) {
+        for (const bars of [1, 2, 4]) {
+          for (const seed of [1, 2, 3]) {
+            const a = d({ mood, style, bars, seed, density: 1 });
+            expect(d({ mood, style, bars, seed, density: 1 })).toEqual(a);
+            expect(a.kick.length).toBeGreaterThan(0);
+            for (const h of [...a.kick, ...a.snare, ...a.hat]) {
+              expect(h.step).toBeGreaterThanOrEqual(0);
+              expect(h.step).toBeLessThan(bars * 16);
+              expect(h.vel).toBeGreaterThanOrEqual(0.1);
+              expect(h.vel).toBeLessThanOrEqual(1);
+              expect(h.notes).toEqual([]);
+              if (h.ratchet) expect(h.ratchet).toBeLessThanOrEqual(4);
+              if (h.nudge) expect(Math.abs(h.nudge)).toBeLessThanOrEqual(0.5);
+            }
+            for (const row of [a.kick, a.snare, a.hat]) {
+              const steps = row.map((h) => h.step);
+              expect(new Set(steps).size).toBe(steps.length); // one hit per step
+            }
+          }
+        }
+      }
     }
   });
 
-  it('a hook repeats its first bar', () => {
-    const out = generateMelody(base({ style: 'hook', bars: 4, density: 1, seed: 3 }));
-    const bar = (b: number) => out.filter((h) => h.step >= b * 16 && h.step < b * 16 + 8).map((h) => [h.step % 16, h.notes[0]]);
-    expect(bar(1)).toEqual(bar(0));
-    expect(bar(2)).toEqual(bar(0));
+  it('straight puts a kick on every beat and the snare on 2 and 4', () => {
+    const a = d({ bars: 1, style: 'straight', mood: 'hypnotic', density: 0.3 });
+    expect(a.kick.map((h) => h.step)).toEqual([0, 4, 8, 12]);
+    expect(a.snare.map((h) => h.step)).toEqual([4, 12]);
   });
 
-  it('works in pentatonic and in chromatic (which falls back to minor)', () => {
-    const pent = generateMelody(base({ key: { root: 0, scale: 'pentaMinor' }, density: 1 }));
-    for (const n of notesOf(pent)) expect(inScale(n, { root: 0, scale: 'pentaMinor' })).toBe(true);
-    expect(generateMelody(base({ key: { root: 0, scale: 'chromatic' }, density: 1 })).length).toBeGreaterThan(0);
+  it('half-time puts the snare on three, late in a nostalgic mood', () => {
+    const s = d({ bars: 1, style: 'half', mood: 'nostalgic' }).snare.find((h) => h.step === 8)!;
+    expect(s).toBeDefined();
+    expect(s.nudge).toBeGreaterThan(0);
+  });
+
+  it('a polyrhythm kick does not repeat bar by bar', () => {
+    let differs = 0;
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const k = d({ bars: 2, style: 'poly', mood: 'hypnotic', seed, density: 1 }).kick;
+      const bar = (b: number) => k.filter((h) => h.step >= b * 16 && h.step < b * 16 + 16).map((h) => h.step % 16).join();
+      if (bar(0) !== bar(1)) differs++;
+    }
+    expect(differs).toBeGreaterThan(3);
+  });
+
+  it('anxious hats rush and roll; rolls need density', () => {
+    const a = d({ bars: 1, mood: 'anxious', style: 'straight', density: 1 });
+    expect(a.hat.some((h) => (h.nudge ?? 0) < 0)).toBe(true);
+    expect([1, 2, 3, 4, 5, 6].some((seed) => d({ bars: 1, mood: 'anxious', density: 1, seed }).hat.some((h) => h.ratchet))).toBe(true);
+    for (const seed of [1, 2, 3, 4]) expect(d({ bars: 1, mood: 'anxious', density: 0.3, seed }).hat.some((h) => h.ratchet)).toBe(false);
+  });
+
+  it('the obscure hat comes and goes', () => {
+    const hats = [1, 2, 3, 4].flatMap((seed) => d({ bars: 2, mood: 'obscure', seed, density: 0.8 }).hat);
+    expect(hats.some((h) => h.prob !== undefined || h.every)).toBe(true);
+  });
+
+  it('the last bar of a longer phrase turns', () => {
+    const anx = d({ bars: 2, mood: 'anxious', style: 'straight', density: 1 });
+    expect(anx.snare.filter((h) => h.step >= 28).length).toBeGreaterThanOrEqual(3);
+    const hyp = d({ bars: 2, mood: 'hypnotic', style: 'straight', density: 1 });
+    expect(hyp.kick.some((h) => h.step > 24)).toBe(false); // the second half of the last bar empties
   });
 });
 
-describe('helpers and the store', () => {
+describe('scene', () => {
+  const o = { key: Am, bars: 4, density: 0.8, seed: 11 };
+
+  it('is deterministic, keeps the mood and picks shapes from the seed', () => {
+    for (const mood of moods) {
+      const a = generateScene({ ...o, mood });
+      expect(generateScene({ ...o, mood })).toEqual(a);
+      expect(a.mood).toBe(mood);
+    }
+    const styles = new Set([1, 2, 3, 4, 5, 6, 7, 8].map((seed) => JSON.stringify(generateScene({ ...o, seed, mood: 'anxious' }).styles)));
+    expect(styles.size).toBeGreaterThan(1);
+  });
+
+  it('bass downbeats are chord tones or the tonic pedal; every note is in the mood', () => {
+    for (const mood of moods) {
+      for (const seed of [1, 2, 3, 4, 5, 6]) {
+        const r = generateScene({ ...o, seed, density: 1, mood });
+        const h = harmony(Am, mood, 4, seed);
+        for (let bar = 0; bar < 4; bar++) {
+          const down = r.bass.find((x) => x.step === bar * 16);
+          if (down) expect([...h[bar].pcs, pc(Am.root)]).toContain(pc(down.notes[0]));
+        }
+        const pal = moodPalette(mood, Am);
+        for (const n of [...all(r.bass), ...all(r.melody), ...all(r.chords)]) expect(pal).toContain(pc(n));
+      }
+    }
+  });
+
+  it('a locked kind is kept as it is and the others still fit it', () => {
+    const p = { key: Am, bars: 2, density: 0.8, seed: 5, mood: 'melancholy' };
+    const first = generateScene(p);
+    const again = generateScene({ ...p, seed: 6 }, {}, { chords: first.chords });
+    expect(again.chords).toBe(first.chords);
+    const per = chordsFromHits(first.chords, 2);
+    const down = again.bass.find((h) => h.step === 0);
+    if (down) expect([...per[0].map(pc), pc(Am.root)]).toContain(pc(down.notes[0]));
+    const keep = generateScene({ ...p, seed: 7 }, {}, { bass: first.bass, melody: first.melody });
+    expect(keep.bass).toBe(first.bass);
+    expect(keep.melody).toBe(first.melody);
+    expect(keep.chords).not.toEqual(first.chords);
+  });
+
+  it('with drums, a kick-locked bass follows the generated kick', () => {
+    const r = generateScene({ key: Am, bars: 2, density: 1, seed: 9, mood: 'nostalgic' }, {}, {}, true, { bass: 'kick' });
+    expect(r.drums).toBeDefined();
+    const kicks = kickStepsOf(r.drums!.kick);
+    expect(kicks.length).toBeGreaterThan(0);
+    const bass = r.bass.map((h) => h.step);
+    for (const k of kicks) expect(bass).toContain(k);
+    expect(generateScene({ key: Am, bars: 2, density: 1, seed: 10 }, {}, { drums: r.drums }, true).drums).toBe(r.drums);
+    expect(generateScene({ key: Am, bars: 2, density: 1, seed: 9 }).drums).toBeUndefined();
+  });
+});
+
+describe('helpers, preview and the store', () => {
   it('reads the chords of a clip and the kick steps', () => {
     const p = defaultProject();
     const chord = chordsFromSteps(p.patterns[0].steps[5], 2);
@@ -141,135 +362,34 @@ describe('helpers and the store', () => {
     expect(stepsOn(p.patterns[0].steps[0])).toEqual([0, 4, 8, 12]);
   });
 
-  it('writing a generated line is one undo step and keeps slides and accents', () => {
+  it('turns hits into timed events with nudge, ratchets, chance and cycles', () => {
+    const ev = previewTimes([
+      { step: 4, notes: [40], vel: 0.8, len: 2, slide: true, nudge: 0.5, every: [2, 2] },
+      { step: 0, notes: [36], vel: 1, len: 1, ratchet: 2, prob: 0.5 },
+    ], 120);
+    // a 16th at 120 BPM is 0.125 s
+    expect(ev.map((e) => e.time)).toEqual([0, 0.0625, 4.5 * 0.125]);
+    expect(ev[0].prob).toBe(0.5);
+    expect(ev[2].gate).toBeCloseTo(2 * 0.125 * 0.98, 6);
+    expect(ev[2].slide).toBe(true);
+    expect(ev[2].every).toEqual([2, 2]);
+  });
+
+  it('writing a generated line is one undo step and keeps its expression', () => {
     const s = new Store();
     const before = JSON.stringify(s.get().patterns[0].steps[3]);
-    s.setPhrase(0, 2, [{ track: 3, hits: [{ step: 0, notes: [33], vel: 0.9, len: 2, slide: true }, { step: 2, notes: [36], vel: 0.9, len: 1, accent: true }] }]);
+    s.setPhrase(0, 2, [{ track: 3, hits: [
+      { step: 0, notes: [33], vel: 0.9, len: 2, slide: true },
+      { step: 2, notes: [36], vel: 0.9, len: 1, accent: true, every: [2, 2] },
+      { step: 4, notes: [36], vel: 0.9, len: 1, every: [1, 1] },
+    ] }]);
     const row = s.get().patterns[0].steps[3];
     expect(row[0]).toMatchObject({ on: true, len: 2, slide: true });
-    expect(row[2]).toMatchObject({ on: true, accent: true });
+    expect(row[2]).toMatchObject({ on: true, accent: true, every: [2, 2] });
+    expect(row[4].every).toBeUndefined(); // 1:1 is "always"
     expect(s.get().patterns[0].length).toBe(32);
     s.undo();
     expect(JSON.stringify(s.get().patterns[0].steps[3])).toBe(before);
-  });
-});
-
-describe('scene', () => {
-  const o = { key: Am, bars: 4, density: 0.8, seed: 11 };
-
-  it('is deterministic and picks styles from the seed', () => {
-    const a = generateScene(o);
-    expect(generateScene(o)).toEqual(a);
-    const styles = new Set([1, 2, 3, 4, 5, 6, 7, 8].map((seed) => JSON.stringify(generateScene({ ...o, seed }).styles)));
-    expect(styles.size).toBeGreaterThan(1);
-  });
-
-  it('bass roots and melody ends belong to the chords of each bar', () => {
-    for (const seed of [1, 2, 3, 4, 5, 6]) {
-      const r = generateScene({ ...o, seed, density: 1 });
-      for (let bar = 0; bar < 4; bar++) {
-        const chord = chordsFromHits(r.chords, 4)[bar].map((n) => n % 12);
-        const down = r.bass.find((h) => h.step === bar * 16);
-        if (down) expect(chord).toContain(down.notes[0] % 12);
-      }
-      const last = r.melody[r.melody.length - 1].notes[0] % 12;
-      expect(chordsFromHits(r.chords, 4)[3].map((n) => n % 12)).toContain(last);
-    }
-  });
-});
-
-describe('preview and locks', () => {
-  it('turns hits into timed events', () => {
-    const ev = previewTimes([{ step: 4, notes: [40], vel: 0.8, len: 2, slide: true }, { step: 0, notes: [36], vel: 1, len: 1 }], 120);
-    expect(ev.map((e) => e.time)).toEqual([0, 4 * 0.125]); // sorted; a 16th at 120 BPM is 0.125 s
-    expect(ev[0].gate).toBeUndefined();
-    expect(ev[1].gate).toBeCloseTo(2 * 0.125 * 0.98, 6);
-    expect(ev[1].slide).toBe(true);
-  });
-
-  it('a locked kind is kept as it is and the others still fit it', () => {
-    const o = { key: Am, bars: 2, density: 0.8, seed: 5 };
-    const first = generateScene(o);
-    const again = generateScene({ ...o, seed: 6 }, {}, { chords: first.chords });
-    expect(again.chords).toBe(first.chords);
-    const per = chordsFromHits(first.chords, 2);
-    const down = again.bass.find((h) => h.step === 0);
-    if (down) expect(per[0].map((n) => n % 12)).toContain(down.notes[0] % 12);
-    // locking bass and melody leaves only the chords to change
-    const keep = generateScene({ ...o, seed: 7 }, {}, { bass: first.bass, melody: first.melody });
-    expect(keep.bass).toBe(first.bass);
-    expect(keep.melody).toBe(first.melody);
-    expect(keep.chords).not.toEqual(first.chords);
-  });
-});
-
-describe('drums', () => {
-  const d = (o: Partial<{ bars: number; style: string; density: number; seed: number }> = {}) => generateDrums({ bars: 2, style: 'four', density: 0.8, seed: 1, ...o });
-
-  it('is deterministic and stays inside the phrase with sane values', () => {
-    for (const style of DRUM_STYLES.map((s) => s.id)) {
-      for (const bars of [1, 2, 4]) {
-        for (const seed of [1, 2, 3]) {
-          const a = d({ style, bars, seed, density: 1 });
-          expect(d({ style, bars, seed, density: 1 })).toEqual(a);
-          for (const h of [...a.kick, ...a.snare, ...a.hat]) {
-            expect(h.step).toBeGreaterThanOrEqual(0);
-            expect(h.step).toBeLessThan(bars * 16);
-            expect(h.vel).toBeGreaterThanOrEqual(0.1);
-            expect(h.vel).toBeLessThanOrEqual(1);
-            expect(h.notes).toEqual([]);
-            if (h.ratchet) expect(h.ratchet).toBeLessThanOrEqual(4);
-          }
-          for (const row of [a.kick, a.snare, a.hat]) {
-            const steps = row.map((h) => h.step);
-            expect(new Set(steps).size).toBe(steps.length); // one hit per step
-          }
-        }
-      }
-    }
-  });
-
-  it('four on the floor puts a kick on every beat and the snare on 2 and 4', () => {
-    const a = d({ bars: 1, style: 'four', density: 0.3 });
-    expect(a.kick.map((h) => h.step)).toEqual([0, 4, 8, 12]);
-    expect(a.snare.map((h) => h.step)).toEqual([4, 12]);
-  });
-
-  it('half-time has the snare on 3 and trap rolls its hats', () => {
-    expect(d({ bars: 1, style: 'half' }).snare.some((h) => h.step === 8 && !h.prob)).toBe(true);
-    expect(d({ bars: 1, style: 'trap', density: 1 }).hat.length).toBeGreaterThan(d({ bars: 1, style: 'four', density: 0.3 }).hat.length);
-  });
-
-  it('ghost notes are quieter and may not play; ratchets need density', () => {
-    const a = d({ bars: 1, style: 'hiphop', density: 1 });
-    for (const h of [...a.snare, ...a.hat].filter((x) => x.prob !== undefined)) {
-      expect(h.prob).toBeLessThan(1);
-      expect(h.vel).toBeLessThan(0.65);
-    }
-    for (const seed of [1, 2, 3, 4]) {
-      expect(d({ bars: 1, style: 'trap', density: 0.3, seed }).hat.some((h) => h.ratchet)).toBe(false);
-    }
-    expect([1, 2, 3, 4, 5, 6].some((seed) => d({ bars: 1, style: 'trap', density: 1, seed }).hat.some((h) => h.ratchet))).toBe(true);
-  });
-
-  it('the last bar of a longer phrase is a fill', () => {
-    const a = d({ bars: 2, style: 'four', density: 1 });
-    expect(a.snare.some((h) => h.step === 31)).toBe(true);
-    expect(a.snare.some((h) => h.step === 15)).toBe(false);
-    expect(a.hat.some((h) => h.step >= 30)).toBe(false);
-  });
-
-  it('a scene with drums gives the bass the generated kick', () => {
-    const r = generateScene({ key: Am, bars: 2, density: 1, seed: 9 }, {}, {}, true);
-    expect(r.drums).toBeDefined();
-    const kicks = kickStepsOf(r.drums!.kick);
-    expect(kicks.length).toBeGreaterThan(0);
-    // at full density the bass plays on every kick of the first bar
-    const bass = r.bass.map((h) => h.step % 16);
-    for (const k of kicks) if (r.styles.bass === 'root') expect(bass).toContain(k);
-    // locking the drums keeps them
-    expect(generateScene({ key: Am, bars: 2, density: 1, seed: 10 }, {}, { drums: r.drums }, true).drums).toBe(r.drums);
-    expect(generateScene({ key: Am, bars: 2, density: 1, seed: 9 }).drums).toBeUndefined();
   });
 
   it('setPhrase writes prob, ratchet and nudge within bounds', () => {
