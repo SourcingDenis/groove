@@ -12,6 +12,10 @@ npm run check      # svelte-check
 npm run build
 ```
 
+## Logo
+
+A 16-step sequencer ring bent into a G: thirteen steps, the four beats lit amber, the crossbar two pads. `node scripts/make-icon.mjs` draws it and writes `public/icon.svg`, `public/logo.svg` (the bare mark, for dark backgrounds) and the PNG icons (192, 512, maskable, Apple touch); it needs Playwright, or pass `--svg-only`.
+
 ## Start page
 
 The site opens on a **feature map** (`src/ui/site/`), not the app: a schematic of the whole tool as a signal flow — Spark (Generate, Beatbox and hum) → Build (Clips and scenes, Steps and piano roll, Sounds and effects) → Shape (Arrangement, Mixer) → Perform (Play live) → Keep (WAV, stems, links). Every block links to its own page (`#/f/<id>`): what it does, what you can do with it, where to find it in the app and a three-step recipe, with previous / next and a strip of all features. **Open Groove** goes to the app (`#/app`); the app's code (Tone.js, the engine) loads only then. Beat links (`#beat=…`) and the installed PWA (`start_url` `./#/app`, or display-mode standalone) open the app directly. Settings → Help links back to the map; leaving the app reloads the page so its audio stops. Routes are parsed in `src/ui/site/route.ts` (tested), the text lives in `src/ui/site/content.ts` and is translated like the rest of the interface.
