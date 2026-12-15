@@ -8,6 +8,8 @@ const inRange = (cfg: VoiceConfig) => {
   for (const g of GENES[cfg.kind as keyof typeof GENES]) {
     const v = c[g.key];
     if ('min' in g) {
+      // a gene with a default may be absent: patches from before it existed keep their old sound
+      if (v === undefined && g.def !== undefined) continue;
       expect(typeof v).toBe('number');
       expect(v as number).toBeGreaterThanOrEqual(g.min);
       expect(v as number).toBeLessThanOrEqual(g.max);
@@ -42,6 +44,17 @@ describe('genome', () => {
     const base = PRESETS.bass[0].config;
     expect(mutate(base, 0.5, mulberry32(3))).not.toEqual(base);
     expect(mutate(base, 0, mulberry32(3))).toEqual(base);
+  });
+
+  it('a patch saved before a gene existed stays as it was (the voice reads the default, not the middle of the range)', () => {
+    const old = { kind: 'kick', base: 26, pitchDecay: 0.04, octaves: 4, decay: 0.3, wave: 'sine' };
+    const clean = clampPatch(old, 'kick') as unknown as Record<string, unknown>;
+    expect(clean.drive).toBeUndefined();
+    expect(clean.click).toBeUndefined();
+    // and evolving it starts the new genes from their default, not from 0.3 of a quiet hat
+    const hat = { kind: 'hat', noise: 'white', decay: 0.05, hp: 8000 } as VoiceConfig;
+    const kids = nextGeneration([hat], 12, 0.3, mulberry32(5), 0) as unknown as Record<string, number>[];
+    expect(kids.every((k) => k.gain > 0.5)).toBe(true);
   });
 
   it('every built-in preset is inside the ranges (so evolving from it is safe)', () => {

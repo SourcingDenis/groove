@@ -79,13 +79,31 @@ function core(d: Device): Core {
       };
     }
     case 'delay': {
-      const fx = new Tone.FeedbackDelay({ delayTime: '8n.', feedback: 0.4, wet: 0.35 });
+      // dry + a feedback loop with a low-pass and a high-pass in it: each repeat is darker and thinner than the last
+      const head = new Tone.Gain(1);
+      const tail = new Tone.Gain(1);
+      const dry = new Tone.Gain(0.65);
+      const delay = new Tone.Delay({ delayTime: 0.375, maxDelay: 6 });
+      const lp = new Tone.Filter({ frequency: 18000, type: 'lowpass', Q: 0.5 });
+      const hp = new Tone.Filter({ frequency: 20, type: 'highpass', Q: 0.5 });
+      const fb = new Tone.Gain(0.4);
+      const wet = new Tone.Gain(0.35);
+      head.connect(dry);
+      dry.connect(tail);
+      head.connect(delay);
+      delay.chain(lp, hp, fb);
+      fb.connect(delay);
+      hp.connect(wet); // tapped after both filters: even the first repeat is already darker
+      wet.connect(tail);
       return {
-        head: fx, tail: fx, nodes: [fx],
+        head, tail, nodes: [head, tail, dry, delay, lp, hp, fb, wet],
         apply: (p, at) => {
-          fx.delayTime.value = DELAY_TIMES[Math.round(p.time)] ?? '8n.';
-          fx.feedback.rampTo(p.feedback, RAMP, at);
-          fx.wet.rampTo(p.mix, RAMP, at);
+          delay.delayTime.value = Tone.Time(DELAY_TIMES[Math.round(p.time)] ?? '8n.').toSeconds();
+          fb.gain.rampTo(p.feedback, RAMP, at);
+          lp.frequency.rampTo(p.damp, RAMP, at);
+          hp.frequency.rampTo(p.thin, RAMP, at);
+          dry.gain.rampTo(1 - p.mix, RAMP, at);
+          wet.gain.rampTo(p.mix, RAMP, at);
         },
       };
     }
