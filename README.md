@@ -12,6 +12,10 @@ npm run check      # svelte-check
 npm run build
 ```
 
+## Start page
+
+The site opens on a **feature map** (`src/ui/site/`), not the app: a schematic of the whole tool as a signal flow — Spark (Generate, Beatbox and hum) → Build (Clips and scenes, Steps and piano roll, Sounds and effects) → Shape (Arrangement, Mixer) → Perform (Play live) → Keep (WAV, stems, links). Every block links to its own page (`#/f/<id>`): what it does, what you can do with it, where to find it in the app and a three-step recipe, with previous / next and a strip of all features. **Open Groove** goes to the app (`#/app`); the app's code (Tone.js, the engine) loads only then. Beat links (`#beat=…`) and the installed PWA (`start_url` `./#/app`, or display-mode standalone) open the app directly. Settings → Help links back to the map; leaving the app reloads the page so its audio stops. Routes are parsed in `src/ui/site/route.ts` (tested), the text lives in `src/ui/site/content.ts` and is translated like the rest of the interface.
+
 ## What works now
 
 Tabs: **Session · Steps · Sound · Mixer · Live · More** (the Ukrainian interface calls them Кроки · Звук · Мікшер · Жива · Ще; the **UA / EN** button at the right end of the tab bar switches the language, English is the default and the choice is remembered). The names below are the English ones; the Ukrainian text lives in `src/lang/uk.ts`, keyed by the English string, and `tests/i18n.test.ts` fails if a `tl('…')` text has no entry

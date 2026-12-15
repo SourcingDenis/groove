@@ -1,0 +1,123 @@
+<script lang="ts">
+  import { tl } from '../../i18n.svelte';
+  import { features, stages } from './content';
+  import { APP_HASH, featureHash } from './route';
+  import Glyph from './Glyph.svelte';
+  import SiteBar from './SiteBar.svelte';
+
+  interface Props { id: string }
+  let { id }: Props = $props();
+
+  const all = $derived(features());
+  const idx = $derived(Math.max(0, all.findIndex((f) => f.id === id)));
+  const f = $derived(all[idx]);
+  const stage = $derived(stages().find((s) => s.id === f.stage)!);
+  const prev = $derived(idx > 0 ? all[idx - 1] : null);
+  const next = $derived(idx < all.length - 1 ? all[idx + 1] : null);
+  const colour = $derived(`var(--track-${idx % 8})`);
+</script>
+
+<SiteBar />
+
+<main class="page" style="--c:{colour}">
+  <nav class="crumbs" aria-label={tl('Breadcrumbs')}>
+    <a href="#/">← {tl('Feature map')}</a>
+    <span aria-hidden="true">/</span>
+    <span>{stage.n} {stage.title}</span>
+  </nav>
+
+  {#key f.id}
+  <header class="fhead">
+    <div class="text">
+      <p class="kicker">{stage.n} · {stage.title} · {stage.text}</p>
+      <h1>{f.title}</h1>
+      <p class="lead">{f.lead}</p>
+      <a class="btn primary big" href={APP_HASH}>{tl('Try it in Groove')} →</a>
+    </div>
+    <div class="art"><Glyph id={f.id} big /></div>
+  </header>
+
+  <section aria-labelledby="can">
+    <h2 id="can">{tl('What you can do')}</h2>
+    <ul class="items">
+      {#each f.items as it, i}
+        <li><span class="ix">{String(i + 1).padStart(2, '0')}</span><h3>{it.t}</h3><p>{it.d}</p></li>
+      {/each}
+    </ul>
+  </section>
+
+  <section class="how">
+    <div>
+      <h2>{tl('Where to find it')}</h2>
+      <p class="path">
+        {#each f.where as w, i}{#if i}<span class="sep" aria-hidden="true">›</span>{/if}<span class="chip">{w}</span>{/each}
+      </p>
+    </div>
+    <div>
+      <h2>{tl('Try it')}</h2>
+      <ol class="recipe">
+        {#each f.steps as s}<li>{s}</li>{/each}
+      </ol>
+    </div>
+  </section>
+  {/key}
+
+  <nav class="pager" aria-label={tl('More features')}>
+    {#if prev}<a class="pg" href={featureHash(prev.id)}><small>← {tl('Previous')}</small><span>{prev.title}</span></a>{:else}<span></span>{/if}
+    {#if next}<a class="pg nx" href={featureHash(next.id)}><small>{tl('Next')} →</small><span>{next.title}</span></a>
+    {:else}<a class="pg nx" href={APP_HASH}><small>{tl('That is everything')} →</small><span>{tl('Open Groove')}</span></a>{/if}
+  </nav>
+
+  <ol class="strip" aria-label={tl('All features')}>
+    {#each all as g, i}
+      <li><a href={featureHash(g.id)} class:cur={g.id === f.id} aria-current={g.id === f.id ? 'page' : undefined} style="--d:var(--track-{i % 8})">{g.title}</a></li>
+    {/each}
+  </ol>
+</main>
+
+<style>
+  .page { max-width: 1080px; margin: 0 auto; padding: 0 var(--pad) 96px; }
+  .crumbs { display: flex; gap: var(--s-2); align-items: center; padding: var(--s-4) 0; font: 13px var(--mono); color: var(--text-2); }
+  .crumbs a { color: var(--text-1); text-decoration: none; }
+  .crumbs a:hover { color: var(--accent); }
+
+  .fhead { display: grid; gap: var(--s-8); padding: var(--s-6) 0 56px; animation: up .35s ease-out both; }
+  .kicker { margin: 0 0 var(--s-3); font: 600 12px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--c); }
+  h1 { margin: 0; font: 700 clamp(32px, 5vw, 56px)/1.05 var(--mono); letter-spacing: -0.03em; }
+  .lead { margin: var(--s-6) 0 var(--s-8); font-size: 18px; line-height: 1.65; color: var(--text-2); max-width: 620px; }
+  .art { padding: var(--s-6); background: var(--surface-1); border: 1px solid var(--divider); border-top: 3px solid var(--c); border-radius: 6px; align-self: start; }
+
+  h2 { margin: 0 0 var(--s-4); font: 700 13px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--text-2); }
+  .items { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); background: var(--divider); border: 1px solid var(--divider); border-radius: 6px; overflow: hidden; }
+  .items li { padding: var(--s-6); background: var(--surface-0); display: grid; gap: var(--s-2); align-content: start; }
+  .ix { font: 700 12px var(--mono); color: var(--c); }
+  h3 { margin: 0; font: 700 17px/1.25 var(--mono); }
+  .items p { margin: 0; color: var(--text-2); line-height: 1.6; font-size: 15px; }
+
+  .how { display: grid; gap: var(--s-8); margin-top: 56px; }
+  .path { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin: 0; }
+  .chip { padding: 6px 12px; font: 600 14px var(--mono); background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; }
+  .sep { color: var(--text-3); }
+  .recipe { margin: 0; padding: 0; list-style: none; counter-reset: s; display: grid; gap: var(--s-3); }
+  .recipe li { counter-increment: s; display: grid; grid-template-columns: 32px 1fr; align-items: baseline; font-size: 16px; line-height: 1.5; }
+  .recipe li::before { content: counter(s); display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--c); color: var(--on-track); font: 700 12px var(--mono); }
+
+  .pager { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); margin-top: 72px; }
+  .pg { display: grid; gap: 4px; padding: var(--s-4); color: var(--text-1); text-decoration: none; background: var(--surface-1); border: 1px solid var(--divider); border-radius: 6px; transition: border-color .15s ease, transform .15s ease; }
+  .pg:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .pg small { color: var(--text-2); font: 12px var(--mono); }
+  .pg span { font: 700 16px var(--mono); }
+  .nx { text-align: right; }
+
+  .strip { list-style: none; display: flex; flex-wrap: wrap; gap: var(--s-2); margin: var(--s-8) 0 0; padding: var(--s-4) 0 0; border-top: 1px solid var(--divider); }
+  .strip a { display: inline-block; padding: 4px 10px; font: 12px var(--mono); color: var(--text-2); text-decoration: none; border-left: 3px solid var(--d); background: var(--surface-1); border-radius: 2px; }
+  .strip a:hover { color: var(--text-1); }
+  .strip a.cur { color: var(--text-1); background: var(--surface-3); font-weight: 700; }
+
+  @media (min-width: 860px) {
+    .fhead { grid-template-columns: 1.4fr 1fr; align-items: center; }
+    .how { grid-template-columns: 1fr 1fr; }
+  }
+  @keyframes up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .fhead { animation: none; } }
+</style>
