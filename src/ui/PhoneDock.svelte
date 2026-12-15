@@ -18,6 +18,8 @@
     onRecNotes: () => void;
     onRecSet: () => void;
     onRender: () => void;
+    stemsHint: string;
+    onStems: () => void;
     /** the arrangement plays instead of the clips */
     song: boolean;
     onSong: () => void;
@@ -61,7 +63,7 @@
     <button class="play" class:on={p.playing} onclick={p.onToggle} aria-label={p.playing ? tl('Stop') : tl('Play')}>
       {#if p.playing}<i class="sq" aria-hidden="true"></i>{:else}<i class="tri" aria-hidden="true"></i>{/if}
     </button>
-    <RecordMenu round recNotes={p.recNotes} recSet={p.recSet} busy={p.busy} renderHint={p.renderHint} onRecNotes={p.onRecNotes} onRecSet={p.onRecSet} onRender={p.onRender} />
+    <RecordMenu round recNotes={p.recNotes} recSet={p.recSet} busy={p.busy} renderHint={p.renderHint} onRecNotes={p.onRecNotes} onRecSet={p.onRecSet} onRender={p.onRender} stemsHint={p.stemsHint} onStems={p.onStems} />
     <button class="song" class:on={p.song} aria-pressed={p.song} onclick={p.onSong} title={tl('Play the arrangement')}>
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h9M3 10h14M3 15h6" /></svg>
       <span>{tl('Song')}</span>

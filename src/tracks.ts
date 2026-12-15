@@ -34,6 +34,7 @@ export function addTrack(p: Project, kind: TrackKind): boolean {
     pt.steps.push(Array.from({ length: Math.max(pt.length, pt.steps[0]?.length ?? 0) }, emptyStep));
     pt.trackLen.push(pt.length);
     pt.has.push(false);
+    pt.follow?.push(null);
   }
   for (const m of p.muteScenes) if (m) { m.muted.push(false); m.solo.push(false); }
   return true;
@@ -48,6 +49,7 @@ function reorder(p: Project, order: number[]) {
     pt.steps = pick(pt.steps);
     pt.trackLen = pick(pt.trackLen);
     pt.has = pick(pt.has);
+    if (pt.follow) pt.follow = order.map((o) => pt.follow![o] ?? null);
     if (pt.auto) pt.auto = pt.auto.filter((e) => to.has(e.track)).map((e) => ({ ...e, track: to.get(e.track)! }));
   }
   p.arr = p.arr.filter((b) => to.has(b.track)).map((b) => ({ ...b, track: to.get(b.track)! }));

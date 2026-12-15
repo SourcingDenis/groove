@@ -9,6 +9,8 @@
     onRecNotes: () => void;
     onRecSet: () => void;
     onRender: () => void;
+    stemsHint?: string;
+    onStems?: () => void;
     /** `round`: the phone dock's round button, its menu opening upwards */
     round?: boolean;
   }
@@ -49,6 +51,12 @@
         <b>{tl('Render song to WAV')}</b>
         <small>{p.renderHint}</small>
       </button>
+      {#if p.onStems}
+        <button role="menuitem" disabled={p.busy || p.recSet} onclick={pick(p.onStems)}>
+          <b>{tl('Export stems (ZIP)')}</b>
+          <small>{p.stemsHint}</small>
+        </button>
+      {/if}
     </div>
   {/if}
 </div>

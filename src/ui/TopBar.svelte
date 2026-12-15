@@ -24,6 +24,7 @@
     recElapsed: number;
     busy: boolean;
     renderHint: string;
+    stemsHint: string;
     onProject: () => void;
     onToggle: () => void;
     onLoop: () => void;
@@ -34,6 +35,7 @@
     onRecNotes: () => void;
     onRecSet: () => void;
     onRender: () => void;
+    onStems: () => void;
     onUndo: () => void;
     onRedo: () => void;
     onSettings: () => void;
@@ -126,7 +128,7 @@
       <span class="live" role="status" aria-label={tl('Recording {time}', { time: clock })}><i aria-hidden="true"></i>{clock}</span>
     {/if}
     {#if !p.docked}
-      <RecordMenu recNotes={p.recNotes} recSet={p.recSet} busy={p.busy} renderHint={p.renderHint} onRecNotes={p.onRecNotes} onRecSet={p.onRecSet} onRender={p.onRender} />
+      <RecordMenu recNotes={p.recNotes} recSet={p.recSet} busy={p.busy} renderHint={p.renderHint} onRecNotes={p.onRecNotes} onRecSet={p.onRecSet} onRender={p.onRender} stemsHint={p.stemsHint} onStems={p.onStems} />
     {/if}
     <button onclick={p.onUndo} disabled={!p.canUndo} aria-label={tl('Undo')}>↶</button>
     <button class="x" onclick={p.onRedo} disabled={!p.canRedo} aria-label={tl('Redo')}>↷</button>
