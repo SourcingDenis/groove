@@ -93,7 +93,8 @@
   .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
   .board { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)) minmax(0, 1fr); gap: 2px; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 2px; }
   .strip { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 4px 2px; background: var(--surface-2); border-top: 4px solid var(--c, var(--border)); }
-  .master { border-top-color: var(--text-1); }
+  .strip:first-child { border-top-left-radius: max(0px, calc(var(--r-panel) - 3px)); }
+  .master { border-top-color: var(--text-1); border-top-right-radius: max(0px, calc(var(--r-panel) - 3px)); }
   .name { font-size: var(--fs-label); line-height: 20px; height: 20px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .db { min-height: var(--ctl); padding: 0; font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
   .ms { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }

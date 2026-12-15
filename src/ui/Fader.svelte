@@ -67,7 +67,7 @@
   .fader { display: flex; gap: 4px; justify-content: center; }
   .track { position: relative; width: var(--ctl); height: 100%; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); touch-action: none; cursor: ns-resize; }
   .track:focus-visible { outline: 2px solid var(--accent); }
-  .fill { position: absolute; left: 0; right: 0; bottom: 0; opacity: .35; pointer-events: none; }
+  .fill { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 0 0 max(0px, calc(var(--r-ctl) - 1px)) max(0px, calc(var(--r-ctl) - 1px)); opacity: .35; pointer-events: none; }
   .zero { position: absolute; left: 0; right: 0; height: 1px; background: var(--text-2); pointer-events: none; }
   .cap { position: absolute; left: 3px; right: 3px; height: 14px; background: var(--on); border-radius: 2px; pointer-events: none; box-shadow: 0 1px 2px rgba(0, 0, 0, .5); }
   .meter { position: relative; width: 8px; height: 100%; background: var(--surface-2); border-radius: 2px; overflow: hidden; }
