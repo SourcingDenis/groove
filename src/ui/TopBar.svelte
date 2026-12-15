@@ -174,6 +174,8 @@
     .left, .mid, .right { display: contents; }
     .brand { font-size: var(--fs-title); padding: 0 2px; order: 0; }
     .bt { display: none; }
+    /* a 26 px mark is too small a target for a thumb */
+    .brand { min-width: 44px; min-height: 44px; justify-content: center; }
     .proj { order: 0; flex: 1 1 0; max-width: none; justify-content: space-between; border-radius: 999px; padding: 0 14px; background: var(--surface-1); }
     .count { order: 0; min-width: 2.6em; font-family: var(--mono); font-size: var(--fs-body); color: var(--text-2); }
     .right > button:not(.x) { order: 0; border-radius: 50%; background: var(--surface-1); }
