@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export type PhoneTab = 'clips' | 'steps' | 'sound' | 'arrange' | 'mix' | 'perform';
+  export type PhoneTab = 'ideas' | 'clips' | 'steps' | 'sound' | 'arrange' | 'mix' | 'perform';
 </script>
 
 <script lang="ts">
@@ -30,6 +30,7 @@
   let p: Props = $props();
 
   const TABS: { id: PhoneTab; label: string }[] = [
+    { id: 'ideas', label: 'Ideas' },
     { id: 'clips', label: 'Clips' },
     { id: 'steps', label: 'Steps' },
     { id: 'sound', label: 'Sound' },
@@ -87,7 +88,8 @@
       <button class:sel={t.id === p.tab} aria-current={t.id === p.tab ? 'page' : undefined} onclick={() => p.onTab(t.id)}>
         <span class="ico" aria-hidden="true">
           <svg viewBox="0 0 24 24">
-            {#if t.id === 'clips'}<rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" />
+            {#if t.id === 'ideas'}<path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z" />
+            {:else if t.id === 'clips'}<rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" />
             {:else if t.id === 'steps'}<rect x="3" y="7" width="4" height="10" rx="1" /><rect x="10" y="7" width="4" height="10" rx="1" /><rect x="17" y="7" width="4" height="10" rx="1" />
             {:else if t.id === 'sound'}<path d="M2 12h3l2-6 3 12 3-14 3 12 2-4h4" fill="none" />
             {:else if t.id === 'arrange'}<path d="M3 6h10M3 12h16M3 18h7" fill="none" />

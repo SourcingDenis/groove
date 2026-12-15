@@ -1,16 +1,18 @@
 import { openDB } from 'idb';
 import { migrate, type Project } from '../model';
 import type { UserPreset } from '../presets';
+import type { Idea } from '../ideas';
 
 const KEY = 'project';
 
 const db = () =>
-  openDB('groove', 4, {
+  openDB('groove', 5, {
     upgrade(d) {
       if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv');
       if (!d.objectStoreNames.contains('samples')) d.createObjectStore('samples');
       if (!d.objectStoreNames.contains('presets')) d.createObjectStore('presets');
       if (!d.objectStoreNames.contains('projects')) d.createObjectStore('projects');
+      if (!d.objectStoreNames.contains('ideas')) d.createObjectStore('ideas');
     },
   });
 
@@ -178,6 +180,36 @@ export async function saveUserPreset(p: UserPreset): Promise<void> {
 export async function deleteUserPreset(id: string): Promise<void> {
   try {
     await (await db()).delete('presets', id);
+  } catch {
+    /* ignore */
+  }
+}
+
+// --- ideas (the sketchbook) ---
+
+/** Every kept idea, newest first. */
+export async function listIdeas(): Promise<Idea[]> {
+  try {
+    const all = (await (await db()).getAll('ideas')) as Idea[];
+    return all.sort((a, b) => b.created - a.created);
+  } catch {
+    return [];
+  }
+}
+
+/** Saves (or updates) an idea; false when storage is blocked. */
+export async function saveIdea(idea: Idea): Promise<boolean> {
+  try {
+    await (await db()).put('ideas', idea, idea.id);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function deleteIdea(id: string): Promise<void> {
+  try {
+    await (await db()).delete('ideas', id);
   } catch {
     /* ignore */
   }

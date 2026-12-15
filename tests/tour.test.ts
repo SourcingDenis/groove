@@ -10,7 +10,7 @@ const mem = () => {
 describe('tour data', () => {
   it('has unique ids, valid tabs and a Ukrainian text for every string', () => {
     expect(new Set(TOUR.map((s) => s.id)).size).toBe(TOUR.length);
-    const tabs = ['create', 'arrange', 'mix', 'perform'];
+    const tabs = ['ideas', 'create', 'arrange', 'mix', 'perform'];
     for (const s of TOUR) {
       expect(tabs).toContain(s.tab);
       expect(UK[s.title], s.title).toBeTruthy();
@@ -19,7 +19,7 @@ describe('tour data', () => {
   });
   it('starts with a card without a target and covers every tab', () => {
     expect(TOUR[0].target).toBeUndefined();
-    expect(new Set(TOUR.map((s) => s.tab)).size).toBe(4);
+    expect(new Set(TOUR.map((s) => s.tab)).size).toBe(5);
   });
 });
 

@@ -1,0 +1,454 @@
+<script lang="ts">
+  import * as Tone from 'tone';
+  import { onMount } from 'svelte';
+  import { tl } from '../i18n.svelte';
+  import { unlock } from '../engine/context';
+  import { decodeBlob, newId, registerSample, startMic } from '../engine/samples';
+  import type { Engine } from '../engine/engine';
+  import type { Store } from '../store/store';
+  import type { Library } from '../store/library';
+  import { defaultProject, type Project } from '../model';
+  import { blobToWav, renderProject, renderSeconds } from '../export/render';
+  import { download } from '../export/wav';
+  import { deleteIdea, listIdeas, saveIdea, saveSample } from '../store/persist';
+  import { mulberry32, randomPatch } from '../lab/genome';
+  import { newSeed } from '../lab/generate';
+  import { pitchClassName, SCALES } from '../notes';
+  import type { Key } from '../model';
+  import {
+    anySpark, filterIdeas, fmtSeconds, freeScene, ideaName, loopProject, makeSpark, missingKinds, SPARK_WHATS, sparkProject, sparkTargets,
+    type Idea, type IdeaFilter, type Spark, type SparkWhat,
+  } from '../ideas';
+
+  interface Props {
+    project: Project;
+    store: Store;
+    engine: Engine;
+    library: Library;
+    /** a sample was put into the project (the sampler redraws) */
+    onLoaded: () => void;
+    /** open the clip grid after an idea went into the project */
+    onShowClips: () => void;
+  }
+  let { project, store, engine, library, onLoaded, onShowClips }: Props = $props();
+
+  const LOOPS = 2;
+  const MAX_VOICE = 120;
+
+  let ideas = $state<Idea[]>([]);
+  let filter = $state<IdeaFilter>('all');
+  let query = $state('');
+  let busy = $state('');
+  let error = $state('');
+  let notice = $state('');
+  const shown = $derived(filterIdeas(ideas, filter, query));
+  const counts = $derived({ all: ideas.length, fav: ideas.filter((i) => i.fav).length });
+
+  onMount(() => {
+    void listIdeas().then((l) => (ideas = l));
+    return () => { stopPlay(); void stopMic(true); };
+  });
+
+  // --- playback: one sound at a time, straight to the speakers (not through the project's mixer) ---
+  let playingId = $state<string | null>(null);
+  let node: AudioBufferSourceNode | null = null;
+  const decoded = new Map<Blob, AudioBuffer>();
+  function stopPlay() {
+    try { node?.stop(); } catch { /* already stopped */ }
+    node = null;
+    playingId = null;
+  }
+  async function play(id: string, blob: Blob, loopSec?: number) {
+    stopPlay();
+    error = '';
+    try {
+      await unlock();
+      const ctx = Tone.getContext().rawContext as AudioContext;
+      let buf = decoded.get(blob);
+      if (!buf) { buf = await decodeBlob(blob); decoded.set(blob, buf); }
+      const s = ctx.createBufferSource();
+      s.buffer = buf;
+      if (loopSec && loopSec < buf.duration) { s.loop = true; s.loopStart = 0; s.loopEnd = loopSec; }
+      s.connect(ctx.destination);
+      s.onended = () => { if (node === s) { node = null; playingId = null; } };
+      s.start();
+      node = s;
+      playingId = id;
+    } catch (e) {
+      error = e instanceof Error ? e.message : tl('Could not read the audio');
+    }
+  }
+  const toggle = (i: Idea) => (playingId === i.id ? stopPlay() : void play(i.id, i.audio, i.loopSec));
+
+  async function keep(idea: Idea) {
+    if (!(await saveIdea(idea))) notice = tl('Storage is blocked: the idea stays only until you close the page.');
+    ideas = [idea, ...ideas.filter((i) => i.id !== idea.id)];
+  }
+  async function update(id: string, patch: Partial<Idea>) {
+    const i = ideas.findIndex((x) => x.id === id);
+    if (i < 0) return;
+    const next = { ...ideas[i], ...patch };
+    ideas[i] = next;
+    await saveIdea($state.snapshot(next) as Idea);
+  }
+  let confirmDelete = $state<string | null>(null);
+  async function remove(id: string) {
+    if (confirmDelete !== id) { confirmDelete = id; return; }
+    confirmDelete = null;
+    if (playingId === id) stopPlay();
+    ideas = ideas.filter((i) => i.id !== id);
+    await deleteIdea(id);
+  }
+
+  // --- 1. a phrase, a melody, a sound: the microphone, one tap to start, one to stop ---
+  let mic: { stop: () => Promise<Blob> } | null = null;
+  let recording = $state(false);
+  let recStart = 0;
+  let recClock = $state(0);
+  let recTimer: ReturnType<typeof setInterval> | undefined;
+  async function toggleMic() {
+    error = '';
+    notice = '';
+    if (recording) { await stopMic(); return; }
+    stopPlay();
+    try {
+      mic = await startMic();
+    } catch {
+      error = tl('No access to the microphone');
+      return;
+    }
+    recording = true;
+    recStart = Date.now();
+    recClock = 0;
+    recTimer = setInterval(() => {
+      recClock = (Date.now() - recStart) / 1000;
+      if (recClock >= MAX_VOICE) void stopMic();
+    }, 250);
+  }
+  async function stopMic(discard = false) {
+    if (!mic) return;
+    clearInterval(recTimer);
+    const m = mic;
+    mic = null;
+    recording = false;
+    const blob = await m.stop();
+    if (discard || !blob.size) return;
+    let seconds = (Date.now() - recStart) / 1000;
+    try { seconds = (await decodeBlob(blob)).duration; } catch { /* keep the clock's length */ }
+    const now = Date.now();
+    const idea: Idea = {
+      id: newId(), kind: 'voice', name: ideaName(tl('Voice'), now), note: '', fav: false, created: now,
+      bpm: project.bpm, key: { ...project.key }, seconds, audio: blob,
+    };
+    await keep(idea);
+    renaming = idea.id;
+  }
+
+  // --- 2. a spark: a random line with a random sound, in the project's key and tempo ---
+  let sparkWhat = $state<SparkWhat | 'any'>('any');
+  let spark = $state<{ spark: Spark; audio: Blob; loopSec: number; seconds: number; project: Project } | null>(null);
+  async function renderSpark(s: Spark) {
+    busy = tl('Making a spark…');
+    error = '';
+    try {
+      const p = sparkProject(s, project.bpm);
+      const audio = await renderProject(p, { loops: LOOPS, scene: true });
+      spark = { spark: s, audio, project: p, loopSec: renderSeconds(p, LOOPS), seconds: renderSeconds(p, LOOPS) };
+      await play('spark', audio, spark.loopSec);
+    } catch (e) {
+      error = e instanceof Error ? e.message : tl('Could not render');
+    } finally {
+      busy = '';
+    }
+  }
+  function newSpark() {
+    const seed = newSeed();
+    void renderSpark(sparkWhat === 'any' ? anySpark(project.key, seed) : makeSpark(sparkWhat, project.key, seed));
+  }
+  /** same notes, new sounds */
+  function newSound() {
+    if (!spark) return;
+    const rng = mulberry32(newSeed());
+    const s = $state.snapshot(spark.spark) as Spark;
+    void renderSpark({ ...s, parts: s.parts.map((p) => ({ ...p, patch: randomPatch(p.kind, rng) })) });
+  }
+  const whatLabel = (w: SparkWhat) => tl(SPARK_WHATS.find((x) => x.id === w)?.label ?? w);
+  async function keepSpark() {
+    if (!spark) return;
+    const now = Date.now();
+    const s = $state.snapshot(spark) as NonNullable<typeof spark>;
+    await keep({
+      id: newId(), kind: 'spark', name: ideaName(`${tl('Spark')} · ${whatLabel(s.spark.what)}`, now), note: '', fav: true, created: now,
+      bpm: project.bpm, key: { ...project.key }, seconds: s.seconds + 2.5, loopSec: s.loopSec, audio: s.audio, spark: s.spark, project: s.project,
+    });
+    if (playingId === 'spark') stopPlay();
+    spark = null;
+    notice = tl('Kept. Find it in the list below.');
+  }
+
+  // --- 3. the loop playing now: the current scene, rendered, with the whole project to come back to ---
+  async function keepLoop() {
+    busy = tl('Rendering…');
+    error = '';
+    notice = '';
+    try {
+      const snap = loopProject($state.snapshot(project) as Project);
+      const audio = await renderProject(snap, { loops: LOOPS, scene: true });
+      const loopSec = renderSeconds({ ...snap, arr: [] }, LOOPS);
+      const now = Date.now();
+      const scene = snap.patterns[snap.current]?.name ?? '';
+      await keep({
+        id: newId(), kind: 'loop', name: ideaName(`${tl('Loop')} ${scene}`.trim(), now), note: '', fav: false, created: now,
+        bpm: snap.bpm, key: { ...snap.key }, seconds: loopSec + 2.5, loopSec, audio, project: snap,
+      });
+      notice = tl('Loop kept: the scene and the whole project as it is now.');
+    } catch (e) {
+      error = e instanceof Error ? e.message : tl('Could not render');
+    } finally {
+      busy = '';
+    }
+  }
+
+  // --- from an idea to a track ---
+  async function intoSampler(i: Idea) {
+    error = '';
+    notice = '';
+    try {
+      let idx = store.get().tracks.findIndex((t) => t.kind === 'sampler');
+      if (idx < 0) {
+        store.addTrack('sampler');
+        idx = store.get().tracks.findIndex((t) => t.kind === 'sampler');
+        if (idx < 0) throw new Error(tl('Up to {n} tracks.', { n: 16 }));
+      }
+      const id = newId();
+      await registerSample(id, i.audio);
+      await saveSample(id, i.audio);
+      store.setSample(idx, id, i.name);
+      onLoaded();
+      notice = tl('“{name}” is in the sampler track: slice it and place it on steps.', { name: i.name });
+    } catch (e) {
+      error = e instanceof Error ? e.message : tl('Could not read the audio');
+    }
+  }
+
+  /** a spark's parts go into this project: its sounds on the matching tracks, its notes in a free scene */
+  function sparkHere(s: Spark) {
+    error = '';
+    for (const k of missingKinds(store.get(), s)) store.addTrack(k);
+    const p = store.get();
+    const tracks = sparkTargets(p, s);
+    if (tracks.some((t) => t < 0)) { error = tl('Up to {n} tracks.', { n: 16 }); return; }
+    let scene = freeScene(p, tracks);
+    const overwrote = scene < 0;
+    if (overwrote) scene = p.current;
+    tracks.forEach((t, n) => store.setPatch(t, s.parts[n].patch));
+    store.setPhrase(scene, s.bars, tracks.map((t, n) => ({ track: t, hits: s.parts[n].hits })));
+    store.selectPattern(scene);
+    notice = overwrote
+      ? tl('Written into the current scene (no free scene left); undo brings the old clips back.')
+      : tl('Written into scene {n} with its sounds. Undo takes it back.', { n: scene + 1 });
+    onShowClips();
+  }
+
+  async function openAsProject(i: Idea) {
+    error = '';
+    stopPlay();
+    if (i.project) {
+      await library.create(i.name, i.project);
+    } else {
+      // a recording starts a project of its own, in the sampler, at the tempo it was caught at
+      const p = defaultProject();
+      p.bpm = i.bpm;
+      p.key = { ...i.key };
+      await library.create(i.name, p);
+      await intoSampler(i);
+    }
+    notice = tl('Opened as a new project: “{name}”.', { name: i.name });
+    onShowClips();
+  }
+
+  async function saveFile(i: Idea) {
+    const blob = i.kind === 'voice' ? await blobToWav(i.audio) : i.audio;
+    download(blob, `${i.name.replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'idea'}.wav`);
+  }
+
+  // --- naming and notes ---
+  let renaming = $state<string | null>(null);
+  let noting = $state<string | null>(null);
+  function rename(i: Idea, v: string) {
+    renaming = null;
+    if (v.trim() && v.trim() !== i.name) void update(i.id, { name: v.trim() });
+  }
+  const focus = (el: HTMLElement) => { el.focus(); if (el instanceof HTMLInputElement) el.select(); };
+
+  const KIND_ICON: Record<Idea['kind'], string> = { voice: '🎙', spark: '✦', loop: '⟳' };
+  const KIND_LABEL: Record<Idea['kind'], string> = { voice: 'Voice', spark: 'Spark', loop: 'Loop' };
+  const when = (t: number) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  const FILTERS: { id: IdeaFilter; label: string }[] = [
+    { id: 'all', label: 'All' }, { id: 'fav', label: '♥' }, { id: 'voice', label: 'Voice' }, { id: 'spark', label: 'Spark' }, { id: 'loop', label: 'Loop' },
+  ];
+  const keyLabel = (k: Key) => `${pitchClassName(k.root)} ${tl(SCALES[k.scale]?.label ?? '')}`.trim();
+</script>
+
+<section class="ideas" data-tour="ideas">
+  <header>
+    <h2>{tl('Ideas')}</h2>
+    <p class="hint">{tl('Catch it before it is gone: sing a phrase, spark a random sound, keep the loop that is playing. Good ones become tracks later.')}</p>
+  </header>
+
+  <div class="capture">
+    <button class="big mic" class:on={recording} onclick={toggleMic} aria-pressed={recording}>
+      <span class="ico" aria-hidden="true">{recording ? '■' : '●'}</span>
+      <span class="t">{recording ? tl('Stop · {time}', { time: fmtSeconds(recClock) }) : tl('Record')}</span>
+      <span class="s">{tl('a phrase, a hum, a sound')}</span>
+    </button>
+    <button class="big" onclick={newSpark} disabled={!!busy || recording}>
+      <span class="ico" aria-hidden="true">✦</span>
+      <span class="t">{tl('Spark')}</span>
+      <span class="s">{tl('a random line with a random sound')}</span>
+    </button>
+    <button class="big" onclick={keepLoop} disabled={!!busy || recording}>
+      <span class="ico" aria-hidden="true">⟳</span>
+      <span class="t">{tl('Keep this loop')}</span>
+      <span class="s">{tl('the scene playing now, {key}, {bpm} BPM', { key: keyLabel(project.key), bpm: project.bpm })}</span>
+    </button>
+  </div>
+
+  <div class="chips" role="group" aria-label={tl('What to spark')}>
+    <button class:sel={sparkWhat === 'any'} aria-pressed={sparkWhat === 'any'} onclick={() => (sparkWhat = 'any')}>{tl('Anything')}</button>
+    {#each SPARK_WHATS as w}
+      <button class:sel={sparkWhat === w.id} aria-pressed={sparkWhat === w.id} onclick={() => (sparkWhat = w.id)}>{tl(w.label)}</button>
+    {/each}
+  </div>
+
+  {#if busy}<p class="sub" role="status">{busy}</p>{/if}
+  {#if error}<p class="err" role="alert">{error}</p>{/if}
+  {#if notice}<p class="ok" role="status">{notice}</p>{/if}
+
+  {#if spark}
+    <div class="spark">
+      <div class="row">
+        <button class="play" class:on={playingId === 'spark'} onclick={() => (playingId === 'spark' ? stopPlay() : void play('spark', spark!.audio, spark!.loopSec))} aria-label={playingId === 'spark' ? tl('Stop') : tl('Play')}>{playingId === 'spark' ? '■' : '▶'}</button>
+        <div class="meta">
+          <strong>{tl('Spark')} · {whatLabel(spark.spark.what)}</strong>
+          <span class="sub">{keyLabel(spark.spark.key)} · {project.bpm} BPM · {tl('seed {seed}', { seed: spark.spark.seed })}</span>
+        </div>
+      </div>
+      <div class="row acts">
+        <button onclick={newSpark} disabled={!!busy}>🎲 {tl('Another')}</button>
+        <button onclick={newSound} disabled={!!busy}>{tl('Same notes, new sound')}</button>
+        <button class="primary" onclick={keepSpark} disabled={!!busy}>♥ {tl('Keep')}</button>
+        <button onclick={() => { if (playingId === 'spark') stopPlay(); spark = null; }}>{tl('Discard')}</button>
+      </div>
+    </div>
+  {/if}
+
+  <div class="bar">
+    <div class="chips" role="group" aria-label={tl('Show')}>
+      {#each FILTERS as f}
+        <button class:sel={filter === f.id} aria-pressed={filter === f.id} onclick={() => (filter = f.id)}>
+          {f.id === 'fav' ? '♥' : tl(f.label)}{#if f.id === 'all'}&nbsp;{counts.all}{:else if f.id === 'fav'}&nbsp;{counts.fav}{/if}
+        </button>
+      {/each}
+    </div>
+    <input class="search" type="search" bind:value={query} placeholder={tl('Search names and notes')} aria-label={tl('Search names and notes')} />
+  </div>
+
+  {#if !ideas.length}
+    <p class="empty">{tl('No ideas yet. Tap Record and sing the thing stuck in your head, or tap Spark until something makes you smile.')}</p>
+  {:else if !shown.length}
+    <p class="empty">{tl('Nothing matches.')}</p>
+  {/if}
+
+  <ul class="list">
+    {#each shown as i (i.id)}
+      <li class="idea" class:playing={playingId === i.id}>
+        <div class="row">
+          <button class="play" class:on={playingId === i.id} onclick={() => toggle(i)} aria-label={playingId === i.id ? tl('Stop') : tl('Play')}>{playingId === i.id ? '■' : '▶'}</button>
+          <div class="meta">
+            {#if renaming === i.id}
+              <input class="name" value={i.name} use:focus aria-label={tl('Name')}
+                onblur={(e) => rename(i, e.currentTarget.value)}
+                onkeydown={(e) => { if (e.key === 'Enter') rename(i, e.currentTarget.value); else if (e.key === 'Escape') renaming = null; }} />
+            {:else}
+              <button class="title" onclick={() => (renaming = i.id)} title={tl('Rename')}>{i.name}</button>
+            {/if}
+            <span class="sub"><span aria-hidden="true">{KIND_ICON[i.kind]}</span> {tl(KIND_LABEL[i.kind])} · {fmtSeconds(i.loopSec ?? i.seconds)} · {keyLabel(i.key)} · {i.bpm} BPM · {when(i.created)}</span>
+          </div>
+          <button class="fav" class:on={i.fav} aria-pressed={i.fav} aria-label={tl('Favourite')} onclick={() => void update(i.id, { fav: !i.fav })}>{i.fav ? '♥' : '♡'}</button>
+        </div>
+        {#if noting === i.id}
+          <textarea value={i.note} use:focus rows="2" placeholder={tl('Words, chords, where it could go…')} aria-label={tl('Your note')}
+            onblur={(e) => { noting = null; void update(i.id, { note: e.currentTarget.value }); }}></textarea>
+        {:else if i.note}
+          <button class="note" onclick={() => (noting = i.id)}>{i.note}</button>
+        {/if}
+        <div class="row acts">
+          {#if i.kind === 'spark' && i.spark}
+            <button class="primary" onclick={() => sparkHere(i.spark!)}>{tl('Into this project')}</button>
+          {:else}
+            <button class="primary" onclick={() => void intoSampler(i)}>{tl('Into the sampler')}</button>
+          {/if}
+          <button onclick={() => void openAsProject(i)}>{tl('Start a project')}</button>
+          {#if !i.note && noting !== i.id}<button onclick={() => (noting = i.id)}>{tl('Add a note')}</button>{/if}
+          <button onclick={() => void saveFile(i)}>WAV</button>
+          <button class="del" class:arm={confirmDelete === i.id} onclick={() => void remove(i.id)} onblur={() => { if (confirmDelete === i.id) confirmDelete = null; }}>
+            {confirmDelete === i.id ? tl('Delete?') : '✕'}
+          </button>
+        </div>
+      </li>
+    {/each}
+  </ul>
+</section>
+
+<style>
+  .ideas { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-1) 0; }
+  header h2 { margin: 0; font-size: var(--fs-display); }
+  .hint { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
+  .sub { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
+  .err { margin: 0; font-size: var(--fs-body); color: var(--danger); }
+  .ok { margin: 0; font-size: var(--fs-body); color: var(--text-1); }
+  .capture { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-2); }
+  .big {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left;
+    min-height: 104px; padding: var(--s-3); border-radius: var(--r-panel); background: var(--surface-1);
+  }
+  .big .ico { font-size: 26px; line-height: 1; }
+  .big .t { font-size: var(--fs-title); font-weight: 600; color: var(--text-1); }
+  .big .s { font-size: var(--fs-caption); color: var(--text-2); }
+  .mic .ico { color: var(--record); }
+  .mic.on { background: var(--record); border-color: var(--record); }
+  .mic.on .ico, .mic.on .t, .mic.on .s { color: var(--on-record); }
+  @media (max-width: 599px) {
+    .capture { grid-template-columns: 1fr 1fr; }
+    .capture .mic { grid-column: 1 / -1; min-height: 88px; }
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chips button { min-height: var(--ctl); padding: 0 12px; font-size: var(--fs-body); }
+  .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
+  .spark, .idea {
+    display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-2); list-style: none;
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel);
+  }
+  .spark { border-color: var(--accent); }
+  .idea.playing { border-color: var(--selected); }
+  .row { display: flex; align-items: center; gap: var(--s-2); }
+  .acts { flex-wrap: wrap; gap: 4px; }
+  .acts button { min-height: var(--ctl); padding: 0 12px; font-size: var(--fs-body); }
+  .primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .play { width: var(--ctl); height: var(--ctl); flex: none; border-radius: 50%; font-size: var(--fs-title); }
+  .play.on { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
+  .meta { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+  .meta strong { font-size: var(--fs-body); }
+  .title { background: none; border: 0; padding: 0; min-height: 0; text-align: left; font-size: var(--fs-body); font-weight: 600; color: var(--text-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .name { font-size: var(--fs-body); min-height: 32px; }
+  .fav { width: var(--ctl); height: var(--ctl); flex: none; font-size: var(--fs-value); background: none; border-color: transparent; color: var(--text-2); }
+  .fav.on { color: var(--solo); }
+  .note { background: none; border: 0; padding: 0; min-height: 0; text-align: left; color: var(--text-2); font-size: var(--fs-label); white-space: pre-wrap; }
+  textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: var(--fs-body); background: var(--surface-2); color: var(--text-1); border: 1px solid var(--border); border-radius: var(--r-ctl); padding: var(--s-2); }
+  .del.arm { background: var(--danger); color: #000; border-color: var(--danger); }
+  .bar { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; justify-content: space-between; margin-top: var(--s-2); }
+  .search { flex: 1; min-width: 160px; min-height: var(--ctl); font-size: var(--fs-body); }
+  .list { display: flex; flex-direction: column; gap: var(--s-2); margin: 0; padding: 0; }
+  .empty { margin: var(--s-4) 0; text-align: center; color: var(--text-2); font-size: var(--fs-body); }
+</style>
