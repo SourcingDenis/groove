@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tl } from '../../i18n.svelte';
   import { concepts, firstBeat, shortcuts } from './content';
+  import { reveal } from './fx';
 
   const cards = $derived(concepts());
   const recipe = $derived(firstBeat());
@@ -12,8 +13,8 @@
   <p class="lead">{tl('Groove is built like a clip launcher: small loops you start and stop together, then arrange into a song. Four ideas are all you need.')}</p>
 
   <ol class="cards">
-    {#each cards as c (c.n)}
-      <li class="card">
+    {#each cards as c, i (c.n)}
+      <li class="card" use:reveal={i * 90}>
         <span class="num" aria-hidden="true">{c.n}</span>
         <h3>{c.title}</h3>
         <p>{c.text}</p>
@@ -23,13 +24,13 @@
   </ol>
 
   <div class="two">
-    <div class="quick">
+    <div class="quick" use:reveal>
       <h3>{tl('Your first beat in five minutes')}</h3>
       <ol>
-        {#each recipe as r}<li>{r}</li>{/each}
+        {#each recipe as r, i}<li use:reveal={i * 70}>{r}</li>{/each}
       </ol>
     </div>
-    <div class="keys">
+    <div class="keys" use:reveal={120}>
       <h3>{tl('Keys')}</h3>
       <dl>
         {#each keys as [k, d]}

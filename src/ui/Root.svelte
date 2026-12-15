@@ -3,6 +3,7 @@
   import { tl } from '../i18n.svelte';
   import { FEATURE_IDS, features } from './site/content';
   import { parseRoute } from './site/route';
+  import './site/fx.css';
   import Home from './site/Home.svelte';
   import Feature from './site/Feature.svelte';
   import HowPage from './site/HowPage.svelte';

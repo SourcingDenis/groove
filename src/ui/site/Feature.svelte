@@ -4,6 +4,7 @@
   import { APP_HASH, featureHash } from './route';
   import Glyph from './Glyph.svelte';
   import SiteBar from './SiteBar.svelte';
+  import { reveal } from './fx';
 
   interface Props { id: string }
   let { id }: Props = $props();
@@ -41,7 +42,7 @@
     <h2 id="can">{tl('What you can do')}</h2>
     <ul class="items">
       {#each f.items as it, i}
-        <li><span class="ix">{String(i + 1).padStart(2, '0')}</span><h3>{it.t}</h3><p>{it.d}</p></li>
+        <li use:reveal={i * 90}><span class="ix">{String(i + 1).padStart(2, '0')}</span><h3>{it.t}</h3><p>{it.d}</p></li>
       {/each}
     </ul>
   </section>
@@ -56,7 +57,7 @@
     <div>
       <h2>{tl('Try it')}</h2>
       <ol class="recipe">
-        {#each f.steps as s}<li>{s}</li>{/each}
+        {#each f.steps as s, i}<li use:reveal={i * 90}>{s}</li>{/each}
       </ol>
     </div>
   </section>
