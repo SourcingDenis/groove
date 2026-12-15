@@ -1,9 +1,8 @@
 <script lang="ts">
   import { tl } from '../../i18n.svelte';
   import { features, stages } from './content';
-  import { APP_HASH, featureHash } from './route';
+  import { APP_HASH, featureHash, HOW_HASH } from './route';
   import Glyph from './Glyph.svelte';
-  import HowItWorks from './HowItWorks.svelte';
   import SeqDemo from './SeqDemo.svelte';
   import SiteBar from './SiteBar.svelte';
 
@@ -12,7 +11,6 @@
   // a node takes the colour of its place in the flow
   const colour = (id: string) => `var(--track-${all.findIndex((f) => f.id === id) % 8})`;
   let map: HTMLElement | undefined = $state();
-  const goHow = () => document.getElementById('how')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 </script>
 
 <SiteBar />
@@ -24,7 +22,7 @@
     <p class="sub">{tl('Groove is a groovebox: a clip launcher, step sequencer, synths, effects and a mixer in one page. Free, works offline, nothing to install.')}</p>
     <div class="cta">
       <a class="btn primary big" href={APP_HASH}>{tl('Open Groove')} →</a>
-      <button class="btn big" onclick={goHow}>{tl('How it works')} ↓</button>
+      <a class="btn big" href={HOW_HASH}>{tl('How it works')} →</a>
       <button class="btn big" onclick={() => map?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{tl('See what it does')} ↓</button>
     </div>
   </section>
@@ -39,8 +37,6 @@
       <li><b>0</b>{tl('installs')}</li>
     </ul>
   </section>
-
-  <HowItWorks />
 
   <section class="map" bind:this={map} aria-labelledby="map-title">
     <div class="maphead">
@@ -73,11 +69,6 @@
     <p class="loopback"><span aria-hidden="true">↺</span> {tl('And round again: a shared beat opens as a new project for the next jam.')}</p>
   </section>
 
-  <section class="close">
-    <h2>{tl('Ready when you are')}</h2>
-    <p>{tl('Your beats stay on this device: no account, no upload. Add Groove to your home screen and it opens like an app, even offline.')}</p>
-    <a class="btn primary big" href={APP_HASH}>{tl('Open Groove')} →</a>
-  </section>
 </main>
 
 <style>
@@ -95,7 +86,7 @@
   .map { padding-top: 48px; scroll-margin-top: 72px; }
   .maphead { display: grid; gap: var(--s-2); margin-bottom: var(--s-8); max-width: 720px; }
   h2 { margin: 0; font: 700 clamp(22px, 3vw, 32px)/1.15 var(--mono); letter-spacing: -0.02em; }
-  .maphead p, .close p { margin: 0; color: var(--text-2); font-size: 16px; line-height: 1.6; }
+  .maphead p { margin: 0; color: var(--text-2); font-size: 16px; line-height: 1.6; }
 
   .flow { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-6); }
   .stage { position: relative; padding-left: 28px; animation: up .4s ease-out both; animation-delay: calc(var(--i) * 60ms); }
@@ -133,8 +124,6 @@
   .loopback { margin: var(--s-6) 0 0; padding-left: 28px; color: var(--text-2); font-size: 13px; }
   .loopback span { color: var(--accent); font-weight: 700; }
 
-  .close { margin-top: 96px; padding: 40px var(--s-6); display: grid; gap: var(--s-4); justify-items: start; background: var(--surface-1); border: 1px solid var(--divider); border-left: 3px solid var(--accent); border-radius: 6px; }
-  .close p { max-width: 640px; }
 
   @media (max-width: 520px) {
     .hero { padding-top: 24px; }

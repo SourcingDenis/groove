@@ -5,6 +5,7 @@
   import { parseRoute } from './site/route';
   import Home from './site/Home.svelte';
   import Feature from './site/Feature.svelte';
+  import HowPage from './site/HowPage.svelte';
 
   // an installed app opens straight into the groovebox; the web opens the feature map
   const standalone = (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches)
@@ -32,7 +33,8 @@
       const id = route.id;
       const f = features().find((x) => x.id === id);
       document.title = f ? `${f.title} · Groove` : base;
-    } else document.title = base;
+    } else if (route.name === 'how') document.title = `${tl('How it works')} · Groove`;
+    else document.title = base;
   });
 </script>
 
@@ -42,7 +44,7 @@
   {#if App}<App />{:else}<div class="loading" role="status">Groove…</div>{/if}
 {:else}
   <div class="site">
-    {#if route.name === 'feature'}<Feature id={route.id} />{:else}<Home />{/if}
+    {#if route.name === 'feature'}<Feature id={route.id} />{:else if route.name === 'how'}<HowPage />{:else}<Home />{/if}
   </div>
 {/if}
 

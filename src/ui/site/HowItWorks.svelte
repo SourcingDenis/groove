@@ -8,7 +8,7 @@
 </script>
 
 <section class="how" id="how" aria-labelledby="how-title">
-  <h2 id="how-title">{tl('How it works')}</h2>
+  <h1 id="how-title">{tl('How it works')}</h1>
   <p class="lead">{tl('Groove is built like a clip launcher: small loops you start and stop together, then arrange into a song. Four ideas are all you need.')}</p>
 
   <ol class="cards">
@@ -43,7 +43,7 @@
 
 <style>
   .how { padding-top: 48px; scroll-margin-top: 72px; }
-  h2 { margin: 0 0 var(--s-4); font: 700 clamp(26px, 4vw, 40px)/1.1 var(--mono); letter-spacing: -0.02em; }
+  h1 { margin: 0 0 var(--s-4); font: 700 clamp(26px, 4vw, 40px)/1.1 var(--mono); letter-spacing: -0.02em; }
   .lead { margin: 0 0 var(--s-4); max-width: 720px; color: var(--text-2); font-size: 16px; line-height: 1.6; }
 
   .cards { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-3); grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
