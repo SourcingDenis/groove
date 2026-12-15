@@ -131,7 +131,7 @@
       {#each mine as u (u.id)}
         <div class="user">
           <button class="apply" onclick={() => store.applySound(selected, u)}>{u.name}</button>
-          <button onclick={() => onDeleteUser(u.id)} aria-label={tl('Delete {name}', { name: u.name })}><Icon name="close" /></button>
+          <button class="danger" onclick={() => onDeleteUser(u.id)} aria-label={tl('Delete {name}', { name: u.name })}><Icon name="close" /></button>
         </div>
       {/each}
       {#if naming}

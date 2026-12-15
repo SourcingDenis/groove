@@ -185,7 +185,7 @@
     <Help text={tl('Moving a slider locks the value for this step only. ↺ goes back to the track’s sound.')} />
   </details>
 
-  <button class="clear" onclick={() => { onClear(); onClose(); }}>{tl('Clear step')}</button>
+  <button class="clear danger" onclick={() => { onClear(); onClose(); }}>{tl('Clear step')}</button>
 </div>
 
 <style>

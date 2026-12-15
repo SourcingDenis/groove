@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { showToast } from './toast.svelte';
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import type { Midi, SyncMode } from '../live/midi';
@@ -12,6 +13,11 @@
     project: Project;
   }
   let { midi, version, project }: Props = $props();
+  function forget(id: string) {
+    const before = [...midi.map];
+    midi.forget(id);
+    showToast({ message: tl('Knob binding removed'), undo: () => midi.restoreMap(before) });
+  }
 
   // `version` is read so these re-render on every MIDI change (the Midi object is not reactive)
   const st = $derived.by(() => {
@@ -76,7 +82,7 @@
             <span class="what">{label(t)}</span>
             <span class="cc">{knob(t.id)}</span>
             <button class:on={st.learning === t.id} aria-pressed={st.learning === t.id} onclick={() => midi.startLearn(t.id)}>{st.learning === t.id ? tl('Waiting…') : tl('Learn')}</button>
-            <button class="ic" aria-label={tl('Forget the knob for {what}', { what: label(t) })} disabled={!bindingOf(st.map, t.id)} onclick={() => midi.forget(t.id)}><Icon name="close" /></button>
+            <button class="ic danger" aria-label={tl('Forget the knob for {what}', { what: label(t) })} disabled={!bindingOf(st.map, t.id)} onclick={() => forget(t.id)}><Icon name="close" /></button>
           </li>
         {/each}
       </ul>

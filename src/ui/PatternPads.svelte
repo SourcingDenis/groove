@@ -49,7 +49,7 @@
     <div class="tools">
       <button onclick={onCopy}><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="6.5" y="6.5" width="10" height="11" rx="2" /><path d="M13.5 4.5v-1a1.5 1.5 0 0 0-1.5-1.5H5A1.5 1.5 0 0 0 3.5 3.5v9A1.5 1.5 0 0 0 5 14h1" /></svg>{tl('Copy')}</button>
       <button onclick={onPaste}><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="4" width="12" height="14" rx="2" /><rect x="7" y="2" width="6" height="4" rx="1" /></svg>{tl('Paste')}</button>
-      <button onclick={onClear}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 17h9M3.5 12.5l7-7 5 5-5 5h-3z" /></svg>{tl('Clear')}</button>
+      <button class="danger" onclick={onClear}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 17h9M3.5 12.5l7-7 5 5-5 5h-3z" /></svg>{tl('Clear')}</button>
     </div>
   {/if}
 </section>

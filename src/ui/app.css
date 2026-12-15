@@ -129,3 +129,9 @@ button:disabled { opacity: .4; }
 
 /* visually hidden, still read by screen readers */
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Destructive actions share one look: delete, remove, clear. Every one of them can be undone from the toast. */
+button.danger, .danger {
+  color: var(--danger); border-color: color-mix(in srgb, var(--danger) 55%, var(--border));
+}
+button.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 14%, var(--surface-2)); }
