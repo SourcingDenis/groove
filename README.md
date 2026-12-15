@@ -14,7 +14,7 @@ npm run build
 
 ## Logo
 
-A 16-step sequencer ring bent into a G: thirteen steps, the four beats lit amber, the crossbar two pads. `node scripts/make-icon.mjs` draws it and writes `public/icon.svg`, `public/logo.svg` (the bare mark, for dark backgrounds) and the PNG icons (192, 512, maskable, Apple touch); it needs Playwright, or pass `--svg-only`.
+A 16-step sequencer ring bent into a G: thirteen steps, the four beats lit amber, the crossbar two pads. On the site it is live (`src/ui/Logo.svelte`): one amber step runs along the whole letter like a sequencer's playhead, 130 ms a step, with a short fading trail; with reduced motion it stands still with the beats lit. The geometry, in the order a pen draws the G, is in `src/ui/logo.ts`; `node scripts/make-icon.mjs` draws the still mark from it and writes `public/icon.svg`, `public/logo.svg` (the bare mark, for dark backgrounds) and the PNG icons (192, 512, maskable, Apple touch); it needs Playwright, or pass `--svg-only`.
 
 ## Start page
 

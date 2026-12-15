@@ -4,6 +4,7 @@
   import { APP_HASH, featureHash } from './route';
   import Glyph from './Glyph.svelte';
   import SiteBar from './SiteBar.svelte';
+  import Logo from '../Logo.svelte';
 
   const all = $derived(features());
   const list = $derived(stages().map((s) => ({ ...s, items: all.filter((f) => f.stage === s.id) })));
@@ -16,7 +17,7 @@
 
 <main class="home">
   <section class="hero">
-    <img class="mark" src="./icon.svg" alt="" width="88" height="88" />
+    <span class="mark"><Logo size={88} /></span>
     <p class="kicker">{tl('Groovebox · browser · phone & desktop')}</p>
     <h1>{tl('Make beats and jam live, right in the browser')}</h1>
     <p class="sub">{tl('Groove is a groovebox: a clip launcher, step sequencer, synths, effects and a mixer in one page. Free, works offline, nothing to install.')}</p>
@@ -74,7 +75,7 @@
 <style>
   .home { max-width: 1200px; margin: 0 auto; padding: 0 var(--pad) 96px; }
   .hero { padding: 64px 0 48px; max-width: 820px; animation: up .4s ease-out both; }
-  .mark { display: block; margin-bottom: var(--s-6); border-radius: 20px; box-shadow: 0 0 0 1px var(--divider), 0 12px 40px color-mix(in srgb, var(--accent) 18%, transparent); }
+  .mark { display: inline-block; overflow: hidden; line-height: 0; margin-bottom: var(--s-6); border-radius: 20px; box-shadow: 0 0 0 1px var(--divider), 0 12px 40px color-mix(in srgb, var(--accent) 18%, transparent); }
   .kicker { margin: 0 0 var(--s-4); font: 600 12px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
   h1 { margin: 0; font: 700 clamp(34px, 6vw, 64px)/1.04 var(--mono); letter-spacing: -0.03em; text-wrap: balance; }
   .sub { margin: var(--s-6) 0 0; font-size: 18px; line-height: 1.6; color: var(--text-2); max-width: 640px; }
