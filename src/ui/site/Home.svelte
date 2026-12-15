@@ -4,8 +4,8 @@
   import { APP_HASH, featureHash } from './route';
   import Glyph from './Glyph.svelte';
   import HowItWorks from './HowItWorks.svelte';
+  import SeqDemo from './SeqDemo.svelte';
   import SiteBar from './SiteBar.svelte';
-  import Logo from '../Logo.svelte';
 
   const all = $derived(features());
   const list = $derived(stages().map((s) => ({ ...s, items: all.filter((f) => f.stage === s.id) })));
@@ -19,7 +19,6 @@
 
 <main class="home">
   <section class="hero">
-    <span class="mark"><Logo size={88} /></span>
     <p class="kicker">{tl('Groovebox · browser · phone & desktop')}</p>
     <h1>{tl('Make beats and jam live, right in the browser')}</h1>
     <p class="sub">{tl('Groove is a groovebox: a clip launcher, step sequencer, synths, effects and a mixer in one page. Free, works offline, nothing to install.')}</p>
@@ -28,6 +27,10 @@
       <button class="btn big" onclick={goHow}>{tl('How it works')} ↓</button>
       <button class="btn big" onclick={() => map?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{tl('See what it does')} ↓</button>
     </div>
+  </section>
+
+  <section class="demo-hero" aria-label={tl('A sequencer in motion')}>
+    <SeqDemo />
     <ul class="spec" aria-label={tl('In numbers')}>
       <li><b>16</b>{tl('tracks')}</li>
       <li><b>16</b>{tl('scenes')}</li>
@@ -79,13 +82,13 @@
 
 <style>
   .home { max-width: 1200px; margin: 0 auto; padding: 0 var(--pad) 96px; }
-  .hero { padding: 64px 0 48px; max-width: 820px; animation: up .4s ease-out both; }
-  .mark { display: inline-block; overflow: hidden; line-height: 0; margin-bottom: var(--s-6); border-radius: 20px; box-shadow: 0 0 0 1px var(--divider), 0 12px 40px color-mix(in srgb, var(--accent) 18%, transparent); }
+  .hero { padding: 36px 0 28px; max-width: 820px; animation: up .4s ease-out both; }
   .kicker { margin: 0 0 var(--s-4); font: 600 12px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
-  h1 { margin: 0; font: 700 clamp(34px, 6vw, 64px)/1.04 var(--mono); letter-spacing: -0.03em; text-wrap: balance; }
-  .sub { margin: var(--s-6) 0 0; font-size: 18px; line-height: 1.6; color: var(--text-2); max-width: 640px; }
-  .cta { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-8); }
-  .spec { list-style: none; display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-8); margin: 48px 0 0; padding: var(--s-4) 0 0; border-top: 1px solid var(--divider); color: var(--text-2); font-size: 13px; }
+  h1 { margin: 0; font: 700 clamp(30px, 5vw, 54px)/1.06 var(--mono); letter-spacing: -0.03em; text-wrap: balance; }
+  .sub { margin: var(--s-4) 0 0; font-size: 17px; line-height: 1.6; color: var(--text-2); max-width: 640px; }
+  .cta { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-6); }
+  .demo-hero { animation: up .4s ease-out .1s both; }
+  .spec { list-style: none; display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-8); margin: 32px 0 0; padding: var(--s-4) 0 0; border-top: 1px solid var(--divider); color: var(--text-2); font-size: 13px; }
   .spec li { display: flex; align-items: baseline; gap: 6px; }
   .spec b { font: 700 24px var(--mono); color: var(--text-1); }
 
@@ -133,6 +136,12 @@
   .close { margin-top: 96px; padding: 40px var(--s-6); display: grid; gap: var(--s-4); justify-items: start; background: var(--surface-1); border: 1px solid var(--divider); border-left: 3px solid var(--accent); border-radius: 6px; }
   .close p { max-width: 640px; }
 
+  @media (max-width: 520px) {
+    .hero { padding-top: 24px; }
+    .cta { gap: var(--s-2); margin-top: var(--s-4); }
+    .cta :global(.btn.big) { min-height: 46px; padding: 0 var(--s-3); font-size: 14px; flex: 1 1 0; white-space: nowrap; }
+    .cta :global(.btn.big.primary) { flex: 1 1 100%; }
+  }
   @media (min-width: 1000px) {
     .flow { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s-4); align-items: start; }
     .stage { padding-left: 0; padding-top: 28px; }
@@ -144,5 +153,5 @@
     .loopback { padding-left: 0; text-align: right; }
   }
   @keyframes up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-  @media (prefers-reduced-motion: reduce) { .hero, .stage { animation: none; } .node, .go { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .hero, .demo-hero, .stage { animation: none; } .node, .go { transition: none; } }
 </style>
