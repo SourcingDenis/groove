@@ -300,7 +300,7 @@
 
   .grid {
     display: grid;
-    grid-template-columns: calc(var(--ctl) + 4px) repeat(var(--n), minmax(0, 1fr));
+    grid-template-columns: max(calc(var(--ctl) + 4px), 40px) repeat(var(--n), minmax(0, 1fr));
     gap: 2px;
     background: var(--surface-1);
     border: 1px solid var(--border);
@@ -308,6 +308,7 @@
     padding: 2px;
   }
   .head { display: flex; flex-direction: column; gap: 2px; min-width: 0; border-top: 4px solid var(--c); background: var(--surface-2); }
+  .head:has(+ .scene) { border-top-right-radius: max(0px, calc(var(--r-panel) - 3px)); }
   .name { font-size: var(--fs-label); line-height: 20px; height: 20px; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
   .stop { min-height: var(--ctl); padding: 0; font-size: var(--fs-body); }
   .stop.stopping { outline: 2px solid var(--accent); outline-offset: -2px; animation: blink .5s steps(2) infinite; }

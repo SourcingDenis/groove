@@ -193,7 +193,8 @@
   .save input { min-width: 0; min-height: var(--ctl); font: inherit; color: var(--text-1); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); padding: 0 10px; user-select: text; -webkit-user-select: text; }
   .tr { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
   .tr button { min-width: 0; }
-  .fold { border: 1px solid var(--border); border-radius: var(--r-ctl); padding: 0 8px 8px; }
+  .fold { border: 1px solid var(--border); border-radius: var(--r-ctl); padding: 0 8px; }
+  .fold[open] { padding-bottom: 8px; }
   .fold summary { min-height: var(--ctl); display: flex; align-items: center; font-size: var(--fs-body); cursor: pointer; }
   .fold[open] summary { margin-bottom: 4px; }
   .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
