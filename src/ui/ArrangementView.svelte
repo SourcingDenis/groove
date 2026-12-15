@@ -16,14 +16,19 @@
   }
   let { project, store, engine, pos, playing }: Props = $props();
 
+  const NAME_W = 56;
   let brush = $state(0);
   let sel = $state<{ track: number; start: number } | null>(null);
   let note = $state('');
 
   const arr = $derived(project.arr);
   const total = $derived(arrBars(arr));
+  /** the timeline's width and one bar's width (with its 1px line), measured so the grid fills the panel */
+  let scrollW = $state(0);
+  let cellW = $state(0);
+  const fit = $derived(cellW > 0 ? Math.floor((scrollW - 2 - NAME_W) / cellW) : 0);
   /** columns shown: the arrangement plus room to add, at least a screenful */
-  const cols = $derived(Math.min(MAX_BARS, Math.max(12, total + 4)));
+  const cols = $derived(Math.min(MAX_BARS, Math.max(12, fit, total + 4)));
   const selBlock = $derived(sel ? arr.find((b) => b.track === sel!.track && b.start === sel!.start) : undefined);
   const nowBar = $derived(playing && project.mode === 'arrangement' ? pos.bar : -1);
   const scene = (i: number) => `${i + 1} · ${project.patterns[i]?.name ?? ''}`;
@@ -179,8 +184,9 @@
     <button class="add" onclick={append}>{tl('+ Add to end')}</button>
   </div>
 
-  <div class="scroller" role="grid" aria-label={tl('Arrangement timeline')}>
-    <div class="grid" style:grid-template-columns="56px repeat({cols}, var(--ctl))">
+  <div class="scroller" role="grid" aria-label={tl('Arrangement timeline')} bind:clientWidth={scrollW}>
+    <div class="grid" style:grid-template-columns="{NAME_W}px repeat({cols}, minmax(var(--cell), 1fr))">
+      <i class="probe" aria-hidden="true" bind:clientWidth={cellW}></i>
       <span class="corner"></span>
       {#each Array.from({ length: cols }, (_, i) => i) as bar (bar)}
         <span class="num" class:now={bar === nowBar} class:loop={inLoop(bar)} data-bar={bar}
@@ -234,19 +240,21 @@
 </section>
 
 <style>
-  .arr { display: flex; flex-direction: column; gap: 6px; }
+  .arr { --cell: var(--ctl); display: flex; flex-direction: column; gap: 6px; }
   .bar, .brush { display: flex; gap: 6px; align-items: center; }
   .bar button, .brush button, .btns button { min-height: var(--ctl); min-width: var(--ctl); padding: 0 10px; font-size: var(--fs-body); }
   .mode { flex: 1; }
   .mode.sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
   .dim { color: var(--text-2); font-size: var(--fs-label); }
-  .scene { flex: 1; min-width: 0; text-align: center; font-size: var(--fs-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .add { white-space: nowrap; }
+  .scene { flex: 1 1 auto; max-width: 16em; min-width: 0; text-align: center; font-size: var(--fs-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .add { white-space: nowrap; margin-left: auto; }
   .scroller { overflow-x: auto; overscroll-behavior-x: contain; border: 1px solid var(--border); border-radius: var(--r-panel); background: var(--surface-1); }
-  .grid { display: grid; width: max-content; gap: 1px; background: var(--border); }
+  .grid { position: relative; display: grid; width: max-content; min-width: 100%; gap: 1px; background: var(--border); }
+  /* one bar plus its grid line, measured to fill the panel with bars */
+  .probe { position: absolute; visibility: hidden; width: calc(var(--cell) + 1px); height: 0; }
   .grid > * { background: var(--surface-1); }
   .corner, .name { position: sticky; left: 0; z-index: 1; }
-  .name { display: flex; align-items: center; padding: 0 4px; height: var(--ctl); font-size: var(--fs-label); border-left: 4px solid var(--c); overflow: hidden; white-space: nowrap; }
+  .name { display: flex; align-items: center; padding: 0 4px; height: var(--cell); font-size: var(--fs-label); border-left: 4px solid var(--c); overflow: hidden; white-space: nowrap; }
   .num { display: grid; place-items: center; height: 28px; font-size: var(--fs-label); color: var(--text-2); }
   .num { touch-action: none; cursor: col-resize; user-select: none; -webkit-user-select: none; }
   .num.loop { background: color-mix(in srgb, var(--accent) 35%, var(--surface-1)); color: var(--text-1); }
@@ -258,7 +266,7 @@
   .recarr { white-space: nowrap; }
   .recarr.on { background: var(--record); border-color: var(--record); color: var(--on-record); }
   .rec-hint { color: var(--danger); }
-  .cell { height: var(--ctl); width: var(--ctl); padding: 0; border: 0; border-radius: 0; background: var(--surface-1); font-size: var(--fs-label); color: var(--on-track); font-weight: 600; }
+  .cell { height: var(--cell); width: 100%; min-width: var(--cell); padding: 0; border: 0; border-radius: 0; background: var(--surface-1); font-size: var(--fs-label); color: var(--on-track); font-weight: 600; }
   .cell.blk { background: var(--c); }
   .cell.blk:not(.last) { margin-right: -1px; }
   .cell.now:not(.blk) { background: var(--surface-2); }
