@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { showToast } from './toast.svelte';
   import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
@@ -44,8 +45,9 @@
     renaming = null;
   }
   async function remove(m: ProjectMeta) {
-    if (!confirm(tl('Delete “{name}”? This cannot be undone.', { name: m.name }))) return;
+    const rec = await library.snapshot(m.id);
     await library.remove(m.id);
+    if (rec) showToast({ message: tl('Project “{name}” deleted', { name: m.name }), undo: () => void library.restore(rec) });
   }
 
   async function exportFile() {
@@ -103,7 +105,7 @@
             <span class="nm">{m.name}</span><span class="dt">{date(m.updated)}</span>
           </button>
           <button class="ic" aria-label={tl('Rename {name}', { name: m.name })} onclick={() => startRename(m)}><Icon name="pencil" /></button>
-          <button class="ic" aria-label={tl('Delete {name}', { name: m.name })} onclick={() => void remove(m)}><Icon name="close" /></button>
+          <button class="ic danger" aria-label={tl('Delete {name}', { name: m.name })} onclick={() => void remove(m)}><Icon name="close" /></button>
         {/if}
       </li>
     {:else}

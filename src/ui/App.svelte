@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Toast from './Toast.svelte';
+  import { notifyUndo, revalidateToast, showToast } from './toast.svelte';
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import { onMount } from 'svelte';
@@ -284,6 +286,7 @@
     project = p;
     canUndo = store.canUndo;
     canRedo = store.canRedo;
+    revalidateToast();
   });
   engine.onPosition = (p) => {
     pos = p;
@@ -325,8 +328,10 @@
   }
 
   async function deleteUser(id: string) {
+    const gone = userPresets.find((u) => u.id === id);
     await deleteUserPreset(id);
     userPresets = await listUserPresets();
+    if (gone) showToast({ message: tl('Preset “{name}” deleted', { name: gone.name }), undo: () => void saveUserPreset(gone).then(async () => (userPresets = await listUserPresets())) });
   }
 
   function pickPattern(i: number) {
@@ -384,7 +389,7 @@
       onPick={pickPattern}
       onCopy={() => store.copyPattern()}
       onPaste={() => store.pastePattern()}
-      onClear={() => store.clearPattern()}
+      onClear={() => { store.clearPattern(); notifyUndo(tl('Pattern cleared'), store); }}
     />
     {#if phone}
       {@const pat = project.patterns[project.current]}
@@ -426,6 +431,7 @@
       sel={gridTrack}
       onSel={(t) => (gridTrack = t)}
       onLength={(n) => store.setLength(n)}
+      onCleared={() => notifyUndo(tl('Page cleared'), store)}
       onTrackLen={(t, n) => store.setTrackLen(t, n)}
       onToggle={(t, s) => store.toggleStep(t, s, activeSlice)}
       onEdit={(t, s) => (editing = { track: t, step: s })}
@@ -588,7 +594,7 @@
     onPatch={(patch) => store.setStep(ed.track, ed.step, patch)}
     onNotes={(notes) => store.setStepNotes(ed.track, ed.step, notes)}
     onLock={(key, value) => store.setLock(ed.track, ed.step, key, value)}
-    onClear={() => store.resetStep(ed.track, ed.step)}
+    onClear={() => { store.resetStep(ed.track, ed.step); notifyUndo(tl('Step cleared'), store); }}
     onPreview={(notes) => void engine.audition(ed.track, notes)}
     onClose={() => (editing = null)}
   />
@@ -630,6 +636,8 @@
 {#if genFor !== null}
   <GenerateSheet {project} {store} {engine} track={genFor} onTrack={(t) => { gridTrack = t; soundTrack = t; }} onClose={() => (genFor = null)} />
 {/if}
+
+<Toast />
 
 {#if touring}
   <Tour steps={tourList} onShow={showTourStep} onClose={endTour} />

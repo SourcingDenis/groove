@@ -29,9 +29,11 @@
     /** switch the selected (melodic) track to the piano roll */
     onRoll?: (track: number) => void;
     /** replace a track's steps with the result of an operation, as one undo step */
+    /** a page of steps was just cleared (offer Undo) */
+    onCleared?: () => void;
     onRow: (track: number, op: (row: Step[], n: number, template: Step) => Step[]) => void;
   }
-  let { tracks, steps, length, trackLen, pos, sel, onSel, onLength, onTrackLen, onToggle, onEdit, onMute, onSolo, onRoll, onRow }: Props = $props();
+  let { tracks, steps, length, trackLen, pos, sel, onSel, onLength, onTrackLen, onToggle, onEdit, onMute, onSolo, onRoll, onRow, onCleared }: Props = $props();
 
   const LONG_PRESS_MS = 350;
 
@@ -214,7 +216,7 @@
       <span class="cap">{tl('Page')}</span>
       <button onclick={() => { const { from, count } = range(); clip = copySteps(steps[tt], from, count); }}>{tl('Copy')}</button>
       <button disabled={!clip} onclick={() => { const { from } = range(); const c = clip; if (c) onRow(tt, (r, n) => pasteSteps(r, n, from, c)); }}>{tl('Paste')}</button>
-      <button onclick={() => { const { from, count } = range(); onRow(tt, (r) => clearSteps(r, from, count)); }}>{tl('Clear')}</button>
+      <button onclick={() => { const { from, count } = range(); onRow(tt, (r) => clearSteps(r, from, count)); onCleared?.(); }}>{tl('Clear')}</button>
     </div>
   </details>
   </div>

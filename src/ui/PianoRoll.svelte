@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { notifyUndo } from './toast.svelte';
   import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
@@ -151,6 +152,7 @@
     if (!selBar) return;
     store.setStep(track, selBar.step, removePitch(row[selBar.step], selBar.pitch));
     sel = null;
+    notifyUndo(tl('Note deleted'), store);
   }
 
   // --- selected-note toolbar ---
@@ -372,7 +374,6 @@
   .what { font-size: var(--fs-body); color: var(--text-2); height: 22px; line-height: 22px; }
   .btns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
   .btns button { min-height: var(--ctl); padding: 0 2px; font-size: var(--fs-body); }
-  .danger { color: var(--danger); }
   .props { display: flex; flex-direction: column; gap: 2px; }
   .toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
   .hint { margin: 0 4px; font-size: var(--fs-label); color: var(--text-2); }

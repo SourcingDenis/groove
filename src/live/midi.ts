@@ -153,6 +153,8 @@ export class Midi {
   }
 
   startLearn(target: string) { this.learning = this.learning === target ? null : target; this.changed(); }
+  /** Puts back a map saved before `forget` (Undo). */
+  restoreMap(map: MidiMap) { this.map = map; this.save(); this.changed(); }
   forget(target: string) { this.map = unbind(this.map, target); this.save(); this.changed(); }
 
   setSync(mode: SyncMode) {
