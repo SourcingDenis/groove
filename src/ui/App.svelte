@@ -60,7 +60,7 @@
   async function readSharedLink() {
     if (!location.hash.startsWith(SHARE_PREFIX)) return;
     const p = await decodeShare(location.hash);
-    history.replaceState(null, '', location.pathname + location.search);
+    history.replaceState(null, '', location.pathname + location.search + '#/app');
     if (p) shared = p;
     else sharedError = true;
   }

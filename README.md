@@ -12,6 +12,14 @@ npm run check      # svelte-check
 npm run build
 ```
 
+## Logo
+
+A 16-step sequencer ring bent into a G: thirteen steps, the four beats lit amber, the crossbar two pads. On the site it is live (`src/ui/Logo.svelte`): one amber step runs along the whole letter like a sequencer's playhead, 130 ms a step, with a short fading trail; with reduced motion it stands still with the beats lit. In the app's top bar it follows the transport instead: one lap of the letter per bar, one cell per 16th (from the same Draw-clock position as the bar.beat counter, so it is in time with what you hear), the beat cells glow dim amber and the mark kicks on every beat, harder on the downbeat; the 16th step is a breath before the next lap; stopped, it stands still. The frame logic (`cellColour`, `barStep`) is tested in `tests/logo.test.ts`. The geometry, in the order a pen draws the G, is in `src/ui/logo.ts`; `node scripts/make-icon.mjs` draws the still mark from it and writes `public/icon.svg`, `public/logo.svg` (the bare mark, for dark backgrounds) and the PNG icons (192, 512, maskable, Apple touch); it needs Playwright, or pass `--svg-only`.
+
+## Start page
+
+The site opens on a **feature map** (`src/ui/site/`), not the app: a schematic of the whole tool as a signal flow — Spark (Generate, Beatbox and hum) → Build (Clips and scenes, Steps and piano roll, Sounds and effects) → Shape (Arrangement, Mixer) → Perform (Play live) → Keep (WAV, stems, links). Every block links to its own page (`#/f/<id>`): what it does, what you can do with it, where to find it in the app and a three-step recipe, with previous / next and a strip of all features. **Open Groove** goes to the app (`#/app`); the app's code (Tone.js, the engine) loads only then. Beat links (`#beat=…`) and the installed PWA (`start_url` `./#/app`, or display-mode standalone) open the app directly. Settings → Help links back to the map; leaving the app reloads the page so its audio stops. Routes are parsed in `src/ui/site/route.ts` (tested), the text lives in `src/ui/site/content.ts` and is translated like the rest of the interface.
+
 ## What works now
 
 Tabs: **Session · Steps · Sound · Mixer · Live · More** (the Ukrainian interface calls them Кроки · Звук · Мікшер · Жива · Ще; the **UA / EN** button at the right end of the tab bar switches the language, English is the default and the choice is remembered). The names below are the English ones; the Ukrainian text lives in `src/lang/uk.ts`, keyed by the English string, and `tests/i18n.test.ts` fails if a `tl('…')` text has no entry

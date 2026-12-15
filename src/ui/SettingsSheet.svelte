@@ -82,10 +82,12 @@
     <h3>{tl('Help')}</h3>
     <p>{tl('A one-minute walk through every part of the app.')}</p>
     <button data-tour="tour-again" onclick={() => { onClose(); onTour(); }}>{tl('Show the tour again')}</button>
+    <a class="map" href="#/">{tl('What Groove can do: the feature map')}</a>
   </div>
 </Sheet>
 
 <style>
+  .map { color: var(--accent); font-size: var(--fs-body); padding: var(--s-2) 0; }
   h3 { margin: 0; font-size: var(--fs-body); }
   p { margin: 0; font-size: var(--fs-body); color: var(--text-2); }
   .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 10px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
