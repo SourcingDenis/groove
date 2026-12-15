@@ -359,6 +359,8 @@ export class Engine {
     const bpm = this.store.get().bpm;
     const passSec = bars * 16 * (60 / bpm / 4);
     const lanes = parts.filter((p) => this.voices[p.track]).map((p) => ({ track: p.track, events: previewTimes(p.hits, bpm), next: 0 }));
+    // pass through the phrase, so steps that play only on some passes (a:b) or by chance sound like they will in the clip
+    let pass = 0;
     if (!lanes.length) return;
     let start = Tone.now() + 0.08;
     if (this.running) {
@@ -374,6 +376,8 @@ export class Engine {
       for (const lane of lanes) {
         while (lane.next < lane.events.length && start + lane.events[lane.next].time < horizon) {
           const e = lane.events[lane.next++];
+          if (e.every && pass % e.every[1] !== e.every[0] - 1) continue;
+          if (e.prob !== undefined && Math.random() >= e.prob) continue;
           const at = Math.max(start + e.time, Tone.now() + 0.005);
           try {
             this.voices[lane.track]?.trigger(at, e.vel, e.notes, { slide: e.slide, gate: e.gate });
@@ -388,6 +392,7 @@ export class Engine {
       if (done && Tone.now() >= start + passSec - AHEAD) {
         if (loop) {
           start += passSec;
+          pass++;
           lanes.forEach((l) => { l.next = 0; });
         } else {
           this.stopPreview();
