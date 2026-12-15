@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import { onMount } from 'svelte';
   import { Engine, NO_POSITION, type PlayPosition } from '../engine/engine';
@@ -402,7 +403,7 @@
     {/if}
     {/if}
     <button class="gen" data-tour="gen-steps" onclick={() => (genFor = gridTrack)}>
-      <span>✨ {tl('Generate')}</span>
+      <span><Icon name="spark" /> {tl('Generate')}</span>
       <small>{project.tracks[gridTrack]?.name} · {tl('bass, melody, chords, drums')}</small>
     </button>
     {#if rollOn}
@@ -471,10 +472,10 @@
 
 {#snippet performPane()}
     {#if visuals}
-      <button class="back" onclick={() => (visuals = false)}>← {tl('Back to Perform')}</button>
+      <button class="back" onclick={() => (visuals = false)}><Icon name="arrow-left" /> {tl('Back to Perform')}</button>
       <Visuals {engine} {tracker} bpm={project.bpm} {playing} />
     {:else}
-      <button class="back" onclick={() => (visuals = true)}>✺ {tl('Open visuals')}</button>
+      <button class="back" onclick={() => (visuals = true)}><Icon name="spark" /> {tl('Open visuals')}</button>
       <LivePage {project} {store} {engine} {playingPattern} {queued} onPick={pickPattern} pos={pos.pos}
         {performer} {rec} {playTarget} onPlayTarget={pickPlayTarget} {playOctave} onPlayOctave={(o) => (playOctave = o)}
         {keepTiming} onKeepTiming={(on) => { keepTiming = on; performer.keepTiming = on; }} />

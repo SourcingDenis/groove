@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import * as Tone from 'tone';
   import { tl } from '../i18n.svelte';
   import { unlock } from '../engine/context';
@@ -194,7 +195,7 @@
       {tl('Load')}
       <input type="file" accept="audio/*" onchange={pick} disabled={!!busy || recording} hidden />
     </label>
-    <button class:rec={recording} onclick={toggleRec} disabled={!!busy}>{recording ? tl('■ Stop') : tl('● Record')}</button>
+    <button class:rec={recording} onclick={toggleRec} disabled={!!busy}>{#if recording}<Icon name="stop" /> {tl('Stop')}{:else}<Icon name="record" /> {tl('Record')}{/if}</button>
   </div>
   <p class="name">{source ? `${source.name} · ${(source.samples.length / source.sr).toFixed(1)} s` : tl('No vocal yet')}{#if busy} · {busy}{/if}</p>
   <canvas bind:this={canvas} aria-label={tl('Vocal waveform')}></canvas>
@@ -226,8 +227,8 @@
     {/each}
 
     <div class="three">
-      <button onclick={() => (playing === 'dry' ? stop() : play('dry'))} disabled={!!busy}>{playing === 'dry' ? tl('■ Stop') : tl('▶ Original')}</button>
-      <button class="primary" onclick={() => (playing === 'fx' ? stop() : play('fx'))} disabled={!!busy}>{playing === 'fx' ? tl('■ Stop') : tl('▶ With effects')}</button>
+      <button onclick={() => (playing === 'dry' ? stop() : play('dry'))} disabled={!!busy}>{#if playing === 'dry'}<Icon name="stop" /> {tl('Stop')}{:else}<Icon name="play" /> {tl('Original')}{/if}</button>
+      <button class="primary" onclick={() => (playing === 'fx' ? stop() : play('fx'))} disabled={!!busy}>{#if playing === 'fx'}<Icon name="stop" /> {tl('Stop')}{:else}<Icon name="play" /> {tl('With effects')}{/if}</button>
     </div>
     <div class="three">
       <button class="primary" onclick={intoSampler} disabled={!!busy}>{tl('Put in sampler')}</button>

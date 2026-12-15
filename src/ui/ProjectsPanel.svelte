@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import type { Library } from '../store/library';
   import type { ProjectMeta } from '../store/persist';
@@ -100,8 +101,8 @@
           <button class="open" aria-current={m.id === currentId} onclick={() => void library.open(m.id)}>
             <span class="nm">{m.name}</span><span class="dt">{date(m.updated)}</span>
           </button>
-          <button class="ic" aria-label={tl('Rename {name}', { name: m.name })} onclick={() => startRename(m)}>✎</button>
-          <button class="ic" aria-label={tl('Delete {name}', { name: m.name })} onclick={() => void remove(m)}>✕</button>
+          <button class="ic" aria-label={tl('Rename {name}', { name: m.name })} onclick={() => startRename(m)}><Icon name="pencil" /></button>
+          <button class="ic" aria-label={tl('Delete {name}', { name: m.name })} onclick={() => void remove(m)}><Icon name="close" /></button>
         {/if}
       </li>
     {:else}

@@ -1,0 +1,77 @@
+<script lang="ts" module>
+  /** One stroke/fill icon set: 24x24 grid, drawn in currentColor so it follows text colour and contrast. */
+  export type IconName =
+    | 'play' | 'stop' | 'record' | 'close' | 'left' | 'right' | 'up' | 'down' | 'caret-down' | 'caret-right'
+    | 'undo' | 'redo' | 'reset' | 'settings' | 'metronome' | 'heart' | 'spark' | 'dice' | 'pencil' | 'loop'
+    | 'fullscreen' | 'mic' | 'scissors' | 'arrow-right' | 'arrow-left' | 'arrow-down' | 'dot' | 'arrow-up' | 'to-top' | 'not-equal' | 'lock' | 'unlock' | 'diamond' | 'diamond-open' | 'wave'
+    | 'nav-ideas' | 'nav-create' | 'nav-arrange' | 'nav-mix' | 'nav-perform';
+  const FILLED = new Set<IconName>(['play', 'stop', 'record', 'dot', 'diamond', 'caret-down', 'caret-right']);
+  const PATHS: Record<IconName, string> = {
+    play: 'M8 5v14l11-7z',
+    stop: 'M6 6h12v12H6z',
+    record: 'M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12z',
+    lock: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3',
+    unlock: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 7.5-2',
+    diamond: 'M12 4l8 8-8 8-8-8z',
+    'diamond-open': 'M12 4l8 8-8 8-8-8z',
+    wave: 'M3 12h2l2-6 3 12 3-9 2 5 2-2h4',
+    'arrow-up': 'M12 20V4M6 10l6-6 6 6',
+    'to-top': 'M5 4h14M12 20V8M6 14l6-6 6 6',
+    'not-equal': 'M6 9h12M6 15h12M16 5L8 19',
+    dot: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+    close: 'M6 6l12 12M18 6L6 18',
+    left: 'M15 5l-8 7 8 7z',
+    right: 'M9 5l8 7-8 7z',
+    up: 'M5 15l7-8 7 8z',
+    down: 'M5 9l7 8 7-8z',
+    'caret-down': 'M7 10l5 6 5-6z',
+    'caret-right': 'M10 7l6 5-6 5z',
+    undo: 'M9 7L4 12l5 5M4 12h10a6 6 0 0 1 6 6',
+    redo: 'M15 7l5 5-5 5M20 12H10a6 6 0 0 0-6 6',
+    reset: 'M4 12a8 8 0 1 0 3-6.2M4 4v4h4',
+    settings: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1',
+    metronome: 'M9 3h6l3 18H6zM12 17L16 7M10.5 13h3',
+    heart: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z',
+    spark: 'M12 3l2 6 6 3-6 3-2 6-2-6-6-3 6-3z',
+    dice: 'M5 5h14v14H5zM9 9h.01M15 9h.01M12 12h.01M9 15h.01M15 15h.01',
+    pencil: 'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',
+    loop: 'M4 12a6 6 0 0 1 6-6h8l-3-3M20 12a6 6 0 0 1-6 6H6l3 3',
+    fullscreen: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+    mic: 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4',
+    scissors: 'M6 7.5a2.5 2.5 0 1 0 0 .01M6 16.5a2.5 2.5 0 1 0 0 .01M8 9l12 9M8 15L20 6',
+    'arrow-right': 'M4 12h16M14 6l6 6-6 6',
+    'arrow-left': 'M20 12H4M10 6l-6 6 6 6',
+    'arrow-down': 'M12 4v16M6 14l6 6 6-6',
+    'nav-ideas': 'M12 3a6 6 0 0 0-3.5 10.9V17h7v-3.1A6 6 0 0 0 12 3zM9.5 20.5h5',
+    'nav-create': 'M4 5h16v14H4zM4 10h16M4 14.5h16M9.3 5v14M14.6 5v14',
+    'nav-arrange': 'M3 6h9v4H3zM12 14h9v4h-9zM8 10v4h4',
+    'nav-mix': 'M6 3v18M12 3v18M18 3v18M4 14h4M10 8h4M16 16h4',
+    'nav-perform': 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  };
+</script>
+
+<script lang="ts">
+  /** `fill` shows the icon solid (a liked heart); decorative unless `label` is given. */
+  let { name, size = 16, fill = false, label }: { name: IconName; size?: number; fill?: boolean; label?: string } = $props();
+  const solid = $derived(fill || FILLED.has(name));
+</script>
+
+<svg
+  class="icon"
+  width={size}
+  height={size}
+  viewBox="0 0 24 24"
+  fill={solid ? 'currentColor' : 'none'}
+  stroke={solid && name !== 'heart' && name !== 'spark' ? 'none' : 'currentColor'}
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  role={label ? 'img' : undefined}
+  aria-label={label}
+  aria-hidden={label ? undefined : 'true'}
+  focusable="false"
+><path d={PATHS[name]} /></svg>
+
+<style>
+  .icon { flex: none; vertical-align: -0.15em; pointer-events: none; }
+</style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import { SLICE_OPTIONS, type Track } from '../model';
   import type { Engine } from '../engine/engine';
@@ -105,7 +106,7 @@
       {tl('Load')}
       <input type="file" accept="audio/*" onchange={pick} disabled={busy || recording} hidden />
     </label>
-    <button class:rec={recording} onclick={toggleRec} disabled={busy}>{recording ? tl('■ Stop') : tl('● Record')}</button>
+    <button class:rec={recording} onclick={toggleRec} disabled={busy}>{#if recording}<Icon name="stop" /> {tl('Stop')}{:else}<Icon name="record" /> {tl('Record')}{/if}</button>
   </div>
   <p class="name">{track.sampleName || tl('No sample selected')}{#if busy} · {tl('processing…')}{/if}</p>
   {#if error}<p class="err" role="alert">{error}</p>{/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import { canAddDevice, DEVICE_DEFS, defOf, formatParam, fromSlider, toSlider } from '../devices';
   import type { DeviceKind, Track } from '../model';
@@ -23,19 +24,19 @@
 
 <div class="chain" data-tour="devices" aria-label={tl('Device chain: {name}', { name: track.name })}>
   <span class="lbl">{tl('Devices')} · {track.name}</span>
-  <p class="flow">{tl('Instrument')}{#each track.devices as d}<i>→</i>{defOf(d.kind).name}{/each}<i>→</i>{tl('Mixer')}</p>
+  <p class="flow">{tl('Instrument')}{#each track.devices as d}<i><Icon name="arrow-right" size={12} /></i>{defOf(d.kind).name}{/each}<i><Icon name="arrow-right" size={12} /></i>{tl('Mixer')}</p>
 
   {#each track.devices as d, k (d.id)}
     {@const def = defOf(d.kind)}
     <div class="card" class:off={!d.on}>
       <div class="head">
         <button class="title" aria-expanded={open === d.id} onclick={() => (open = open === d.id ? null : d.id)}>
-          <span class="caret">{open === d.id ? '▾' : '▸'}</span>{def.name}
+          <span class="caret"><Icon name={open === d.id ? 'caret-down' : 'caret-right'} /></span>{def.name}
         </button>
         <button class="on" class:active={d.on} aria-pressed={d.on} aria-label={`${def.name}: ${d.on ? tl('turn off') : tl('turn on')}`} onclick={() => store.toggleDevice(index, d.id)}>{d.on ? 'On' : 'Off'}</button>
-        <button aria-label={`${def.name}: ${tl('earlier')}`} disabled={k === 0} onclick={() => store.moveDevice(index, d.id, -1)}>▲</button>
-        <button aria-label={`${def.name}: ${tl('later')}`} disabled={k === track.devices.length - 1} onclick={() => store.moveDevice(index, d.id, 1)}>▼</button>
-        <button class="del" aria-label={tl('Delete {name}', { name: def.name })} onclick={() => store.removeDevice(index, d.id)}>✕</button>
+        <button aria-label={`${def.name}: ${tl('earlier')}`} disabled={k === 0} onclick={() => store.moveDevice(index, d.id, -1)}><Icon name="up" /></button>
+        <button aria-label={`${def.name}: ${tl('later')}`} disabled={k === track.devices.length - 1} onclick={() => store.moveDevice(index, d.id, 1)}><Icon name="down" /></button>
+        <button class="del" aria-label={tl('Delete {name}', { name: def.name })} onclick={() => store.removeDevice(index, d.id)}><Icon name="close" /></button>
       </div>
       {#if open === d.id}
         <div class="body">

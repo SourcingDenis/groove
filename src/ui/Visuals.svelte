@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { onMount } from 'svelte';
   import { tl } from '../i18n.svelte';
   import type { Engine } from '../engine/engine';
@@ -66,7 +67,7 @@
     <canvas bind:this={canvas} data-scene={look.scene} aria-hidden="true"></canvas>
     {#if !playing}<p class="idle">{tl('Press play: the picture follows the sound.')}</p>{/if}
     {#if canFull}
-      <button class="fs" onclick={toggleFull} aria-label={full ? tl('Exit full screen') : tl('Full screen')}>{full ? '✕' : '⛶'}</button>
+      <button class="fs" onclick={toggleFull} aria-label={full ? tl('Exit full screen') : tl('Full screen')}><Icon name={full ? 'close' : 'fullscreen'} size={18} /></button>
     {/if}
   </div>
 

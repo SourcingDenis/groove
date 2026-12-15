@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import { noteName } from '../notes';
   import { recordTake, type CaptureError } from '../lab/capture';
@@ -102,9 +103,9 @@
   </div>
 
   {#if phase === 'count' || phase === 'rec'}
-    <button class="rec on" onclick={stop}>■ {phase === 'count' ? tl('Count-in… {n}', { n: beatNo }) : tl('Recording… bar beat {n}', { n: beatNo })} · {tl('Stop')}</button>
+    <button class="rec on" onclick={stop}><Icon name="stop" /> {phase === 'count' ? tl('Count-in… {n}', { n: beatNo }) : tl('Recording… bar beat {n}', { n: beatNo })} · {tl('Stop')}</button>
   {:else}
-    <button class="rec" disabled={playing} onclick={record}>● {tl('Record')}</button>
+    <button class="rec" disabled={playing} onclick={record}><Icon name="record" /> {tl('Record')}</button>
     {#if playing}<p class="hint">{tl('Stop playback first.')}</p>{/if}
   {/if}
 

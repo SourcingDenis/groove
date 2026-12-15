@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import { onMount } from 'svelte';
   import { noteName } from '../notes';
@@ -188,8 +189,8 @@
     <summary>{tl('Tools')} · {tracks[tt]?.name}</summary>
     <div class="trow">
       <span class="cap">{tl('Rotate')}</span>
-      <button aria-label={tl('Rotate left')} onclick={() => onRow(tt, (r, n) => rotate(r, n, -1))}>◀</button>
-      <button aria-label={tl('Rotate right')} onclick={() => onRow(tt, (r, n) => rotate(r, n, 1))}>▶</button>
+      <button aria-label={tl('Rotate left')} onclick={() => onRow(tt, (r, n) => rotate(r, n, -1))}><Icon name="left" /></button>
+      <button aria-label={tl('Rotate right')} onclick={() => onRow(tt, (r, n) => rotate(r, n, 1))}><Icon name="right" /></button>
       <button onclick={() => onRow(tt, (r, n) => rotate(r, n, 4))}>+4</button>
     </div>
     <div class="trow">
