@@ -4,7 +4,8 @@ import type { VoiceConfig } from '../presets';
 /** A sound is a small numeric vector: these are the knobs of each instrument kind. */
 export type Rng = () => number;
 
-type NumGene = { key: string; min: number; max: number; log?: boolean; digits?: number };
+/** `def`: the value of a patch saved before this gene existed (the middle of the range would change its sound) */
+type NumGene = { key: string; min: number; max: number; log?: boolean; digits?: number; def?: number };
 type OptGene = { key: string; options: readonly string[] };
 export type Gene = NumGene | OptGene;
 
@@ -22,16 +23,23 @@ export const GENES: Record<LabKind, Gene[]> = {
     { key: 'octaves', min: 1, max: 8, digits: 1 },
     { key: 'decay', min: 0.12, max: 1, log: true, digits: 2 },
     { key: 'wave', options: ['sine', 'triangle'] },
+    { key: 'click', min: 0, max: 1, digits: 2, def: 0 },
+    { key: 'drive', min: 0, max: 1, digits: 2, def: 0 },
   ],
   snare: [
     { key: 'noise', options: noise },
-    { key: 'decay', min: 0.08, max: 0.4, log: true, digits: 2 },
+    { key: 'decay', min: 0.03, max: 0.4, log: true, digits: 3 },
     { key: 'hp', min: 200, max: 2500, log: true, digits: 0 },
+    { key: 'body', min: 0, max: 450, digits: 0, def: 0 },
+    { key: 'bursts', min: 0, max: 5, digits: 0, def: 0 },
+    { key: 'gain', min: 0.3, max: 2.5, digits: 2, def: 1 },
   ],
   hat: [
     { key: 'noise', options: noise },
-    { key: 'decay', min: 0.02, max: 0.2, log: true, digits: 3 },
+    { key: 'decay', min: 0.02, max: 0.4, log: true, digits: 3 },
     { key: 'hp', min: 3000, max: 10000, log: true, digits: 0 },
+    { key: 'metal', min: 0, max: 1, digits: 0, def: 0 },
+    { key: 'gain', min: 0.3, max: 2.5, digits: 2, def: 1 },
   ],
   bass: [
     { key: 'osc', options: ['sine', 'sawtooth', 'square', 'fatsawtooth'] },
@@ -112,7 +120,7 @@ export function mutate(cfg: VoiceConfig, amount: number, rng: Rng): VoiceConfig 
   const a = Math.min(1, Math.max(0, amount));
   for (const g of GENES[cfg.kind]) {
     if (isNum(g)) {
-      const cur = Number(out[g.key]);
+      const cur = Number(out[g.key] ?? g.def);
       const u = toUnit(g, Number.isFinite(cur) ? Math.min(g.max, Math.max(g.min, cur)) : g.min);
       out[g.key] = fromUnit(g, u + gauss(rng) * a * 0.35);
     } else if (rng() < a * 0.2) {
@@ -153,6 +161,8 @@ export function clampPatch(cfg: unknown, kind: TrackKind): VoiceConfig | null {
   for (const g of GENES[kind]) {
     const v = c[g.key];
     if (isNum(g)) {
+      // a gene added after the patch was saved stays absent: the voice reads its own default
+      if (v === undefined && g.def !== undefined) continue;
       const n = typeof v === 'number' && Number.isFinite(v) ? v : (g.min + g.max) / 2;
       out[g.key] = Math.min(g.max, Math.max(g.min, n));
     } else {

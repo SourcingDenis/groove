@@ -3,6 +3,25 @@ import { chainSignature, chainTailSeconds, clampParams, MAX_CHAIN_TAIL, DEVICE_D
 import { defaultProject, MAX_DEVICES, migrate } from '../src/model';
 import { Store } from '../src/store/store';
 
+describe('dub delay', () => {
+  it('has a filtered feedback loop that is transparent by default, and the new long times', () => {
+    const p = defaultDevice('delay', 'x').params;
+    expect(p.damp).toBe(18000);
+    expect(p.thin).toBe(20);
+    expect(clampParams('delay', { time: 5 }).time).toBe(5);
+    expect(clampParams('delay', { time: 9 }).time).toBe(5);
+    // an old project's delay has no damp / thin: it gets the transparent defaults
+    expect(clampParams('delay', { time: 1, feedback: 0.5, mix: 0.3 })).toMatchObject({ damp: 18000, thin: 20, time: 1 });
+  });
+
+  it('the longest repeat lasts longer than the shortest', () => {
+    const d = (time: number) => ({ ...defaultDevice('delay', 'x'), params: { ...defaultDevice('delay', 'x').params, time, feedback: 0.6 } });
+    const a = chainTailSeconds([d(0)], 120);
+    const b = chainTailSeconds([d(5)], 120);
+    expect(b).toBeGreaterThan(a);
+  });
+});
+
 describe('device definitions', () => {
   it('every default sits inside its range', () => {
     for (const d of DEVICE_DEFS) for (const p of d.params) {

@@ -177,6 +177,8 @@ function sampler(source: SamplerSource): Voice {
 }
 
 function kick(c: KickCfg): Voice {
+  const drive = Math.min(1, Math.max(0, c.drive ?? 0));
+  const click = Math.min(1, Math.max(0, c.click ?? 0));
   // a full 808 tail rings ~1.5 s, so the pool must cover that many hits before a voice is reused
   return pooled(() => {
     const s = new Tone.MembraneSynth({
@@ -185,11 +187,38 @@ function kick(c: KickCfg): Voice {
       oscillator: { type: c.wave },
       envelope: { attack: 0.001, decay: c.decay, sustain: 0, release: 0.1 },
     });
+    const owned: Tone.ToneAudioNode[] = [s];
+    // the body goes through a tanh shaper: the tail is lifted and the peaks rounded, which is what makes
+    // a techno kick fat instead of just loud. Divided by tanh(pre) so a full-velocity hit keeps its level.
+    let body: Tone.ToneAudioNode = s;
+    if (drive > 0) {
+      const preGain = 1 + drive * 5;
+      const pre = new Tone.Gain(preGain);
+      const shaper = new Tone.WaveShaper((x) => Math.tanh(x) / Math.tanh(preGain), 2048);
+      shaper.oversample = '2x';
+      s.chain(pre, shaper);
+      owned.push(pre, shaper);
+      body = shaper;
+    }
+    const out = new Tone.Gain(1);
+    body.connect(out);
+    owned.push(out);
+    // beater click: a few ms of high-passed noise, added after the drive so it stays sharp
+    let tick: Tone.NoiseSynth | null = null;
+    if (click > 0) {
+      tick = new Tone.NoiseSynth({ noise: { type: 'white' }, envelope: { attack: 0.0005, decay: 0.012, sustain: 0, release: 0.004 }, volume: -10 + 20 * Math.log10(click) });
+      const hp = new Tone.Filter(2200, 'highpass');
+      tick.chain(hp, out);
+      owned.push(tick, hp);
+    }
     let tune = 0;
     let gate = c.decay;
     return {
-      node: s,
-      trigger: (t, v) => s.triggerAttackRelease(hz(c.base + tune), gate, t, v),
+      node: out,
+      trigger: (t, v) => {
+        s.triggerAttackRelease(hz(c.base + tune), gate, t, v);
+        tick?.triggerAttackRelease(0.004, t, v);
+      },
       setParams: (p) => {
         tune = p.tune;
         const d = c.decay * decayFactor(p.decay);
@@ -198,21 +227,107 @@ function kick(c: KickCfg): Voice {
         // only rounds off the end. A cap at half a second used to chop long 808 tails off at -25 dB.
         gate = d;
       },
-      dispose: () => s.dispose(),
+      dispose: () => owned.forEach((n) => n.dispose()),
     };
   }, 12);
 }
 
+/** The 808 hat's six square oscillators (Hz): their sum is inharmonic, which is what makes a hat sound like metal. */
+const METAL = [205.3, 304.4, 369.6, 522.7, 540, 800];
+
+/**
+ * A hat or clap made from sources created per hit and freed when they stop, like the sampler's.
+ * That keeps it polyphonic (an open hat can ring over the next closed one) and free of Tone's retrigger limits.
+ */
+function oneShot(c: NoiseCfg, play: (out: Tone.Gain, t: number, v: number, decay: number) => void): Single {
+  const out = new Tone.Gain(c.gain ?? 1);
+  let decay = c.decay;
+  return {
+    node: out,
+    trigger: (t, v) => play(out, t, v, decay),
+    setParams: (p) => { decay = c.decay * decayFactor(p.decay); },
+    dispose: () => out.dispose(),
+  };
+}
+
+/**
+ * Frees per-hit nodes when their source ends (live playback only: a Tone oscillator owns running signal nodes,
+ * which would pile up). Inside `Tone.Offline` freeing them mid-run empties the whole render, and the graph
+ * is thrown away with the context anyway.
+ */
+const freeOnStop = (src: Tone.Oscillator | Tone.Noise, ...nodes: Tone.ToneAudioNode[]) => {
+  if (src.context instanceof Tone.OfflineContext) return;
+  src.onstop = () => nodes.forEach((n) => n.dispose());
+};
+
+function metalHat(c: NoiseCfg): Voice {
+  return pooled(() => oneShot(c, (out, t, v, decay) => {
+    const context = out.context;
+    const env = new Tone.Gain({ gain: 0, context });
+    const band = new Tone.Filter({ frequency: 9500, type: 'bandpass', Q: 0.7, context });
+    const hp = new Tone.Filter({ frequency: c.hp, type: 'highpass', context });
+    band.chain(hp, env, out);
+    const oscs = METAL.map((f) => {
+      const o = new Tone.Oscillator({ frequency: f, type: 'square', volume: -16, context });
+      o.connect(band);
+      return o;
+    });
+    // a sharp strike, then an exponential fall
+    env.gain.setValueAtTime(v, t);
+    env.gain.exponentialRampToValueAtTime(0.0008, t + decay * 1.3);
+    const end = t + decay * 1.3 + 0.02;
+    oscs.forEach((o) => { o.start(t); o.stop(end); });
+    freeOnStop(oscs[0], ...oscs, band, hp, env);
+  }), 1);
+}
+
+function clap(c: NoiseCfg): Voice {
+  const bursts = Math.round(c.bursts ?? 3);
+  const gap = 0.0105; // seconds between the quick bursts: a few hands not quite together
+  return pooled(() => oneShot(c, (out, t, v, decay) => {
+    const context = out.context;
+    const n = new Tone.Noise({ type: c.noise, context });
+    const band = new Tone.Filter({ frequency: c.hp * 1.25, type: 'bandpass', Q: 1.1, context });
+    const env = new Tone.Gain({ gain: 0, context });
+    n.chain(band, env, out);
+    for (let k = 0; k < bursts - 1; k++) {
+      const at = t + k * gap;
+      env.gain.setValueAtTime(v, at);
+      env.gain.exponentialRampToValueAtTime(v * 0.05, at + gap * 0.9);
+    }
+    const last = t + (bursts - 1) * gap;
+    env.gain.setValueAtTime(v, last);
+    env.gain.exponentialRampToValueAtTime(0.0008, last + decay);
+    n.start(t);
+    n.stop(last + decay + 0.02);
+    freeOnStop(n, n, band, env);
+  }), 1);
+}
+
 function noise(c: NoiseCfg): Voice {
+  if (c.kind === 'hat' && (c.metal ?? 0) >= 0.5) return metalHat(c);
+  if (c.kind === 'snare' && (c.bursts ?? 0) >= 2) return clap(c);
   return pooled(() => {
     const n = new Tone.NoiseSynth({ noise: { type: c.noise }, envelope: { attack: 0.001, decay: c.decay, sustain: 0, release: c.kind === 'hat' ? 0.02 : 0.08 } });
     const hp = new Tone.Filter(c.hp, 'highpass');
-    n.connect(hp);
+    const out = new Tone.Gain(c.gain ?? 1);
+    n.chain(hp, out);
+    // a snare is a shell as well as wires: a short pitched thump under the noise
+    const shell = (c.body ?? 0) >= 60
+      ? new Tone.MembraneSynth({ pitchDecay: 0.02, octaves: 2.5, oscillator: { type: 'sine' }, envelope: { attack: 0.001, decay: 0.1, sustain: 0, release: 0.05 } })
+      : null;
+    shell?.connect(out);
     return {
-      node: hp,
-      trigger: (t, v) => n.triggerAttackRelease(c.kind === 'hat' ? '32n' : '16n', t, v),
-      setParams: (p) => { n.envelope.decay = c.decay * decayFactor(p.decay); },
-      dispose: () => { n.dispose(); hp.dispose(); },
+      node: out,
+      trigger: (t, v) => {
+        n.triggerAttackRelease(c.kind === 'hat' ? '32n' : '16n', t, v);
+        shell?.triggerAttackRelease(c.body!, 0.1, t, v * 0.5);
+      },
+      setParams: (p) => {
+        n.envelope.decay = c.decay * decayFactor(p.decay);
+        if (shell) shell.envelope.decay = 0.06 + 0.1 * p.decay;
+      },
+      dispose: () => { n.dispose(); hp.dispose(); out.dispose(); shell?.dispose(); },
     };
   }, 6);
 }

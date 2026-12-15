@@ -37,6 +37,25 @@ describe('preset catalogue', () => {
   });
 });
 
+describe('techno drum sounds', () => {
+  it('the Techno kit has a kick, snare and hat, and the extras exist', () => {
+    expect(KITS.map((k) => k.id)).toContain('tech');
+    for (const [kind, id] of [['kick', 'hard'], ['kick', 'sub'], ['snare', 'clap'], ['snare', 'rim'], ['hat', 'open'], ['bass', 'offbeat'], ['bass', 'ebm'], ['chord', 'stab']] as const) {
+      expect(PRESETS[kind].some((p) => p.id === id), `${kind}/${id}`).toBe(true);
+    }
+  });
+
+  it('the new knobs stay in a safe range', () => {
+    for (const p of PRESETS.kick) {
+      const c = p.config as { click?: number; drive?: number };
+      expect(c.click ?? 0).toBeGreaterThanOrEqual(0); expect(c.click ?? 0).toBeLessThanOrEqual(1);
+      expect(c.drive ?? 0).toBeGreaterThanOrEqual(0); expect(c.drive ?? 0).toBeLessThanOrEqual(1);
+    }
+    expect((getPreset('snare', 'clap').config as { bursts?: number }).bursts).toBeGreaterThanOrEqual(2);
+    expect((getPreset('hat', 'open').config as { decay: number }).decay).toBeGreaterThan((getPreset('hat', 'tech').config as { decay: number }).decay * 4);
+  });
+});
+
 describe('Store presets', () => {
   it('switches a track preset and resets its macros', () => {
     const s = new Store();

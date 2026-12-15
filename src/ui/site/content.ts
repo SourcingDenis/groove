@@ -44,7 +44,7 @@ export function features(): Feature[] {
         { t: tl('Five moods, not genres'), d: tl('Each mood has its own harmony, melodic language and groove: the flat second and rushed hats of Anxious, the major sevenths and lazy snare of Nostalgic.') },
         { t: tl('Hear it first'), d: tl('The part loops through the track’s own sound and effects. Your clip is untouched until you press Use.') },
         { t: tl('Generate all'), d: tl('Chords, bass, melody and drums in one go, from one progression. 🔒 keeps a line while 🎲 re-rolls the others around it.') },
-        { t: tl('Start from a style'), d: tl('Techno, House, Hip-hop, Lo-fi, Trap or Dark ambient: a new project with a seeded beat in the genre’s tempo and key.') },
+        { t: tl('Start from a style'), d: tl('Techno, Dub techno, Acid, Hard techno, Industrial, Breaks, Minimal, House, Hip-hop, Lo-fi, Trap or Dark ambient: a new project with a seeded beat in the genre’s tempo and key.') },
       ],
       where: [tl('Create'), tl('Sound'), tl('Generate')],
       steps: [tl('Choose a melodic or drum track'), tl('Pick a mood, a shape and 1, 2 or 4 bars'), tl('Press Generate, listen, then Use')],
@@ -101,7 +101,7 @@ export function features(): Feature[] {
       short: tl('Instruments, sampler, effects, evolution'),
       lead: tl('Eight instruments with presets and macros, a sampler that slices any file or microphone take, a chain of up to six effects per track — and Evolve, which breeds new sounds from the ones you like.'),
       items: [
-        { t: tl('Presets and kits'), d: tl('Drum kits 808, 909 and Lo-fi; bass Saw, Sub, Reese, Pluck and Acid; leads, pads, bells and your own saved sounds.') },
+        { t: tl('Presets and kits'), d: tl('Drum kits 808, 909, Lo-fi and Techno (with a clap, rim and open hat); kicks Techno, Hard and Sub; bass Saw, Sub, Reese, Pluck, Acid, Offbeat and EBM; a Dub stab chord; leads, pads, bells and your own saved sounds.') },
         { t: tl('Sampler'), d: tl('Load a file or record from the microphone, slice it into 4, 8 or 16 and put slices on steps.') },
         { t: tl('Effect chain'), d: tl('EQ, compressor, filter, saturator, delay, reverb and chorus: reorder them, bypass without clicks, hear them in exports.') },
         { t: tl('Evolve'), d: tl('Eight variations to audition; ♥ the good ones and Breed the next generation from them.') },
