@@ -58,6 +58,7 @@
   const step = (d: number) => p.onPattern((p.pattern + d + p.patterns) % p.patterns);
 </script>
 
+<div class="shell">
 <nav class="dock" aria-label={tl('Transport and views')}>
   <div class="transport" data-tour="transport">
     <button class="play" class:on={p.playing} onclick={p.onToggle} aria-label={p.playing ? tl('Stop') : tl('Play')}>
@@ -102,10 +103,19 @@
     {/each}
   </div>
 </nav>
+</div>
 
 <style>
+  /* fixed strip under and around the dock: blurs and dims whatever scrolls beneath it, fading out above the dock */
+  .shell { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; padding: 28px 6px calc(6px + env(safe-area-inset-bottom)); pointer-events: none; }
+  .shell::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--surface-0) 70%, transparent) 55%);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 32px); mask-image: linear-gradient(to bottom, transparent, #000 32px);
+  }
   .dock {
-    position: fixed; left: 6px; right: 6px; bottom: calc(6px + env(safe-area-inset-bottom)); z-index: 10;
+    position: relative; pointer-events: auto;
     display: flex; flex-direction: column; gap: 6px; padding: 6px 6px 2px;
     background: color-mix(in srgb, var(--surface-1) 92%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
     border: 1px solid var(--divider); border-radius: 24px; box-shadow: 0 -6px 24px rgba(0, 0, 0, .35);
