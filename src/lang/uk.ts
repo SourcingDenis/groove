@@ -698,6 +698,8 @@ export const UK: Record<string, string> = {
   "Shape": "Форма",
   "Dark ambient": "Дарк-ембієнт",
   "Dub techno": "Даб-техно",
+  "Groove: what it is and how it works": "Groove: що це і як працює",
+  "What it is and how it works": "Що це і як працює",
   "Acid techno": "Ейсід-техно",
   "Hard techno": "Гард-техно",
   "Industrial": "Індастріал",
