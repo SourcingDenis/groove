@@ -5,7 +5,7 @@
   import { canSlide } from '../engine/sequencer';
   import { DEFAULT_NOTES, isPoly, type Project } from '../model';
   import { isBlackKey, noteName } from '../notes';
-  import { addNote, clampLen, noteAt, type NoteRect, rects, removePitch, rowsFor, shiftPitch, windowFor } from '../pianoroll';
+  import { addNote, clampLen, clippedByLoop, gridLevel, noteAt, type NoteRect, rects, removePitch, rowsFor, rulerLabel, shiftPitch, soundingLen, windowFor } from '../pianoroll';
   import type { Store } from '../store/store';
   import Slider from './Slider.svelte';
 
@@ -32,6 +32,24 @@
   const poly = $derived(isPoly(kind));
   const mono = $derived(canSlide(kind));
   const bars = $derived(rects(row, trackLen));
+  const total = $derived(pattern.length);
+  const rulerSteps = $derived(Array.from({ length: total }, (_, i) => i));
+  const tonic = (p: number) => (((p - project.key.root) % 12) + 12) % 12 === 0;
+  const GRIP = 18;
+  /** what the engine really plays for a bar, and the badges that change how it plays */
+  function info(b: NoteRect) {
+    const s = row[b.step];
+    const sounding = soundingLen(row, b.step, trackLen, mono);
+    const badges: string[] = [];
+    if (s.slide && mono) badges.push('S');
+    if (s.accent && mono) badges.push('A');
+    if ((s.ratchet ?? 1) > 1) badges.push(`×${s.ratchet}`);
+    if ((s.prob ?? 1) < 1) badges.push(`${Math.round(s.prob * 100)}%`);
+    if (s.nudge) badges.push(s.nudge < 0 ? '‹' : '›');
+    return { sounding, cut: sounding < b.len, loopCut: clippedByLoop(s, b.step, trackLen), vel: s.vel ?? 0.9, badges };
+  }
+  const whole = (n: number) => Math.round(n);
+  let tip = $state<{ step: number; pitch: number; len: number } | null>(null);
 
   let fold = $state(true);
   let lo = $state(48);
@@ -77,8 +95,19 @@
 
   function down(e: PointerEvent) {
     const { step, pitch } = cellAt(e, e.currentTarget as HTMLElement);
+    const el = e.currentTarget as HTMLElement;
+    // the grip on the right edge of the selected note stretches it right away
+    if (selBar && pitch === selBar.pitch) {
+      const x = e.clientX - el.getBoundingClientRect().left;
+      const end = (selBar.step + selBar.len) * CELL;
+      if (x >= end - GRIP && x <= end + 4) {
+        el.setPointerCapture(e.pointerId);
+        drag = { step: selBar.step, pitch, startX: e.clientX, moved: true, wasSelected: true, created: false };
+        return;
+      }
+    }
     if (pitch === undefined || step < 0 || step >= trackLen) return;
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    el.setPointerCapture(e.pointerId);
     const hit = noteAt(row, trackLen, step, pitch);
     if (hit) {
       const was = !!sel && sel.step === hit.step && sel.pitch === hit.pitch;
@@ -104,12 +133,14 @@
       store.setStep(track, drag.step, { len });
       lastLen = len;
     }
+    tip = { step: drag.step, pitch: drag.pitch, len };
   }
 
   function up() {
     if (!drag) return;
     const d = drag;
     drag = null;
+    tip = null;
     // a plain tap on the note that was already selected removes it
     if (!d.moved && d.wasSelected && !d.created) removeSelected();
   }
@@ -195,17 +226,26 @@
     <button onclick={() => page(1)} aria-label={tl('Forward through steps')}>▶</button>
   </div>
 
+  <div class="map" aria-hidden="true" title={tl('Visible range')}>
+    <i class="win" style:left={`${(lo / 128) * 100}%`} style:width={`${((hi - lo + 1) / 128) * 100}%`}></i>
+    {#each bars as b}<i class="dot" style:left={`${(b.pitch / 128) * 100}%`}></i>{/each}
+  </div>
+
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
   <div class="scroller" bind:this={scroller} tabindex="0" role="application" aria-label={tl('Piano roll')} onkeydown={key}>
-    <div class="inner" style:width={`${KEYS_W + trackLen * CELL}px`} style:height={`${RULER_H + rows.length * CELL}px`}>
+    <div class="inner" style:width={`${KEYS_W + total * CELL}px`} style:height={`${RULER_H + rows.length * CELL}px`}>
       <div class="ruler" style:height={`${RULER_H}px`}>
-        {#each Array.from({ length: trackLen }, (_, i) => i) as i}
-          <span class:beat={i % 4 === 0} style:left={`${KEYS_W + i * CELL}px`} style:width={`${CELL}px`}>{i % 4 === 0 ? i + 1 : ''}</span>
+        {#each rulerSteps as i}
+          <span class={gridLevel(i)} class:out={i >= trackLen} class:now={i === head} style:left={`${KEYS_W + i * CELL}px`} style:width={`${CELL}px`}>{rulerLabel(i)}</span>
         {/each}
       </div>
+      {#if total > trackLen}
+        <i class="beyond" style:left={`${KEYS_W + trackLen * CELL}px`} style:top={`${RULER_H}px`} style:width={`${(total - trackLen) * CELL}px`} style:height={`${rows.length * CELL}px`}></i>
+      {/if}
+      <i class="loopend" style:left={`${KEYS_W + trackLen * CELL - 2}px`} style:height={`${RULER_H + rows.length * CELL}px`}><b>{tl('Loop end')}</b></i>
       <div class="keys">
         {#each rows as p}
-          <span class="key" class:black={isBlackKey(p)} class:c={p % 12 === 0} style:height={`${CELL}px`}>{noteName(p)}</span>
+          <span class="key" class:black={isBlackKey(p)} class:c={p % 12 === 0} class:tonic={tonic(p)} style:height={`${CELL}px`}>{noteName(p)}</span>
         {/each}
       </div>
       <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -219,23 +259,35 @@
         onpointerdown={down}
         onpointermove={move}
         onpointerup={up}
-        onpointercancel={() => (drag = null)}
+        onpointercancel={() => { drag = null; tip = null; }}
         oncontextmenu={(e) => e.preventDefault()}
       >
         {#each rows as p, r}
-          <i class="lane" class:black={isBlackKey(p)} style:top={`${r * CELL}px`} style:height={`${CELL}px`}></i>
+          <i class="lane" class:black={isBlackKey(p)} class:tonic={tonic(p)} class:c={p % 12 === 0} style:top={`${r * CELL}px`} style:height={`${CELL}px`}></i>
         {/each}
         {#if head >= 0}<i class="play" style:left={`${head * CELL}px`} style:width={`${CELL}px`}></i>{/if}
         {#each bars as b (`${b.step}:${b.pitch}`)}
           {#if rowOf(b.pitch) >= 0}
+            {@const n = info(b)}
+            {@const on = !!sel && sel.step === b.step && sel.pitch === b.pitch}
             <i
               class="note"
-              class:sel={!!sel && sel.step === b.step && sel.pitch === b.pitch}
+              class:sel={on}
+              class:loopcut={n.loopCut}
               style={barStyle(b)}
               style:background={`var(--clip-${project.tracks[track].color})`}
-            >{noteName(b.pitch)}</i>
+              title={n.cut ? tl('Cut by the next note') : n.loopCut ? tl('Cut by the loop end') : undefined}
+            >
+              {#if n.cut}<u class="ghost" style:left={`${n.sounding * CELL - 2}px`}></u>{/if}
+              <span class="txt">{noteName(b.pitch)}{#if n.badges.length} <em>{n.badges.join(' ')}</em>{/if}{#if n.cut || n.loopCut} <em>✂</em>{/if}</span>
+              <u class="vel" style:width={`${whole(n.vel * 100)}%`}></u>
+              {#if on}<u class="grip" style:width={`${GRIP}px`}></u>{/if}
+            </i>
           {/if}
         {/each}
+        {#if tip && rowOf(tip.pitch) >= 0}
+          <i class="tip" style:left={`${(tip.step + tip.len) * CELL}px`} style:top={`${Math.max(0, rowOf(tip.pitch) * CELL - 24)}px`}>{tl('{n} steps · to {end}', { n: tip.len, end: tip.step + tip.len })}</i>
+        {/if}
       </div>
     </div>
   </div>
@@ -276,21 +328,43 @@
   .scroller { position: relative; overflow: auto; height: min(52vh, 420px); border: 1px solid var(--border); border-radius: var(--r-cell); background: var(--surface-0); overscroll-behavior: contain; }
   .inner { position: relative; }
   .ruler { position: sticky; top: 0; z-index: 3; background: var(--surface-1); border-bottom: 1px solid var(--border); }
-  .ruler span { position: absolute; top: 0; height: 100%; font-size: var(--fs-label); line-height: 28px; padding-left: 4px; color: var(--text-2); box-sizing: border-box; }
-  .ruler span.beat { border-left: 1px solid var(--border); color: var(--text-1); }
-  .keys { position: sticky; left: 0; z-index: 2; width: var(--ctl); background: var(--surface-1); }
-  .key { display: flex; align-items: center; justify-content: flex-end; padding-right: 4px; box-sizing: border-box; font-size: var(--fs-label); color: var(--text-1); background: var(--surface-2); border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); }
-  .key.black { background: var(--key-black); color: var(--text-2); }
-  .key.c { font-weight: 700; }
+  .ruler span { position: absolute; bottom: 0; box-sizing: border-box; font-size: var(--fs-label); line-height: 16px; padding-left: 4px; color: var(--text-2); border-left: 1px solid var(--divider); height: 8px; }
+  .ruler span.beat { height: 16px; border-left-color: var(--text-3); color: var(--text-1); }
+  .ruler span.bar { height: 100%; border-left: 2px solid var(--text-1); color: var(--text-1); font-weight: 700; line-height: 26px; }
+  .ruler span.out { opacity: .35; }
+  .ruler span.now { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+  .keys { position: sticky; left: 0; z-index: 2; width: 48px; background: var(--surface-1); }
+  .key { display: flex; align-items: center; justify-content: flex-end; padding-right: 4px; box-sizing: border-box; font-size: var(--fs-label); color: var(--on-text); background: var(--on); border-bottom: 1px solid var(--surface-3); border-right: 1px solid var(--border); }
+  .key.black { background: var(--key-black); color: var(--text-2); width: 70%; margin-left: 30%; border-radius: 0 var(--r-cell) var(--r-cell) 0; border-bottom-color: var(--surface-1); }
+  .key.c { font-weight: 700; border-bottom: 2px solid var(--text-3); }
+  .key.tonic { box-shadow: inset 4px 0 0 var(--accent); }
   .surface { position: absolute; touch-action: pan-y; user-select: none; -webkit-touch-callout: none; cursor: crosshair;
-    background-image: linear-gradient(to right, var(--border) 1px, transparent 1px);
-    background-size: var(--cell) var(--cell); }
-  .surface::after { content: ''; position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(to right, var(--surface-3) 2px, transparent 2px); background-size: calc(var(--cell) * 4) 100%; }
-  .lane { position: absolute; left: 0; right: 0; border-bottom: 1px solid var(--border); background: transparent; pointer-events: none; }
+    background-image:
+      linear-gradient(to right, var(--text-3) 2px, transparent 2px),
+      linear-gradient(to right, var(--border) 1px, transparent 1px),
+      linear-gradient(to right, var(--divider) 1px, transparent 1px);
+    background-size: calc(var(--cell) * 16) 100%, calc(var(--cell) * 4) 100%, var(--cell) 100%; }
+  .beyond { position: absolute; pointer-events: none; z-index: 1; background: repeating-linear-gradient(135deg, rgba(0, 0, 0, .5) 0 6px, rgba(0, 0, 0, .25) 6px 12px); }
+  .loopend { position: absolute; top: 0; width: 2px; background: var(--accent); z-index: 4; pointer-events: none; }
+  .loopend b { position: absolute; top: 2px; right: 4px; font-size: var(--fs-caption); line-height: 1; color: var(--on-accent); background: var(--accent); padding: 2px 4px; border-radius: var(--r-cell); white-space: nowrap; }
+  .lane { position: absolute; left: 0; right: 0; border-bottom: 1px solid var(--divider); background: transparent; pointer-events: none; }
   .lane.black { background: rgba(0, 0, 0, .18); }
-  .play { position: absolute; top: 0; bottom: 0; background: var(--accent); opacity: .16; pointer-events: none; }
-  .note { position: absolute; box-sizing: border-box; border-radius: var(--r-cell); border: 1px solid rgba(0, 0, 0, .35); color: var(--on-track); font-size: var(--fs-label); font-style: normal; line-height: 1; padding: 4px; overflow: hidden; pointer-events: none; }
-  .note.sel { outline: 2px solid var(--text-1); outline-offset: 1px; z-index: 1; }
+  .lane.c { border-bottom: 1px solid var(--text-3); }
+  .lane.tonic { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .play { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--accent) 16%, transparent); border-left: 2px solid var(--accent); box-sizing: border-box; pointer-events: none; }
+  .note { position: absolute; box-sizing: border-box; border-radius: var(--r-cell); border: 1px solid rgba(0, 0, 0, .35); box-shadow: inset 3px 0 0 rgba(255, 255, 255, .9); color: var(--on-track); font-size: var(--fs-label); font-style: normal; line-height: 1; padding: 4px 4px 4px 7px; overflow: hidden; pointer-events: none; }
+  .note.sel { outline: 2px solid var(--text-1); outline-offset: 1px; z-index: 1; overflow: visible; }
+  .note.loopcut { border-right: 3px dashed var(--danger); }
+  .note .txt { position: relative; white-space: nowrap; }
+  .note em { font-style: normal; font-weight: 700; opacity: .8; }
+  .note .ghost { position: absolute; top: 0; bottom: 0; right: 0; background: repeating-linear-gradient(135deg, rgba(0, 0, 0, .45) 0 4px, rgba(0, 0, 0, .15) 4px 8px); border-left: 2px solid rgba(0, 0, 0, .7); }
+  .note .vel { position: absolute; left: 0; bottom: 0; height: 4px; background: rgba(0, 0, 0, .55); }
+  .note .grip { position: absolute; right: -1px; top: -1px; bottom: -1px; border-radius: 0 var(--r-cell) var(--r-cell) 0; background: var(--text-1); opacity: .9;
+    background-image: linear-gradient(to right, transparent 5px, var(--surface-0) 5px 7px, transparent 7px 11px, var(--surface-0) 11px 13px, transparent 13px); }
+  .tip { position: absolute; z-index: 5; transform: translateX(-100%); font-style: normal; font-size: var(--fs-caption); line-height: 1; padding: 4px 6px; border-radius: var(--r-cell); background: var(--text-1); color: var(--surface-0); pointer-events: none; white-space: nowrap; }
+  .map { position: relative; height: 10px; margin: 0 4px; background: var(--surface-0); border: 1px solid var(--divider); border-radius: var(--r-cell); }
+  .map .win { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--selected) 45%, transparent); border: 1px solid var(--selected); box-sizing: border-box; }
+  .map .dot { position: absolute; top: 3px; width: 3px; height: 3px; background: var(--text-1); }
 
   .note-bar { display: flex; flex-direction: column; gap: 4px; min-height: 196px; }
   .what { font-size: var(--fs-body); color: var(--text-2); height: 22px; line-height: 22px; }
