@@ -1,5 +1,5 @@
 <script lang="ts">
-  import HelpTip from './HelpTip.svelte';
+  import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import { onMount } from 'svelte';
@@ -29,9 +29,11 @@
     /** switch the selected (melodic) track to the piano roll */
     onRoll?: (track: number) => void;
     /** replace a track's steps with the result of an operation, as one undo step */
+    /** a page of steps was just cleared (offer Undo) */
+    onCleared?: () => void;
     onRow: (track: number, op: (row: Step[], n: number, template: Step) => Step[]) => void;
   }
-  let { tracks, steps, length, trackLen, pos, sel, onSel, onLength, onTrackLen, onToggle, onEdit, onMute, onSolo, onRoll, onRow }: Props = $props();
+  let { tracks, steps, length, trackLen, pos, sel, onSel, onLength, onTrackLen, onToggle, onEdit, onMute, onSolo, onRoll, onRow, onCleared }: Props = $props();
 
   const LONG_PRESS_MS = 350;
 
@@ -214,7 +216,7 @@
       <span class="cap">{tl('Page')}</span>
       <button onclick={() => { const { from, count } = range(); clip = copySteps(steps[tt], from, count); }}>{tl('Copy')}</button>
       <button disabled={!clip} onclick={() => { const { from } = range(); const c = clip; if (c) onRow(tt, (r, n) => pasteSteps(r, n, from, c)); }}>{tl('Paste')}</button>
-      <button onclick={() => { const { from, count } = range(); onRow(tt, (r) => clearSteps(r, from, count)); }}>{tl('Clear')}</button>
+      <button onclick={() => { const { from, count } = range(); onRow(tt, (r) => clearSteps(r, from, count)); onCleared?.(); }}>{tl('Clear')}</button>
     </div>
   </details>
   </div>
@@ -268,10 +270,7 @@
       </div>
     </div>
   {/each}
-  <div class="hintrow">
-    <p class="hint">{tl('Tap to toggle a step · hold to edit its note and properties')}</p>
-    <HelpTip id="steps" text="Tap a step to switch it on, drag across steps to paint. Hold a step to set its velocity, chance, ratchet and nudge." />
-  </div>
+  <Help text={tl('Tap to toggle a step · hold to edit its note and properties')} />
 </section>
 
 <style>
@@ -296,9 +295,6 @@
   .chip { position: relative; min-width: 0; padding: 0 2px; font-size: var(--fs-body); }
   .chip.sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
   .dot { position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
-  .hintrow { display: flex; align-items: center; gap: 8px; }
-  .hintrow .hint { flex: 1; }
-  .hint { margin: 0; padding: 0 4px 2px; font-size: var(--fs-label); color: var(--text-2); }
   /* 2 rows of 8 on phones, one row of 16 on wide screens */
   .cells { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; touch-action: none; }
   .cell {
@@ -332,7 +328,6 @@
     .row { display: grid; grid-template-columns: 250px minmax(0, 1fr); align-items: center; gap: 8px; }
     .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   }
-  .grid.wide .hint { display: none; }
   .tools { margin: 4px 0; font-size: var(--fs-label); }
   .tools summary { cursor: pointer; padding: 6px 2px; color: var(--text-2, inherit); }
   .trow { display: flex; align-items: center; gap: 8px; margin: 4px 0; flex-wrap: wrap; }

@@ -3,7 +3,7 @@
   export type IconName =
     | 'play' | 'stop' | 'record' | 'close' | 'left' | 'right' | 'up' | 'down' | 'caret-down' | 'caret-right'
     | 'undo' | 'redo' | 'reset' | 'settings' | 'metronome' | 'heart' | 'spark' | 'dice' | 'pencil' | 'loop'
-    | 'fullscreen' | 'mic' | 'scissors' | 'arrow-right' | 'arrow-left' | 'arrow-down' | 'dot' | 'arrow-up' | 'to-top' | 'not-equal' | 'lock' | 'unlock' | 'diamond' | 'diamond-open' | 'wave'
+    | 'fullscreen' | 'mic' | 'scissors' | 'arrow-right' | 'arrow-left' | 'arrow-down' | 'dot' | 'help' | 'arrow-up' | 'to-top' | 'not-equal' | 'lock' | 'unlock' | 'diamond' | 'diamond-open' | 'wave'
     | 'nav-ideas' | 'nav-create' | 'nav-arrange' | 'nav-mix' | 'nav-perform';
   const FILLED = new Set<IconName>(['play', 'stop', 'record', 'dot', 'diamond', 'caret-down', 'caret-right']);
   const PATHS: Record<IconName, string> = {
@@ -18,6 +18,7 @@
     'arrow-up': 'M12 20V4M6 10l6-6 6 6',
     'to-top': 'M5 4h14M12 20V8M6 14l6-6 6 6',
     'not-equal': 'M6 9h12M6 15h12M16 5L8 19',
+    help: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01',
     dot: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
     close: 'M6 6l12 12M18 6L6 18',
     left: 'M15 5l-8 7 8 7z',

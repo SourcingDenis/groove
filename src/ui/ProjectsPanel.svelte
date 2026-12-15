@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { showToast } from './toast.svelte';
+  import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import type { Library } from '../store/library';
@@ -43,8 +45,9 @@
     renaming = null;
   }
   async function remove(m: ProjectMeta) {
-    if (!confirm(tl('Delete “{name}”? This cannot be undone.', { name: m.name }))) return;
+    const rec = await library.snapshot(m.id);
     await library.remove(m.id);
+    if (rec) showToast({ message: tl('Project “{name}” deleted', { name: m.name }), undo: () => void library.restore(rec) });
   }
 
   async function exportFile() {
@@ -102,7 +105,7 @@
             <span class="nm">{m.name}</span><span class="dt">{date(m.updated)}</span>
           </button>
           <button class="ic" aria-label={tl('Rename {name}', { name: m.name })} onclick={() => startRename(m)}><Icon name="pencil" /></button>
-          <button class="ic" aria-label={tl('Delete {name}', { name: m.name })} onclick={() => void remove(m)}><Icon name="close" /></button>
+          <button class="ic danger" aria-label={tl('Delete {name}', { name: m.name })} onclick={() => void remove(m)}><Icon name="close" /></button>
         {/if}
       </li>
     {:else}
@@ -125,7 +128,7 @@
     <button onclick={() => fileInput?.click()}>{tl('Import file')}</button>
     <input bind:this={fileInput} type="file" accept=".groove,application/json" hidden onchange={importFile} />
   </div>
-  <p class="hint">{tl('A link carries the whole beat; a .groove file also keeps your samples.')}</p>
+  <Help text={tl('A link carries the whole beat; a .groove file also keeps your samples.')} />
   {#if note}<p class="note" role="status">{note}</p>{/if}
   {#if error}<p class="err" role="alert">{error}</p>{/if}
   {#if link}<input class="url" readonly value={link} aria-label={tl('Link')} onfocus={(e) => e.currentTarget.select()} />{/if}

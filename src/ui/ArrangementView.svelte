@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { notifyUndo } from './toast.svelte';
+  import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import { isDesktop } from './layout.svelte';
   import { densityFor } from './layout';
@@ -68,6 +70,7 @@
   function remove() {
     if (!selBlock) return;
     store.arrRemove(selBlock.track, selBlock.start);
+    notifyUndo(tl('Block deleted'), store);
     sel = null;
   }
 
@@ -174,7 +177,7 @@
     </button>
     <span class="dim">{total ? tl('{n} bars', { n: total }) : tl('empty')}</span>
     <button class="recarr" class:on={recArr} aria-pressed={recArr} onclick={toggleRecArr}><Icon name="record" /> {tl('Record launches')}</button>
-    <button class="clear" disabled={!arr.length} onclick={() => { store.arrClear(); sel = null; }}>{tl('Clear')}</button>
+    <button class="clear danger" disabled={!arr.length} onclick={() => { store.arrClear(); sel = null; notifyUndo(tl('Arrangement cleared'), store); }}>{tl('Clear')}</button>
   </div>
   {#if recArr}<p class="hint rec-hint">{playing ? tl('Recording: clips you launch in Clips are written here bar by bar, from bar 1.') : tl('Press Play and launch clips in Clips: they are written here bar by bar, from bar 1.')}</p>{/if}
 
@@ -235,7 +238,7 @@
         <button class="danger" onclick={remove}>{tl('Delete')}</button>
       </div>
     {:else}
-      <p class="hint">{note || tl('Tap an empty bar to place the chosen scene’s clip there. Tap a block to edit it, then drag it to move or drag its right edge to stretch it.')}</p>
+      {#if note}<p class="hint">{note}</p>{/if}<Help text={tl('Tap an empty bar to place the chosen scene’s clip there. Tap a block to edit it, then drag it to move or drag its right edge to stretch it.')} />
     {/if}
   </div>
 </section>

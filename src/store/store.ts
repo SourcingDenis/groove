@@ -92,6 +92,11 @@ export class Store {
     this.emit();
   }
 
+  /** Identifies the newest undo entry: changes whenever a recorded edit, undo or redo happens (not for live knob moves). */
+  get undoStamp(): unknown {
+    return this.past[this.past.length - 1];
+  }
+
   undo() {
     const prev = this.past.pop();
     if (!prev) return;

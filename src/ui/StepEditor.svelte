@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import { onMount, untrack } from 'svelte';
@@ -148,7 +149,7 @@
     {/if}
     <button class:sel={!!step.accent} aria-pressed={!!step.accent} onclick={() => onPatch({ accent: !step.accent })}>{tl('Accent')}</button>
   </div>
-  {#if canSlide(track.kind)}<p class="hint">{tl('Slide: the note glides in from the previous one, with no new attack.')}</p>{/if}
+  {#if canSlide(track.kind)}<Help text={tl('Slide: the note glides in from the previous one, with no new attack.')} />{/if}
 
   <div class="cond" role="group" aria-label={tl('When it plays')}>
     <span class="lbl">{tl('When it plays')}</span>
@@ -181,10 +182,10 @@
         <button aria-label={tl('Reset: {name}', { name: d.label })} disabled={v === undefined} onclick={() => onLock(d.key, undefined)}><Icon name="reset" /></button>
       </div>
     {/each}
-    <p class="hint">{tl('Moving a slider locks the value for this step only. ↺ goes back to the track’s sound.')}</p>
+    <Help text={tl('Moving a slider locks the value for this step only. ↺ goes back to the track’s sound.')} />
   </details>
 
-  <button class="clear" onclick={() => { onClear(); onClose(); }}>{tl('Clear step')}</button>
+  <button class="clear danger" onclick={() => { onClear(); onClose(); }}>{tl('Clear step')}</button>
 </div>
 
 <style>
@@ -219,7 +220,6 @@
   .cond { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
   .cond .lbl { flex: 1 0 100%; font-size: var(--fs-body); color: var(--text-2); }
   .cond button { flex: 1; min-width: 0; padding: 0 4px; font-size: var(--fs-body); }
-  .hint { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
   .locks { border-top: 1px solid var(--border); padding-top: 4px; }
   .locks summary { min-height: var(--ctl); display: flex; align-items: center; font-size: var(--fs-body); cursor: pointer; }
   .lock { display: grid; grid-template-columns: 1fr var(--ctl); gap: 4px; align-items: center; }

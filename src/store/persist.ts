@@ -25,7 +25,7 @@ export interface ProjectMeta {
   updated: number;
 }
 
-interface ProjectRecord extends ProjectMeta {
+export interface ProjectRecord extends ProjectMeta {
   project: Project;
 }
 
@@ -112,6 +112,24 @@ export async function renameProject(id: string, name: string): Promise<void> {
     const d = await db();
     const rec = (await d.get('projects', id)) as ProjectRecord | undefined;
     if (rec && name.trim()) await d.put('projects', { ...rec, name: name.trim() }, id);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** A saved project as stored, read without making it the open one (for Undo of a delete). */
+export async function readProject(id: string): Promise<ProjectRecord | null> {
+  try {
+    return ((await (await db()).get('projects', id)) as ProjectRecord | undefined) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Puts a deleted project back as it was (same id, name and place in the list). */
+export async function restoreProject(rec: ProjectRecord): Promise<void> {
+  try {
+    await (await db()).put('projects', rec, rec.id);
   } catch {
     /* ignore */
   }

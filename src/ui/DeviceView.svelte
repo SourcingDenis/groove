@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { notifyUndo } from './toast.svelte';
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import { canAddDevice, DEVICE_DEFS, defOf, formatParam, fromSlider, toSlider } from '../devices';
@@ -36,7 +37,7 @@
         <button class="on" class:active={d.on} aria-pressed={d.on} aria-label={`${def.name}: ${d.on ? tl('turn off') : tl('turn on')}`} onclick={() => store.toggleDevice(index, d.id)}>{d.on ? 'On' : 'Off'}</button>
         <button aria-label={`${def.name}: ${tl('earlier')}`} disabled={k === 0} onclick={() => store.moveDevice(index, d.id, -1)}><Icon name="up" /></button>
         <button aria-label={`${def.name}: ${tl('later')}`} disabled={k === track.devices.length - 1} onclick={() => store.moveDevice(index, d.id, 1)}><Icon name="down" /></button>
-        <button class="del" aria-label={tl('Delete {name}', { name: def.name })} onclick={() => store.removeDevice(index, d.id)}><Icon name="close" /></button>
+        <button class="danger" aria-label={tl('Delete {name}', { name: def.name })} onclick={() => { store.removeDevice(index, d.id); notifyUndo(tl('{name} removed', { name: def.name }), store); }}><Icon name="close" /></button>
       </div>
       {#if open === d.id}
         <div class="body">
@@ -92,7 +93,6 @@
   .title { flex: 1; min-width: 0; text-align: left; padding: 0 8px; display: flex; align-items: center; gap: 6px; background: transparent; border-color: transparent; font-size: var(--fs-body); }
   .caret { color: var(--text-2); }
   .on.active { background: var(--on); color: var(--on-text); border-color: var(--on); }
-  .del { color: var(--danger); }
   .body { display: flex; flex-direction: column; gap: 2px; padding: 4px 8px 8px; }
   .row { display: grid; grid-template-columns: 6.5em 1fr 4.6em; align-items: center; gap: 8px; min-height: var(--ctl); }
   .name { font-size: var(--fs-body); color: var(--text-2); }

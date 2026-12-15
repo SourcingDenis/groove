@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import type { Engine } from '../engine/engine';
@@ -82,7 +83,7 @@
 </script>
 
 <div class="evolve">
-  <p class="hint">{tl('Tap a tile to hear it, ♥ the ones you like, then Breed: the next generation is made from your favourites.')}</p>
+  <Help text={tl('Tap a tile to hear it, ♥ the ones you like, then Breed: the next generation is made from your favourites.')} />
 
   {#if track.patch}
     <div class="custom">
@@ -122,7 +123,6 @@
 
 <style>
   .evolve { display: flex; flex-direction: column; gap: 6px; }
-  .hint { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
   .lbl { font-size: var(--fs-body); color: var(--text-2); }
   .custom { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; font-size: var(--fs-body); }
   .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }

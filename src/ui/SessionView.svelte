@@ -1,5 +1,5 @@
 <script lang="ts">
-  import HelpTip from './HelpTip.svelte';
+  import { notifyUndo } from './toast.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import { GEN_KINDS } from './GenerateSheet.svelte';
   import { tl } from '../i18n.svelte';
@@ -123,6 +123,7 @@
   function menuDelete() {
     if (!menu) return;
     store.deleteClip(menu.track, menu.scene);
+    notifyUndo(tl('Clip deleted'), store);
     menu = null;
   }
   function menuEdit() {
@@ -141,7 +142,6 @@
         {#each QUANTS as q}<option value={q}>{tl(QUANT_LABEL[q])}</option>{/each}
       </select>
     </label>
-    <HelpTip id="clips" text="Each cell is a clip. Tap one to launch it on the next bar, a scene button launches a whole row, and holding a clip opens its menu." />
     {#if onGenerate}
       <button class="gen" data-tour="gen-clips" onclick={() => onGenerate(selTrack >= 0 ? selTrack : 0)}><Icon name="spark" /> {tl('Generate')}</button>
     {/if}
@@ -162,7 +162,7 @@
           />
           <button aria-label={tl('Move {name} up', { name: tr.name })} disabled={i === 0} onclick={() => store.moveTrack(i, i - 1)}><Icon name="left" /></button>
           <button aria-label={tl('Move {name} down', { name: tr.name })} disabled={i === project.tracks.length - 1} onclick={() => store.moveTrack(i, i + 1)}><Icon name="right" /></button>
-          <button aria-label={tl('Remove {name}', { name: tr.name })} disabled={project.tracks.length <= 1} onclick={() => store.removeTrack(i)}><Icon name="close" /></button>
+          <button aria-label={tl('Remove {name}', { name: tr.name })} class="danger" disabled={project.tracks.length <= 1} onclick={() => { const name = tr.name; store.removeTrack(i); notifyUndo(tl('Track “{name}” removed', { name }), store); }}><Icon name="close" /></button>
         </li>
       {/each}
     </ul>
@@ -368,7 +368,6 @@
   header .close { margin-left: auto; min-width: var(--ctl); min-height: var(--ctl); }
   .actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px; }
   .actions button { min-height: var(--ctl); }
-  .danger { color: var(--danger); }
   .colors { display: flex; flex-wrap: wrap; gap: 4px; }
   .swatch { width: var(--ctl); height: var(--ctl); min-width: var(--ctl); padding: 0; border-radius: var(--r-ctl); border: 2px solid var(--border); }
   .swatch.sel { border-color: var(--text-1); box-shadow: inset 0 0 0 2px var(--surface-0); }

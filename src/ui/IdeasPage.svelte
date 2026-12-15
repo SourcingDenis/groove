@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { showToast } from './toast.svelte';
+  import Help from './Help.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import * as Tone from 'tone';
   import { onMount } from 'svelte';
@@ -92,13 +94,12 @@
     ideas[i] = next;
     await saveIdea($state.snapshot(next) as Idea);
   }
-  let confirmDelete = $state<string | null>(null);
   async function remove(id: string) {
-    if (confirmDelete !== id) { confirmDelete = id; return; }
-    confirmDelete = null;
+    const gone = $state.snapshot(ideas.find((i) => i.id === id)) as Idea | undefined;
     if (playingId === id) stopPlay();
     ideas = ideas.filter((i) => i.id !== id);
     await deleteIdea(id);
+    if (gone) showToast({ message: tl('Idea deleted'), undo: () => void saveIdea(gone).then(async () => (ideas = await listIdeas())) });
   }
 
   // --- 1. a phrase, a melody, a sound: the microphone, one tap to start, one to stop ---
@@ -295,7 +296,7 @@
 <section class="ideas" data-tour="ideas">
   <header>
     <h2>{tl('Ideas')}</h2>
-    <p class="hint">{tl('Catch it before it is gone: sing a phrase, spark a random sound, keep the loop that is playing. Good ones become tracks later.')}</p>
+    <Help text={tl('Catch it before it is gone: sing a phrase, spark a random sound, keep the loop that is playing. Good ones become tracks later.')} />
   </header>
 
   <div class="capture">
@@ -394,9 +395,7 @@
           <button onclick={() => void openAsProject(i)}>{tl('Start a project')}</button>
           {#if !i.note && noting !== i.id}<button onclick={() => (noting = i.id)}>{tl('Add a note')}</button>{/if}
           <button onclick={() => void saveFile(i)}>WAV</button>
-          <button class="del" class:arm={confirmDelete === i.id} onclick={() => void remove(i.id)} onblur={() => { if (confirmDelete === i.id) confirmDelete = null; }}>
-            {#if confirmDelete === i.id}{tl('Delete?')}{:else}<Icon name="close" />{/if}
-          </button>
+          <button class="danger" aria-label={tl('Delete idea')} onclick={() => void remove(i.id)}><Icon name="close" /></button>
         </div>
       </li>
     {/each}
@@ -406,7 +405,6 @@
 <style>
   .ideas { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-1) 0; }
   header h2 { margin: 0; font-size: var(--fs-display); }
-  .hint { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
   .sub { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
   .err { margin: 0; font-size: var(--fs-body); color: var(--danger); }
   .ok { margin: 0; font-size: var(--fs-body); color: var(--text-1); }
@@ -448,7 +446,6 @@
   .fav.on { color: var(--solo); }
   .note { background: none; border: 0; padding: 0; min-height: 0; text-align: left; color: var(--text-2); font-size: var(--fs-label); white-space: pre-wrap; }
   textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: var(--fs-body); background: var(--surface-2); color: var(--text-1); border: 1px solid var(--border); border-radius: var(--r-ctl); padding: var(--s-2); }
-  .del.arm { background: var(--danger); color: #000; border-color: var(--danger); }
   .bar { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; justify-content: space-between; margin-top: var(--s-2); }
   .search { flex: 1; min-width: 160px; min-height: var(--ctl); font-size: var(--fs-body); }
   .list { display: flex; flex-direction: column; gap: var(--s-2); margin: 0; padding: 0; }

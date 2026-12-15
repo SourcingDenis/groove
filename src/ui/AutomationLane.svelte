@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { notifyUndo } from './toast.svelte';
   import { tl } from '../i18n.svelte';
   import type { Project } from '../model';
   import type { Store } from '../store/store';
@@ -125,6 +126,7 @@
     if (selIndex < 0) return;
     store.removeEnvPoint(scene, track, paramId, selIndex);
     selT = null;
+    notifyUndo(tl('Point deleted'), store);
   }
 
   const topLabel = $derived(fmt(param, param.max));
@@ -206,8 +208,8 @@
       />
     </div>
     <div class="btns">
-      <button disabled={!sel} onclick={remove}>{tl('Delete point')}</button>
-      <button disabled={!points.length} onclick={() => { store.clearEnv(scene, track, paramId); selT = null; }}>{tl('Clear curve')}</button>
+      <button class="danger" disabled={!sel} onclick={remove}>{tl('Delete point')}</button>
+      <button class="danger" disabled={!points.length} onclick={() => { store.clearEnv(scene, track, paramId); selT = null; notifyUndo(tl('Curve cleared'), store); }}>{tl('Clear curve')}</button>
     </div>
   </div>
 </section>

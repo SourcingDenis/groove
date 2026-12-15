@@ -1,5 +1,5 @@
 <script lang="ts">
-  import HelpTip from './HelpTip.svelte';
+  import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import { onDestroy } from 'svelte';
   import { tl } from '../i18n.svelte';
@@ -167,23 +167,20 @@
 
 <div class="gen">
   <Hint id="generate" text="Roll a line, press ▶ to hear it in your sound, and Use to keep it. Undo takes it back." />
-  <div class="helprow">
-    <p class="hint">{tl('Try a line first: it plays through the track without touching the clip. Press Use to write it.')}</p>
-    <HelpTip id="gen" text="Pick a mood and press Generate to get a line, ▶ to hear it in your sound, and Use to write it into the clip. Undo takes it back." />
-  </div>
+  <Help text={tl('Try a line first: it plays through the track without touching the clip. Press Use to write it.')} />
 
   <div class="seg moods" role="group" aria-label={tl('Mood')}>
     {#each MOODS as md (md.id)}
       <button class:sel={mood === md.id} aria-pressed={mood === md.id} onclick={() => (mood = md.id as MoodId)}>{tl(md.label)}</button>
     {/each}
   </div>
-  <p class="hint">{tl(MOOD_DEFS[mood].hint)}</p>
+  <Help text={tl(MOOD_DEFS[mood].hint)} />
   <div class="seg" role="group" aria-label={tl('Shape')}>
     {#each styles as s (s.id)}
       <button class:sel={style === s.id} aria-pressed={style === s.id} onclick={() => (styleOf[kind] = s.id)}>{tl(s.label)}</button>
     {/each}
   </div>
-  {#if styleHint}<p class="hint">{tl(styleHint)}</p>{/if}
+  {#if styleHint}<Help text={tl(styleHint)} />{/if}
   <div class="seg" role="group" aria-label={tl('Length')}>
     {#each [1, 2, 4] as n}
       <button class:sel={bars === n} aria-pressed={bars === n} onclick={() => (bars = n)}>{barsText(n)}</button>
@@ -200,7 +197,7 @@
     <button onclick={() => make(true, true)}><Icon name="dice" /> {tl('Roll all')}</button>
   </div>
   <label class="inc"><input type="checkbox" bind:checked={withDrums} /> {tl('Include drums in Generate all')}</label>
-  <p class="hint">{tl('Everything fits together in one mood: one progression, the bass plays its roots or holds a pedal, the melody leans on its notes. Shapes set to Auto are picked by the mood and the seed.')}</p>
+  <Help text={tl('Everything fits together in one mood: one progression, the bass plays its roots or holds a pedal, the melody leans on its notes. Shapes set to Auto are picked by the mood and the seed.')} />
 
   {#if cand}
     <div class="cand" role="group" aria-label={tl('Candidate')}>
@@ -243,10 +240,8 @@
 </div>
 
 <style>
-  .helprow { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
-  .helprow .hint { flex: 1; margin: 0; }
   .gen { display: flex; flex-direction: column; gap: 8px; padding: 6px 0; }
-  .hint, .note { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
+  .note { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
   .note { color: var(--on); }
   .seg { display: flex; gap: 4px; flex-wrap: wrap; }
   .seg button { flex: 1; min-width: 0; min-height: var(--ctl); }

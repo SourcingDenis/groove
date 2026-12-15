@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import { noteName } from '../notes';
@@ -88,14 +89,14 @@
 </script>
 
 <div class="voice">
-  <p class="hint">{tl('Use headphones: the click would otherwise get into the microphone. Beatbox: “boom” for kick, “pff” for snare, “tss” for hat. Hum: one note at a time.')}</p>
+  <Help text={tl('Use headphones: the click would otherwise get into the microphone. Beatbox: “boom” for kick, “pff” for snare, “tss” for hat. Hum: one note at a time.')} />
 
   <div class="seg" role="group" aria-label={tl('Voice')}>
     <button class:sel={mode === 'beat'} aria-pressed={mode === 'beat'} disabled={phase === 'count' || phase === 'rec'} onclick={() => (mode = 'beat')}>{tl('Beatbox')}</button>
     <button class:sel={mode === 'hum'} aria-pressed={mode === 'hum'} disabled={phase === 'count' || phase === 'rec'} onclick={() => (mode = 'hum')}>{tl('Hum')}</button>
     <button class:sel={mode === 'drumhum'} aria-pressed={mode === 'drumhum'} disabled={phase === 'count' || phase === 'rec'} onclick={() => (mode = 'drumhum')}>{tl('Hum → drums')}</button>
   </div>
-  {#if mode === 'drumhum'}<p class="hint">{tl('Hum any tune: its rhythm becomes the beat. Low notes turn into kicks, middle ones into snares, high ones into hats; louder notes hit harder.')}</p>{/if}
+  {#if mode === 'drumhum'}<Help text={tl('Hum any tune: its rhythm becomes the beat. Low notes turn into kicks, middle ones into snares, high ones into hats; louder notes hit harder.')} />{/if}
   <div class="seg" role="group" aria-label={tl('Length')}>
     {#each [1, 2, 4] as n}
       <button class:sel={bars === n} aria-pressed={bars === n} disabled={phase === 'count' || phase === 'rec'} onclick={() => (bars = n)}>{n === 1 ? tl('1 bar') : tl('{n} bars', { n })}</button>
@@ -127,7 +128,7 @@
       </div>
       <p class="hint">{melody.map((n) => noteName(n.midi)).join(' ')}</p>
     {/if}
-    <p class="hint">{tl('Replaces what these tracks hold in the current scene (undo brings it back).')}</p>
+    <Help text={tl('Replaces what these tracks hold in the current scene (undo brings it back).')} />
     <div class="two">
       <button class="primary" onclick={apply}>{tl('Put in scene')}</button>
       <button onclick={discard}>{tl('Discard')}</button>

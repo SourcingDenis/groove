@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import * as Tone from 'tone';
   import { tl } from '../i18n.svelte';
@@ -188,7 +189,7 @@
 </script>
 
 <div class="fx">
-  <p class="hint">{tl('Record your voice (or load a file), shape it with effects, then put it in the sampler. Use headphones when recording over a beat.')}</p>
+  <Help text={tl('Record your voice (or load a file), shape it with effects, then put it in the sampler. Use headphones when recording over a beat.')} />
 
   <div class="row">
     <label class="btn" class:off={!!busy}>
@@ -218,7 +219,7 @@
           <span class="dot" aria-hidden="true"></span>{tl(s.label)}
         </button>
         {#if chain[s.id].on}
-          <p class="hint">{tl(s.hint)}</p>
+          <Help text={tl(s.hint)} />
           {#each s.params as p (p.key)}
             <Slider label={tl(p.label)} value={chain[s.id].params[p.key]} min={p.min} max={p.max} step={p.step} format={fmt(s.id, p.key, p.unit)} onChange={(v) => set(s.id, p.key, v)} />
           {/each}

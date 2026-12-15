@@ -3,7 +3,7 @@ import { fileName, fromFile, toFile } from '../projects';
 import { newId, registerSample } from '../engine/samples';
 import {
   autosave, createProject, deleteProject, FIRST_NAME, listProjects, loadSample, openCurrent, openProject,
-  renameProject, saveSample, type ProjectMeta,
+  readProject, renameProject, restoreProject, saveSample, type ProjectMeta,
 } from './persist';
 import type { Store } from './store';
 
@@ -69,6 +69,17 @@ export class Library {
   }
 
   /** Deletes a project; deleting the open one opens the next, or a fresh project when none is left. */
+  /** What `remove` needs to be undone. */
+  async snapshot(id: string) {
+    if (id === this.current?.id) await this.saver?.flush();
+    return readProject(id);
+  }
+
+  async restore(rec: NonNullable<Awaited<ReturnType<Library['snapshot']>>>) {
+    await restoreProject(rec);
+    this.onChange?.();
+  }
+
   async remove(id: string) {
     if (id === this.current?.id) await this.saver?.flush();
     await deleteProject(id);

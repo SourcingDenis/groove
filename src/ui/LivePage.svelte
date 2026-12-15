@@ -1,5 +1,5 @@
 <script lang="ts">
-  import HelpTip from './HelpTip.svelte';
+  import Help from './Help.svelte';
   import { tl } from '../i18n.svelte';
   import type { Project } from '../model';
   import type { Engine, PerfMode } from '../engine/engine';
@@ -91,7 +91,6 @@
 
 <section class="page">
   <Visualizer bins={() => engine.bins()} height={110} />
-  <div class="helprow"><HelpTip id="live" text="Play the pads or the keyboard. With ● REC on while the music plays, what you play is written into the clip." /></div>
 
   <PatternPads
     patterns={project.patterns}
@@ -108,7 +107,7 @@
       <button class="timing" class:sel={keepTiming} aria-pressed={keepTiming} onclick={() => onKeepTiming(!keepTiming)}>{keepTiming ? tl('As played') : tl('On the grid')}</button>
     </div>
     <PlaySurface {project} {performer} target={playTarget} onTarget={onPlayTarget} octave={playOctave} onOctave={onPlayOctave} />
-    <p class="hint">{tl('● REC at the top: what you play during playback is written into the pattern. “On the grid” snaps to the nearest step, “As played” keeps your timing.')}</p>
+    <Help text={tl('● REC at the top: what you play during playback is written into the pattern. “On the grid” snaps to the nearest step, “As played” keeps your timing.')} />
   </div>
 
   <div class="panel" data-tour="xy">
@@ -118,7 +117,7 @@
       {/each}
     </div>
     <XYPad onChange={perf} />
-    <p class="hint">{tl(MODES.find((m) => m.id === mode)?.hint ?? '')}</p>
+    <Help text={tl(MODES.find((m) => m.id === mode)?.hint ?? '')} />
   </div>
 
   <MotionPanel {project} {store} {performer} target={noteTarget(project, playTarget)} {perf} />
@@ -167,7 +166,7 @@
         >{sc ? i + 1 : '+'}</button>
       {/each}
     </div>
-    <p class="hint">{tl('Empty — save the current mutes · full — apply from the next bar · hold — erase.')}</p>
+    <Help text={tl('Empty — save the current mutes · full — apply from the next bar · hold — erase.')} />
   </div>
 
   <div class="panel">
@@ -184,7 +183,6 @@
 </section>
 
 <style>
-  .helprow { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
   .page { display: flex; flex-direction: column; gap: 6px; }
   .panel { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 8px; display: flex; flex-direction: column; gap: 8px; }
   .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
@@ -200,7 +198,6 @@
   .lbl { font-size: var(--fs-body); color: var(--text-2); }
   .playhead { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
   .timing { font-size: var(--fs-body); padding: 0 12px; }
-  .hint { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
   .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
   .mutes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
   .mute { display: grid; grid-template-columns: 1fr var(--ctl); gap: 4px; }

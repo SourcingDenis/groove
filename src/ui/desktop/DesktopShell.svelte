@@ -129,7 +129,6 @@
   .main :global(.arr .mode) { flex: 0 0 auto; }
   .main :global(.arr .bar .dim) { margin-right: auto; }
   .main :global(.stop) { min-height: 30px; }
-  .main :global(.hint) { display: none; }
   .main :global(.seg2 button), .main :global(.quant select), .main :global(.stopall) { min-height: 34px; }
   /* Perform: visuals and scenes across the top; play, motion, mute scenes and FILL stacked on the left beside the XY pad; mute/solo across the bottom */
   .main.perform :global(.page) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; align-items: start; }
