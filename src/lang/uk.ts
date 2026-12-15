@@ -629,4 +629,5 @@ export const UK: Record<string, string> = {
   "Tempo": "Темп",
   "P{n}": "П{n}",
   "Timeline": "Стрічка",
+  "bass, melody, chords, drums": "бас, мелодія, акорди, ударні",
 };
