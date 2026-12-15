@@ -1,4 +1,4 @@
-import type { ArpMode, Project, Step, StepLocks, TrackKind } from '../model';
+import type { ArpMode, Follow, Project, Step, StepLocks, TrackKind } from '../model';
 
 export interface Trigger {
   track: number;
@@ -91,6 +91,36 @@ export function noteGate(row: Step[], i: number, trackLen: number, len: number, 
   return want;
 }
 
+/** Longest cycle a step's a:b condition may have. */
+export const MAX_EVERY = 8;
+
+/**
+ * Pure: does switched-on step `s` play on pass `pass` (0 = the first time through the track's loop
+ * since its clip started) with FILL held or not? Combines the FILL / first condition with the a:b cycle.
+ */
+export function stepPlays(s: Step | undefined, pass: number, fill: boolean): boolean {
+  if (!s?.on) return false;
+  switch (s.cond) {
+    case 'fill': if (!fill) return false; break;
+    case 'nofill': if (fill) return false; break;
+    case 'first': if (pass !== 0) return false; break;
+    case 'notfirst': if (pass === 0) return false; break;
+  }
+  if (s.every) {
+    const b = Math.max(1, Math.min(MAX_EVERY, Math.round(s.every[1])));
+    const a = Math.max(1, Math.min(b, Math.round(s.every[0])));
+    if (((pass % b) + b) % b !== a - 1) return false;
+  }
+  return true;
+}
+
+/** Short label of a step's condition for the grid ("1:2", "1st", "F"…), empty when it always plays. */
+export function condLabel(s: Step): string {
+  const c = s.cond === 'fill' ? 'F' : s.cond === 'nofill' ? '¬F' : s.cond === 'first' ? '1st' : s.cond === 'notfirst' ? '¬1st' : '';
+  const e = s.every ? `${s.every[0]}:${s.every[1]}` : '';
+  return [c, e].filter(Boolean).join(' ');
+}
+
 /** Which step of track `track` plays at `pos` steps into the pattern: each track loops over its own length. */
 export function trackStep(pattern: Project['patterns'][number], track: number, pos: number): number {
   const len = Math.max(1, Math.min(pattern.trackLen?.[track] ?? pattern.length, pattern.length));
@@ -105,9 +135,10 @@ export function triggerForTrack(project: Project, patternIndex: number, track: n
   const pattern = project.patterns[patternIndex];
   const row = pattern?.steps[track];
   if (!pattern || !row) return null;
-  const plays = (s: Step | undefined) => !!s?.on && (s.cond === 'fill' ? !!opts.fill : s.cond === 'nofill' ? !opts.fill : true);
+  const loop = trackLength(pattern, track);
+  const plays = (s: Step | undefined, at: number) => stepPlays(s, Math.floor(Math.max(0, at) / loop), !!opts.fill);
   const s = row[trackStep(pattern, track, pos)];
-  if (!plays(s) || !audible[track]) return null;
+  if (!plays(s, pos) || !audible[track]) return null;
   const kind = project.tracks[track].kind;
   const mono = canSlide(kind);
   const ratchet = s.ratchet ?? 1;
@@ -122,7 +153,7 @@ export function triggerForTrack(project: Project, patternIndex: number, track: n
     nudge: s.nudge ?? 0,
     slide: mono && !!s.slide,
     len,
-    legato: mono && ratchet === 1 && plays(next) && !!next.slide,
+    legato: mono && ratchet === 1 && plays(next, pos + len) && !!next.slide,
     accent: !!s.accent,
     locks: s.locks,
   };
@@ -179,6 +210,59 @@ export function applyLaunches(tracks: TrackLaunch[], g: number, quant: number): 
 /** Queue scene `scene` on every track that has a clip there; tracks without one stop. */
 export function queueScene(tracks: TrackLaunch[], has: boolean[], scene: number): TrackLaunch[] {
   return tracks.map((t, i) => ({ ...t, queued: has[i] ? scene : STOP }));
+}
+
+/**
+ * Pure: the clip track `track` moves to when the follow action `f` of scene `from` fires — a scene index,
+ * STOP, or null to keep looping (no other clip to go to). `has[s]` = scene s holds a clip on this track.
+ */
+export function followTarget(f: Follow, from: number, has: boolean[], rng: () => number): number | null {
+  const scenes = has.flatMap((h, s) => (h ? [s] : []));
+  const n = has.length;
+  const step = (dir: number) => {
+    for (let k = 1; k < n; k++) {
+      const s = (((from + dir * k) % n) + n) % n;
+      if (has[s]) return s;
+    }
+    return null;
+  };
+  switch (f.action) {
+    case 'stop': return STOP;
+    case 'next': return step(1);
+    case 'prev': return step(-1);
+    case 'first': return scenes.length ? scenes[0] : null;
+    case 'random': return scenes.length ? scenes[Math.floor(rng() * scenes.length) % scenes.length] : null;
+    case 'other': {
+      const others = scenes.filter((s) => s !== from);
+      return others.length ? others[Math.floor(rng() * others.length) % others.length] : null;
+    }
+  }
+}
+
+/**
+ * Pure: applies the follow actions that are due at global step `g`. A playing clip with a follow action and
+ * nothing queued by hand moves on every `bars` bars after it started (if its chance roll passes): the new clip
+ * starts at `g`, and a 'random' landing on the same clip restarts it.
+ */
+export function applyFollow(tracks: TrackLaunch[], project: Project, g: number, rng: () => number = Math.random): TrackLaunch[] {
+  let hasCache: boolean[][] | null = null;
+  const column = (track: number) => {
+    hasCache ??= project.patterns.map((pt) => clipsOf(pt));
+    return hasCache.map((h) => !!h[track]);
+  };
+  return tracks.map((t, track) => {
+    if (t.clip === null || t.queued !== null) return t;
+    const f = project.patterns[t.clip]?.follow?.[track];
+    if (!f) return t;
+    const every = Math.max(1, Math.round(f.bars)) * 16;
+    const ran = g - t.started;
+    if (ran <= 0 || ran % every !== 0) return t;
+    if (rng() >= Math.max(0, Math.min(1, f.chance))) return t;
+    const to = followTarget(f, t.clip, column(track), rng);
+    if (to === null) return t;
+    if (to === STOP) return { clip: null, started: g, queued: null };
+    return { clip: to, started: g, queued: null };
+  });
 }
 
 /** The scene all queued tracks agree on, or null. */

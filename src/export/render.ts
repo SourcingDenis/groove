@@ -1,5 +1,6 @@
 import * as Tone from 'tone';
 import { Engine } from '../engine/engine';
+import { stemName, stemTracks } from './stems';
 import { arrBars, BAR_STEPS } from '../arrangement';
 import type { Project } from '../model';
 import { Store } from '../store/store';
@@ -22,12 +23,37 @@ export function renderSeconds(project: Project, loops = LOOPS_WITHOUT_ARR): numb
  * real time, with the same Engine the live view uses.
  */
 export async function renderProject(project: Project, opts: { loops?: number; scene?: boolean } = {}): Promise<Blob> {
-  // JSON round-trip: `project` can be a Svelte $state proxy, which structuredClone rejects
-  const p: Project = JSON.parse(JSON.stringify(project));
+  const p = plain(project);
   // `scene`: only the current scene, even when there is an arrangement (ideas keep one loop)
   if (opts.scene) p.arr = [];
+  return audioBufferToWav(await renderBuffer(p, opts.loops));
+}
+
+// JSON round-trip: `project` can be a Svelte $state proxy, which structuredClone rejects
+const plain = (project: Project): Project => JSON.parse(JSON.stringify(project));
+
+/**
+ * Renders each stem track on its own (soloed) through the same mix, so the stems sum to
+ * roughly the full render: the shared delay / reverb returns and the master bus are included.
+ */
+export async function renderStems(project: Project, onProgress?: (done: number, total: number) => void): Promise<{ name: string; data: Uint8Array }[]> {
+  const base = plain(project);
+  const list = stemTracks(base);
+  const out: { name: string; data: Uint8Array }[] = [];
+  for (const [k, i] of list.entries()) {
+    onProgress?.(k, list.length);
+    const p = plain(base);
+    p.tracks.forEach((t, j) => { t.solo = j === i; t.muted = false; });
+    const wav = audioBufferToWav(await renderBuffer(p));
+    out.push({ name: stemName(i, p.tracks[i].name), data: new Uint8Array(await wav.arrayBuffer()) });
+  }
+  onProgress?.(list.length, list.length);
+  return out;
+}
+
+async function renderBuffer(p: Project, loopsIn?: number): Promise<AudioBuffer> {
   p.mode = p.arr.length > 0 ? 'arrangement' : 'session';
-  const loops = opts.loops ?? LOOPS_WITHOUT_ARR;
+  const loops = loopsIn ?? LOOPS_WITHOUT_ARR;
   const duration = renderSeconds(p, loops) + TAIL_SECONDS;
 
   const buf = await Tone.Offline(async () => {
@@ -38,7 +64,7 @@ export async function renderProject(project: Project, opts: { loops?: number; sc
     Tone.getTransport().stop(renderSeconds(p, loops));
   }, duration, 2, 44100);
 
-  return audioBufferToWav(buf.get() as AudioBuffer);
+  return buf.get() as AudioBuffer;
 }
 
 /** Decode a recorded container blob (webm/ogg/mp4) and re-encode it as WAV. */

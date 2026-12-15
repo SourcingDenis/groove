@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultProject, type Key } from '../src/model';
-import { inScale } from '../src/notes';
+import { MOODS } from '../src/lab/generate';
 import { anySpark, filterIdeas, fmtSeconds, freeScene, makeSpark, missingKinds, SPARK_WHATS, sparkProject, sparkTargets } from '../src/ideas';
 
 const key: Key = { root: 9, scale: 'minor' };
@@ -11,7 +11,7 @@ describe('sparks', () => {
     expect(makeSpark('melody', key, 42)).not.toEqual(makeSpark('melody', key, 43));
   });
 
-  it('every kind makes notes, with a sound for each part, in the key', () => {
+  it('every kind makes notes, with a sound for each part, in a playable range', () => {
     for (const { id } of SPARK_WHATS) {
       for (const seed of [1, 7, 99, 1234]) {
         const s = makeSpark(id, key, seed);
@@ -22,7 +22,7 @@ describe('sparks', () => {
           for (const h of p.hits) {
             expect(h.step).toBeGreaterThanOrEqual(0);
             expect(h.step).toBeLessThan(s.bars * 16);
-            if (!['kick', 'snare', 'hat'].includes(p.kind)) for (const n of h.notes) expect(inScale(n, key), `${id} ${n}`).toBe(true);
+            if (!['kick', 'snare', 'hat'].includes(p.kind)) for (const n of h.notes) { expect(n, `${id} ${n}`).toBeGreaterThanOrEqual(24); expect(n, `${id} ${n}`).toBeLessThanOrEqual(96); }
           }
         }
       }
@@ -32,6 +32,9 @@ describe('sparks', () => {
   it('a beat is three drum parts, a groove adds chords and bass', () => {
     expect(makeSpark('beat', key, 5).parts.map((p) => p.kind)).toEqual(['kick', 'snare', 'hat']);
     expect(makeSpark('groove', key, 5).parts.map((p) => p.kind)).toEqual(['kick', 'snare', 'hat', 'chord', 'bass']);
+    const moods = new Set(Array.from({ length: 40 }, (_, i) => makeSpark('melody', key, i).mood));
+    expect([...moods].every((m) => MOODS.some((x) => x.id === m))).toBe(true);
+    expect(moods.size).toBeGreaterThan(1);
     const kinds = new Set(Array.from({ length: 12 }, (_, i) => anySpark(key, i).what));
     expect(kinds.size).toBe(SPARK_WHATS.length);
   });

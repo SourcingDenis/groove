@@ -123,12 +123,23 @@
 
   .inspector { min-height: 0; overflow: auto; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 6px; display: flex; flex-direction: column; gap: 6px; }
   /* a mouse needs less room than a finger: the clip grid shrinks so a whole scene list fits */
-  .main :global(.slot), .main :global(.scene) { min-height: 36px; }
+  .main :global(.slot), .main :global(button.scene) { min-height: 36px; }
+  /* bars a mouse can hit comfortably; the timeline fills the width */
+  .main :global(.arr) { --cell: 32px; }
+  .main :global(.arr .mode) { flex: 0 0 auto; }
+  .main :global(.arr .bar .dim) { margin-right: auto; }
   .main :global(.stop) { min-height: 30px; }
   .main :global(.hint) { display: none; }
   .main :global(.seg2 button), .main :global(.quant select), .main :global(.stopall) { min-height: 34px; }
-  .main.perform :global(.page) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-  .main.perform :global(.page > :nth-child(-n + 2)) { grid-column: 1 / -1; }
+  /* Perform: visuals and scenes across the top; play, motion, mute scenes and FILL stacked on the left beside the XY pad; mute/solo across the bottom */
+  .main.perform :global(.page) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; align-items: start; }
+  .main.perform :global(.page > :nth-child(-n + 2)), .main.perform :global(.page > :nth-child(8)) { grid-column: 1 / -1; }
+  .main.perform :global(.page > :nth-child(3)), .main.perform :global(.page > :nth-child(5)), .main.perform :global(.page > :nth-child(6)), .main.perform :global(.page > :nth-child(7)) { grid-column: 1; }
+  .main.perform :global(.page > :nth-child(4)) { grid-column: 2; grid-row: 3 / span 4; align-self: stretch; }
+  .main.perform :global(.page > :nth-child(4) .pad) { flex: 1; aspect-ratio: auto; max-height: none; min-height: 240px; }
+  .main.perform :global(.mutes) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .main.perform :global(.mute) { grid-template-columns: 1fr 36px; }
+  .main.perform :global(.mute .big) { min-height: 40px; }
   .main :global(.stage) { height: auto; }
   .main > :global(*), .dock-body > :global(*), .inspector > :global(*) { flex-shrink: 0; }
 </style>

@@ -12,7 +12,7 @@
   import { download } from '../export/wav';
   import { deleteIdea, listIdeas, saveIdea, saveSample } from '../store/persist';
   import { mulberry32, randomPatch } from '../lab/genome';
-  import { newSeed } from '../lab/generate';
+  import { MOODS, newSeed } from '../lab/generate';
   import { pitchClassName, SCALES } from '../notes';
   import type { Key } from '../model';
   import {
@@ -172,6 +172,7 @@
     const s = $state.snapshot(spark.spark) as Spark;
     void renderSpark({ ...s, parts: s.parts.map((p) => ({ ...p, patch: randomPatch(p.kind, rng) })) });
   }
+  const moodLabel = (id: string) => tl(MOODS.find((m) => m.id === id)?.label ?? id);
   const whatLabel = (w: SparkWhat) => tl(SPARK_WHATS.find((x) => x.id === w)?.label ?? w);
   async function keepSpark() {
     if (!spark) return;
@@ -331,13 +332,13 @@
         <button class="play" class:on={playingId === 'spark'} onclick={() => (playingId === 'spark' ? stopPlay() : void play('spark', spark!.audio, spark!.loopSec))} aria-label={playingId === 'spark' ? tl('Stop') : tl('Play')}>{playingId === 'spark' ? '■' : '▶'}</button>
         <div class="meta">
           <strong>{tl('Spark')} · {whatLabel(spark.spark.what)}</strong>
-          <span class="sub">{keyLabel(spark.spark.key)} · {project.bpm} BPM · {tl('seed {seed}', { seed: spark.spark.seed })}</span>
+          <span class="sub">{#if spark.spark.mood}{moodLabel(spark.spark.mood)} · {/if}{keyLabel(spark.spark.key)} · {project.bpm} BPM · {tl('seed {seed}', { seed: spark.spark.seed })}</span>
         </div>
       </div>
       <div class="row acts">
         <button onclick={newSpark} disabled={!!busy}>🎲 {tl('Another')}</button>
         <button onclick={newSound} disabled={!!busy}>{tl('Same notes, new sound')}</button>
-        <button class="primary" onclick={keepSpark} disabled={!!busy}>♥ {tl('Keep')}</button>
+        <button class="primary" onclick={keepSpark} disabled={!!busy}>♥ {tl('Keep it')}</button>
         <button onclick={() => { if (playingId === 'spark') stopPlay(); spark = null; }}>{tl('Discard')}</button>
       </div>
     </div>

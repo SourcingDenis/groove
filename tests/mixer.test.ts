@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dbToFader, faderToDb, formatDb, snapDb } from '../src/mixer';
+import { CLIP_KNEE, CLIP_RANGE, dbToFader, faderToDb, formatDb, snapDb, softClip, softClipCurve } from '../src/mixer';
 import { defaultProject, migrate } from '../src/model';
 import { Store } from '../src/store/store';
 
@@ -40,5 +40,29 @@ describe('master', () => {
     const old = JSON.parse(JSON.stringify(defaultProject()));
     delete old.master;
     expect(migrate(old)!.master).toBe(0);
+  });
+});
+
+describe('soft clipper', () => {
+  it('passes quiet signal untouched and never exceeds full scale', () => {
+    for (const x of [0, 0.1, -0.3, CLIP_KNEE]) expect(softClip(x)).toBe(x);
+    for (const x of [0.6, 1, 1.5, 2, 10]) {
+      expect(softClip(x)).toBeLessThanOrEqual(1);
+      expect(softClip(-x)).toBeCloseTo(-softClip(x), 12);
+    }
+  });
+
+  it('is continuous and monotonic', () => {
+    const c = softClipCurve(2001);
+    expect(c[1000]).toBeCloseTo(0, 6);
+    for (let i = 1; i < c.length; i++) expect(c[i]).toBeGreaterThanOrEqual(c[i - 1]);
+    expect(softClip(CLIP_KNEE + 1e-6)).toBeCloseTo(CLIP_KNEE, 5);
+  });
+
+  it('maps the ends of its range near ±1', () => {
+    const c = softClipCurve();
+    expect(c[c.length - 1]).toBeCloseTo(softClip(CLIP_RANGE), 6);
+    expect(c[c.length - 1]).toBeGreaterThan(0.99);
+    expect(c[0]).toBeLessThan(-0.99);
   });
 });

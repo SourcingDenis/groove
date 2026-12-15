@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { tl } from '../i18n.svelte';
-  import { chordsFromSteps, DRUM_STYLES, generate, generateDrums, generateScene, kickStepsOf, newSeed, STYLES, stepsOn, type DrumHits, type GenHit, type GenKind } from '../lab/generate';
+  import { chordsFromSteps, DEFAULT_MOOD, generate, generateDrums, generateScene, MOOD_DEFS, MOODS, newSeed, STYLES, stepsOn, type DrumHits, type GenHit, type GenKind, type MoodId, type PartKind } from '../lab/generate';
   import { RANGE } from '../lab/phrase';
   import { pitchClassName, SCALES } from '../notes';
   import type { Project } from '../model';
@@ -17,7 +17,6 @@
   }
   let { project, store, engine, selected }: Props = $props();
 
-  type PartKind = GenKind | 'drums';
   interface Part { kind: PartKind; track: number; hits: GenHit[] }
   interface Cand {
     id: number;
@@ -32,10 +31,13 @@
   const track = $derived(project.tracks[selected]);
   const isDrum = $derived(['kick', 'snare', 'hat'].includes(track.kind));
   const kind = $derived<PartKind>(isDrum ? 'drums' : track.kind === 'bass' ? 'bass' : track.kind === 'chord' ? 'chords' : 'melody');
-  const styles = $derived(kind === 'drums' ? DRUM_STYLES : STYLES[kind]);
+  const styles = $derived(STYLES[kind]);
   const firstOf = (kinds: string[]) => project.tracks.findIndex((t) => kinds.includes(t.kind));
 
-  let styleOf = $state<Record<PartKind, string>>({ bass: 'root', melody: 'stepwise', chords: 'whole', drums: 'four' });
+  let styleOf = $state<Record<PartKind, string>>({ bass: 'auto', melody: 'auto', chords: 'auto', drums: 'auto' });
+  let mood = $state<MoodId>(DEFAULT_MOOD);
+  const moodLabel = $derived(tl(MOOD_DEFS[mood].label));
+  const styleHint = $derived(styles.find((s) => s.id === styleOf[kind])?.hint);
   let bars = $state(2);
   let density = $state(0.6);
   let seed = $state(newSeed());
@@ -94,7 +96,7 @@
         }
       }
       const useDrums = withDrums && firstOf(['kick', 'snare', 'hat']) >= 0;
-      const r = generateScene({ key, bars, density, seed, kickSteps }, { bass: RANGE.bass, melody: RANGE.lead, chords: RANGE.chord }, keep, useDrums);
+      const r = generateScene({ key, bars, density, seed, kickSteps, mood }, { bass: RANGE.bass, melody: RANGE.lead, chords: RANGE.chord }, keep, useDrums);
       const parts: Part[] = [];
       if (r.drums) parts.push(...drumParts(r.drums));
       const add = (k: GenKind, kinds: string[], hits: GenHit[]) => { const t = firstOf(kinds); if (t >= 0) parts.push({ kind: k, track: t, hits }); };
@@ -102,10 +104,10 @@
       add('bass', ['bass'], r.bass);
       add('melody', ['lead'], r.melody);
       if (!parts.length) { note = tl('This project has no bass, lead or chord track.'); return; }
-      c = { id: ++counter, scene: true, bars, seed, parts, note: tl('Scene · {key} · {bars} · seed {seed}', { key: keyText(), bars: barsText(bars), seed }) };
+      c = { id: ++counter, scene: true, bars, seed, parts, note: tl('Scene · {mood} · {key} · {bars} · seed {seed}', { mood: moodLabel, key: keyText(), bars: barsText(bars), seed }) };
     } else if (kind === 'drums') {
-      const parts = drumParts(generateDrums({ bars, style, density, seed }));
-      c = { id: ++counter, scene: false, bars, seed, parts, note: tl('Drums · {bars} · seed {seed}', { bars: barsText(bars), seed }) };
+      const parts = drumParts(generateDrums({ bars, style, density, seed, mood }));
+      c = { id: ++counter, scene: false, bars, seed, parts, note: tl('Drums · {mood} · {bars} · seed {seed}', { mood: moodLabel, bars: barsText(bars), seed }) };
     } else {
       const chordTrack = firstOf(['chord']);
       const chords = kind !== 'chords' && chordTrack >= 0 && pt.has[chordTrack] ? chordsFromSteps(pt.steps[chordTrack], bars) : undefined;
@@ -113,6 +115,7 @@
         key,
         bars,
         style,
+        mood,
         density,
         seed,
         range: RANGE[track.kind],
@@ -120,7 +123,7 @@
         chords: chords?.some((x) => x.length) ? chords : undefined,
         expressive: track.kind === 'bass' || track.kind === 'lead',
       });
-      c = { id: ++counter, scene: false, bars, seed, parts: [{ kind, track: selected, hits }], note: tl('{key} · {bars} · {n} notes · seed {seed}', { key: keyText(), bars: barsText(bars), n: hits.length, seed }) };
+      c = { id: ++counter, scene: false, bars, seed, parts: [{ kind, track: selected, hits }], note: tl('{mood} · {key} · {bars} · {n} notes · seed {seed}', { mood: moodLabel, key: keyText(), bars: barsText(bars), n: hits.length, seed }) };
     }
     show(c);
     history = [c, ...history.filter((h) => h.id !== c.id)].slice(0, 8);
@@ -164,11 +167,18 @@
   <Hint id="generate" text="Roll a line, press ▶ to hear it in your sound, and Use to keep it. Undo takes it back." />
   <p class="hint">{tl('Try a line first: it plays through the track without touching the clip. Press Use to write it.')}</p>
 
-  <div class="seg" role="group" aria-label={tl('Style')}>
+  <div class="seg moods" role="group" aria-label={tl('Mood')}>
+    {#each MOODS as md (md.id)}
+      <button class:sel={mood === md.id} aria-pressed={mood === md.id} onclick={() => (mood = md.id as MoodId)}>{tl(md.label)}</button>
+    {/each}
+  </div>
+  <p class="hint">{tl(MOOD_DEFS[mood].hint)}</p>
+  <div class="seg" role="group" aria-label={tl('Shape')}>
     {#each styles as s (s.id)}
       <button class:sel={style === s.id} aria-pressed={style === s.id} onclick={() => (styleOf[kind] = s.id)}>{tl(s.label)}</button>
     {/each}
   </div>
+  {#if styleHint}<p class="hint">{tl(styleHint)}</p>{/if}
   <div class="seg" role="group" aria-label={tl('Length')}>
     {#each [1, 2, 4] as n}
       <button class:sel={bars === n} aria-pressed={bars === n} onclick={() => (bars = n)}>{barsText(n)}</button>
@@ -185,7 +195,7 @@
     <button onclick={() => make(true, true)}>{tl('🎲 Roll all')}</button>
   </div>
   <label class="inc"><input type="checkbox" bind:checked={withDrums} /> {tl('Include drums in Generate all')}</label>
-  <p class="hint">{tl('Everything fits together: one progression, the bass plays its roots, the melody lands on its notes. Styles are picked by the seed.')}</p>
+  <p class="hint">{tl('Everything fits together in one mood: one progression, the bass plays its roots or holds a pedal, the melody leans on its notes. Shapes set to Auto are picked by the mood and the seed.')}</p>
 
   {#if cand}
     <div class="cand" role="group" aria-label={tl('Candidate')}>
@@ -234,6 +244,7 @@
   .seg { display: flex; gap: 4px; flex-wrap: wrap; }
   .seg button { flex: 1; min-width: 0; min-height: var(--ctl); }
   .seg .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
+  .moods button { flex: 1 1 30%; }
   .go { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
   .seed { display: flex; gap: 8px; align-items: center; font-size: var(--fs-body); color: var(--text-2); }
   .seed input { width: 110px; min-height: var(--ctl); font: inherit; color: var(--text-1); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); padding: 0 10px; }

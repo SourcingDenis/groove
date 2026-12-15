@@ -39,7 +39,9 @@
   import { keyAction, noteTarget, notesFor } from '../live/input';
   import { Midi } from '../live/midi';
   import { arrBars, loopBetween, validLoop } from '../arrangement';
-  import { blobToWav, renderProject, renderSeconds } from '../export/render';
+  import { blobToWav, renderProject, renderSeconds, renderStems } from '../export/render';
+  import { stemTracks } from '../export/stems';
+  import { zip } from '../export/zip';
   import { download } from '../export/wav';
 
   const store = new Store();
@@ -59,7 +61,7 @@
   async function readSharedLink() {
     if (!location.hash.startsWith(SHARE_PREFIX)) return;
     const p = await decodeShare(location.hash);
-    history.replaceState(null, '', location.pathname + location.search);
+    history.replaceState(null, '', location.pathname + location.search + '#/app');
     if (p) shared = p;
     else sharedError = true;
   }
@@ -231,6 +233,26 @@
       busy = false;
     }
   }
+  async function renderStemsZip() {
+    busy = true;
+    failure = '';
+    notice = tl('Rendering…');
+    try {
+      const files = await renderStems(project, (done, total) => {
+        notice = tl('Rendering stems: {done} of {total}', { done: Math.min(done + 1, total), total });
+      });
+      if (!files.length) { notice = tl('No tracks to export: every audible track is empty.'); return; }
+      const name = `${projectName.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'groove'}-stems.zip`;
+      download(new Blob([zip(files) as BlobPart], { type: 'application/zip' }), name);
+      notice = tl('Done: {name}', { name });
+    } catch (e) {
+      failure = e instanceof Error ? e.message : tl('Could not render');
+      notice = '';
+    } finally {
+      busy = false;
+    }
+  }
+  const stemsHint = $derived(tl('One WAV per track ({n}) in a ZIP, each through the same mix.', { n: stemTracks(project).length }));
   const renderHint = $derived(
     tl('Faster than real time: {what}, ≈ {seconds} s + tail.', {
       what: project.arr.length ? tl('the whole arrangement') : tl('the current pattern ×4'),
@@ -470,6 +492,7 @@
     {recElapsed}
     {busy}
     {renderHint}
+    {stemsHint}
     onProject={() => (sheet = 'project')}
     onToggle={toggle}
     onLoop={toggleLoop}
@@ -480,6 +503,7 @@
     onRecNotes={() => setRec(!rec)}
     onRecSet={() => void toggleSet()}
     onRender={() => void renderSong()}
+    onStems={() => void renderStemsZip()}
     onUndo={() => store.undo()}
     onRedo={() => store.redo()}
     onSettings={() => (sheet = 'settings')}
@@ -504,9 +528,11 @@
         {recSet}
         {busy}
         {renderHint}
+        {stemsHint}
         onRecNotes={() => setRec(!rec)}
         onRecSet={() => void toggleSet()}
         onRender={() => void renderSong()}
+        onStems={() => void renderStemsZip()}
         song={project.mode === 'arrangement'}
         onSong={toggleSong}
         bpm={project.bpm}

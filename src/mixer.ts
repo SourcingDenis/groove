@@ -40,3 +40,23 @@ export function snapDb(db: number): number {
   if (Math.abs(db) < 0.4) return 0;
   return Math.round(db * 2) / 2;
 }
+
+/** Input range the soft clipper's curve covers: the shaper is fed the signal divided by this. */
+export const CLIP_RANGE = 2;
+/** Below this level (≈ −6 dBFS) the clipper passes the signal untouched. */
+export const CLIP_KNEE = 0.5;
+
+/** The soft clipper's transfer for one sample: straight up to the knee, then a tanh shoulder towards ±1. */
+export function softClip(x: number): number {
+  const a = Math.abs(x);
+  if (a <= CLIP_KNEE) return x;
+  const r = 1 - CLIP_KNEE;
+  return Math.sign(x) * (CLIP_KNEE + r * Math.tanh((a - CLIP_KNEE) / r));
+}
+
+/** WaveShaper curve of `n` points over the input range ±CLIP_RANGE (see `softClip`). */
+export function softClipCurve(n = 4096): Float32Array {
+  const c = new Float32Array(n);
+  for (let i = 0; i < n; i++) c[i] = softClip(((i / (n - 1)) * 2 - 1) * CLIP_RANGE);
+  return c;
+}

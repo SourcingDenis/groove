@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Logo from './Logo.svelte';
   import { tl } from '../i18n.svelte';
   import RecordMenu from './RecordMenu.svelte';
   import type { Key, ScaleId } from '../model';
@@ -24,6 +25,7 @@
     recElapsed: number;
     busy: boolean;
     renderHint: string;
+    stemsHint: string;
     onProject: () => void;
     onToggle: () => void;
     onLoop: () => void;
@@ -34,6 +36,7 @@
     onRecNotes: () => void;
     onRecSet: () => void;
     onRender: () => void;
+    onStems: () => void;
     onUndo: () => void;
     onRedo: () => void;
     onSettings: () => void;
@@ -82,7 +85,7 @@
 
 <header class="bar" class:open={more} class:docked={p.docked} data-tour={p.docked ? undefined : 'transport'}>
   <div class="left">
-    <span class="brand">Groove</span>
+    <span class="brand"><Logo size={26} at={p.playing ? p.g : -1} /><span class="bt">Groove</span></span>
     <button class="proj" data-tour="project" onclick={p.onProject} aria-haspopup="dialog" aria-label={tl('Project menu: {name}', { name: p.projectName })}>
       <span class="pn">{p.projectName}</span><span aria-hidden="true">▾</span>
     </button>
@@ -126,7 +129,7 @@
       <span class="live" role="status" aria-label={tl('Recording {time}', { time: clock })}><i aria-hidden="true"></i>{clock}</span>
     {/if}
     {#if !p.docked}
-      <RecordMenu recNotes={p.recNotes} recSet={p.recSet} busy={p.busy} renderHint={p.renderHint} onRecNotes={p.onRecNotes} onRecSet={p.onRecSet} onRender={p.onRender} />
+      <RecordMenu recNotes={p.recNotes} recSet={p.recSet} busy={p.busy} renderHint={p.renderHint} onRecNotes={p.onRecNotes} onRecSet={p.onRecSet} onRender={p.onRender} stemsHint={p.stemsHint} onStems={p.onStems} />
     {/if}
     <button onclick={p.onUndo} disabled={!p.canUndo} aria-label={tl('Undo')}>↶</button>
     <button class="x" onclick={p.onRedo} disabled={!p.canRedo} aria-label={tl('Redo')}>↷</button>
@@ -141,7 +144,8 @@
   .left { flex: 0 1 auto; }
   .mid { flex: 1 1 auto; flex-wrap: wrap; justify-content: center; }
   .right { flex: 0 0 auto; margin-left: auto; }
-  .brand { font-weight: 800; font-size: var(--fs-value); letter-spacing: .04em; color: var(--accent); padding: 0 4px; }
+  .brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; font-size: var(--fs-value); letter-spacing: .04em; color: var(--accent); padding: 0 4px; }
+  .brand :global(.logo) { border-radius: 6px; }
   .proj { max-width: 180px; display: inline-flex; gap: 6px; align-items: center; }
   .pn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .play { width: 56px; font-size: var(--fs-display); }
@@ -167,6 +171,7 @@
     .bar { gap: 6px; padding: 6px; position: static; border: 0; background: transparent; }
     .left, .mid, .right { display: contents; }
     .brand { font-size: var(--fs-title); padding: 0 2px; order: 0; }
+    .bt { display: none; }
     .proj { order: 0; flex: 1 1 0; max-width: none; justify-content: space-between; border-radius: 999px; padding: 0 14px; background: var(--surface-1); }
     .count { order: 0; min-width: 2.6em; font-family: var(--mono); font-size: var(--fs-body); color: var(--text-2); }
     .right > button:not(.x) { order: 0; border-radius: 50%; background: var(--surface-1); }

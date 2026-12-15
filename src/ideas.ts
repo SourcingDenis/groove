@@ -1,7 +1,7 @@
 import { defaultProject, emptyPattern, type Key, type Project, type TrackKind } from './model';
 import type { VoiceConfig } from './presets';
 import { Store } from './store/store';
-import { generateBass, generateChords, generateDrums, generateMelody, type GenHit } from './lab/generate';
+import { generateBass, generateChords, generateDrums, generateMelody, MOODS, STYLES, type GenHit } from './lab/generate';
 import { mulberry32, randomPatch, type LabKind } from './lab/genome';
 import { RANGE } from './lab/phrase';
 
@@ -36,6 +36,8 @@ export interface Spark {
   seed: number;
   bars: number;
   key: Key;
+  /** the generator's mood (MOODS id) the spark was made in */
+  mood?: string;
   parts: SparkPart[];
 }
 
@@ -59,12 +61,9 @@ export interface Idea {
   project?: Project;
 }
 
-const STYLE_POOL: Record<string, string[]> = {
-  bass: ['root', 'offbeat', 'octave', 'acid', 'sub'],
-  melody: ['stepwise', 'arp', 'hook', 'sparse'],
-  chords: ['whole', 'stabs', 'synco'],
-  drums: ['four', 'break', 'hiphop', 'half', 'trap'],
-};
+/** the generator's shapes per part, without 'auto' */
+const shapes = (kind: keyof typeof STYLES) => STYLES[kind].map((s) => s.id).filter((id) => id !== 'auto');
+const STYLE_POOL = { bass: shapes('bass'), melody: shapes('melody'), chords: shapes('chords'), drums: shapes('drums') };
 
 const pick = <T>(rng: () => number, xs: readonly T[]): T => xs[Math.floor(rng() * xs.length) % xs.length];
 
@@ -75,11 +74,12 @@ const pick = <T>(rng: () => number, xs: readonly T[]): T => xs[Math.floor(rng() 
 export function makeSpark(what: SparkWhat, key: Key, seed: number, bars = 2): Spark {
   const rng = mulberry32(seed ^ 0x9e3779b9);
   const density = 0.45 + rng() * 0.4;
-  const o = { key, bars, density, seed };
+  const mood = pick(rng, MOODS).id;
+  const o = { key, bars, density, seed, mood };
   const parts: SparkPart[] = [];
   const add = (kind: LabKind, hits: GenHit[]) => parts.push({ kind, patch: randomPatch(kind, rng), hits });
   const drums = () => {
-    const d = generateDrums({ bars, density, seed, style: pick(rng, STYLE_POOL.drums) });
+    const d = generateDrums({ bars, density, seed, mood, style: pick(rng, STYLE_POOL.drums) });
     add('kick', d.kick);
     add('snare', d.snare);
     add('hat', d.hat);
@@ -111,7 +111,7 @@ export function makeSpark(what: SparkWhat, key: Key, seed: number, bars = 2): Sp
       break;
     }
   }
-  return { what, seed, bars, key: { ...key }, parts };
+  return { what, seed, bars, key: { ...key }, mood, parts };
 }
 
 /** A spark picked at random from every kind. */
