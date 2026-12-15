@@ -13,6 +13,10 @@ describe('site routes', () => {
     expect(parseRoute('#/app')).toEqual({ name: 'app' });
     expect(parseRoute('#beat=abc')).toEqual({ name: 'app' });
   });
+  it('opens the how-it-works page', () => {
+    expect(parseRoute('#/how')).toEqual({ name: 'how' });
+    expect(parseRoute('#/how', true)).toEqual({ name: 'how' });
+  });
   it('opens known feature pages and sends unknown ones to the map', () => {
     for (const id of FEATURE_IDS) expect(parseRoute(`#/f/${id}`, false, FEATURE_IDS)).toEqual({ name: 'feature', id });
     expect(parseRoute('#/f/nope', false, FEATURE_IDS)).toEqual({ name: 'home' });

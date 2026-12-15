@@ -1,10 +1,10 @@
 <script lang="ts">
   import { tl } from '../../i18n.svelte';
   import { features, stages } from './content';
-  import { APP_HASH, featureHash } from './route';
+  import { APP_HASH, featureHash, HOW_HASH } from './route';
   import Glyph from './Glyph.svelte';
-  import HowItWorks from './HowItWorks.svelte';
   import SeqDemo from './SeqDemo.svelte';
+  import { reveal, spotlight } from './fx';
   import SiteBar from './SiteBar.svelte';
 
   const all = $derived(features());
@@ -12,7 +12,6 @@
   // a node takes the colour of its place in the flow
   const colour = (id: string) => `var(--track-${all.findIndex((f) => f.id === id) % 8})`;
   let map: HTMLElement | undefined = $state();
-  const goHow = () => document.getElementById('how')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 </script>
 
 <SiteBar />
@@ -24,23 +23,14 @@
     <p class="sub">{tl('Groove is a groovebox: a clip launcher, step sequencer, synths, effects and a mixer in one page. Free, works offline, nothing to install.')}</p>
     <div class="cta">
       <a class="btn primary big" href={APP_HASH}>{tl('Open Groove')} →</a>
-      <button class="btn big" onclick={goHow}>{tl('How it works')} ↓</button>
+      <a class="btn big" href={HOW_HASH}>{tl('How it works')} →</a>
       <button class="btn big" onclick={() => map?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{tl('See what it does')} ↓</button>
     </div>
   </section>
 
   <section class="demo-hero" aria-label={tl('A sequencer in motion')}>
     <SeqDemo />
-    <ul class="spec" aria-label={tl('In numbers')}>
-      <li><b>16</b>{tl('tracks')}</li>
-      <li><b>16</b>{tl('scenes')}</li>
-      <li><b>64</b>{tl('bars of timeline')}</li>
-      <li><b>7</b>{tl('effects')}</li>
-      <li><b>0</b>{tl('installs')}</li>
-    </ul>
   </section>
-
-  <HowItWorks />
 
   <section class="map" bind:this={map} aria-labelledby="map-title">
     <div class="maphead">
@@ -49,16 +39,16 @@
     </div>
     <ol class="flow">
       {#each list as s, i (s.id)}
-        <li class="stage" style="--i:{i}">
+        <li class="stage" style="--i:{i}" use:reveal={i * 90}>
           <div class="shead">
             <span class="n">{s.n}</span>
             <span class="st">{s.title}</span>
           </div>
           <p class="stext">{s.text}</p>
           <ul class="nodes">
-            {#each s.items as f (f.id)}
-              <li>
-                <a class="node" href={featureHash(f.id)} style="--c:{colour(f.id)}">
+            {#each s.items as f, j (f.id)}
+              <li use:reveal={i * 90 + 140 + j * 80}>
+                <a class="node" use:spotlight href={featureHash(f.id)} style="--c:{colour(f.id)}">
                   <Glyph id={f.id} />
                   <span class="nt">{f.title}</span>
                   <span class="ns">{f.short}</span>
@@ -73,34 +63,30 @@
     <p class="loopback"><span aria-hidden="true">↺</span> {tl('And round again: a shared beat opens as a new project for the next jam.')}</p>
   </section>
 
-  <section class="close">
-    <h2>{tl('Ready when you are')}</h2>
-    <p>{tl('Your beats stay on this device: no account, no upload. Add Groove to your home screen and it opens like an app, even offline.')}</p>
-    <a class="btn primary big" href={APP_HASH}>{tl('Open Groove')} →</a>
-  </section>
 </main>
 
 <style>
-  .home { max-width: 1200px; margin: 0 auto; padding: 0 var(--pad) 96px; }
+  .home { position: relative; isolation: isolate; max-width: 1200px; margin: 0 auto; padding: 0 var(--pad) 96px; }
+  /* two slow blurred lights behind the hero */
+  .home::before, .home::after { content: ''; position: absolute; z-index: -1; pointer-events: none; border-radius: 50%; filter: blur(48px); }
+  .home::before { top: -80px; left: -6%; width: min(620px, 80vw); height: 420px; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 22%, transparent), transparent); animation: drift 15s ease-in-out infinite alternate; }
+  .home::after { top: 60px; right: -8%; width: min(520px, 70vw); height: 380px; background: radial-gradient(closest-side, color-mix(in srgb, var(--track-0) 16%, transparent), transparent); animation: drift 19s ease-in-out infinite alternate-reverse; }
   .hero { padding: 36px 0 28px; max-width: 820px; animation: up .4s ease-out both; }
   .kicker { margin: 0 0 var(--s-4); font: 600 12px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
   h1 { margin: 0; font: 700 clamp(30px, 5vw, 54px)/1.06 var(--mono); letter-spacing: -0.03em; text-wrap: balance; }
   .sub { margin: var(--s-4) 0 0; font-size: 17px; line-height: 1.6; color: var(--text-2); max-width: 640px; }
   .cta { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-6); }
   .demo-hero { animation: up .4s ease-out .1s both; }
-  .spec { list-style: none; display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-8); margin: 32px 0 0; padding: var(--s-4) 0 0; border-top: 1px solid var(--divider); color: var(--text-2); font-size: 13px; }
-  .spec li { display: flex; align-items: baseline; gap: 6px; }
-  .spec b { font: 700 24px var(--mono); color: var(--text-1); }
 
   .map { padding-top: 48px; scroll-margin-top: 72px; }
   .maphead { display: grid; gap: var(--s-2); margin-bottom: var(--s-8); max-width: 720px; }
   h2 { margin: 0; font: 700 clamp(22px, 3vw, 32px)/1.15 var(--mono); letter-spacing: -0.02em; }
-  .maphead p, .close p { margin: 0; color: var(--text-2); font-size: 16px; line-height: 1.6; }
+  .maphead p { margin: 0; color: var(--text-2); font-size: 16px; line-height: 1.6; }
 
   .flow { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-6); }
-  .stage { position: relative; padding-left: 28px; animation: up .4s ease-out both; animation-delay: calc(var(--i) * 60ms); }
+  .stage { position: relative; padding-left: 28px; }
   /* the signal line: down the left on a phone, across the top on a wide screen */
-  .stage::before { content: ''; position: absolute; left: 7px; top: 22px; bottom: calc(-1 * var(--s-6)); width: 2px; background: var(--divider); }
+  .stage::before { content: ''; position: absolute; left: 7px; top: 22px; bottom: calc(-1 * var(--s-6)); width: 2px; background: linear-gradient(180deg, var(--divider) 0 38%, color-mix(in srgb, var(--accent) 85%, transparent) 50%, var(--divider) 62% 100%) 0 0 / 100% 300%; animation: flowv 3.4s linear infinite; animation-delay: calc(var(--i) * -0.7s); }
   .stage:last-child::before { bottom: 0; }
   .shead { position: relative; display: flex; align-items: baseline; gap: var(--s-2); }
   .shead::before { content: ''; position: absolute; left: -26px; top: 4px; width: 12px; height: 12px; border-radius: 50%; background: var(--surface-0); border: 2px solid var(--accent); }
@@ -123,7 +109,9 @@
     border-radius: 6px;
     transition: border-color .15s ease, transform .15s ease, background .15s ease;
   }
-  .node:hover, .node:focus-visible { border-color: var(--c); background: var(--surface-2); transform: translateY(-2px); }
+  .node:hover, .node:focus-visible { border-color: var(--c); background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 0%), color-mix(in srgb, var(--c) 20%, transparent), transparent 70%), var(--surface-2); transform: translateY(-2px); }
+  .node :global(svg) { transition: transform .35s cubic-bezier(.2, .7, .3, 1); transform-origin: 20% 50%; }
+  .node:hover :global(svg) { transform: scale(1.08); }
   .node:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .nt { font: 700 16px/1.2 var(--mono); letter-spacing: -0.01em; margin-top: var(--s-1); padding-right: 20px; }
   .ns { font-size: 13px; line-height: 1.45; color: var(--text-2); }
@@ -133,8 +121,6 @@
   .loopback { margin: var(--s-6) 0 0; padding-left: 28px; color: var(--text-2); font-size: 13px; }
   .loopback span { color: var(--accent); font-weight: 700; }
 
-  .close { margin-top: 96px; padding: 40px var(--s-6); display: grid; gap: var(--s-4); justify-items: start; background: var(--surface-1); border: 1px solid var(--divider); border-left: 3px solid var(--accent); border-radius: 6px; }
-  .close p { max-width: 640px; }
 
   @media (max-width: 520px) {
     .hero { padding-top: 24px; }
@@ -145,13 +131,16 @@
   @media (min-width: 1000px) {
     .flow { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s-4); align-items: start; }
     .stage { padding-left: 0; padding-top: 28px; }
-    .stage::before { left: 6px; right: calc(-1 * var(--s-4)); top: 7px; bottom: auto; width: auto; height: 2px; }
+    .stage::before { left: 6px; right: calc(-1 * var(--s-4)); top: 7px; bottom: auto; width: auto; height: 2px; background: linear-gradient(90deg, var(--divider) 0 38%, color-mix(in srgb, var(--accent) 85%, transparent) 50%, var(--divider) 62% 100%) 0 0 / 300% 100%; animation: flowh 3.4s linear infinite; animation-delay: calc(var(--i) * -0.7s); }
     .stage:last-child::before { right: 0; }
     .stage:not(:last-child)::after { content: '▸'; position: absolute; top: -3px; right: -12px; color: var(--text-3); font-size: 14px; }
     .shead::before { left: 0; top: -28px; }
     .nodes { grid-template-columns: 1fr; }
     .loopback { padding-left: 0; text-align: right; }
   }
+  @keyframes drift { from { transform: translate(0, 0) scale(1); } to { transform: translate(60px, 40px) scale(1.15); } }
+  @keyframes flowv { to { background-position: 0 100%; } }
+  @keyframes flowh { to { background-position: 100% 0; } }
   @keyframes up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-  @media (prefers-reduced-motion: reduce) { .hero, .demo-hero, .stage { animation: none; } .node, .go { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .hero, .demo-hero, .stage::before, .home::before, .home::after { animation: none; } .node, .go { transition: none; } }
 </style>

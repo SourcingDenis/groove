@@ -1,0 +1,20 @@
+/* Motion for the site (landing, how it works, feature pages). Plain CSS, no dependencies. */
+
+/* scroll reveal: the `reveal` action adds .rv, then .rv-in once the element is on screen */
+.rv { opacity: 0; transform: translateY(20px); transition: opacity .6s ease var(--rd, 0ms), transform .6s cubic-bezier(.2, .7, .3, 1) var(--rd, 0ms); }
+.rv.rv-in { opacity: 1; transform: none; }
+
+/* a page slides in when the route changes */
+.site > main { animation: page-in .4s cubic-bezier(.2, .7, .3, 1) both; }
+@keyframes page-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* the primary button: a light sweeps across it on hover */
+.site .btn.primary { position: relative; overflow: hidden; }
+.site .btn.primary::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .45) 50%, transparent 65%); transform: translateX(-120%); pointer-events: none; }
+.site .btn.primary:hover::after { transform: translateX(120%); transition: transform .7s ease; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rv { opacity: 1; transform: none; transition: none; }
+  .site > main { animation: none; }
+  .site .btn.primary:hover::after { transition: none; transform: translateX(-120%); }
+}
