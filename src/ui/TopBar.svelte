@@ -86,7 +86,7 @@
 
 <header class="bar" class:open={more} class:docked={p.docked} data-tour={p.docked ? undefined : 'transport'}>
   <div class="left">
-    <span class="brand"><Logo size={26} at={p.playing ? p.g : -1} /><span class="bt">Groove</span></span>
+    <a class="brand" href="#/" aria-label={tl('Groove: what it is and how it works')} title={tl('What it is and how it works')}><Logo size={26} at={p.playing ? p.g : -1} /><span class="bt">Groove</span></a>
     <button class="proj" data-tour="project" onclick={p.onProject} aria-haspopup="dialog" aria-label={tl('Project menu: {name}', { name: p.projectName })}>
       <span class="pn">{p.projectName}</span><Icon name="caret-down" />
     </button>
@@ -145,8 +145,10 @@
   .left { flex: 0 1 auto; }
   .mid { flex: 1 1 auto; flex-wrap: wrap; justify-content: center; }
   .right { flex: 0 0 auto; margin-left: auto; }
-  .brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; font-size: var(--fs-value); letter-spacing: .04em; color: var(--accent); padding: 0 4px; }
+  .brand { text-decoration: none; cursor: pointer; border-radius: 8px; display: inline-flex; align-items: center; gap: 8px; font-weight: 800; font-size: var(--fs-value); letter-spacing: .04em; color: var(--accent); padding: 0 4px; }
   .brand :global(.logo) { border-radius: 6px; }
+  .brand:hover { filter: brightness(1.15); }
+  .brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .proj { max-width: 180px; display: inline-flex; gap: 6px; align-items: center; }
   .pn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .play { width: 56px; font-size: var(--fs-display); }
@@ -173,6 +175,8 @@
     .left, .mid, .right { display: contents; }
     .brand { font-size: var(--fs-title); padding: 0 2px; order: 0; }
     .bt { display: none; }
+    /* a 26 px mark is too small a target for a thumb */
+    .brand { min-width: 44px; min-height: 44px; justify-content: center; }
     .proj { order: 0; flex: 1 1 0; max-width: none; justify-content: space-between; border-radius: 999px; padding: 0 14px; background: var(--surface-1); }
     .count { order: 0; min-width: 2.6em; font-family: var(--mono); font-size: var(--fs-body); color: var(--text-2); }
     .right > button:not(.x) { order: 0; border-radius: 50%; background: var(--surface-1); }

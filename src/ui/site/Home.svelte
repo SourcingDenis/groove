@@ -3,6 +3,7 @@
   import { features, stages } from './content';
   import { APP_HASH, featureHash } from './route';
   import Glyph from './Glyph.svelte';
+  import HowItWorks from './HowItWorks.svelte';
   import SiteBar from './SiteBar.svelte';
   import Logo from '../Logo.svelte';
 
@@ -11,6 +12,7 @@
   // a node takes the colour of its place in the flow
   const colour = (id: string) => `var(--track-${all.findIndex((f) => f.id === id) % 8})`;
   let map: HTMLElement | undefined = $state();
+  const goHow = () => document.getElementById('how')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 </script>
 
 <SiteBar />
@@ -23,6 +25,7 @@
     <p class="sub">{tl('Groove is a groovebox: a clip launcher, step sequencer, synths, effects and a mixer in one page. Free, works offline, nothing to install.')}</p>
     <div class="cta">
       <a class="btn primary big" href={APP_HASH}>{tl('Open Groove')} →</a>
+      <button class="btn big" onclick={goHow}>{tl('How it works')} ↓</button>
       <button class="btn big" onclick={() => map?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{tl('See what it does')} ↓</button>
     </div>
     <ul class="spec" aria-label={tl('In numbers')}>
@@ -33,6 +36,8 @@
       <li><b>0</b>{tl('installs')}</li>
     </ul>
   </section>
+
+  <HowItWorks />
 
   <section class="map" bind:this={map} aria-labelledby="map-title">
     <div class="maphead">
