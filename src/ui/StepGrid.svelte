@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import { onMount } from 'svelte';
@@ -267,7 +268,7 @@
       </div>
     </div>
   {/each}
-  <p class="hint">{tl('Tap to toggle a step · hold to edit its note and properties')}</p>
+  <Help text={tl('Tap to toggle a step · hold to edit its note and properties')} />
 </section>
 
 <style>
@@ -292,7 +293,6 @@
   .chip { position: relative; min-width: 0; padding: 0 2px; font-size: var(--fs-body); }
   .chip.sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
   .dot { position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
-  .hint { margin: 0; padding: 0 4px 2px; font-size: var(--fs-label); color: var(--text-2); }
   /* 2 rows of 8 on phones, one row of 16 on wide screens */
   .cells { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; touch-action: none; }
   .cell {
@@ -326,7 +326,6 @@
     .row { display: grid; grid-template-columns: 250px minmax(0, 1fr); align-items: center; gap: 8px; }
     .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   }
-  .grid.wide .hint { display: none; }
   .tools { margin: 4px 0; font-size: var(--fs-label); }
   .tools summary { cursor: pointer; padding: 6px 2px; color: var(--text-2, inherit); }
   .trow { display: flex; align-items: center; gap: 8px; margin: 4px 0; flex-wrap: wrap; }

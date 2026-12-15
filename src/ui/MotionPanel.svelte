@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Help from './Help.svelte';
   import { onDestroy } from 'svelte';
   import { tl } from '../i18n.svelte';
   import { canEvolve, mulberry32, mutate } from '../lab/genome';
@@ -119,7 +120,7 @@
 {#if supported}
   <div class="panel motion" data-tour="motion">
     <span class="lbl">{tl('Motion')}</span>
-    <p class="hint">{tl('Tilt the phone to play the effect above, knock on it (or on the table it lies on) to play the selected instrument, shake it to change its sound.')}</p>
+    <Help text={tl('Tilt the phone to play the effect above, knock on it (or on the table it lies on) to play the selected instrument, shake it to change its sound.')} />
     {#if !on}
       <button class="primary" onclick={enable}>{tl('Turn on motion')}</button>
     {:else}
@@ -144,7 +145,6 @@
 <style>
   .panel { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
   .lbl { font-size: var(--fs-body); color: var(--text-2); }
-  .hint { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
   .err { margin: 0; font-size: var(--fs-body); color: var(--on); }
   .flash { margin: 0; font-size: var(--fs-body); min-height: 18px; color: var(--on); }
   .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
