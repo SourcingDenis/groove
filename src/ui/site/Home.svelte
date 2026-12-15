@@ -4,7 +4,7 @@
   import { APP_HASH, featureHash, HOW_HASH } from './route';
   import Glyph from './Glyph.svelte';
   import SeqDemo from './SeqDemo.svelte';
-  import { countUp, reveal, spotlight } from './fx';
+  import { reveal, spotlight } from './fx';
   import SiteBar from './SiteBar.svelte';
 
   const all = $derived(features());
@@ -30,13 +30,6 @@
 
   <section class="demo-hero" aria-label={tl('A sequencer in motion')}>
     <SeqDemo />
-    <ul class="spec" aria-label={tl('In numbers')}>
-      <li><b use:countUp>16</b>{tl('tracks')}</li>
-      <li><b use:countUp>16</b>{tl('scenes')}</li>
-      <li><b use:countUp>64</b>{tl('bars of timeline')}</li>
-      <li><b use:countUp>7</b>{tl('effects')}</li>
-      <li><b use:countUp>0</b>{tl('installs')}</li>
-    </ul>
   </section>
 
   <section class="map" bind:this={map} aria-labelledby="map-title">
@@ -84,9 +77,6 @@
   .sub { margin: var(--s-4) 0 0; font-size: 17px; line-height: 1.6; color: var(--text-2); max-width: 640px; }
   .cta { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-6); }
   .demo-hero { animation: up .4s ease-out .1s both; }
-  .spec { list-style: none; display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-8); margin: 32px 0 0; padding: var(--s-4) 0 0; border-top: 1px solid var(--divider); color: var(--text-2); font-size: 13px; }
-  .spec li { display: flex; align-items: baseline; gap: 6px; }
-  .spec b { font: 700 24px var(--mono); color: var(--text-1); }
 
   .map { padding-top: 48px; scroll-margin-top: 72px; }
   .maphead { display: grid; gap: var(--s-2); margin-bottom: var(--s-8); max-width: 720px; }
