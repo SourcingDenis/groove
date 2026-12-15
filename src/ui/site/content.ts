@@ -171,3 +171,55 @@ export function features(): Feature[] {
     },
   ];
 }
+
+export interface Concept { n: string; title: string; text: string; where: string }
+
+/** The mental model in four ideas, in the order you meet them. */
+export function concepts(): Concept[] {
+  return [
+    {
+      n: '1', where: tl('Session'),
+      title: tl('A clip is a loop on one track'),
+      text: tl('The Session grid has a column per track and a row per scene. Each cell is a clip: a short pattern for that track. Tap one and it starts on the next bar line, in time with everything already playing. A scene button launches a whole row.'),
+    },
+    {
+      n: '2', where: tl('Steps'),
+      title: tl('Steps are the notes'),
+      text: tl('Open a clip and tap the steps to place hits; drag to paint. Hold a step to give it its own velocity, chance, ratchet or nudge. Melodic tracks also have a piano roll with note lengths, and every track can have its own length, so a 12-step hat drifts against a 16-step bar.'),
+    },
+    {
+      n: '3', where: tl('Sound'),
+      title: tl('A sound is a preset, three knobs and a chain'),
+      text: tl('Each track has a preset (kit, bass, pad, bell…), the macros Tune, Length and Brightness, and up to six effects: EQ, compressor, filter, saturator, dub delay, reverb, chorus. Let the kick duck the bass and chords for the pump of a club mix.'),
+    },
+    {
+      n: '4', where: tl('Arrangement'),
+      title: tl('Scenes become a song'),
+      text: tl('Launch scenes live, or place their clips on the timeline (up to 64 bars) and play the song back. Record your moves as automation, then export a WAV, or one file per track.'),
+    },
+  ];
+}
+
+/** A recipe a newcomer can follow without reading anything else. */
+export function firstBeat(): string[] {
+  return [
+    tl('Open Groove and press ▶ (or Space): a simple beat is already playing.'),
+    tl('In Session, tap other clips to launch them, and tap an empty slot to make a new clip.'),
+    tl('Open Steps and tap cells to move the kick, snare and hats. Hold a step for velocity, chance and ratchet.'),
+    tl('Open Sound, then Generate: pick a mood, listen, and press Use to write bass, chords or a melody that fit.'),
+    tl('Open Live, press ● REC and play the pads or the keyboard on top; what you play is written into the clip.'),
+    tl('Open More and export a WAV, or share the beat as a link.'),
+  ];
+}
+
+/** [keys, what they do] for the cheat sheet. */
+export function shortcuts(): [string, string][] {
+  return [
+    ['Space', tl('Play / stop')],
+    ['A W S E D F T G Y H U J K', tl('Play notes (by key position, any layout)')],
+    ['Z  X', tl('Octave down / up')],
+    ['1 – 8', tl('Hit the pad of track 1–8')],
+    ['R', tl('Record')],
+    ['Ctrl / ⌘ + Z', tl('Undo (add Shift to redo)')],
+  ];
+}
