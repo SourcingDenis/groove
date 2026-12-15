@@ -1,7 +1,8 @@
 <script lang="ts">
   import { tl } from '../i18n.svelte';
-  export type ViewId = 'create' | 'arrange' | 'mix' | 'perform';
+  export type ViewId = 'ideas' | 'create' | 'arrange' | 'mix' | 'perform';
   const VIEWS: { id: ViewId; label: string; icon: string }[] = [
+    { id: 'ideas', label: 'Ideas', icon: '✦' },
     { id: 'create', label: 'Create', icon: '▦' },
     { id: 'arrange', label: 'Arrange', icon: '☷' },
     { id: 'mix', label: 'Mix', icon: '☰' },

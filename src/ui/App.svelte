@@ -10,6 +10,7 @@
   import type { Project } from '../model';
   import type { UserPreset } from '../presets';
   import LivePage from './LivePage.svelte';
+  import IdeasPage from './IdeasPage.svelte';
   import MixerPage from './MixerPage.svelte';
   import PatternPads from './PatternPads.svelte';
   import AutomationLane from './AutomationLane.svelte';
@@ -77,7 +78,8 @@
   let queued = $state<number | null>(null);
   let canUndo = $state(false);
   let canRedo = $state(false);
-  let section = $state<ViewId>('create');
+  // Groove opens on the sketchbook: catching an idea comes before working on one
+  let section = $state<ViewId>('ideas');
   // on a narrow screen Create shows one of its parts at a time
   let pane = $state<'clips' | 'steps' | 'sound'>('clips');
   let visuals = $state(false);
@@ -458,6 +460,11 @@
     />
 {/snippet}
 
+{#snippet ideasPane()}
+    <IdeasPage {project} {store} {engine} {library} onLoaded={() => sampleVersion++}
+      onShowClips={() => { section = 'create'; pane = 'clips'; visuals = false; window.scrollTo(0, 0); }} />
+{/snippet}
+
 {#snippet mixerPane()}
     <MixerPage {project} {store} {engine} />
 {/snippet}
@@ -515,7 +522,7 @@
 {/snippet}
 
 {#if desktop}
-  <DesktopShell view={section} onView={(v) => { section = v; visuals = false; }} {topBar} {createPane} {stepsPane} {soundPane} {arrangePane} {mixerPane} {performPane} />
+  <DesktopShell view={section} onView={(v) => { section = v; visuals = false; }} {topBar} {ideasPane} {createPane} {stepsPane} {soundPane} {arrangePane} {mixerPane} {performPane} />
 {:else}
   <div class="shell" class:phone>
     {#if phone}
@@ -553,7 +560,9 @@
           {/each}
         </div>
       {/if}
-      {#if section === 'create'}
+      {#if section === 'ideas'}
+        {@render ideasPane()}
+      {:else if section === 'create'}
         {#if pane === 'clips'}{@render clipsPane()}
         {:else if pane === 'steps'}{@render stepsPane()}
         {:else}{@render soundPane()}{/if}
