@@ -1,4 +1,5 @@
 <script lang="ts">
+  import HelpTip from './HelpTip.svelte';
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import { ARP_MODES, hasArp, isMelodic, MACROS, type Project } from '../model';
@@ -63,6 +64,7 @@
     {#each project.tracks as t, i}
       <button class:sel={i === selected} onclick={() => onSelect(i)} aria-pressed={i === selected}>{t.name}</button>
     {/each}
+    <HelpTip id="sound" text="Pick a preset, shape it with Tune, Length and Brightness, and stack effects in Devices." />
   </div>
 
   {#if isMelodic(track.kind)}

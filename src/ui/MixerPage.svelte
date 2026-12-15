@@ -1,4 +1,5 @@
 <script lang="ts">
+  import HelpTip from './HelpTip.svelte';
   import { tl } from '../i18n.svelte';
   import { onMount } from 'svelte';
   import { CLIP_COLORS, type Project } from '../model';
@@ -42,6 +43,7 @@
 </script>
 
 <section class="page" data-tour="mixer">
+  <div class="helprow"><HelpTip id="mixer" text="One strip per track. Drag the fader, and tap its dB number to return to 0 dB." /></div>
   {#if pages > 1}
     <div class="pager" role="tablist" aria-label={tl('Tracks')}>
       {#each Array.from({ length: pages }) as _, i}
@@ -87,6 +89,7 @@
 </section>
 
 <style>
+  .helprow { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
   .page { display: flex; flex-direction: column; gap: 6px; }
   .pager { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; }
   .pager button { min-height: var(--ctl); }

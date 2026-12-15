@@ -1,4 +1,5 @@
 <script lang="ts">
+  import HelpTip from './HelpTip.svelte';
   import { tl } from '../i18n.svelte';
   import type { Project } from '../model';
   import type { Engine, PerfMode } from '../engine/engine';
@@ -90,6 +91,7 @@
 
 <section class="page">
   <Visualizer bins={() => engine.bins()} height={110} />
+  <div class="helprow"><HelpTip id="live" text="Play the pads or the keyboard. With ● REC on while the music plays, what you play is written into the clip." /></div>
 
   <PatternPads
     patterns={project.patterns}
@@ -182,6 +184,7 @@
 </section>
 
 <style>
+  .helprow { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
   .page { display: flex; flex-direction: column; gap: 6px; }
   .panel { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 8px; display: flex; flex-direction: column; gap: 8px; }
   .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }

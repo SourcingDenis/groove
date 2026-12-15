@@ -1,4 +1,5 @@
 <script lang="ts">
+  import HelpTip from './HelpTip.svelte';
   import Icon from './Icon.svelte';
   import { onDestroy } from 'svelte';
   import { tl } from '../i18n.svelte';
@@ -166,7 +167,10 @@
 
 <div class="gen">
   <Hint id="generate" text="Roll a line, press ▶ to hear it in your sound, and Use to keep it. Undo takes it back." />
-  <p class="hint">{tl('Try a line first: it plays through the track without touching the clip. Press Use to write it.')}</p>
+  <div class="helprow">
+    <p class="hint">{tl('Try a line first: it plays through the track without touching the clip. Press Use to write it.')}</p>
+    <HelpTip id="gen" text="Pick a mood and press Generate to get a line, ▶ to hear it in your sound, and Use to write it into the clip. Undo takes it back." />
+  </div>
 
   <div class="seg moods" role="group" aria-label={tl('Mood')}>
     {#each MOODS as md (md.id)}
@@ -239,6 +243,8 @@
 </div>
 
 <style>
+  .helprow { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+  .helprow .hint { flex: 1; margin: 0; }
   .gen { display: flex; flex-direction: column; gap: 8px; padding: 6px 0; }
   .hint, .note { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
   .note { color: var(--on); }

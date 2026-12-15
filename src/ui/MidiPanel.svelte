@@ -1,4 +1,5 @@
 <script lang="ts">
+  import HelpTip from './HelpTip.svelte';
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import type { Midi, SyncMode } from '../live/midi';
@@ -36,7 +37,7 @@
 </script>
 
 <div class="card">
-  <h3>{tl('MIDI')}</h3>
+  <h3 class="t">{tl('MIDI')} <HelpTip id="midi-tip" text="Connect a MIDI keyboard or controller: notes play the chosen track, and Learn binds a knob to a control." /></h3>
   <Hint id="midi" text="Pick Learn, then move a knob on your controller to bind it to a control." />
   {#if st.state === 'on'}
     <p>{st.inputs.length ? tl('Connected: {names}', { names: st.inputs.join(', ') }) : tl('Access granted, but no device found — plug one in and it will appear.')}</p>
@@ -88,6 +89,7 @@
 </div>
 
 <style>
+  h3.t { display: flex; align-items: center; gap: 8px; }
   .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 10px; display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
   h3 { margin: 0; font-size: var(--fs-body); }
   h4 { margin: 4px 0 0; font-size: var(--fs-body); }

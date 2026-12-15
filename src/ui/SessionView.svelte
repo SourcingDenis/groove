@@ -1,4 +1,5 @@
 <script lang="ts">
+  import HelpTip from './HelpTip.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import { GEN_KINDS } from './GenerateSheet.svelte';
   import { tl } from '../i18n.svelte';
@@ -140,6 +141,7 @@
         {#each QUANTS as q}<option value={q}>{tl(QUANT_LABEL[q])}</option>{/each}
       </select>
     </label>
+    <HelpTip id="clips" text="Each cell is a clip. Tap one to launch it on the next bar, a scene button launches a whole row, and holding a clip opens its menu." />
     {#if onGenerate}
       <button class="gen" data-tour="gen-clips" onclick={() => onGenerate(selTrack >= 0 ? selTrack : 0)}><Icon name="spark" /> {tl('Generate')}</button>
     {/if}
