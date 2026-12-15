@@ -21,6 +21,8 @@
   import StepGrid from './StepGrid.svelte';
   import Nav, { type ViewId } from './Nav.svelte';
   import TopBar from './TopBar.svelte';
+  import PhoneDock, { type PhoneTab } from './PhoneDock.svelte';
+  import Display from './Display.svelte';
   import ProjectSheet from './ProjectSheet.svelte';
   import SettingsSheet from './SettingsSheet.svelte';
   import Visualizer from './Visualizer.svelte';
@@ -305,6 +307,30 @@
   }
 
   const desktop = $derived(isDesktop());
+
+  // the phone dock flattens Create's three parts and the other views into one row of tabs
+  const phoneTab = $derived<PhoneTab>(section === 'create' ? pane : section === 'mix' ? 'mix' : section);
+  function goPhoneTab(t: PhoneTab) {
+    visuals = false;
+    if (t === 'clips' || t === 'steps' || t === 'sound') { section = 'create'; pane = t; }
+    else section = t;
+    window.scrollTo(0, 0);
+  }
+  // Song: play the arrangement instead of the clips (needs blocks on the timeline)
+  function toggleSong() {
+    if (project.mode === 'arrangement') { store.setMode('session'); return; }
+    if (!project.arr.length) {
+      goPhoneTab('arrange');
+      notice = tl('Lay scenes out on the timeline first, then play them as a song.');
+      return;
+    }
+    store.setMode('arrangement');
+    if (!engine.isPlaying) void engine.play('current').then(() => (playing = true));
+  }
+  // below 600 px the steps pane leaves out the visualizer so the grid starts higher
+  const phoneMq = typeof matchMedia === 'function' ? matchMedia('(max-width: 599px)') : null;
+  let phone = $state(phoneMq?.matches ?? false);
+  phoneMq?.addEventListener('change', () => (phone = phoneMq.matches));
   const playingPattern = $derived(playing ? pos.pattern : -1);
 </script>
 
@@ -320,8 +346,9 @@
 
 {#snippet stepsPane()}
     {#if !rollOn && !desktop}
-    <Visualizer bins={() => engine.bins()} height={56} />
+    {#if !phone}<Visualizer bins={() => engine.bins()} height={56} />{/if}
     <PatternPads
+      strip={phone}
       patterns={project.patterns}
       current={project.current}
       {playingPattern}
@@ -331,6 +358,21 @@
       onPaste={() => store.pastePattern()}
       onClear={() => store.clearPattern()}
     />
+    {#if phone}
+      {@const pat = project.patterns[project.current]}
+      <Display
+        {projectName}
+        pattern={project.current}
+        patternName={pat.name}
+        bpm={project.bpm}
+        song={project.mode === 'arrangement'}
+        track={project.tracks[gridTrack]}
+        steps={pat.steps[gridTrack]}
+        length={pat.trackLen[gridTrack] ?? pat.length}
+        pos={playing && pos.tracks[gridTrack]?.clip === project.current ? pos.tracks[gridTrack].pos : -1}
+        bins={() => engine.bins()}
+      />
+    {/if}
     {/if}
     {#if rollOn}
       <PianoRoll
@@ -405,6 +447,7 @@
 
 {#snippet topBar()}
   <TopBar
+    docked={phone}
     {projectName}
     {playing}
     g={playing ? pos.g : -1}
@@ -443,16 +486,41 @@
 {#if desktop}
   <DesktopShell view={section} onView={(v) => { section = v; visuals = false; }} {topBar} {createPane} {stepsPane} {soundPane} {arrangePane} {mixerPane} {performPane} />
 {:else}
-  <div class="shell">
-    <Nav view={section} onView={(v) => { section = v; visuals = false; }} />
+  <div class="shell" class:phone>
+    {#if phone}
+      <PhoneDock
+        tab={phoneTab}
+        onTab={goPhoneTab}
+        {playing}
+        onToggle={toggle}
+        recNotes={rec}
+        {recSet}
+        {busy}
+        {renderHint}
+        onRecNotes={() => setRec(!rec)}
+        onRecSet={() => void toggleSet()}
+        onRender={() => void renderSong()}
+        song={project.mode === 'arrangement'}
+        onSong={toggleSong}
+        bpm={project.bpm}
+        onBpm={(b) => store.setBpm(b)}
+        pattern={project.current}
+        patterns={project.patterns.length}
+        onPattern={pickPattern}
+      />
+    {:else}
+      <Nav view={section} onView={(v) => { section = v; visuals = false; }} />
+    {/if}
     <main>
       {@render topBar()}
-      {#if section === 'create'}
+      {#if section === 'create' && !phone}
         <div class="seg2" role="group" aria-label={tl('Create sections')}>
           {#each [['clips', 'Clips'], ['steps', 'Steps'], ['sound', 'Sound']] as [id, label]}
             <button class:sel={pane === id} aria-pressed={pane === id} onclick={() => (pane = id as typeof pane)}>{tl(label)}</button>
           {/each}
         </div>
+      {/if}
+      {#if section === 'create'}
         {#if pane === 'clips'}{@render clipsPane()}
         {:else if pane === 'steps'}{@render stepsPane()}
         {:else}{@render soundPane()}{/if}
@@ -553,6 +621,8 @@
     flex-direction: column;
     gap: 6px;
   }
+  .phone main { padding: 0 6px calc(140px + env(safe-area-inset-bottom)); gap: 8px; }
+  .phone ~ .update { bottom: calc(142px + env(safe-area-inset-bottom)); }
   @media (min-width: 600px) {
     .shell { --rail: 84px; padding-left: var(--rail); }
     main { padding-bottom: 8px; }

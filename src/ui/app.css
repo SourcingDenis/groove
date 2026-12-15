@@ -40,14 +40,15 @@
   --canvas: #060607;          /* drawing areas (sampler wave, XY pad) */
   --key-black: var(--surface-0);
 
-  /* shape and space (4 px grid) */
-  --r-panel: 4px;
-  --r-ctl: 4px;
-  --r-cell: 2px;
+  /* shape and space (4 px grid); Touch is soft and rounded, Pointer stays tight */
+  --r-panel: 16px;
+  --r-ctl: 12px;
+  --r-cell: 6px;
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-6: 24px; --s-8: 32px;
 
   /* type: one family, tabular numerals, six sizes by role */
   --font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace; /* the display's readouts */
   --fs-caption: 12px;  /* hints, units */
   --fs-label: 13px;    /* control labels, dense cells */
   --fs-body: 14px;     /* default text and buttons */
@@ -68,6 +69,9 @@
 }
 :root[data-density='pointer'] {
   --ctl: 24px;
+  --r-panel: 4px;
+  --r-ctl: 4px;
+  --r-cell: 2px;
   --ctl-pad: var(--s-2);
 }
 :root[data-theme='light'] {

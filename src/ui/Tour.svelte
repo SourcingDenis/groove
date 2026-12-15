@@ -21,7 +21,12 @@
 
   const step = $derived(TOUR[i]);
   const last = $derived(i === TOUR.length - 1);
-  const find = (s: TourStep) => (s.target ? document.querySelector<HTMLElement>(`[data-tour="${s.target}"]`) : null);
+  const shown = (el: HTMLElement | null) => (el && el.getClientRects().length ? el : null);
+  /** the target, or the visible control that stands in for it while it is folded away (the phone top bar's ⋯) */
+  const find = (s: TourStep) =>
+    s.target
+      ? shown(document.querySelector<HTMLElement>(`[data-tour="${s.target}"]`)) ?? shown(document.querySelector<HTMLElement>(`[data-tour-alt~="${s.target}"]`))
+      : null;
 
   /** keep the highlighted element in the part of the screen the card does not cover */
   function place() {
@@ -37,7 +42,7 @@
       const pr = pane.getBoundingClientRect();
       r = new DOMRect(r.left, Math.max(r.top, pr.top), r.width, Math.max(24, Math.min(r.bottom, pr.bottom) - Math.max(r.top, pr.top)));
     }
-    const fixed = getComputedStyle(el).position === 'fixed' || !!el.closest('.tabs');
+    const fixed = getComputedStyle(el).position === 'fixed' || !!el.closest('.tabs, .dock');
     if (!fixed && !pane && (r.top < 72 || r.bottom > vh * 0.58)) {
       window.scrollBy(0, r.top - 76);
       r = el.getBoundingClientRect();
