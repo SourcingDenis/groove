@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { GEN_KINDS } from './GenerateSheet.svelte';
   import { tl } from '../i18n.svelte';
   import { onMount } from 'svelte';
   import type { Engine, PlayPosition } from '../engine/engine';
@@ -20,8 +21,10 @@
     /** wide screens: a clip you touch is also the one the editor shows */
     onSelect?: (track: number, scene: number) => void;
     selTrack?: number;
+    /** open the generator on a track; the scene to write to is already selected */
+    onGenerate?: (track: number) => void;
   }
-  let { project, store, engine, pos, playing, onEdit, onSelect, selTrack = -1 }: Props = $props();
+  let { project, store, engine, pos, playing, onEdit, onSelect, selTrack = -1, onGenerate }: Props = $props();
 
   let addKind = $state<TrackKind>('lead');
   const LONG_PRESS_MS = 400;
@@ -136,6 +139,9 @@
         {#each QUANTS as q}<option value={q}>{tl(QUANT_LABEL[q])}</option>{/each}
       </select>
     </label>
+    {#if onGenerate}
+      <button class="gen" data-tour="gen-clips" onclick={() => onGenerate(selTrack >= 0 ? selTrack : 0)}>✨ {tl('Generate')}</button>
+    {/if}
     <button class="stopall" disabled={!playing} onclick={() => engine.stopAll()} aria-label={tl('Stop all clips')}>{tl('■ All')}</button>
   </div>
 
@@ -250,6 +256,9 @@
       {:else}
         <button onclick={() => { store.createClip(m.track, m.scene); menuEdit(); }}>{tl('Create')}</button>
       {/if}
+      {#if onGenerate && GEN_KINDS.includes(project.tracks[m.track].kind)}
+        <button class="gen" onclick={() => { menu = null; store.selectPattern(m.scene); onGenerate(m.track); }}>✨ {tl('Generate')}</button>
+      {/if}
     </div>
     {#if project.patterns[m.scene].has[m.track]}
       {@const f = followOf(m.track, m.scene)}
@@ -294,6 +303,7 @@
   .quant { display: flex; align-items: center; gap: 8px; flex: 1; font-size: var(--fs-body); color: var(--text-2); }
   .quant select { flex: 1; min-height: var(--ctl); font-size: var(--fs-body); }
   .stopall { min-height: var(--ctl); min-width: 76px; }
+  .gen { color: var(--accent); border-color: var(--accent); white-space: nowrap; font-weight: 600; }
   .pager { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; }
   .pager button { min-height: var(--ctl); }
   .pager .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }

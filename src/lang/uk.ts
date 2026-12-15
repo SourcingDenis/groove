@@ -639,6 +639,7 @@ export const UK: Record<string, string> = {
   "Tempo": "Темп",
   "P{n}": "П{n}",
   "Timeline": "Стрічка",
+  "bass, melody, chords, drums": "бас, мелодія, акорди, ударні",
   "Anxious": "Тривожний",
   "Flat second, diminished chords and a tonic pedal; short insistent notes in 3+3+2, a motif that climbs each bar, rushed hats.": "Мала секунда, зменшені акорди й органний пункт на тоніці; короткі настирливі ноти в групуванні 3+3+2, мотив, що щотакту підіймається, квапливі хети.",
   "Nostalgic": "Ностальгійний",
