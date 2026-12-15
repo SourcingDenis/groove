@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { onDestroy } from 'svelte';
   import { tl } from '../i18n.svelte';
   import { chordsFromSteps, DEFAULT_MOOD, generate, generateDrums, generateScene, MOOD_DEFS, MOODS, newSeed, STYLES, stepsOn, type DrumHits, type GenHit, type GenKind, type MoodId, type PartKind } from '../lab/generate';
@@ -188,11 +189,11 @@
 
   <div class="seg">
     <button class="go" onclick={() => make(false, false)}>{tl('Generate')}</button>
-    <button onclick={() => make(false, true)}>{tl('🎲 Roll again')}</button>
+    <button onclick={() => make(false, true)}><Icon name="dice" /> {tl('Roll again')}</button>
   </div>
   <div class="seg">
     <button class="go" onclick={() => make(true, false)}>{tl('Generate all: bass + melody + chords')}</button>
-    <button onclick={() => make(true, true)}>{tl('🎲 Roll all')}</button>
+    <button onclick={() => make(true, true)}><Icon name="dice" /> {tl('Roll all')}</button>
   </div>
   <label class="inc"><input type="checkbox" bind:checked={withDrums} /> {tl('Include drums in Generate all')}</label>
   <p class="hint">{tl('Everything fits together in one mood: one progression, the bass plays its roots or holds a pedal, the melody leans on its notes. Shapes set to Auto are picked by the mood and the seed.')}</p>
@@ -211,13 +212,13 @@
         <div class="seg locks" role="group" aria-label={tl('Keep when rolling')}>
           {#each KINDS as k (k.id)}
             {#if hasKind(k.id)}
-              <button class:sel={locked[k.id]} aria-pressed={locked[k.id]} onclick={() => (locked[k.id] = !locked[k.id])}>{locked[k.id] ? '🔒' : '🔓'} {tl(k.label)}</button>
+              <button class:sel={locked[k.id]} aria-pressed={locked[k.id]} onclick={() => (locked[k.id] = !locked[k.id])}><Icon name={locked[k.id] ? 'lock' : 'unlock'} /> {tl(k.label)}</button>
             {/if}
           {/each}
         </div>
       {/if}
       <div class="seg">
-        <button onclick={() => (previewing ? stop() : void play())}>{previewing ? tl('■ Stop') : tl('▶ Preview')}</button>
+        <button onclick={() => (previewing ? stop() : void play())}>{#if previewing}<Icon name="stop" /> {tl('Stop')}{:else}<Icon name="play" /> {tl('Preview')}{/if}</button>
         <button class="go" onclick={use}>{tl('Use')}</button>
       </div>
     </div>
@@ -226,7 +227,7 @@
   {#if history.length > 1}
     <div class="hist" role="group" aria-label={tl('Earlier tries')}>
       {#each history as h (h.id)}
-        <button class:sel={cand?.id === h.id} aria-pressed={cand?.id === h.id} onclick={() => show(h)}>{h.scene ? '◆' : '◇'} {h.seed}</button>
+        <button class:sel={cand?.id === h.id} aria-pressed={cand?.id === h.id} onclick={() => show(h)}><Icon name={h.scene ? 'diamond' : 'diamond-open'} size={12} /> {h.seed}</button>
       {/each}
     </div>
   {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon, { type IconName } from './Icon.svelte';
   import * as Tone from 'tone';
   import { onMount } from 'svelte';
   import { tl } from '../i18n.svelte';
@@ -282,7 +283,7 @@
   }
   const focus = (el: HTMLElement) => { el.focus(); if (el instanceof HTMLInputElement) el.select(); };
 
-  const KIND_ICON: Record<Idea['kind'], string> = { voice: '🎙', spark: '✦', loop: '⟳' };
+  const KIND_ICON: Record<Idea['kind'], IconName> = { voice: 'mic', spark: 'spark', loop: 'loop' };
   const KIND_LABEL: Record<Idea['kind'], string> = { voice: 'Voice', spark: 'Spark', loop: 'Loop' };
   const when = (t: number) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
   const FILTERS: { id: IdeaFilter; label: string }[] = [
@@ -299,17 +300,17 @@
 
   <div class="capture">
     <button class="big mic" class:on={recording} onclick={toggleMic} aria-pressed={recording}>
-      <span class="ico" aria-hidden="true">{recording ? '■' : '●'}</span>
+      <span class="ico" aria-hidden="true"><Icon name={recording ? 'stop' : 'record'} size={22} /></span>
       <span class="t">{recording ? tl('Stop · {time}', { time: fmtSeconds(recClock) }) : tl('Record')}</span>
       <span class="s">{tl('a phrase, a hum, a sound')}</span>
     </button>
     <button class="big" onclick={newSpark} disabled={!!busy || recording}>
-      <span class="ico" aria-hidden="true">✦</span>
+      <span class="ico" aria-hidden="true"><Icon name="spark" size={22} /></span>
       <span class="t">{tl('Spark')}</span>
       <span class="s">{tl('a random line with a random sound')}</span>
     </button>
     <button class="big" onclick={keepLoop} disabled={!!busy || recording}>
-      <span class="ico" aria-hidden="true">⟳</span>
+      <span class="ico" aria-hidden="true"><Icon name="loop" size={22} /></span>
       <span class="t">{tl('Keep this loop')}</span>
       <span class="s">{tl('the scene playing now, {key}, {bpm} BPM', { key: keyLabel(project.key), bpm: project.bpm })}</span>
     </button>
@@ -329,16 +330,16 @@
   {#if spark}
     <div class="spark">
       <div class="row">
-        <button class="play" class:on={playingId === 'spark'} onclick={() => (playingId === 'spark' ? stopPlay() : void play('spark', spark!.audio, spark!.loopSec))} aria-label={playingId === 'spark' ? tl('Stop') : tl('Play')}>{playingId === 'spark' ? '■' : '▶'}</button>
+        <button class="play" class:on={playingId === 'spark'} onclick={() => (playingId === 'spark' ? stopPlay() : void play('spark', spark!.audio, spark!.loopSec))} aria-label={playingId === 'spark' ? tl('Stop') : tl('Play')}><Icon name={playingId === 'spark' ? 'stop' : 'play'} size={18} /></button>
         <div class="meta">
           <strong>{tl('Spark')} · {whatLabel(spark.spark.what)}</strong>
           <span class="sub">{#if spark.spark.mood}{moodLabel(spark.spark.mood)} · {/if}{keyLabel(spark.spark.key)} · {project.bpm} BPM · {tl('seed {seed}', { seed: spark.spark.seed })}</span>
         </div>
       </div>
       <div class="row acts">
-        <button onclick={newSpark} disabled={!!busy}>🎲 {tl('Another')}</button>
+        <button onclick={newSpark} disabled={!!busy}><Icon name="dice" /> {tl('Another')}</button>
         <button onclick={newSound} disabled={!!busy}>{tl('Same notes, new sound')}</button>
-        <button class="primary" onclick={keepSpark} disabled={!!busy}>♥ {tl('Keep it')}</button>
+        <button class="primary" onclick={keepSpark} disabled={!!busy}><Icon name="heart" /> {tl('Keep it')}</button>
         <button onclick={() => { if (playingId === 'spark') stopPlay(); spark = null; }}>{tl('Discard')}</button>
       </div>
     </div>
@@ -348,7 +349,7 @@
     <div class="chips" role="group" aria-label={tl('Show')}>
       {#each FILTERS as f}
         <button class:sel={filter === f.id} aria-pressed={filter === f.id} onclick={() => (filter = f.id)}>
-          {f.id === 'fav' ? '♥' : tl(f.label)}{#if f.id === 'all'}&nbsp;{counts.all}{:else if f.id === 'fav'}&nbsp;{counts.fav}{/if}
+          {#if f.id === 'fav'}<Icon name="heart" /><span class="sr">{tl('Favourite')}</span>{:else}{tl(f.label)}{/if}{#if f.id === 'all'}&nbsp;{counts.all}{:else if f.id === 'fav'}&nbsp;{counts.fav}{/if}
         </button>
       {/each}
     </div>
@@ -365,7 +366,7 @@
     {#each shown as i (i.id)}
       <li class="idea" class:playing={playingId === i.id}>
         <div class="row">
-          <button class="play" class:on={playingId === i.id} onclick={() => toggle(i)} aria-label={playingId === i.id ? tl('Stop') : tl('Play')}>{playingId === i.id ? '■' : '▶'}</button>
+          <button class="play" class:on={playingId === i.id} onclick={() => toggle(i)} aria-label={playingId === i.id ? tl('Stop') : tl('Play')}><Icon name={playingId === i.id ? 'stop' : 'play'} size={18} /></button>
           <div class="meta">
             {#if renaming === i.id}
               <input class="name" value={i.name} use:focus aria-label={tl('Name')}
@@ -374,9 +375,9 @@
             {:else}
               <button class="title" onclick={() => (renaming = i.id)} title={tl('Rename')}>{i.name}</button>
             {/if}
-            <span class="sub"><span aria-hidden="true">{KIND_ICON[i.kind]}</span> {tl(KIND_LABEL[i.kind])} · {fmtSeconds(i.loopSec ?? i.seconds)} · {keyLabel(i.key)} · {i.bpm} BPM · {when(i.created)}</span>
+            <span class="sub"><Icon name={KIND_ICON[i.kind]} size={14} /> {tl(KIND_LABEL[i.kind])} · {fmtSeconds(i.loopSec ?? i.seconds)} · {keyLabel(i.key)} · {i.bpm} BPM · {when(i.created)}</span>
           </div>
-          <button class="fav" class:on={i.fav} aria-pressed={i.fav} aria-label={tl('Favourite')} onclick={() => void update(i.id, { fav: !i.fav })}>{i.fav ? '♥' : '♡'}</button>
+          <button class="fav" class:on={i.fav} aria-pressed={i.fav} aria-label={tl('Favourite')} onclick={() => void update(i.id, { fav: !i.fav })}><Icon name="heart" fill={i.fav} size={18} /></button>
         </div>
         {#if noting === i.id}
           <textarea value={i.note} use:focus rows="2" placeholder={tl('Words, chords, where it could go…')} aria-label={tl('Your note')}
@@ -394,7 +395,7 @@
           {#if !i.note && noting !== i.id}<button onclick={() => (noting = i.id)}>{tl('Add a note')}</button>{/if}
           <button onclick={() => void saveFile(i)}>WAV</button>
           <button class="del" class:arm={confirmDelete === i.id} onclick={() => void remove(i.id)} onblur={() => { if (confirmDelete === i.id) confirmDelete = null; }}>
-            {confirmDelete === i.id ? tl('Delete?') : '✕'}
+            {#if confirmDelete === i.id}{tl('Delete?')}{:else}<Icon name="close" />{/if}
           </button>
         </div>
       </li>

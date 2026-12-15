@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import { onMount, untrack } from 'svelte';
   import { CHORDS, chordNotes, diatonicTriad, inScale, isBlackKey, noteName, pitchClassName, SCALES, type ChordType } from '../notes';
@@ -177,7 +178,7 @@
       {@const v = step.locks?.[d.key]}
       <div class="lock" class:set={v !== undefined}>
         <Slider label={d.label} value={v ?? d.base} min={d.min} max={d.max} step={d.step} format={d.fmt} onChange={(x) => onLock(d.key, x)} />
-        <button aria-label={tl('Reset: {name}', { name: d.label })} disabled={v === undefined} onclick={() => onLock(d.key, undefined)}>↺</button>
+        <button aria-label={tl('Reset: {name}', { name: d.label })} disabled={v === undefined} onclick={() => onLock(d.key, undefined)}><Icon name="reset" /></button>
       </div>
     {/each}
     <p class="hint">{tl('Moving a slider locks the value for this step only. ↺ goes back to the track’s sound.')}</p>

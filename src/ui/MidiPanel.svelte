@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import type { Midi, SyncMode } from '../live/midi';
   import { bindingOf, targetList } from '../live/midimap';
@@ -75,7 +76,7 @@
             <span class="what">{label(t)}</span>
             <span class="cc">{knob(t.id)}</span>
             <button class:on={st.learning === t.id} aria-pressed={st.learning === t.id} onclick={() => midi.startLearn(t.id)}>{st.learning === t.id ? tl('Waiting…') : tl('Learn')}</button>
-            <button class="ic" aria-label={tl('Forget the knob for {what}', { what: label(t) })} disabled={!bindingOf(st.map, t.id)} onclick={() => midi.forget(t.id)}>✕</button>
+            <button class="ic" aria-label={tl('Forget the knob for {what}', { what: label(t) })} disabled={!bindingOf(st.map, t.id)} onclick={() => midi.forget(t.id)}><Icon name="close" /></button>
           </li>
         {/each}
       </ul>

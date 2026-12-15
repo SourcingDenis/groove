@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import { hintSeen, dismissHint } from '../tour';
   let { id, text }: { id: string; text: string } = $props();
@@ -10,7 +11,7 @@
 {#if shown}
   <p class="hint-card" role="note">
     <span>{tl(text)}</span>
-    <button class="x" aria-label={tl('Dismiss')} onclick={close}>✕</button>
+    <button class="x" aria-label={tl('Dismiss')} onclick={close}><Icon name="close" /></button>
   </p>
 {/if}
 

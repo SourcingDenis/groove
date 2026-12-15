@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import type { Engine } from '../engine/engine';
   import { describe, mulberry32, nextGeneration, randomPatch, type LabKind } from '../lab/genome';
@@ -103,13 +104,13 @@
           <button class="play" class:sel={sel === i} aria-pressed={sel === i} aria-label={tl('Sound {n}: play', { n: i + 1 })} onclick={() => hear(i)}>
             <b>{i + 1}</b><small>{describe(cfg)}</small>
           </button>
-          <button class="heart" class:on={liked[i]} aria-pressed={liked[i]} aria-label={tl('Like sound {n}', { n: i + 1 })} onclick={() => (liked[i] = !liked[i])}>{liked[i] ? '♥' : '♡'}</button>
+          <button class="heart" class:on={liked[i]} aria-pressed={liked[i]} aria-label={tl('Like sound {n}', { n: i + 1 })} onclick={() => (liked[i] = !liked[i])}><Icon name="heart" fill={liked[i]} size={18} /></button>
         </div>
       {/each}
     </div>
     <Slider label={tl('Mutation')} value={amount} min={0.05} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => (amount = v)} />
     <div class="row2">
-      <button class="primary" onclick={breed}>{tl('Breed')}{likedCount ? ` (♥ ${likedCount})` : ''}</button>
+      <button class="primary" onclick={breed}>{tl('Breed')}{#if likedCount}&nbsp;(<Icon name="heart" fill />&nbsp;{likedCount}){/if}</button>
       <button onclick={() => start('random')}>{tl('Start from random')}</button>
     </div>
     <div class="row2">

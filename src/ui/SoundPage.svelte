@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import { ARP_MODES, hasArp, isMelodic, MACROS, type Project } from '../model';
   import { KITS, PRESETS, type UserPreset, type VoiceConfig } from '../presets';
@@ -129,7 +130,7 @@
       {#each mine as u (u.id)}
         <div class="user">
           <button class="apply" onclick={() => store.applySound(selected, u)}>{u.name}</button>
-          <button onclick={() => onDeleteUser(u.id)} aria-label={tl('Delete {name}', { name: u.name })}>✕</button>
+          <button onclick={() => onDeleteUser(u.id)} aria-label={tl('Delete {name}', { name: u.name })}><Icon name="close" /></button>
         </div>
       {/each}
       {#if naming}
@@ -146,7 +147,7 @@
 
   {#if canEvolve(track.kind)}
     <details class="fold" data-tour="evolve">
-      <summary>{tl('Evolve')}{track.patch ? ' ●' : ''}</summary>
+      <summary>{tl('Evolve')}{#if track.patch}&nbsp;<Icon name="dot" />{/if}</summary>
       <EvolvePanel {track} index={selected} keySig={project.key} {store} {engine} onSave={(n, cfg) => onSaveUser(n, cfg)} />
     </details>
   {/if}

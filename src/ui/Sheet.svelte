@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import type { Snippet } from 'svelte';
   import { onMount } from 'svelte';
   import { tl } from '../i18n.svelte';
@@ -21,7 +22,7 @@
 <dialog bind:this={dlg} class="sheet" aria-label={title} onclose={onClose} onclick={backdrop}>
   <header>
     <h2>{title}</h2>
-    <button class="x" onclick={onClose} aria-label={tl('Close')}>✕</button>
+    <button class="x" onclick={onClose} aria-label={tl('Close')}><Icon name="close" /></button>
   </header>
   <div class="body">{@render children()}</div>
 </dialog>
