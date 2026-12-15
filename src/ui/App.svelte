@@ -24,6 +24,7 @@
   import TopBar from './TopBar.svelte';
   import PhoneDock, { type PhoneTab } from './PhoneDock.svelte';
   import Display from './Display.svelte';
+  import GenerateSheet from './GenerateSheet.svelte';
   import ProjectSheet from './ProjectSheet.svelte';
   import SettingsSheet from './SettingsSheet.svelte';
   import Visualizer from './Visualizer.svelte';
@@ -83,6 +84,8 @@
   let pane = $state<'clips' | 'steps' | 'sound'>('clips');
   let visuals = $state(false);
   let sheet = $state<'project' | 'settings' | null>(null);
+  // the generator, opened from Steps or Clips on a track
+  let genFor = $state<number | null>(null);
   let gridTrack = $state(0);
   let view = $state<'grid' | 'roll'>('grid');
   const melodic = (t: number) => ['bass', 'lead', 'chord', 'bell'].includes(project.tracks[t]?.kind);
@@ -146,7 +149,7 @@
   function onKey(e: KeyboardEvent) {
     const el = e.target as HTMLElement | null;
     if (el && (el.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName))) return;
-    if (editing || touring || sheet) return; // the step editor, the tour and the sheets have their own keys
+    if (editing || touring || sheet || genFor !== null) return; // the step editor, the tour and the sheets have their own keys
     const a = keyAction(e);
     if (!a) return;
     if (e.repeat && a.type !== 'undo' && a.type !== 'redo') { e.preventDefault(); return; }
@@ -361,7 +364,7 @@
 <svelte:window onkeydown={onKey} />
 
 {#snippet clipsPane()}
-    <SessionView {project} {store} {engine} {pos} {playing} onEdit={editClip} onSelect={desktop ? editClip : undefined} selTrack={gridTrack} />
+    <SessionView {project} {store} {engine} {pos} {playing} onEdit={editClip} onGenerate={(t) => (genFor = t)} onSelect={desktop ? editClip : undefined} selTrack={gridTrack} />
 {/snippet}
 
 {#snippet arrangePane()}
@@ -398,6 +401,10 @@
       />
     {/if}
     {/if}
+    <button class="gen" data-tour="gen-steps" onclick={() => (genFor = gridTrack)}>
+      <span>✨ {tl('Generate')}</span>
+      <small>{project.tracks[gridTrack]?.name} · {tl('bass, melody, chords, drums')}</small>
+    </button>
     {#if rollOn}
       <PianoRoll
         {project}
@@ -619,6 +626,10 @@
   </div>
 {/if}
 
+{#if genFor !== null}
+  <GenerateSheet {project} {store} {engine} track={genFor} onTrack={(t) => { gridTrack = t; soundTrack = t; }} onClose={() => (genFor = null)} />
+{/if}
+
 {#if touring}
   <Tour steps={tourList} onShow={showTourStep} onClose={endTour} />
 {/if}
@@ -647,6 +658,9 @@
   .seg2 button { flex: 1; min-height: var(--ctl); font-size: var(--fs-body); }
   .seg2 .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
   .back { align-self: flex-start; }
+  .gen { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 0 14px; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface-1)); }
+  .gen span { color: var(--accent); font-weight: 700; white-space: nowrap; }
+  .gen small { color: var(--text-2); font-size: var(--fs-label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .shell { min-height: 100dvh; }
   main {
     max-width: 960px;
