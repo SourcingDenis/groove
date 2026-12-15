@@ -42,3 +42,25 @@ export const cellSvg = (c: Cell, fill: string) =>
 
 /** The still mark, its beats lit. */
 export const markSvg = () => CELLS.map((c, i) => cellSvg(c, BEATS.has(i) ? LOGO_AMBER : LOGO_INK)).join('');
+
+function mix(a: string, b: string, t: number) {
+  const ch = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
+  return '#' + [0, 1, 2].map((i) => Math.round(ch(a, i) + (ch(b, i) - ch(a, i)) * t).toString(16).padStart(2, '0')).join('');
+}
+export const LOGO_DIM_BEAT = mix(LOGO_BG, LOGO_AMBER, 0.55);
+const TRAIL = [mix(LOGO_INK, LOGO_AMBER, 0.55), mix(LOGO_INK, LOGO_AMBER, 0.25)];
+
+/** The 16th of the bar for a transport step since Play (-1 stopped): cells 0–14 are the lap, 15 the breath before the downbeat. */
+export const barStep = (g: number) => (g < 0 ? -1 : g % 16);
+
+/**
+ * Colour of cell `i` while the transport is at bar step `s` (-1 = stopped: the still mark).
+ * The head is amber with a two-cell trail; the cells the beats land on (0, 4, 8, 12) glow dim amber.
+ */
+export function cellColour(i: number, s: number): string {
+  if (s < 0) return BEATS.has(i) ? LOGO_AMBER : LOGO_INK;
+  if (i === s) return LOGO_AMBER;
+  const back = s - i;
+  if (back === 1 || back === 2) return TRAIL[back - 1];
+  return i % 4 === 0 && i < 13 ? LOGO_DIM_BEAT : LOGO_INK;
+}
