@@ -1,0 +1,399 @@
+<script lang="ts" module>
+  export type MorePage = 'tempo' | 'record' | 'scenes' | 'song' | 'mixer' | 'mixer-full' | 'live' | 'ideas' | 'tracks' | 'sound';
+</script>
+
+<script lang="ts">
+  import { onMount, type Snippet } from 'svelte';
+  import { tl } from '../../i18n.svelte';
+  import Icon from '../Icon.svelte';
+  import Sheet from '../Sheet.svelte';
+  import { notifyUndo } from '../toast.svelte';
+  import type { Engine, PlayPosition } from '../../engine/engine';
+  import type { Performer } from '../../live/perform';
+  import { CLIP_COLORS, type Key, type Project, type ScaleId, type TrackKind } from '../../model';
+  import { pitchClassName, SCALES } from '../../notes';
+  import type { UserPreset } from '../../presets';
+  import { columns, hasClip, isDrum, type Column } from '../../simple';
+  import type { Store } from '../../store/store';
+  import { MAX_TRACKS } from '../../tracks';
+  import KindIcon from './KindIcon.svelte';
+  import SimpleClip from './SimpleClip.svelte';
+  import SimpleGrid from './SimpleGrid.svelte';
+  import SimpleSound from './SimpleSound.svelte';
+  import SimpleMixer from './SimpleMixer.svelte';
+
+  interface Props {
+    project: Project;
+    store: Store;
+    engine: Engine;
+    performer: Performer;
+    pos: PlayPosition;
+    playing: boolean;
+    projectName: string;
+    canUndo: boolean;
+    canRedo: boolean;
+    userPresets: UserPreset[];
+    metro: boolean;
+    recNotes: boolean;
+    recSet: boolean;
+    busy: boolean;
+    renderHint: string;
+    stemsHint: string;
+    song: boolean;
+    onToggle: () => void;
+    onProjects: () => void;
+    onSettings: () => void;
+    onMetro: () => void;
+    onRecNotes: () => void;
+    onRecSet: () => void;
+    onRender: () => void;
+    onStems: () => void;
+    onSong: () => void;
+    /** the full step editor for a step of the current scene */
+    onStep: (track: number, step: number) => void;
+    /** the generator for a track (the scene is already current) */
+    onGenerate: (track: number) => void;
+    /** the track the full sound page shows */
+    onSoundTrack: (track: number) => void;
+    ideas: Snippet;
+    mixer: Snippet;
+    arrange: Snippet;
+    live: Snippet;
+    sound: Snippet;
+  }
+  let p: Props = $props();
+
+  const cols = $derived(columns(p.project));
+
+  // --- screens: a stack, mirrored in the browser history so Back (and the iOS swipe) goes back ---
+  type Screen = { kind: 'grid' } | { kind: 'clip'; col: string; scene: number } | { kind: 'sound'; col: string } | { kind: 'page'; page: MorePage };
+  let stack = $state<Screen[]>([{ kind: 'grid' }]);
+  const top = $derived(stack[stack.length - 1]);
+  onMount(() => {
+    history.replaceState({ ...(history.state ?? {}), simple: 1 }, '');
+    const pop = (e: PopStateEvent) => {
+      const depth = Math.max(1, Number(e.state?.simple) || 1);
+      if (depth < stack.length) stack = stack.slice(0, depth);
+    };
+    addEventListener('popstate', pop);
+    return () => removeEventListener('popstate', pop);
+  });
+  function push(s: Screen) {
+    stack = [...stack, s];
+    history.pushState({ ...(history.state ?? {}), simple: stack.length }, '');
+    window.scrollTo(0, 0);
+  }
+  /** swap the top screen (moving between clips of a scene is not a step back) */
+  function swap(s: Screen) {
+    stack = [...stack.slice(0, -1), s];
+  }
+  function back() {
+    if (stack.length > 1) history.back();
+  }
+  const colById = (id: string) => cols.find((c) => c.id === id) ?? null;
+  // a column that went away (its track was removed) sends the screen back to the grid
+  $effect(() => {
+    const t = top;
+    if ((t.kind === 'clip' || t.kind === 'sound') && !colById(t.col)) stack = [{ kind: 'grid' }];
+  });
+
+  function openClip(c: Column, scene: number) {
+    // an empty slot becomes a clip with its first note
+    p.store.selectPattern(scene);
+    push({ kind: 'clip', col: c.id, scene });
+  }
+  function openSound(c: Column) {
+    push({ kind: 'sound', col: c.id });
+  }
+  function openPage(page: MorePage) {
+    more = false;
+    push({ kind: 'page', page });
+  }
+
+  // --- adding instruments ---
+  const canAdd = $derived(p.project.tracks.length < MAX_TRACKS);
+  function add(kind: TrackKind | 'beat') {
+    const before = p.project.tracks.length;
+    if (kind === 'beat') {
+      if (before + 3 > MAX_TRACKS) return;
+      for (const k of ['kick', 'snare', 'hat'] as const) p.store.addTrack(k);
+    } else p.store.addTrack(kind);
+    if (p.project.tracks.length === before) return;
+    const added = columns(p.store.get()).find((c) => c.tracks.includes(before));
+    if (added) openSound(added);
+  }
+
+  // --- the clip menu (hold a clip) ---
+  let menu = $state<{ col: string; scene: number } | null>(null);
+  const menuCol = $derived(menu ? colById(menu.col) : null);
+  function duplicate() {
+    if (!menu || !menuCol) return;
+    const to = p.store.duplicateClips(menuCol.tracks, menu.scene);
+    menu = null;
+    if (to >= 0) notifyUndo(tl('Clip duplicated'), p.store);
+  }
+  function remove() {
+    if (!menu || !menuCol) return;
+    p.store.deleteClips(menuCol.tracks, menu.scene);
+    menu = null;
+    notifyUndo(tl('Clip deleted'), p.store);
+  }
+  function recolor(color: number) {
+    if (!menuCol) return;
+    for (const t of menuCol.tracks) p.store.setTrackColor(t, color);
+  }
+  function generate(c: Column, scene: number) {
+    p.store.selectPattern(scene);
+    p.onGenerate(c.tracks[0]);
+  }
+
+  let more = $state(false);
+  const PAGES: { id: MorePage; label: string; hint: string }[] = [
+    { id: 'tempo', label: 'Tempo and key', hint: 'BPM, swing, key, metronome' },
+    { id: 'record', label: 'Record and export', hint: 'Record what you play, WAV, stems' },
+    { id: 'scenes', label: 'Scenes', hint: 'Launch a whole row at once' },
+    { id: 'song', label: 'Song', hint: 'Lay scenes out on a timeline' },
+    { id: 'mixer', label: 'Mixer', hint: 'Levels, pan, sends' },
+    { id: 'live', label: 'Play live', hint: 'Pads, keyboard, XY effects, motion' },
+    { id: 'ideas', label: 'Ideas', hint: 'Record a hum, catch a spark' },
+    { id: 'tracks', label: 'Tracks', hint: 'Rename, reorder, remove' },
+  ];
+  const pageTitle = (id: MorePage) => (id === 'sound' ? tl('Sound') : id === 'mixer-full' ? tl('Mixer') : tl(PAGES.find((x) => x.id === id)?.label ?? ''));
+  const onMixer = $derived(top.kind === 'page' && top.page === 'mixer');
+
+  const sceneUsed = (s: number) => p.project.tracks.some((_, t) => p.project.patterns[s].has[t]);
+  const sceneLive = (s: number) => p.playing && p.pos.tracks.some((x) => x.clip === s);
+
+  const colName = (c: Column) => (c.kind === 'beat' ? tl('Beat') : c.name);
+  const color = (c: Column) => `var(--clip-${c.color % 14})`;
+  const recording = $derived(p.recNotes || p.recSet);
+</script>
+
+<div class="simple">
+  <!-- header: changes with the screen -->
+  <header>
+    {#if top.kind === 'grid'}
+      <button class="ic" onclick={p.onProjects} aria-label={tl('Projects')}><Icon name="left" size={20} /></button>
+      <button class="title" onclick={p.onProjects} aria-haspopup="dialog">{p.projectName}</button>
+      <button class="ic" data-tour="simple-more" onclick={() => (more = true)} aria-haspopup="dialog" aria-label={tl('More')}>⋯</button>
+    {:else if top.kind === 'clip'}
+      {@const cur = colById(top.col)}
+      {@const scene = top.scene}
+      <button class="ic" onclick={back} aria-label={tl('Back')}><Icon name="left" size={20} /></button>
+      <div class="tabs" role="tablist" aria-label={tl('Clips of this scene')}>
+        {#each cols as c (c.id)}
+          <button role="tab" aria-selected={c.id === top.col} class:sel={c.id === top.col} style:color={color(c)}
+            onclick={() => swap({ kind: 'clip', col: c.id, scene })}>{colName(c)}</button>
+        {/each}
+      </div>
+      {#if cur}<button class="ic" style:color={color(cur)} onclick={() => openSound(cur)} aria-label={tl('Sound of {name}', { name: colName(cur) })}><KindIcon kind={cur.kind} /></button>{/if}
+    {:else if top.kind === 'sound'}
+      {@const cur = colById(top.col)}
+      <button class="ic" onclick={back} aria-label={tl('Back')}><Icon name="left" size={20} /></button>
+      <span class="title">{cur ? colName(cur) : ''}</span>
+      <button class="done" onclick={back}>{tl('Done')}</button>
+    {:else}
+      <button class="ic" onclick={back} aria-label={tl('Back')}><Icon name="left" size={20} /></button>
+      <span class="title">{pageTitle(top.page)}</span>
+      <span class="ic" aria-hidden="true"></span>
+    {/if}
+  </header>
+
+  <main>
+    {#if top.kind === 'grid'}
+      <SimpleGrid project={p.project} engine={p.engine} pos={p.pos} playing={p.playing} {cols} {canAdd}
+        onOpen={openClip} onMenu={(c, s) => (menu = { col: c.id, scene: s })} onSound={openSound} onAdd={add} />
+    {:else if top.kind === 'clip'}
+      {@const cur = colById(top.col)}
+      {#if cur}
+        {#key top.col}
+          <SimpleClip project={p.project} store={p.store} engine={p.engine} pos={p.pos} playing={p.playing} col={cur} scene={top.scene} onStep={p.onStep} />
+        {/key}
+      {/if}
+    {:else if top.kind === 'sound'}
+      {@const cur = colById(top.col)}
+      {#if cur}
+        <SimpleSound project={p.project} store={p.store} engine={p.engine} performer={p.performer} col={cur} userPresets={p.userPresets}
+          onMore={() => { p.onSoundTrack(cur.tracks[0]); openPage('sound'); }} />
+      {/if}
+    {:else if top.page === 'mixer'}
+      <SimpleMixer project={p.project} store={p.store} engine={p.engine} {cols} onMore={() => openPage('mixer-full')} />
+    {:else}
+      <div class="page">
+        {#if top.page === 'tempo'}
+          <div class="card">
+            <span class="lbl">{tl('Tempo')}</span>
+            <div class="bpm">
+              <button onclick={() => p.store.setBpm(p.project.bpm - 1)} aria-label={tl('Slower')}>−</button>
+              <input type="number" inputmode="decimal" min="30" max="300" value={p.project.bpm} aria-label="BPM"
+                onchange={(e) => { const n = parseFloat(e.currentTarget.value); if (Number.isFinite(n)) p.store.setBpm(n); }} />
+              <button onclick={() => p.store.setBpm(p.project.bpm + 1)} aria-label={tl('Faster')}>+</button>
+            </div>
+          </div>
+          <label class="card">
+            <span class="lbl">{tl('Swing')} · {Math.round(p.project.swing * 100)}%</span>
+            <input type="range" min="0" max="0.6" step="0.01" value={p.project.swing} oninput={(e) => p.store.setSwing(+e.currentTarget.value)} />
+          </label>
+          <div class="card">
+            <span class="lbl">{tl('Key')}</span>
+            <div class="row">
+              <select aria-label={tl('Root')} value={p.project.key.root} onchange={(e) => p.store.setKey({ ...p.project.key, root: +e.currentTarget.value } as Key)}>
+                {#each Array.from({ length: 12 }, (_, i) => i) as pc}<option value={pc}>{pitchClassName(pc)}</option>{/each}
+              </select>
+              <select aria-label={tl('Scale')} value={p.project.key.scale} onchange={(e) => p.store.setKey({ ...p.project.key, scale: e.currentTarget.value as ScaleId })}>
+                {#each Object.entries(SCALES) as [id, sc]}<option value={id}>{tl(sc.label)}</option>{/each}
+              </select>
+            </div>
+          </div>
+          <button class="card toggle" class:on={p.metro} aria-pressed={p.metro} onclick={p.onMetro}><Icon name="metronome" /> {tl('Metronome')}</button>
+        {:else if top.page === 'record'}
+          <button class="card item" class:on={p.recNotes} aria-pressed={p.recNotes} onclick={p.onRecNotes}>
+            <b>{p.recNotes ? tl('Stop recording notes') : tl('Record notes')}</b><small>{tl('Writes what you play and every knob you move into the pattern.')}</small>
+          </button>
+          <button class="card item" class:on={p.recSet} aria-pressed={p.recSet} disabled={p.busy && !p.recSet} onclick={p.onRecSet}>
+            <b>{p.recSet ? tl('Stop and save') : tl('Record set')}</b><small>{tl('Records everything you hear: mutes, XY pad effects, repeats.')}</small>
+          </button>
+          <button class="card item" disabled={p.busy || p.recSet} onclick={p.onRender}><b>{tl('Render song to WAV')}</b><small>{p.renderHint}</small></button>
+          <button class="card item" disabled={p.busy || p.recSet} onclick={p.onStems}><b>{tl('Export stems (ZIP)')}</b><small>{p.stemsHint}</small></button>
+        {:else if top.page === 'scenes'}
+          <div class="scenes">
+            {#each p.project.patterns as pt, s}
+              <button class:used={sceneUsed(s)} class:live={sceneLive(s)} class:cur={!p.playing && p.project.current === s} onclick={() => p.engine.launchScene(s, true)}>
+                <Icon name="play" size={14} /> {pt.name}
+              </button>
+            {/each}
+          </div>
+          <button class="card toggle" onclick={() => p.engine.stopAll()} disabled={!p.playing}><Icon name="stop" size={16} /> {tl('Stop all clips')}</button>
+        {:else if top.page === 'song'}
+          <button class="card toggle" class:on={p.song} aria-pressed={p.song} onclick={p.onSong}>{p.song ? tl('Playing the song') : tl('Play as a song')}</button>
+          {@render p.arrange()}
+        {:else if top.page === 'mixer-full'}
+          {@render p.mixer()}
+        {:else if top.page === 'live'}
+          {@render p.live()}
+        {:else if top.page === 'ideas'}
+          {@render p.ideas()}
+        {:else if top.page === 'sound'}
+          {@render p.sound()}
+        {:else if top.page === 'tracks'}
+          <ul class="tracks">
+            {#each p.project.tracks as t, i}
+              <li style:--c={`var(--clip-${t.color % 14})`}>
+                <i class="dot" aria-hidden="true"></i>
+                <input value={t.name} aria-label={tl('Track name')} onchange={(e) => p.store.renameTrack(i, e.currentTarget.value)} />
+                {#if isDrum(t.kind)}<small>{tl('Beat')}</small>{/if}
+                <button onclick={() => p.store.moveTrack(i, i - 1)} disabled={i === 0} aria-label={tl('Move up')}><Icon name="arrow-up" size={16} /></button>
+                <button onclick={() => p.store.moveTrack(i, i + 1)} disabled={i === p.project.tracks.length - 1} aria-label={tl('Move down')}><Icon name="arrow-down" size={16} /></button>
+                <button class="danger" onclick={() => { p.store.removeTrack(i); notifyUndo(tl('Track removed'), p.store); }} disabled={p.project.tracks.length <= 1} aria-label={tl('Remove {name}', { name: t.name })}><Icon name="close" size={16} /></button>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </div>
+    {/if}
+  </main>
+
+  <!-- bottom: undo, redo, play. In the clip editor also the generator. -->
+  <footer>
+    <button class="ic" onclick={() => p.store.undo()} disabled={!p.canUndo} aria-label={tl('Undo')}><Icon name="undo" size={22} /></button>
+    <button class="ic" onclick={() => p.store.redo()} disabled={!p.canRedo} aria-label={tl('Redo')}><Icon name="redo" size={22} /></button>
+    <span class="mid">
+      {#if top.kind === 'clip'}
+        {@const cur = colById(top.col)}
+        {#if cur}<button class="gen" onclick={() => generate(cur, top.scene)}><Icon name="spark" size={18} /> {tl('Generate')}</button>{/if}
+      {:else if recording}
+        <button class="rec" onclick={() => openPage('record')}><i aria-hidden="true"></i>{tl('Recording')}</button>
+      {:else}
+        <button class="bpm-ro" onclick={() => openPage('tempo')} aria-label={tl('Tempo and key')}>{p.project.bpm} BPM</button>
+        <button class="ic" class:cur={onMixer} aria-pressed={onMixer} onclick={() => (onMixer ? back() : openPage('mixer'))} aria-label={tl('Mixer')}>
+          <svg class="mx" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M5 20V9M9.5 20V4M14 20v-8M18.5 20V7" /></svg>
+        </button>
+      {/if}
+    </span>
+    <button class="play" data-tour="simple-play" class:on={p.playing} onclick={p.onToggle} aria-label={p.playing ? tl('Stop') : tl('Play')}>
+      <Icon name={p.playing ? 'stop' : 'play'} size={28} />
+    </button>
+  </footer>
+</div>
+
+{#if menu && menuCol}
+  {@const m = menu}
+  {@const c = menuCol}
+  <Sheet title={`${colName(c)} · ${p.project.patterns[m.scene].name}`} onClose={() => (menu = null)}>
+    <button class="mi" onclick={() => { menu = null; openClip(c, m.scene); }}><Icon name="pencil" /> {tl('Edit notes')}</button>
+    <button class="mi" onclick={() => { menu = null; generate(c, m.scene); }}><Icon name="spark" /> {tl('Generate')}</button>
+    <button class="mi" onclick={duplicate} disabled={!p.project.patterns.some((pt, i) => i > m.scene && c.tracks.every((t) => !pt.has[t]))}><Icon name="arrow-down" /> {tl('Duplicate below')}</button>
+    <div class="colors" role="group" aria-label={tl('Colour')}>
+      {#each Array.from({ length: 8 }, (_, i) => i) as ci}
+        <button style:background={`var(--clip-${ci})`} class:sel={c.color % 8 === ci && c.color < CLIP_COLORS} aria-label={tl('Colour {n}', { n: ci + 1 })} onclick={() => recolor(ci)}></button>
+      {/each}
+    </div>
+    <button class="mi danger" onclick={remove}><Icon name="close" /> {tl('Delete clip')}</button>
+  </Sheet>
+{/if}
+
+{#if more}
+  <Sheet title={tl('More')} onClose={() => (more = false)}>
+    {#each PAGES as pg}
+      <button class="mi big" onclick={() => openPage(pg.id)}><b>{tl(pg.label)}</b><small>{tl(pg.hint)}</small></button>
+    {/each}
+    <button class="mi big" onclick={() => { more = false; p.onSettings(); }}><b>{tl('Settings')}</b><small>{tl('Language, theme, MIDI, help')}</small></button>
+  </Sheet>
+{/if}
+
+<style>
+  .simple { height: 100dvh; display: flex; flex-direction: column; background: var(--surface-0); padding-top: env(safe-area-inset-top); }
+  header { flex: 0 0 auto; display: flex; align-items: center; gap: 4px; min-height: 56px; padding: 0 6px; background: var(--surface-1); border-bottom: 1px solid var(--surface-0); }
+  .ic { min-width: 48px; min-height: 48px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: transparent; border-color: transparent; font-size: 22px; color: var(--text-2); }
+  .title { flex: 1 1 auto; min-width: 0; text-align: center; font-size: var(--fs-title); font-weight: 600; color: var(--text-1); background: transparent; border-color: transparent; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .done { background: transparent; border-color: transparent; color: var(--text-1); font-size: var(--fs-title); padding: 0 10px; }
+  .tabs { flex: 1 1 auto; min-width: 0; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button { flex: 0 0 auto; background: transparent; border: 0; border-radius: 0; font-size: var(--fs-title); padding: 0 10px; min-height: 48px; opacity: .55; scroll-snap-align: center; }
+  .tabs button.sel { opacity: 1; font-weight: 600; box-shadow: inset 0 -2px 0 currentColor; }
+  main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .page { flex: 1 1 auto; overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+  footer { flex: 0 0 auto; display: flex; align-items: center; gap: 4px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: var(--surface-1); border-top: 1px solid var(--surface-0); }
+  .mid { flex: 1 1 auto; display: flex; justify-content: center; min-width: 0; }
+  .mid { gap: 8px; align-items: center; }
+  .bpm-ro { color: var(--text-2); font-size: var(--fs-label); font-variant-numeric: tabular-nums; background: transparent; border-color: transparent; }
+  .ic.cur { color: var(--text-1); }
+  .mx { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; }
+  .gen { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface-1)); border-radius: 999px; padding: 0 16px; }
+  .rec { display: inline-flex; align-items: center; gap: 8px; color: var(--record); background: transparent; border-color: var(--record); border-radius: 999px; }
+  .rec i { width: 10px; height: 10px; border-radius: 50%; background: var(--record); }
+  .play { width: 60px; height: 60px; border-radius: 50%; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-2); border-color: transparent; color: var(--text-1); }
+  .play.on { background: var(--on); color: var(--on-text); }
+
+  .card { background: var(--surface-1); border: 1px solid var(--divider); border-radius: var(--r-panel); padding: 12px; display: flex; flex-direction: column; gap: 8px; align-items: stretch; color: var(--text-1); text-align: left; }
+  .card.toggle { flex-direction: row; align-items: center; justify-content: center; font-size: var(--fs-title); min-height: 56px; }
+  .card.on { background: var(--on); color: var(--on-text); }
+  .card.item small { color: var(--text-2); font-size: var(--fs-label); }
+  .card.item.on small { color: inherit; }
+  .lbl { font-size: var(--fs-label); color: var(--text-2); }
+  .bpm { display: flex; gap: 6px; }
+  .bpm button { min-width: 64px; font-size: var(--fs-value); }
+  .bpm input { flex: 1; min-width: 0; text-align: center; font: inherit; font-size: var(--fs-display); color: var(--text-1); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); user-select: text; -webkit-user-select: text; }
+  .row { display: flex; gap: 6px; }
+  .row select { flex: 1; min-height: var(--ctl); }
+  input[type='range'] { width: 100%; accent-color: var(--accent); min-height: var(--ctl); margin: 0; }
+  .scenes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
+  .scenes button { min-height: 52px; display: flex; align-items: center; gap: 8px; justify-content: flex-start; color: var(--text-3); }
+  .scenes .used { color: var(--text-1); }
+  .scenes .cur { box-shadow: inset 0 0 0 2px var(--text-1); }
+  .scenes .live { background: var(--on); color: var(--on-text); }
+  .tracks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .tracks li { display: flex; align-items: center; gap: 6px; background: var(--surface-1); border-radius: var(--r-ctl); padding: 4px 4px 4px 12px; }
+  .tracks .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--c); flex: 0 0 auto; }
+  .tracks input { flex: 1; min-width: 0; min-height: var(--ctl); font: inherit; color: var(--text-1); background: transparent; border: 0; user-select: text; -webkit-user-select: text; }
+  .tracks small { color: var(--text-2); font-size: var(--fs-caption); }
+  .tracks button { min-width: 40px; padding: 0; }
+  .danger { color: var(--danger); }
+
+  .mi { display: flex; align-items: center; gap: 10px; justify-content: flex-start; min-height: 52px; font-size: var(--fs-title); text-align: left; }
+  .mi.big { flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 14px; }
+  .mi.big small { color: var(--text-2); font-size: var(--fs-label); }
+  .colors { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; padding: 4px 0; }
+  .colors button { aspect-ratio: 1; min-height: 0; padding: 0; border-radius: 50%; border: 2px solid transparent; }
+  .colors button.sel { border-color: var(--text-1); }
+</style>

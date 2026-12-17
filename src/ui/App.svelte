@@ -25,8 +25,7 @@
   import StepGrid from './StepGrid.svelte';
   import Nav, { type ViewId } from './Nav.svelte';
   import TopBar from './TopBar.svelte';
-  import PhoneDock, { type PhoneTab } from './PhoneDock.svelte';
-  import Display from './Display.svelte';
+  import SimpleShell from './simple/SimpleShell.svelte';
   import GenerateSheet from './GenerateSheet.svelte';
   import ProjectSheet from './ProjectSheet.svelte';
   import SettingsSheet from './SettingsSheet.svelte';
@@ -38,7 +37,7 @@
   import { SignalTracker } from '../visual/signal';
   import DesktopShell from './desktop/DesktopShell.svelte';
   import { isDesktop } from './layout.svelte';
-  import { markTourSeen, tourSeenVersion, tourSteps, tourToOffer, type TourMode, type TourStep } from '../tour';
+  import { markTourSeen, PHONE_TOUR, tourSeenVersion, tourSteps, tourToOffer, type TourMode, type TourStep } from '../tour';
   import { Performer } from '../live/perform';
   import { keyAction, noteTarget, notesFor } from '../live/input';
   import { Midi } from '../live/midi';
@@ -113,7 +112,8 @@
     tourFrom = { section, pane };
     let storage: Storage | null = null;
     try { storage = localStorage; } catch { /* storage blocked */ }
-    tourList = tourSteps(mode, tourSeenVersion(storage));
+    // the phone's simple interface has a short tour of its own
+    tourList = phone ? (mode === 'full' ? PHONE_TOUR : []) : tourSteps(mode, tourSeenVersion(storage));
     touring = tourList.length > 0;
   }
   function showTourStep(s: TourStep) {
@@ -341,19 +341,11 @@
 
   const desktop = $derived(isDesktop());
 
-  // the phone dock flattens Create's three parts and the other views into one row of tabs
-  const phoneTab = $derived<PhoneTab>(section === 'create' ? pane : section === 'mix' ? 'mix' : section);
-  function goPhoneTab(t: PhoneTab) {
-    visuals = false;
-    if (t === 'clips' || t === 'steps' || t === 'sound') { section = 'create'; pane = t; }
-    else section = t;
-    window.scrollTo(0, 0);
-  }
   // Song: play the arrangement instead of the clips (needs blocks on the timeline)
   function toggleSong() {
     if (project.mode === 'arrangement') { store.setMode('session'); return; }
     if (!project.arr.length) {
-      goPhoneTab('arrange');
+      if (!phone) section = 'arrange';
       notice = tl('Lay scenes out on the timeline first, then play them as a song.');
       return;
     }
@@ -379,9 +371,8 @@
 
 {#snippet stepsPane()}
     {#if !rollOn && !desktop}
-    {#if !phone}<Visualizer bins={() => engine.bins()} height={56} />{/if}
+    <Visualizer bins={() => engine.bins()} height={56} />
     <PatternPads
-      strip={phone}
       patterns={project.patterns}
       current={project.current}
       {playingPattern}
@@ -391,21 +382,6 @@
       onPaste={() => store.pastePattern()}
       onClear={() => { store.clearPattern(); notifyUndo(tl('Pattern cleared'), store); }}
     />
-    {#if phone}
-      {@const pat = project.patterns[project.current]}
-      <Display
-        {projectName}
-        pattern={project.current}
-        patternName={pat.name}
-        bpm={project.bpm}
-        song={project.mode === 'arrangement'}
-        track={project.tracks[gridTrack]}
-        steps={pat.steps[gridTrack]}
-        length={pat.trackLen[gridTrack] ?? pat.length}
-        pos={playing && pos.tracks[gridTrack]?.clip === project.current ? pos.tracks[gridTrack].pos : -1}
-        bins={() => engine.bins()}
-      />
-    {/if}
     {/if}
     <button class="gen" data-tour="gen-steps" onclick={() => (genFor = gridTrack)}>
       <span><Icon name="spark" /> {tl('Generate')}</span>
@@ -490,7 +466,7 @@
 
 {#snippet topBar()}
   <TopBar
-    docked={phone}
+    docked={false}
     {projectName}
     {playing}
     g={playing ? pos.g : -1}
@@ -530,37 +506,51 @@
 
 {#if desktop}
   <DesktopShell view={section} onView={(v) => { section = v; visuals = false; }} {topBar} {ideasPane} {createPane} {stepsPane} {soundPane} {arrangePane} {mixerPane} {performPane} />
+{:else if phone}
+  <div class="shell phone">
+    <SimpleShell
+      {project}
+      {store}
+      {engine}
+      {performer}
+      {pos}
+      {playing}
+      {projectName}
+      {canUndo}
+      {canRedo}
+      {userPresets}
+      {metro}
+      recNotes={rec}
+      {recSet}
+      {busy}
+      {renderHint}
+      {stemsHint}
+      song={project.mode === 'arrangement'}
+      onToggle={toggle}
+      onProjects={() => (sheet = 'project')}
+      onSettings={() => (sheet = 'settings')}
+      onMetro={toggleMetro}
+      onRecNotes={() => setRec(!rec)}
+      onRecSet={() => void toggleSet()}
+      onRender={() => void renderSong()}
+      onStems={() => void renderStemsZip()}
+      onSong={toggleSong}
+      onStep={(track, step) => (editing = { track, step })}
+      onGenerate={(t) => (genFor = t)}
+      onSoundTrack={(t) => (soundTrack = t)}
+      ideas={ideasPane}
+      mixer={mixerPane}
+      arrange={arrangePane}
+      live={performPane}
+      sound={soundPane}
+    />
+  </div>
 {:else}
-  <div class="shell" class:phone>
-    {#if phone}
-      <PhoneDock
-        tab={phoneTab}
-        onTab={goPhoneTab}
-        {playing}
-        onToggle={toggle}
-        recNotes={rec}
-        {recSet}
-        {busy}
-        {renderHint}
-        {stemsHint}
-        onRecNotes={() => setRec(!rec)}
-        onRecSet={() => void toggleSet()}
-        onRender={() => void renderSong()}
-        onStems={() => void renderStemsZip()}
-        song={project.mode === 'arrangement'}
-        onSong={toggleSong}
-        bpm={project.bpm}
-        onBpm={(b) => store.setBpm(b)}
-        pattern={project.current}
-        patterns={project.patterns.length}
-        onPattern={pickPattern}
-      />
-    {:else}
-      <Nav view={section} onView={(v) => { section = v; visuals = false; }} />
-    {/if}
+  <div class="shell">
+    <Nav view={section} onView={(v) => { section = v; visuals = false; }} />
     <main>
       {@render topBar()}
-      {#if section === 'create' && !phone}
+      {#if section === 'create'}
         <div class="seg2" role="group" aria-label={tl('Create sections')}>
           {#each [['clips', 'Clips'], ['steps', 'Steps'], ['sound', 'Sound']] as [id, label]}
             <button class:sel={pane === id} aria-pressed={pane === id} onclick={() => (pane = id as typeof pane)}>{tl(label)}</button>
@@ -679,8 +669,7 @@
     flex-direction: column;
     gap: 6px;
   }
-  .phone main { padding: 0 6px calc(140px + env(safe-area-inset-bottom)); gap: 8px; }
-  .phone ~ .update { bottom: calc(142px + env(safe-area-inset-bottom)); }
+  .phone ~ .update { bottom: calc(84px + env(safe-area-inset-bottom)); }
   @media (min-width: 600px) {
     .shell { --rail: 84px; padding-left: var(--rail); }
     main { padding-bottom: 8px; }

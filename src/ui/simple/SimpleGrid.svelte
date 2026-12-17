@@ -1,0 +1,176 @@
+<script lang="ts">
+  import { tl } from '../../i18n.svelte';
+  import type { Engine, PlayPosition } from '../../engine/engine';
+  import type { Project, TrackKind } from '../../model';
+  import { clipLen, hasClip, thumb, type Column } from '../../simple';
+  import KindIcon from './KindIcon.svelte';
+
+  interface Props {
+    project: Project;
+    engine: Engine;
+    pos: PlayPosition;
+    playing: boolean;
+    cols: Column[];
+    /** open a clip in the editor (creating it when the slot is empty) */
+    onOpen: (c: Column, scene: number) => void;
+    /** hold on a clip */
+    onMenu: (c: Column, scene: number) => void;
+    onSound: (c: Column) => void;
+    onAdd: (kind: TrackKind | 'beat') => void;
+    canAdd: boolean;
+  }
+  let { project, engine, pos, playing, cols, onOpen, onMenu, onSound, onAdd, canAdd }: Props = $props();
+
+  // rows grow with the song: at least 8, two past the last used scene
+  const lastUsed = $derived(project.patterns.reduce((m, pt, i) => (cols.some((c) => c.tracks.some((t) => pt.has[t])) ? i : m), -1));
+  const rows = $derived(Math.min(project.patterns.length, Math.max(8, lastUsed + 2)));
+  const hasBeat = $derived(cols.some((c) => c.kind === 'beat'));
+
+  const live = (c: Column, s: number) => playing && c.tracks.some((t) => pos.tracks[t]?.clip === s);
+  const queued = (c: Column, s: number) => playing && c.tracks.some((t) => pos.tracks[t]?.queued === s);
+  /** stopped, the current scene is what ▶ plays */
+  const picked = (c: Column, s: number) => !playing && project.current === s && hasClip(project, c, s);
+  function progress(c: Column, s: number) {
+    const t = c.tracks.find((x) => pos.tracks[x]?.clip === s);
+    const st = t === undefined ? undefined : pos.tracks[t];
+    if (!st || st.pos < 0) return 0;
+    const len = clipLen(project, c, s);
+    return ((st.pos % len) + 1) / len;
+  }
+  const color = (c: Column) => `var(--clip-${c.color % 14})`;
+
+  // tap launches (or, on the clip that already plays, opens it); hold opens the clip menu
+  const HOLD_MS = 420;
+  let press: { c: Column; s: number; x: number; y: number; timer: ReturnType<typeof setTimeout>; long: boolean } | null = null;
+  function down(e: PointerEvent, c: Column, s: number) {
+    const timer = setTimeout(() => {
+      if (!press) return;
+      press.long = true;
+      navigator.vibrate?.(12);
+      if (hasClip(project, c, s)) onMenu(c, s);
+    }, HOLD_MS);
+    press = { c, s, x: e.clientX, y: e.clientY, timer, long: false };
+  }
+  function move(e: PointerEvent) {
+    if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) cancel();
+  }
+  function cancel() {
+    if (press) clearTimeout(press.timer);
+    press = null;
+  }
+  function up() {
+    if (!press) return;
+    clearTimeout(press.timer);
+    const p = press;
+    press = null;
+    if (!p.long) tap(p.c, p.s);
+  }
+  function tap(c: Column, s: number) {
+    if (!hasClip(project, c, s) || live(c, s) || picked(c, s)) { onOpen(c, s); return; }
+    if (playing) for (const t of c.tracks) engine.launchClip(t, s);
+    else engine.launchScene(s);
+  }
+  function click(e: MouseEvent, c: Column, s: number) {
+    // keyboard and assistive tech: Enter / Space give a click with no pointer
+    if (e.detail === 0) tap(c, s);
+  }
+
+  let synthMenu = $state(false);
+  const SYNTHS: { kind: TrackKind; label: string }[] = [
+    { kind: 'bass', label: 'Bass' }, { kind: 'lead', label: 'Lead' }, { kind: 'chord', label: 'Chords' }, { kind: 'bell', label: 'Bell' },
+  ];
+</script>
+
+<div class="grid" data-tour="simple-grid">
+  <div class="cols">
+    {#each cols as c, ci (c.id)}
+      <div class="col">
+        <button class="head" data-tour={ci === 0 ? 'simple-head' : undefined} style:color={color(c)} onclick={() => onSound(c)} aria-label={tl('Sound of {name}', { name: c.kind === 'beat' ? tl('Beat') : c.name })}>
+          <KindIcon kind={c.kind} size={28} />
+        </button>
+        {#each Array.from({ length: rows }, (_, i) => i) as s}
+          {@const has = hasClip(project, c, s)}
+          <button
+            class="cell"
+            class:has
+            class:live={live(c, s)}
+            class:queued={queued(c, s)}
+            class:picked={picked(c, s)}
+            style:--c={color(c)}
+            aria-label={has ? tl('{name}, scene {n}', { name: c.kind === 'beat' ? tl('Beat') : c.name, n: s + 1 }) : tl('New clip: {name}, scene {n}', { name: c.kind === 'beat' ? tl('Beat') : c.name, n: s + 1 })}
+            onpointerdown={(e) => down(e, c, s)}
+            onpointermove={move}
+            onpointerup={up}
+            onpointercancel={cancel}
+            onpointerleave={cancel}
+            oncontextmenu={(e) => e.preventDefault()}
+            onclick={(e) => click(e, c, s)}
+          >
+            {#if has}
+              <svg class="thumb" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                {#each thumb(project, c, s) as b}
+                  <rect x={b.x * 100} y={b.y * 100 - 4} width={Math.max(1.2, b.w * 100 - 0.8)} height="8" />
+                {/each}
+              </svg>
+              {#if live(c, s)}<i class="prog" style:width={`${progress(c, s) * 100}%`}></i>{/if}
+            {:else}
+              <span class="plus" aria-hidden="true">+</span>
+            {/if}
+          </button>
+        {/each}
+      </div>
+    {/each}
+
+    <div class="add" data-tour="simple-add">
+      <span class="add-t">{tl('Add track')}</span>
+      {#if !hasBeat}
+        <button disabled={!canAdd} onclick={() => onAdd('beat')}><KindIcon kind="beat" /><span>{tl('Beat')}</span></button>
+      {/if}
+      <div class="synth">
+        <button disabled={!canAdd} aria-expanded={synthMenu} onclick={() => (synthMenu = !synthMenu)}><KindIcon kind="chord" /><span>{tl('Synth')}</span></button>
+        {#if synthMenu}
+          <div class="pop" role="menu">
+            {#each SYNTHS as s}
+              <button role="menuitem" onclick={() => { synthMenu = false; onAdd(s.kind); }}>{tl(s.label)}</button>
+            {/each}
+          </div>
+        {/if}
+      </div>
+      <button disabled={!canAdd} onclick={() => onAdd('sampler')}><KindIcon kind="sampler" /><span>{tl('Audio')}</span></button>
+    </div>
+  </div>
+</div>
+
+<style>
+  .grid { flex: 1 1 auto; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .cols { display: flex; min-height: 100%; width: max-content; min-width: 100%; }
+  .col { flex: 0 0 auto; width: max(104px, calc((100vw - 92px) / 3)); display: flex; flex-direction: column; border-right: 1px solid var(--surface-0); }
+  .head {
+    position: sticky; top: 0; z-index: 2; height: 52px; border: 0; border-radius: 0; background: var(--surface-1);
+    border-bottom: 1px solid var(--surface-0); display: flex; align-items: center; justify-content: center;
+  }
+  .cell {
+    position: relative; height: 92px; flex: 0 0 auto; border: 0; border-radius: 0; padding: 0; overflow: hidden;
+    background: var(--surface-2); border-bottom: 1px solid var(--surface-0); color: var(--text-3);
+    touch-action: pan-x pan-y; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none;
+  }
+  .cell.has { background: color-mix(in srgb, var(--c) 62%, var(--surface-1)); }
+  .cell.live { background: var(--c); }
+  .cell.picked { box-shadow: inset 0 0 0 3px var(--text-1); }
+  .cell.queued { animation: blink .5s steps(2, jump-none) infinite; }
+  @media (prefers-reduced-motion: reduce) { .cell.queued { animation: none; box-shadow: inset 0 0 0 3px var(--c); } }
+  @keyframes blink { 50% { filter: brightness(1.35); } }
+  .plus { font-size: 28px; font-weight: 300; line-height: 1; }
+  .thumb { position: absolute; inset: 14% 4%; width: 92%; height: 72%; }
+  .thumb rect { fill: rgba(0, 0, 0, .55); }
+  .prog { position: absolute; left: 0; bottom: 0; height: 4px; background: rgba(0, 0, 0, .55); }
+  .add {
+    flex: 0 0 auto; width: 92px; display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 10px;
+    padding: 8px; background: var(--surface-1); position: relative; align-self: stretch;
+  }
+  .add-t { position: absolute; top: 8px; left: 0; right: 0; text-align: center; font-size: var(--fs-label); color: var(--text-2); line-height: 1.2; }
+  .add button, .synth > button { display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 76px; width: 100%; padding: 8px 0; background: var(--surface-2); border-color: transparent; color: var(--text-2); font-size: var(--fs-label); }
+  .synth { position: relative; }
+  .pop { position: absolute; right: calc(100% + 6px); top: 0; display: flex; flex-direction: column; gap: 4px; padding: 4px; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-ctl); z-index: 5; min-width: 120px; }
+  .pop button { min-height: var(--ctl); flex-direction: row; justify-content: flex-start; padding: 0 12px; font-size: var(--fs-body); color: var(--text-1); }
+</style>
