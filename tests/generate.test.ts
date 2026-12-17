@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BASS_STYLES, CHORD_STYLES, DRUM_STYLES, MELODY_STYLES, MOOD_DEFS, MOODS, chordsFromHits, chordsFromSteps, euclid, generate, generateBass, generateChords,
-  generateDrums, generateMelody, generateScene, harmony, kickStepsOf, moodPalette, mulberry32, previewTimes, stepsOn,
+  generateDialogue, generateDrums, generateMelody, generateScene, harmony, kickStepsOf, moodPalette, mulberry32, previewTimes, stepsOn,
   type GenHit, type GenOptions, type MoodId,
 } from '../src/lab/generate';
 import { RANGE } from '../src/lab/phrase';
@@ -515,5 +515,59 @@ describe('melody techniques', () => {
       expect(MELODY_STYLES.some((x) => x.id === id), id).toBe(true);
       expect(moods.some((mood) => MOOD_DEFS[mood].shapes.melody.includes(id)), id).toBe(true);
     }
+  });
+});
+
+describe('dialogue: two phrases, call and response', () => {
+  const o = (x: Partial<GenOptions> = {}) => ({ key: Am, bars: 2, mood: 'nostalgic', density: 0.9, seed: 1, ...x });
+
+  it('the call and the response never sound together, and each fills its own half', () => {
+    for (const mood of moods) for (const bars of [1, 2, 4]) for (const seed of [1, 2, 3, 4, 5]) {
+      const d = generateDialogue(o({ mood, bars, seed }));
+      const L = bars === 1 ? 8 : 16;
+      expect(d.call.length, `${mood} ${bars} ${seed}`).toBeGreaterThan(0);
+      expect(d.response.length).toBeGreaterThan(0);
+      for (const h of d.call) {
+        expect(Math.floor(h.step / L) % 2).toBe(0);
+        expect(Math.floor((h.step + h.len - 1) / L) % 2).toBe(0);
+      }
+      for (const h of d.response) {
+        expect(Math.floor(h.step / L) % 2).toBe(1);
+        expect(Math.floor((h.step + h.len - 1) / L) % 2).toBe(1);
+      }
+    }
+  });
+
+  it('stays in the palette, in each voice\'s range, and is deterministic', () => {
+    const ranges = { call: RANGE.lead, response: RANGE.bell };
+    for (const mood of moods) for (const seed of [1, 2, 3, 4]) {
+      const palette = moodPalette(mood, Am);
+      const d = generateDialogue(o({ mood, seed }), ranges);
+      expect(generateDialogue(o({ mood, seed }), ranges)).toEqual(d);
+      for (const h of d.call) for (const n of h.notes) { expect(palette).toContain(pc(n)); expect(n).toBeGreaterThanOrEqual(RANGE.lead[0]); expect(n).toBeLessThanOrEqual(RANGE.lead[1]); }
+      for (const h of d.response) for (const n of h.notes) { expect(palette).toContain(pc(n)); expect(n).toBeGreaterThanOrEqual(RANGE.bell[0]); expect(n).toBeLessThanOrEqual(RANGE.bell[1]); }
+    }
+  });
+
+  it('the answer repeats the call\'s rhythm and sits in another register', () => {
+    for (const style of ['callresponse', 'question']) for (const seed of [1, 2, 3, 4]) {
+      const d = generateDialogue(o({ bars: 1, seed, style }), { call: RANGE.lead, response: RANGE.bell });
+      expect(d.style).toBe(style);
+      expect(d.response.map((h) => h.step - 8)).toEqual(d.call.map((h) => h.step));
+      // the second voice is the same answer an octave up (the call was written in [55, 76] so that it fits the bell)
+      const line = generateMelody(base({ ...o({ bars: 1, seed, style }), range: [55, 76] }));
+      expect(all(d.response)).toEqual(all(line.filter((h) => h.step >= 8)).map((n) => n + 12));
+    }
+  });
+
+  it('a single voice can take both phrases: merged, they are one clean line', () => {
+    const d = generateDialogue(o({ bars: 4, seed: 6, style: 'register' }));
+    const merged = [...d.call, ...d.response].sort((a, b) => a.step - b.step);
+    merged.forEach((h, i) => { if (merged[i + 1]) expect(h.step + h.len).toBeLessThanOrEqual(merged[i + 1].step); });
+    expect(d.style).toBe('register');
+  });
+
+  it('a style that is not a dialogue form falls back to one the seed picks', () => {
+    expect(['callresponse', 'question', 'register']).toContain(generateDialogue(o({ style: 'motif' })).style);
   });
 });

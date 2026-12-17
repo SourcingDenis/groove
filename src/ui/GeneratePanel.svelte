@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { tl } from '../i18n.svelte';
-  import { chordsFromSteps, DEFAULT_MOOD, generate, generateDrums, generateScene, MOOD_DEFS, MOODS, newSeed, STYLES, stepsOn, type DrumHits, type GenHit, type GenKind, type MoodId, type PartKind } from '../lab/generate';
+  import { chordsFromSteps, DEFAULT_MOOD, generate, generateDialogue, generateDrums, generateScene, MOOD_DEFS, MOODS, newSeed, STYLES, stepsOn, type DrumHits, type GenHit, type GenKind, type MoodId, type PartKind } from '../lab/generate';
   import { RANGE } from '../lab/phrase';
   import { pitchClassName, SCALES } from '../notes';
   import type { Project } from '../model';
@@ -129,6 +129,29 @@
     history = [c, ...history.filter((h) => h.id !== c.id)].slice(0, 8);
   }
 
+  /** Two phrases in call-and-response form: the call on one melodic track, the answer on another (or both on one). */
+  function dialogue(roll: boolean) {
+    if (roll) seed = newSeed();
+    const melodic = project.tracks.flatMap((t, i) => (t.kind === 'lead' || t.kind === 'bell' ? [i] : []));
+    if (!melodic.length) { note = tl('This project has no lead or bell track.'); return; }
+    const callTrack = melodic.includes(selected) ? selected : (melodic.find((i) => project.tracks[i].kind === 'lead') ?? melodic[0]);
+    const respTrack = melodic.find((i) => i !== callTrack && project.tracks[i].kind === 'bell') ?? melodic.find((i) => i !== callTrack) ?? callTrack;
+    const pt = project.patterns[project.current];
+    const chordTrack = firstOf(['chord']);
+    const chords = chordTrack >= 0 && pt.has[chordTrack] ? chordsFromSteps(pt.steps[chordTrack], bars) : undefined;
+    const key = $state.snapshot(project.key);
+    const d = generateDialogue(
+      { key, bars, mood, density, seed, style: styleOf.melody, chords: chords?.some((x) => x.length) ? chords : undefined, expressive: true },
+      { call: RANGE[project.tracks[callTrack].kind], response: RANGE[project.tracks[respTrack].kind] },
+    );
+    const parts: Part[] = callTrack === respTrack
+      ? [{ kind: 'melody', track: callTrack, hits: [...d.call, ...d.response].sort((a, b) => a.step - b.step) }]
+      : [{ kind: 'melody', track: callTrack, hits: d.call }, { kind: 'melody', track: respTrack, hits: d.response }];
+    const c: Cand = { id: ++counter, scene: false, bars, seed, parts, note: tl('Dialogue · {mood} · {key} · {bars} · seed {seed}', { mood: moodLabel, key: keyText(), bars: barsText(bars), seed }) };
+    show(c);
+    history = [c, ...history.filter((h) => h.id !== c.id)].slice(0, 8);
+  }
+
   function show(c: Cand) {
     cand = c;
     note = c.note;
@@ -194,6 +217,11 @@
     <button class="go" onclick={() => make(true, false)}>{tl('Generate all: bass + melody + chords')}</button>
     <button onclick={() => make(true, true)}>{tl('🎲 Roll all')}</button>
   </div>
+  <div class="seg">
+    <button class="go" onclick={() => dialogue(false)}>{tl('Dialogue: call + response')}</button>
+    <button onclick={() => dialogue(true)}>{tl('🎲 Roll dialogue')}</button>
+  </div>
+  <p class="hint">{tl('Two phrases that talk to each other: the call on the lead, the answer on the bell (or both on one track), each silent while the other plays. The Melody shape picks how it answers: Call & response, Question & answer or Register answer; Auto chooses.')}</p>
   <label class="inc"><input type="checkbox" bind:checked={withDrums} /> {tl('Include drums in Generate all')}</label>
   <p class="hint">{tl('Everything fits together in one mood: one progression, the bass plays its roots or holds a pedal, the melody leans on its notes. Shapes set to Auto are picked by the mood and the seed.')}</p>
 

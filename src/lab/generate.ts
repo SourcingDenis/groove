@@ -1252,6 +1252,51 @@ export function generateScene(
   };
 }
 
+export interface DialogueResult {
+  /** the phrase of the first voice: plays in the first half of each pair of units, rests while the other answers */
+  call: GenHit[];
+  /** the phrase of the second voice: silent until the call has stopped */
+  response: GenHit[];
+  /** the technique used: callresponse, question or register */
+  style: string;
+}
+
+/**
+ * Two phrases in call-and-response form, for two voices (two tracks): the call lives only in the first half of
+ * each exchange (half a bar for a one-bar phrase, else one bar), the response only in the second. The call stops
+ * on an open note, the response answers it (the same rhythm; upside down, or the same line in another octave, or
+ * the same opening finding its way back) and comes home on the chord. By default the second voice sits an octave
+ * above the first when its range allows it, so the two read as two speakers.
+ */
+export function generateDialogue(
+  o: Omit<GenOptions, 'style' | 'range'> & { style?: string },
+  ranges: { call?: [number, number]; response?: [number, number] } = {},
+): DialogueResult {
+  const rng = mulberry32(o.seed ^ 0x2c1b3c6d);
+  const style = ['callresponse', 'question', 'register'].includes(o.style ?? '') ? o.style! : pick(rng, ['callresponse', 'question', 'register']);
+  const callRange = ranges.call ?? RANGE.lead;
+  const respRange = ranges.response ?? callRange;
+  // the call is written low enough that the response can sit an octave above it inside the second voice's range
+  const top = Math.min(callRange[1], respRange[1] - 12);
+  const genRange: [number, number] = style !== 'register' && top - callRange[0] >= 12 ? [callRange[0], top] : callRange;
+  const line = generateMelody({ ...o, style, range: genRange });
+  const L = o.bars === 1 ? 8 : 16;
+  const isCall = (h: GenHit) => Math.floor(h.step / L) % 2 === 0;
+  const call = line.filter(isCall);
+  const response = line.filter((h) => !isCall(h)).map((h) => ({ ...h, notes: [...h.notes] }));
+  // the second voice: an octave up when everything fits (the register technique already moved the answer), else folded into its range
+  const lift = style !== 'register' && response.length > 0 && response.every((h) => h.notes.every((n) => n + 12 >= respRange[0] && n + 12 <= respRange[1])) ? 12 : 0;
+  for (const h of response) {
+    h.notes = h.notes.map((n) => {
+      let x = n + lift;
+      while (x > respRange[1] && x - 12 >= respRange[0]) x -= 12;
+      while (x < respRange[0] && x + 12 <= respRange[1]) x += 12;
+      return x;
+    });
+  }
+  return { call, response, style };
+}
+
 /** One note of a preview: when to start (seconds from `start`), how long it sounds, and what it plays. */
 export interface PreviewEvent { time: number; gate?: number; vel: number; notes: number[]; slide?: boolean; prob?: number; every?: [number, number] }
 
