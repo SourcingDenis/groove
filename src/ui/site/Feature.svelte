@@ -50,9 +50,12 @@
   <section class="how">
     <div>
       <h2>{tl('Where to find it')}</h2>
-      <p class="path">
-        {#each f.where as w, i}{#if i}<span class="sep" aria-hidden="true">›</span>{/if}<span class="chip">{w}</span>{/each}
-      </p>
+      <dl class="paths">
+        <dt>{tl('Computer and tablet')}</dt>
+        <dd class="path">{#each f.where as w, i}{#if i}<span class="sep" aria-hidden="true">›</span>{/if}<span class="chip">{w}</span>{/each}</dd>
+        <dt>{tl('Phone')}</dt>
+        <dd class="path">{#each f.phone as w, i}{#if i}<span class="sep" aria-hidden="true">›</span>{/if}<span class="chip">{w}</span>{/each}</dd>
+      </dl>
     </div>
     <div>
       <h2>{tl('Try it')}</h2>
@@ -96,6 +99,9 @@
   .items p { margin: 0; color: var(--text-2); line-height: 1.6; font-size: 15px; }
 
   .how { display: grid; gap: var(--s-8); margin-top: 56px; }
+  .paths { margin: 0; display: grid; gap: var(--s-2); }
+  .paths dt { font: 600 12px var(--mono); color: var(--text-3); letter-spacing: .06em; text-transform: uppercase; }
+  .paths dd + dt { margin-top: var(--s-3); }
   .path { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin: 0; }
   .chip { padding: 6px 12px; font: 600 14px var(--mono); background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; }
   .sep { color: var(--text-3); }

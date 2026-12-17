@@ -13,8 +13,10 @@ export interface Feature {
   short: string;
   lead: string;
   items: { t: string; d: string }[];
-  /** where it lives in the app, view by view */
+  /** where it lives in the app on a computer or tablet, view by view */
   where: string[];
+  /** where it lives in the phone's simple interface */
+  phone: string[];
   /** a short recipe */
   steps: string[];
 }
@@ -47,6 +49,7 @@ export function features(): Feature[] {
         { t: tl('Start from a style'), d: tl('Techno, Dub techno, Acid, Hard techno, Industrial, Breaks, Minimal, House, Hip-hop, Lo-fi, Trap or Dark ambient: a new project with a seeded beat in the genre’s tempo and key.') },
       ],
       where: [tl('Create'), tl('Sound'), tl('Generate')],
+      phone: [tl('A clip'), tl('✦ Generate')],
       steps: [tl('Choose a melodic or drum track'), tl('Pick a mood, a shape and 1, 2 or 4 bars'), tl('Press Generate, listen, then Use')],
     },
     {
@@ -62,6 +65,7 @@ export function features(): Feature[] {
         { t: tl('Vocal FX'), d: tl('Vocoder, robot, pitch, drive, filter, chorus, echo and reverb on a recorded take, then into the sampler.') },
       ],
       where: [tl('Create'), tl('Sound'), tl('Voice')],
+      phone: [tl('Instrument icon'), tl('Knobs'), tl('Effects, Evolve, sampler'), tl('Voice')],
       steps: [tl('Put on headphones so the click stays out of the microphone'), tl('Choose Beatbox or Hum and the length'), tl('Record after the count-in, then Put in scene')],
     },
     {
@@ -74,9 +78,10 @@ export function features(): Feature[] {
         { t: tl('Launch on the beat'), d: tl('Clips start on the next beat, bar or 2–4 bars, so changes always land in time.') },
         { t: tl('Scenes'), d: tl('A row of clips is a scene: launch it in one tap, sixteen of them per project.') },
         { t: tl('Follow actions'), d: tl('After a few bars a track can move on by itself — to the next, a random or another clip — with a chance you set.') },
-        { t: tl('Up to 16 tracks'), d: tl('Kick, snare, hat, bass, lead, chord pad, FM bell and sampler, renamed and reordered as you like.') },
+        { t: tl('Up to 16 tracks'), d: tl('Kick, snare, hat, bass, lead, chord pad, FM bell and sampler, renamed and reordered as you like. On a phone the drums share one Beat column.') },
       ],
       where: [tl('Create'), tl('Clips')],
+      phone: [tl('Clips (the first screen)')],
       steps: [tl('Tap an empty slot to make a clip'), tl('Press Play, then tap clips to launch them'), tl('Tap a scene button to switch the whole row')],
     },
     {
@@ -84,7 +89,7 @@ export function features(): Feature[] {
       stage: 'build',
       title: tl('Steps and piano roll'),
       short: tl('Program every note in detail'),
-      lead: tl('A step grid for drums and a piano roll for melodic tracks. Every step can carry chance, ratchets, slides, accents and its own sound, so a short loop keeps changing.'),
+      lead: tl('A step grid for drums and a piano roll for melodic tracks — on a phone, one roll for everything, with a row per drum. Every step can carry chance, ratchets, slides, accents and its own sound, so a short loop keeps changing.'),
       items: [
         { t: tl('Step editor'), d: tl('Hold a step: velocity, probability, nudge, ratchet 1–4×, slide, accent and chords from the key.') },
         { t: tl('Conditions and cycles'), d: tl('Play a step only with FILL, only on the first pass, or on pass 3 of every 4.') },
@@ -92,6 +97,7 @@ export function features(): Feature[] {
         { t: tl('Automation'), d: tl('Draw a curve for any fader, knob or effect under the clip, or record it by moving controls while playing.') },
       ],
       where: [tl('Create'), tl('Steps')],
+      phone: [tl('Clips'), tl('Tap a clip twice')],
       steps: [tl('Tap steps to switch them on, drag to paint'), tl('Hold a step to open its editor'), tl('On a melodic track switch Steps → Roll for long notes')],
     },
     {
@@ -102,11 +108,13 @@ export function features(): Feature[] {
       lead: tl('Eight instruments with presets and macros, a sampler that slices any file or microphone take, a chain of up to six effects per track — and Evolve, which breeds new sounds from the ones you like.'),
       items: [
         { t: tl('Presets and kits'), d: tl('Drum kits 808, 909, Lo-fi and Techno (with a clap, rim and open hat); kicks Techno, Hard and Sub; bass Saw, Sub, Reese, Pluck, Acid, Offbeat and EBM; a Dub stab chord; leads, pads, bells and your own saved sounds.') },
+        { t: tl('Knobs and pads'), d: tl('Tune, length, brightness, volume, pan, delay, reverb and sidechain on round knobs, with pads to hear the sound as you turn them. Double-tap a knob to reset it.') },
         { t: tl('Sampler'), d: tl('Load a file or record from the microphone, slice it into 4, 8 or 16 and put slices on steps.') },
         { t: tl('Effect chain'), d: tl('EQ, compressor, filter, saturator, delay, reverb and chorus: reorder them, bypass without clicks, hear them in exports.') },
         { t: tl('Evolve'), d: tl('Eight variations to audition; ♥ the good ones and Breed the next generation from them.') },
       ],
       where: [tl('Create'), tl('Sound')],
+      phone: [tl('Instrument icon'), tl('Presets'), tl('Knobs')],
       steps: [tl('Select a track'), tl('Pick a preset, then shape it with the sliders'), tl('Add a device or open Evolve')],
     },
     {
@@ -122,6 +130,7 @@ export function features(): Feature[] {
         { t: tl('Song mode'), d: tl('With Arrangement on, Play runs the timeline; launching a clip by hand jumps back to the jam.') },
       ],
       where: [tl('Arrange')],
+      phone: ['⋯', tl('Song')],
       steps: [tl('Pick a scene with ◀ ▶'), tl('Tap an empty bar to place it, or + Add to end'), tl('Turn Arrangement on and press Play')],
     },
     {
@@ -132,11 +141,13 @@ export function features(): Feature[] {
       lead: tl('Channel strips in track colours, with faders in dB, pan, delay and reverb sends, and sidechain ducking from the kick. A master strip with its own compressor holds it together.'),
       items: [
         { t: tl('Faders in dB'), d: tl('0 dB at three quarters of the travel, +6 at the top; tap the number to return to 0.') },
+        { t: tl('A fader per instrument'), d: tl('On a phone: one tall fader per column with mute and solo. The Beat fader moves every drum together and keeps their balance; double-tap for 0 dB.') },
         { t: tl('Sends'), d: tl('Shared delay and reverb returns, so every track sits in the same space.') },
         { t: tl('Sidechain'), d: tl('Duck any track from the kick for a pumping groove, with an adjustable release.') },
         { t: tl('Master'), d: tl('Output meter, compressor gain reduction, swing, and a metronome that never ends up in a recording.') },
       ],
       where: [tl('Mix')],
+      phone: [tl('Mixer button in the bottom bar')],
       steps: [tl('Play a scene'), tl('Pull the faders until kick and bass sit right'), tl('Send pads to the reverb, sidechain the bass')],
     },
     {
@@ -152,6 +163,7 @@ export function features(): Feature[] {
         { t: tl('MIDI'), d: tl('Play notes from a controller, learn knobs, send or follow a tempo clock.') },
       ],
       where: [tl('Perform')],
+      phone: ['⋯', tl('Play live')],
       steps: [tl('Press ● REC while playing'), tl('Play pads or keys: the notes land on the grid'), tl('Hold the XY pad for a build-up')],
     },
     {
@@ -167,6 +179,7 @@ export function features(): Feature[] {
         { t: tl('Projects, offline'), d: tl('Any number of beats, saved as you go; a .groove file for backups; installable, no network needed.') },
       ],
       where: [tl('Record menu'), tl('Project menu')],
+      phone: ['⋯', tl('Record and export')],
       steps: [tl('Open the Record menu'), tl('Render a WAV or export stems'), tl('Or tap the project name → Share this beat')],
     },
   ];
@@ -209,6 +222,18 @@ export function firstBeat(): string[] {
     tl('Open Sound, then Generate: pick a mood, listen, and press Use to write bass, chords or a melody that fit.'),
     tl('Open Live, press ● REC and play the pads or the keyboard on top; what you play is written into the clip.'),
     tl('Open More and export a WAV, or share the beat as a link.'),
+  ];
+}
+
+/** The same first beat on a phone: three screens, everything else under ⋯. */
+export function firstBeatPhone(): string[] {
+  return [
+    tl('Open Groove on your phone and press ▶: a simple beat is already playing.'),
+    tl('Tap a coloured clip to launch it; tap it again to open its notes.'),
+    tl('Tap the grid to add or remove notes; on Beat each row is a drum.'),
+    tl('Tap ✦ Generate to write a bass line or a melody in a mood.'),
+    tl('Tap the instrument icon at the top of a column to change the sound or turn its knobs.'),
+    tl('Open ⋯ → Record and export for a WAV, or the project name to share the beat.'),
   ];
 }
 
