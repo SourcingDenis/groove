@@ -3,6 +3,7 @@
   import { tl } from '../i18n.svelte';
   import { chordsFromSteps, DEFAULT_MOOD, generate, generateDialogue, generateDrums, generateScene, MOOD_DEFS, MOODS, newSeed, STYLES, stepsOn, type DrumHits, type GenHit, type GenKind, type MoodId, type PartKind } from '../lab/generate';
   import { RANGE } from '../lab/phrase';
+  import { varyPart, type VaryKind } from '../lab/vary';
   import { pitchClassName, SCALES } from '../notes';
   import type { Project } from '../model';
   import type { Engine } from '../engine/engine';
@@ -26,6 +27,8 @@
     /** what each line would write, and on which track */
     parts: Part[];
     note: string;
+    /** set on a variation of another candidate: ≈ similar, + more complex, − simpler */
+    tag?: string;
   }
 
   const track = $derived(project.tracks[selected]);
@@ -152,6 +155,26 @@
     history = [c, ...history.filter((h) => h.id !== c.id)].slice(0, 8);
   }
 
+  const TAGS: Record<VaryKind, string> = { similar: '≈', complicate: '+', simplify: '−' };
+
+  /** A variation of the candidate on screen: the same lines nudged, enriched or thinned. Nothing is written until Use. */
+  function vary(how: VaryKind) {
+    if (!cand) return;
+    const key = $state.snapshot(project.key);
+    const vseed = (cand.seed * 31 + (counter + 1) * 7919) >>> 0;
+    const parts = cand.parts.map((p) => {
+      const tk = project.tracks[p.track].kind;
+      const role = tk === 'kick' || tk === 'snare' || tk === 'hat' ? tk : undefined;
+      return { ...p, hits: varyPart(p.kind, $state.snapshot(p.hits) as GenHit[], how, { key, mood, bars: cand!.bars, seed: vseed + p.track, range: RANGE[tk] ?? RANGE.lead, role }) };
+    });
+    const n = parts.reduce((s, p) => s + p.hits.length, 0);
+    const was = cand.parts.reduce((s, p) => s + p.hits.length, 0);
+    const what = how === 'similar' ? tl('Similar') : how === 'complicate' ? tl('More complex') : tl('Simpler');
+    const c: Cand = { ...cand, id: ++counter, parts, tag: TAGS[how], note: tl('{what} · {was} → {n} notes · seed {seed}', { what, was, n, seed: cand.seed }) };
+    show(c);
+    history = [c, ...history.filter((h) => h.id !== c.id)].slice(0, 8);
+  }
+
   function show(c: Cand) {
     cand = c;
     note = c.note;
@@ -244,6 +267,11 @@
           {/each}
         </div>
       {/if}
+      <div class="seg" role="group" aria-label={tl('Variations')}>
+        <button onclick={() => vary('similar')} title={tl('Nudge a few notes: the same idea, a little different')}>≈ {tl('Similar')}</button>
+        <button onclick={() => vary('complicate')} title={tl('Add passing notes, splits, ghost notes and re-strikes')}>＋ {tl('More complex')}</button>
+        <button onclick={() => vary('simplify')} title={tl('Take out the weakest notes')}>－ {tl('Simpler')}</button>
+      </div>
       <div class="seg">
         <button onclick={() => (previewing ? stop() : void play())}>{previewing ? tl('■ Stop') : tl('▶ Preview')}</button>
         <button class="go" onclick={use}>{tl('Use')}</button>
@@ -254,7 +282,7 @@
   {#if history.length > 1}
     <div class="hist" role="group" aria-label={tl('Earlier tries')}>
       {#each history as h (h.id)}
-        <button class:sel={cand?.id === h.id} aria-pressed={cand?.id === h.id} onclick={() => show(h)}>{h.scene ? '◆' : '◇'} {h.seed}</button>
+        <button class:sel={cand?.id === h.id} aria-pressed={cand?.id === h.id} onclick={() => show(h)}>{h.scene ? '◆' : '◇'} {h.seed}{h.tag ?? ''}</button>
       {/each}
     </div>
   {/if}

@@ -357,7 +357,7 @@ export function euclid(k: number, n: number, rot = 0): boolean[] {
 const isMajor = (k: Key) => k.scale === 'major';
 
 /** A mono line: a note ends where the next begins, and never runs past the phrase. */
-function fitLengths(hits: GenHit[], total: number): GenHit[] {
+export function fitLengths(hits: GenHit[], total: number): GenHit[] {
   const byStep = new Map<number, GenHit>();
   for (const h of hits) if (h.step >= 0 && h.step < total) byStep.set(h.step, h); // the later one wins
   const out = [...byStep.values()].sort((a, b) => a.step - b.step);
@@ -375,6 +375,11 @@ export function moodPalette(mood: string, key: Key): number[] {
   const set = new Set(m.scale(major).map((i) => pc(key.root + i)));
   for (const prog of m.progs(major)) for (const ch of prog) for (const t of ch.q) set.add(pc(key.root + ch.root + t));
   return [...set].sort((a, b) => a - b);
+}
+
+/** The pitch classes (absolute) of a mood's melodic scale in a key: the notes a variation may move to. */
+export function moodScale(mood: string, key: Key): number[] {
+  return moodOf(mood).scale(isMajor(key)).map((i) => pc(key.root + i));
 }
 
 // ---------------------------------------------------------------- harmony
