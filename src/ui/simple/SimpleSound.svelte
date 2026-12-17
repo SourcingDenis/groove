@@ -2,7 +2,9 @@
   import { tl } from '../../i18n.svelte';
   import type { Engine } from '../../engine/engine';
   import type { Performer } from '../../live/perform';
-  import type { Project } from '../../model';
+  import { MACROS, type Project, type SoundParams } from '../../model';
+  import { dbToFader, faderToDb, formatDb, snapDb } from '../../mixer';
+  import Knob from './Knob.svelte';
   import { KITS, PRESETS, type UserPreset } from '../../presets';
   import { noteLabel, padNotes, type Column } from '../../simple';
   import type { Store } from '../../store/store';
@@ -71,9 +73,61 @@
     setTimeout(() => { if (lit === i) lit = -1; }, 140);
   }
   const color = $derived(`var(--clip-${col.color % 14})`);
+
+  // --- knobs: the sound's macros and the track's mix, a row of four per drum on the beat ---
+  let tab = $state<'presets' | 'knobs'>('presets');
+  interface K { id: string; label: string; value: number; min: number; max: number; step: number; reset: number; origin?: number; format: (v: number) => string; set: (v: number) => void }
+  const pct = (v: number) => `${Math.round(v * 100)}%`;
+  const panTxt = (v: number) => (Math.abs(v) < 0.05 ? 'C' : v < 0 ? `L${Math.round(-v * 100)}` : `R${Math.round(v * 100)}`);
+  function knobsOf(t: number, withSends: boolean): K[] {
+    const tr = project.tracks[t];
+    const macro: K[] = MACROS[tr.kind].map((m) => ({
+      id: m.key, label: tl(m.label), value: tr.params[m.key], min: m.min, max: m.max, step: m.step,
+      reset: m.key === 'tune' ? 0 : 0.5, origin: m.key === 'tune' ? 0 : undefined,
+      format: m.key === 'tune' ? (v: number) => `${v > 0 ? '+' : ''}${Math.round(v)}` : pct,
+      set: (v: number) => store.setParam(t, m.key as keyof SoundParams, v),
+    }));
+    const vol: K = {
+      id: 'vol', label: tl('Volume'), value: dbToFader(tr.vol), min: 0, max: 1, step: 0.005, reset: dbToFader(0),
+      format: (f: number) => formatDb(faderToDb(f)), set: (f: number) => store.setMix(t, 'vol', snapDb(faderToDb(f))),
+    };
+    if (!withSends) return [vol, ...macro];
+    return [
+      ...macro, vol,
+      { id: 'pan', label: tl('Pan'), value: tr.pan, min: -1, max: 1, step: 0.02, reset: 0, origin: 0, format: panTxt, set: (v: number) => store.setMix(t, 'pan', v) },
+      { id: 'a', label: tl('Delay'), value: tr.sendA, min: 0, max: 1, step: 0.01, reset: 0, format: pct, set: (v: number) => store.setMix(t, 'sendA', v) },
+      { id: 'b', label: tl('Reverb'), value: tr.sendB, min: 0, max: 1, step: 0.01, reset: 0, format: pct, set: (v: number) => store.setMix(t, 'sendB', v) },
+      { id: 'duck', label: tl('Sidechain'), value: tr.duck, min: 0, max: 1, step: 0.01, reset: 0, format: pct, set: (v: number) => store.setDuck(t, v) },
+    ];
+  }
+  const groups = $derived(col.kind === 'beat'
+    ? col.tracks.map((t) => ({ title: project.tracks[t].name, knobs: knobsOf(t, false) }))
+    : [{ title: '', knobs: knobsOf(first, true) }]);
 </script>
 
 <div class="sound" style:--c={color}>
+  <div class="tabs" role="tablist" aria-label={tl('Sound')}>
+    <button role="tab" aria-selected={tab === 'presets'} class:sel={tab === 'presets'} onclick={() => (tab = 'presets')}>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg>{col.kind === 'beat' ? tl('Kits') : tl('Presets')}
+    </button>
+    <button role="tab" aria-selected={tab === 'knobs'} class:sel={tab === 'knobs'} onclick={() => (tab = 'knobs')}>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7 18.5a8 8 0 1 1 10 0M12 12l3-4" /></svg>{tl('Knobs')}
+    </button>
+  </div>
+
+  {#if tab === 'knobs'}
+    <div class="knobs">
+      {#each groups as g}
+        {#if g.title}<h3>{g.title}</h3>{/if}
+        <div class="kgrid">
+          {#each g.knobs as k (k.id)}
+            <Knob label={k.label} value={k.value} min={k.min} max={k.max} step={k.step} reset={k.reset} origin={k.origin} format={k.format} {color} onChange={k.set} />
+          {/each}
+        </div>
+      {/each}
+      <button class="more" onclick={onMore}>{tl('Effects, Evolve, sampler')} ›</button>
+    </div>
+  {:else}
   <label class="search">
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20" /></svg>
     <input type="search" placeholder={tl('Search')} bind:value={query} aria-label={tl('Search sounds')} />
@@ -93,6 +147,7 @@
     {/each}
     <li><button class="more" onclick={onMore}>{tl('Fine-tune: knobs, effects, Evolve')} ›</button></li>
   </ul>
+  {/if}
 
   <div class="pads" class:few={pads.length <= 4} style:--n={Math.min(4, pads.length)}>
     {#each ordered as p, i}
@@ -105,6 +160,15 @@
 
 <style>
   .sound { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+  .tabs { display: flex; flex: 0 0 auto; background: var(--surface-1); border-bottom: 1px solid var(--surface-0); }
+  .tabs button { flex: 1; min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 0; background: transparent; color: var(--text-2); }
+  .tabs button + button { border-left: 1px solid var(--surface-0); }
+  .tabs button.sel { color: var(--c); background: var(--surface-0); }
+  .tabs svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .knobs { flex: 1 1 0; overflow: auto; min-height: 120px; background: #000; padding: 12px 6px; display: flex; flex-direction: column; gap: 10px; }
+  .knobs h3 { margin: 0 0 0 8px; font-size: var(--fs-label); color: var(--text-2); font-weight: 600; }
+  .kgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 4px; }
+  .knobs .more { margin-top: auto; min-height: 44px; background: transparent; border-color: transparent; color: var(--text-2); }
   .search { display: flex; align-items: center; gap: 8px; padding: 0 14px; min-height: 52px; background: var(--surface-1); border-bottom: 1px solid var(--surface-0); color: var(--text-2); }
   .search svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
   .search input { flex: 1; min-height: 44px; border: 0; background: transparent; color: var(--text-1); font: inherit; font-size: var(--fs-title); outline: none; user-select: text; -webkit-user-select: text; }

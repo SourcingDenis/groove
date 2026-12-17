@@ -1021,4 +1021,10 @@ export const UK: Record<string, string> = {
   "Beat, Synth or Audio adds a column.": "Біт, Синт або Аудіо додає колонку.",
   "Start and stop here. Undo and redo sit on the left.": "Тут старт і стоп. Скасувати й повторити — ліворуч.",
   "Tempo and key, recording and export, scenes, the song timeline, the mixer, live play, ideas and settings.": "Темп і лад, запис і експорт, сцени, таймлайн пісні, мікшер, жива гра, ідеї та налаштування.",
+  "Mute {name}": "Вимкнути {name}",
+  "Pan, sends, sidechain, master": "Панорама, посили, сайдчейн, мастер",
+  "Kits": "Набори",
+  "Presets": "Пресети",
+  "Knobs": "Ручки",
+  "Effects, Evolve, sampler": "Ефекти, Evolve, семплер",
 };

@@ -98,3 +98,16 @@ describe('simple interface: store groups', () => {
     expect(s.get().patterns[0].length).toBe(16);
   });
 });
+
+describe('simple interface: mixer', () => {
+  it('a column fader moves every drum by the same amount', async () => {
+    const { shiftVols, columnVol } = await import('../src/simple');
+    const p = defaultProject();
+    expect(columnVol(p, columns(p)[0])).toBe(-4);
+    expect(shiftVols([-4, -8, -18], -4, -1)).toEqual([-1, -5, -15]);
+    expect(shiftVols([-4, -8], -4, 10)).toEqual([6, 6]);
+    expect(shiftVols([-4, -8], -4, -60)).toEqual([-60, -60]);
+    // up from silence: the tracks come back together
+    expect(shiftVols([-60, -60], -60, -20)).toEqual([-20, -20]);
+  });
+});

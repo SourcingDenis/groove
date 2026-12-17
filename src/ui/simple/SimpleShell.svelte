@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export type MorePage = 'tempo' | 'record' | 'scenes' | 'song' | 'mixer' | 'live' | 'ideas' | 'tracks' | 'sound';
+  export type MorePage = 'tempo' | 'record' | 'scenes' | 'song' | 'mixer' | 'mixer-full' | 'live' | 'ideas' | 'tracks' | 'sound';
 </script>
 
 <script lang="ts">
@@ -20,6 +20,7 @@
   import SimpleClip from './SimpleClip.svelte';
   import SimpleGrid from './SimpleGrid.svelte';
   import SimpleSound from './SimpleSound.svelte';
+  import SimpleMixer from './SimpleMixer.svelte';
 
   interface Props {
     project: Project;
@@ -157,7 +158,8 @@
     { id: 'ideas', label: 'Ideas', hint: 'Record a hum, catch a spark' },
     { id: 'tracks', label: 'Tracks', hint: 'Rename, reorder, remove' },
   ];
-  const pageTitle = (id: MorePage) => (id === 'sound' ? tl('Sound') : tl(PAGES.find((x) => x.id === id)?.label ?? ''));
+  const pageTitle = (id: MorePage) => (id === 'sound' ? tl('Sound') : id === 'mixer-full' ? tl('Mixer') : tl(PAGES.find((x) => x.id === id)?.label ?? ''));
+  const onMixer = $derived(top.kind === 'page' && top.page === 'mixer');
 
   const sceneUsed = (s: number) => p.project.tracks.some((_, t) => p.project.patterns[s].has[t]);
   const sceneLive = (s: number) => p.playing && p.pos.tracks.some((x) => x.clip === s);
@@ -214,6 +216,8 @@
         <SimpleSound project={p.project} store={p.store} engine={p.engine} performer={p.performer} col={cur} userPresets={p.userPresets}
           onMore={() => { p.onSoundTrack(cur.tracks[0]); openPage('sound'); }} />
       {/if}
+    {:else if top.page === 'mixer'}
+      <SimpleMixer project={p.project} store={p.store} engine={p.engine} {cols} onMore={() => openPage('mixer-full')} />
     {:else}
       <div class="page">
         {#if top.page === 'tempo'}
@@ -263,7 +267,7 @@
         {:else if top.page === 'song'}
           <button class="card toggle" class:on={p.song} aria-pressed={p.song} onclick={p.onSong}>{p.song ? tl('Playing the song') : tl('Play as a song')}</button>
           {@render p.arrange()}
-        {:else if top.page === 'mixer'}
+        {:else if top.page === 'mixer-full'}
           {@render p.mixer()}
         {:else if top.page === 'live'}
           {@render p.live()}
@@ -300,7 +304,10 @@
       {:else if recording}
         <button class="rec" onclick={() => openPage('record')}><i aria-hidden="true"></i>{tl('Recording')}</button>
       {:else}
-        <span class="bpm-ro">{p.project.bpm} BPM</span>
+        <button class="bpm-ro" onclick={() => openPage('tempo')} aria-label={tl('Tempo and key')}>{p.project.bpm} BPM</button>
+        <button class="ic" class:cur={onMixer} aria-pressed={onMixer} onclick={() => (onMixer ? back() : openPage('mixer'))} aria-label={tl('Mixer')}>
+          <svg class="mx" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M5 20V9M9.5 20V4M14 20v-8M18.5 20V7" /></svg>
+        </button>
       {/if}
     </span>
     <button class="play" data-tour="simple-play" class:on={p.playing} onclick={p.onToggle} aria-label={p.playing ? tl('Stop') : tl('Play')}>
@@ -348,7 +355,10 @@
   .page { flex: 1 1 auto; overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
   footer { flex: 0 0 auto; display: flex; align-items: center; gap: 4px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: var(--surface-1); border-top: 1px solid var(--surface-0); }
   .mid { flex: 1 1 auto; display: flex; justify-content: center; min-width: 0; }
-  .bpm-ro { color: var(--text-3); font-size: var(--fs-label); font-variant-numeric: tabular-nums; }
+  .mid { gap: 8px; align-items: center; }
+  .bpm-ro { color: var(--text-2); font-size: var(--fs-label); font-variant-numeric: tabular-nums; background: transparent; border-color: transparent; }
+  .ic.cur { color: var(--text-1); }
+  .mx { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; }
   .gen { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface-1)); border-radius: 999px; padding: 0 16px; }
   .rec { display: inline-flex; align-items: center; gap: 8px; color: var(--record); background: transparent; border-color: var(--record); border-radius: 999px; }
   .rec i { width: 10px; height: 10px; border-radius: 50%; background: var(--record); }

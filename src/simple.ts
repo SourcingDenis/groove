@@ -124,3 +124,19 @@ export function padNotes(p: Project, track: number, pad: number): number[] {
   const n = scale[Math.min(pad, scale.length - 1)];
   return isPoly(t.kind) ? [n, ...[2, 4].map((d) => scale[Math.min(pad + d, scale.length - 1)])] : [n];
 }
+
+// --- the simple mixer: one fader per column ---
+
+/** The level a column's fader shows: its loudest track. */
+export const columnVol = (p: Project, c: Column) => Math.max(...c.tracks.map((t) => p.tracks[t].vol));
+
+/** New volumes when a column's fader moves from `from` to `to` dB: every track moves by the same amount, so the drum balance stays; silence stays silent at the bottom. */
+export function shiftVols(vols: number[], from: number, to: number, min = -60, max = 6): number[] {
+  if (to <= min) return vols.map(() => min);
+  const d = to - from;
+  return vols.map((v) => Math.min(max, Math.max(min, (v <= min ? from : v) + d)));
+}
+
+/** A column is muted (soloed) when all its tracks are. */
+export const columnMuted = (p: Project, c: Column) => c.tracks.every((t) => p.tracks[t].muted);
+export const columnSolo = (p: Project, c: Column) => c.tracks.every((t) => p.tracks[t].solo);
