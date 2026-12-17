@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tl } from '../../i18n.svelte';
-  import { concepts, firstBeat, shortcuts } from './content';
+  import { concepts, firstBeat, firstBeatPhone, shortcuts } from './content';
   import { reveal } from './fx';
   import DiagramFlow from './diagrams/DiagramFlow.svelte';
   import DiagramSteps from './diagrams/DiagramSteps.svelte';
@@ -12,7 +12,9 @@
   const diagrams = [DiagramSteps, DiagramClips, DiagramSound, DiagramSong];
 
   const cards = $derived(concepts());
-  const recipe = $derived(firstBeat());
+  // the recipe for the device you are reading on, switchable
+  let onPhone = $state(typeof matchMedia === 'function' && matchMedia('(max-width: 599px)').matches);
+  const recipe = $derived(onPhone ? firstBeatPhone() : firstBeat());
   const keys = $derived(shortcuts());
 </script>
 
@@ -40,9 +42,15 @@
   <div class="two">
     <div class="quick" use:reveal>
       <h3>{tl('Your first beat in five minutes')}</h3>
+      <div class="seg" role="group" aria-label={tl('Device')}>
+        <button class:sel={!onPhone} aria-pressed={!onPhone} onclick={() => (onPhone = false)}>{tl('Computer and tablet')}</button>
+        <button class:sel={onPhone} aria-pressed={onPhone} onclick={() => (onPhone = true)}>{tl('Phone')}</button>
+      </div>
+      {#key onPhone}
       <ol>
         {#each recipe as r, i}<li use:reveal={i * 70}>{r}</li>{/each}
       </ol>
+      {/key}
     </div>
     <div class="keys" use:reveal={120}>
       <h3>{tl('Keys')}</h3>
@@ -51,7 +59,7 @@
           <div><dt><kbd>{k}</kbd></dt><dd>{d}</dd></div>
         {/each}
       </dl>
-      <p class="note">{tl('On a phone the same things live in the dock at the bottom: ▶ / ■, ● REC, Song and the tempo.')}</p>
+      <p class="note">{tl('On a phone: ▶ / ■ and undo sit in the bottom bar; tempo, recording and the song are under ⋯.')}</p>
     </div>
   </div>
 </section>
@@ -74,6 +82,9 @@
 
   .two { display: grid; gap: var(--s-8); margin-top: var(--s-8); }
   h3 { margin: 0 0 var(--s-3); font: 700 16px var(--mono); }
+  .seg { display: inline-flex; gap: 2px; margin-bottom: var(--s-3); padding: 2px; background: var(--surface-1); border: 1px solid var(--divider); border-radius: 6px; }
+  .seg button { min-height: 32px; padding: 0 12px; font: 600 12px var(--mono); background: transparent; border-color: transparent; color: var(--text-2); }
+  .seg button.sel { background: var(--surface-3); color: var(--text-1); }
   .quick ol { margin: 0; padding-left: 22px; display: grid; gap: var(--s-2); color: var(--text-2); font-size: 15px; line-height: 1.5; }
   .quick li::marker { color: var(--accent); font: 700 13px var(--mono); }
   dl { margin: 0; display: grid; gap: var(--s-2); }

@@ -4,6 +4,7 @@
   import { APP_HASH, featureHash, HOW_HASH } from './route';
   import Glyph from './Glyph.svelte';
   import SeqDemo from './SeqDemo.svelte';
+  import PhoneScreens from './PhoneScreens.svelte';
   import { reveal, spotlight } from './fx';
   import SiteBar from './SiteBar.svelte';
 
@@ -20,7 +21,7 @@
   <section class="hero">
     <p class="kicker">{tl('Groovebox · browser · phone & desktop')}</p>
     <h1>{tl('Make beats and jam live, right in the browser')}</h1>
-    <p class="sub">{tl('Groove is a groovebox: a clip launcher, step sequencer, synths, effects and a mixer in one page. Free, works offline, nothing to install.')}</p>
+    <p class="sub">{tl('Groove is a groovebox: a clip launcher, step sequencer, synths, effects and a mixer in one page. On a phone it is three simple screens. Free, works offline, nothing to install.')}</p>
     <div class="cta">
       <a class="btn primary big" href={APP_HASH}>{tl('Open Groove')} →</a>
       <a class="btn big" href={HOW_HASH}>{tl('How it works')} →</a>
@@ -31,6 +32,8 @@
   <section class="demo-hero" aria-label={tl('A sequencer in motion')}>
     <SeqDemo />
   </section>
+
+  <PhoneScreens />
 
   <section class="map" bind:this={map} aria-labelledby="map-title">
     <div class="maphead">
