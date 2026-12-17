@@ -357,6 +357,73 @@ export class Store {
     return to;
   }
 
+  // --- clips of several tracks at once (the phone's Beat column: kick, snare and hat together), one undo step each ---
+
+  createClips(tracks: number[], scene: number) {
+    this.edit((p) => {
+      const pt = p.patterns[scene];
+      if (!pt) return;
+      for (const t of tracks) {
+        if (pt.has[t]) continue;
+        pt.has[t] = true;
+        pt.steps[t] = Array.from({ length: pt.length }, emptyStep);
+        pt.trackLen[t] = pt.length;
+      }
+    });
+  }
+
+  deleteClips(tracks: number[], scene: number) {
+    this.edit((p) => {
+      const pt = p.patterns[scene];
+      if (!pt) return;
+      for (const t of tracks) {
+        pt.has[t] = false;
+        pt.steps[t] = Array.from({ length: pt.length }, emptyStep);
+        pt.trackLen[t] = pt.length;
+        if (pt.follow) pt.follow[t] = null;
+      }
+      if (pt.auto) pt.auto = pt.auto.filter((e) => !tracks.includes(e.track));
+    });
+  }
+
+  /** Copies the clips of `tracks` into the next scene below where all of them are empty; returns it, or -1. */
+  duplicateClips(tracks: number[], scene: number): number {
+    const ps = this.project.patterns;
+    if (!tracks.some((t) => ps[scene]?.has[t])) return -1;
+    let to = -1;
+    for (let i = scene + 1; i < ps.length; i++) if (tracks.every((t) => !ps[i].has[t])) { to = i; break; }
+    if (to < 0) return -1;
+    this.edit((p) => {
+      const src = p.patterns[scene];
+      const dst = p.patterns[to];
+      if (dst.length < src.length) { dst.length = src.length; dst.trackLen = dst.trackLen.map((n) => Math.min(n, dst.length)); }
+      ensureRows(dst, dst.length);
+      for (const t of tracks) {
+        if (!src.has[t]) continue;
+        dst.has[t] = true;
+        dst.steps[t] = structuredClone(src.steps[t]);
+        ensureRows(dst, dst.length);
+        dst.trackLen[t] = Math.min(src.trackLen[t], dst.length);
+      }
+      dst.auto = (dst.auto ?? []).filter((e) => !tracks.includes(e.track)).concat(structuredClone((src.auto ?? []).filter((e) => tracks.includes(e.track))));
+    });
+    return to;
+  }
+
+  /** Loop length of the clips of `tracks` in `scene` (16 / 32 / 64); the scene grows to fit, other tracks keep theirs. */
+  setClipLen(tracks: number[], scene: number, length: number) {
+    if (!LENGTHS.includes(length)) return;
+    this.edit((p) => {
+      const pt = p.patterns[scene];
+      if (!pt) return;
+      if (pt.length < length) { pt.length = length; ensureRows(pt, length); }
+      for (const t of tracks) pt.trackLen[t] = length;
+      // the scene shrinks back when no track needs its length any more
+      const need = Math.max(16, ...pt.trackLen);
+      if (need < pt.length && LENGTHS.includes(need)) pt.length = need;
+    });
+  }
+
   // --- automation: curves live in the scene's pattern, per track and parameter ---
 
   /** Puts a point on a curve (t in steps from the clip start); creates the curve if needed. Same-curve edits share an undo step. */

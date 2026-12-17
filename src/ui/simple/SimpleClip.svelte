@@ -1,0 +1,259 @@
+<script lang="ts">
+  import { tl } from '../../i18n.svelte';
+  import type { Engine, PlayPosition } from '../../engine/engine';
+  import { isPoly, LENGTHS, type Project } from '../../model';
+  import { addNote, clampLen, gridLevel, noteAt, rects, removePitch, rulerLabel } from '../../pianoroll';
+  import { canStretch, clipLen, fitRows, hasClip, rollRows, type Column, type RollRow } from '../../simple';
+  import type { Store } from '../../store/store';
+  import { onMount } from 'svelte';
+
+  interface Props {
+    project: Project;
+    store: Store;
+    engine: Engine;
+    pos: PlayPosition;
+    playing: boolean;
+    col: Column;
+    scene: number;
+    /** hold on a note: the full step editor */
+    onStep: (track: number, step: number) => void;
+  }
+  let { project, store, engine, pos, playing, col, scene, onStep }: Props = $props();
+
+  const ROW_H = 44;
+  const LABEL_W = 44;
+  const RULER_H = 30;
+
+  const pt = $derived(project.patterns[scene]);
+  const total = $derived(clipLen(project, col, scene));
+  let fit = $state(false);
+  // the pitch window moves by octaves; it starts around the notes already there
+  let shift = $state(0);
+  const allRows = $derived.by(() => {
+    const base = rollRows(project, col, scene, true);
+    if (!shift || base[0]?.note === null || project.tracks[col.tracks[0]].kind === 'sampler') return base;
+    const notes = base.map((r) => r.note as number);
+    return rollRows(project, col, scene, true, [Math.max(0, Math.min(...notes) + shift * 12), Math.min(127, Math.max(...notes) + shift * 12)]);
+  });
+  const rows = $derived(fit ? fitRows(project, allRows, scene) : allRows);
+  const lenOf = (t: number) => Math.max(1, Math.min(pt.trackLen[t] ?? pt.length, pt.length));
+  const melodic = $derived(col.kind !== 'beat' && project.tracks[col.tracks[0]].kind !== 'sampler');
+
+  // cells fill the screen width for one bar; longer clips scroll sideways
+  let width = $state(360);
+  const cellW = $derived(Math.max(20, Math.floor((width - LABEL_W) / 16)));
+
+  /** every edit goes to this scene: the store edits the current one */
+  function focus() {
+    if (project.current !== scene) store.selectPattern(scene);
+  }
+
+  // --- what is drawn ---
+  interface Bar { row: number; step: number; len: number; vel: number }
+  const bars = $derived.by(() => {
+    const out: Bar[] = [];
+    rows.forEach((r, i) => {
+      const row = pt.steps[r.track];
+      if (r.note === null) {
+        for (let s = 0; s < lenOf(r.track); s++) if (row[s]?.on) out.push({ row: i, step: s, len: 1, vel: row[s].vel ?? 0.9 });
+      } else {
+        for (const b of rects(row, lenOf(r.track))) if (b.pitch === r.note) out.push({ row: i, step: b.step, len: b.len, vel: row[b.step].vel ?? 0.9 });
+      }
+    });
+    return out;
+  });
+  const head = $derived.by(() => {
+    if (!playing) return -1;
+    const st = col.tracks.map((t) => pos.tracks[t]).find((x) => x?.clip === scene);
+    return st && st.pos >= 0 ? st.pos % total : -1;
+  });
+
+  // --- touching the roll: tap adds or removes, drag right stretches, hold opens the step ---
+  const HOLD_MS = 450;
+  let drag: { row: RollRow; step: number; x: number; y: number; moved: boolean; created: boolean; hit: boolean; timer: ReturnType<typeof setTimeout> | null; held: boolean } | null = null;
+  let surface: HTMLDivElement | undefined = $state();
+
+  function cell(e: PointerEvent) {
+    const r = surface!.getBoundingClientRect();
+    return { step: Math.floor((e.clientX - r.left) / cellW), row: Math.floor((e.clientY - r.top) / ROW_H) };
+  }
+  const isOn = (r: RollRow, step: number) => {
+    const row = pt.steps[r.track];
+    if (r.note === null) return !!row[step]?.on;
+    return !!noteAt(row, lenOf(r.track), step, r.note);
+  };
+  function start(r: RollRow, step: number) {
+    if (r.note === null) return step;
+    return noteAt(pt.steps[r.track], lenOf(r.track), step, r.note)?.step ?? step;
+  }
+
+  function add(r: RollRow, step: number) {
+    focus();
+    if (r.note === null) store.toggleStep(r.track, step);
+    else store.setStep(r.track, step, addNote(pt.steps[r.track], step, r.note, 1, isPoly(project.tracks[r.track].kind)));
+    void engine.audition(r.track, r.note === null ? [] : [r.note]);
+  }
+  function remove(r: RollRow, step: number) {
+    focus();
+    if (r.note === null) store.toggleStep(r.track, step);
+    else store.setStep(r.track, step, removePitch(pt.steps[r.track][step], r.note));
+  }
+
+  // nothing changes on touch-down, so a finger that scrolls the rows leaves the clip alone
+  function down(e: PointerEvent) {
+    if (!surface) return;
+    const { step, row } = cell(e);
+    const r = rows[row];
+    if (!r || step < 0 || step >= lenOf(r.track)) return;
+    const hit = isOn(r, step);
+    const at = start(r, step);
+    const timer = hit
+      ? setTimeout(() => {
+          if (!drag || drag.moved) return;
+          drag.held = true;
+          navigator.vibrate?.(12);
+          focus();
+          onStep(r.track, at);
+        }, HOLD_MS)
+      : null;
+    drag = { row: r, step: at, x: e.clientX, y: e.clientY, moved: false, created: false, hit, timer, held: false };
+  }
+  function move(e: PointerEvent) {
+    if (!drag || drag.held) return;
+    const dx = e.clientX - drag.x;
+    const dy = e.clientY - drag.y;
+    if (!drag.moved) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { release(); return; } // scrolling the rows
+      if (Math.abs(dx) < 10) return;
+      drag.moved = true;
+      if (drag.timer) clearTimeout(drag.timer);
+      // only notes stretch: a sideways drag on a drum row does nothing
+      if (drag.row.note === null || !canStretch(project.tracks[drag.row.track].kind)) { release(); return; }
+      surface?.setPointerCapture(e.pointerId);
+      if (!drag.hit) { add(drag.row, drag.step); drag.created = true; }
+    }
+    const { step } = cell(e);
+    const len = clampLen(step - drag.step + 1, drag.step, lenOf(drag.row.track));
+    if ((pt.steps[drag.row.track][drag.step]?.len ?? 1) !== len) store.setStep(drag.row.track, drag.step, { len });
+  }
+  function release() {
+    if (drag?.timer) clearTimeout(drag.timer);
+    drag = null;
+  }
+  function up() {
+    if (!drag) return;
+    const d = drag;
+    release();
+    if (d.moved || d.held) return;
+    if (d.hit) remove(d.row, d.step);
+    else add(d.row, d.step);
+  }
+
+  // open on the notes already there, not on the top of the range
+  let scroller: HTMLDivElement | undefined = $state();
+  onMount(() => {
+    const first = bars.length ? Math.min(...bars.map((b) => b.row)) : -1;
+    if (scroller && first > 0) scroller.scrollTop = Math.max(0, (first - 1) * ROW_H);
+  });
+
+  function setLen(n: number) {
+    store.setClipLen(col.tracks, scene, n);
+  }
+</script>
+
+<div class="clip" bind:clientWidth={width}>
+  <div class="tools">
+    <div class="seg" role="group" aria-label={tl('Clip length')}>
+      {#each LENGTHS as n}
+        <button class:sel={total === n} aria-pressed={total === n} onclick={() => setLen(n)}>{n === 16 ? tl('1 bar') : n === 32 ? tl('2 bars') : tl('4 bars')}</button>
+      {/each}
+    </div>
+    {#if melodic && !fit}
+      <button class="ic" onclick={() => (shift -= 1)} aria-label={tl('Octave down')}>▼</button>
+      <button class="ic" onclick={() => (shift += 1)} aria-label={tl('Octave up')}>▲</button>
+    {/if}
+    <button class="ic" class:sel={fit} aria-pressed={fit} onclick={() => (fit = !fit)} aria-label={fit ? tl('Show all rows') : tl('Only rows with notes')} title={fit ? tl('Show all rows') : tl('Only rows with notes')}>
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">{#if fit}<path d="M4 10V4h6M20 14v6h-6M4 4l6 6M20 20l-6-6" />{:else}<path d="M10 4v6H4M14 20v-6h6M4 4l6 6M20 20l-6-6" />{/if}</svg>
+    </button>
+  </div>
+
+  {#if !hasClip(project, col, scene)}
+    <p class="empty">{tl('Tap the grid to add notes.')}</p>
+  {/if}
+
+  <div class="scroll" bind:this={scroller} style:--cw={`${cellW}px`} style:--rh={`${ROW_H}px`}>
+    <div class="inner" style:width={`${LABEL_W + total * cellW}px`}>
+      <div class="ruler" style:height={`${RULER_H}px`}>
+        <span class="corner" aria-hidden="true"></span>
+        {#each Array.from({ length: total }, (_, i) => i) as i}
+          <span class="tick {gridLevel(i)}">{rulerLabel(i)}</span>
+        {/each}
+      </div>
+      <div class="body">
+        <div class="labels">
+          {#each rows as r}
+            <span class="lab" class:root={r.note !== null && melodic && ((r.note - project.key.root) % 12 + 12) % 12 === 0}>{r.label}</span>
+          {/each}
+        </div>
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div
+          class="surface"
+          bind:this={surface}
+          style:height={`${rows.length * ROW_H}px`}
+          style:width={`${total * cellW}px`}
+          style:--c={`var(--clip-${col.color % 14})`}
+          onpointerdown={down}
+          onpointermove={move}
+          onpointerup={up}
+          onpointercancel={release}
+          oncontextmenu={(e) => e.preventDefault()}
+        >
+          {#each rows as r, i}
+            <div class="lane" class:dim={lenOf(r.track) < total} style:top={`${i * ROW_H}px`}>
+              {#if lenOf(r.track) < total}<i class="off" style:left={`${lenOf(r.track) * cellW}px`}></i>{/if}
+            </div>
+          {/each}
+          {#each Array.from({ length: total }, (_, i) => i) as i}
+            {#if i > 0}<i class="vline {gridLevel(i)}" style:left={`${i * cellW}px`}></i>{/if}
+          {/each}
+          {#each bars as b}
+            <i class="note" style:left={`${b.step * cellW + 1}px`} style:top={`${b.row * ROW_H + 2}px`} style:width={`${b.len * cellW - 2}px`} style:opacity={0.55 + b.vel * 0.45}></i>
+          {/each}
+          {#if head >= 0}<i class="head" style:left={`${head * cellW + cellW / 2}px`}></i>{/if}
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="hint">{melodic ? tl('Tap: add or remove. Drag right: longer. Hold: more.') : tl('Tap: add or remove. Hold: more.')}</p>
+</div>
+
+<style>
+  .clip { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+  .tools { display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: var(--surface-1); border-bottom: 1px solid var(--surface-0); }
+  .seg { display: flex; gap: 2px; margin-right: auto; }
+  .seg button { min-height: 36px; padding: 0 10px; font-size: var(--fs-label); background: var(--surface-2); border-color: transparent; }
+  .sel { background: var(--selected) !important; color: var(--on-selected); }
+  .ic { min-width: 40px; min-height: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-2); border-color: transparent; }
+  .ic svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .empty { margin: 0; padding: 6px 12px; font-size: var(--fs-label); color: var(--text-2); background: var(--surface-1); }
+  .scroll { flex: 1 1 auto; overflow: auto; min-height: 0; overscroll-behavior: contain; background: var(--surface-0); }
+  .inner { position: relative; }
+  .ruler { position: sticky; top: 0; z-index: 3; display: flex; background: var(--surface-1); border-bottom: 1px solid var(--surface-0); }
+  .corner { position: sticky; left: 0; flex: 0 0 44px; background: var(--surface-1); z-index: 1; }
+  .tick { flex: 0 0 var(--cw); font-size: 11px; color: var(--text-2); line-height: 30px; padding-left: 2px; white-space: nowrap; overflow: visible; font-variant-numeric: tabular-nums; }
+  .tick.step { color: transparent; }
+  .body { display: flex; }
+  .labels { position: sticky; left: 0; z-index: 2; flex: 0 0 44px; background: var(--surface-1); }
+  .lab { display: flex; align-items: center; justify-content: center; height: var(--rh); font-size: 12px; color: var(--text-2); border-bottom: 1px solid var(--surface-0); overflow: hidden; white-space: nowrap; }
+  .lab.root { color: var(--text-1); font-weight: 700; }
+  .surface { position: relative; flex: 0 0 auto; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .lane { position: absolute; left: 0; right: 0; height: var(--rh); background: var(--surface-2); border-bottom: 1px solid var(--surface-0); }
+  .lane:nth-child(even) { background: color-mix(in srgb, var(--surface-2) 80%, var(--surface-1)); }
+  .off { position: absolute; top: 0; bottom: 0; right: 0; background: rgba(0, 0, 0, .45); }
+  .vline { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--surface-0); opacity: .35; pointer-events: none; }
+  .vline.beat { opacity: .8; }
+  .vline.bar { opacity: 1; width: 2px; background: var(--surface-0); }
+  .note { position: absolute; height: calc(var(--rh) - 4px); background: var(--c); border-radius: 3px; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25); }
+  .head { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text-1); pointer-events: none; }
+  .hint { margin: 0; padding: 6px 12px; font-size: var(--fs-caption); color: var(--text-3); background: var(--surface-1); }
+</style>

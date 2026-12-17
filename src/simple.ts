@@ -1,0 +1,126 @@
+import { DEFAULT_NOTES, isMelodic, isPoly, type Project, type TrackKind } from './model';
+import { rects, rowsFor, windowFor } from './pianoroll';
+
+/**
+ * The phone's simple interface shows instruments, not tracks: every drum track (kick, snare, hat)
+ * is one "Beat" column, every other track is a column of its own. Pure, so it is tested.
+ */
+export const isDrum = (kind: TrackKind) => kind === 'kick' || kind === 'snare' || kind === 'hat';
+
+export interface Column {
+  /** stable id: 'beat' for the drums, `t<index>` for a single track */
+  id: string;
+  kind: 'beat' | TrackKind;
+  /** track indices in the column, in project order */
+  tracks: number[];
+  /** colour index of the column (the first track's) */
+  color: number;
+  name: string;
+}
+
+export function columns(p: Project): Column[] {
+  const out: Column[] = [];
+  let beat: Column | null = null;
+  p.tracks.forEach((t, i) => {
+    if (isDrum(t.kind)) {
+      if (!beat) {
+        beat = { id: 'beat', kind: 'beat', tracks: [], color: t.color, name: 'Beat' };
+        out.push(beat);
+      }
+      beat.tracks.push(i);
+    } else out.push({ id: `t${i}`, kind: t.kind, tracks: [i], color: t.color, name: t.name });
+  });
+  return out;
+}
+
+/** The column a track belongs to. */
+export const columnOf = (cols: Column[], track: number) => cols.find((c) => c.tracks.includes(track)) ?? null;
+
+/** A column holds a clip in a scene when any of its tracks does. */
+export const hasClip = (p: Project, c: Column, scene: number) => c.tracks.some((t) => !!p.patterns[scene]?.has[t]);
+
+/** Loop length of a column's clip: its longest track. */
+export function clipLen(p: Project, c: Column, scene: number): number {
+  const pt = p.patterns[scene];
+  if (!pt) return 16;
+  return Math.max(1, ...c.tracks.map((t) => Math.min(pt.trackLen[t] ?? pt.length, pt.length)));
+}
+
+/** One row of the simple roll: a pitch of a track, or (pitch null) a drum track's on/off hits. */
+export interface RollRow {
+  track: number;
+  /** midi pitch, or the slice index on a sampler; null for a drum row */
+  note: number | null;
+  label: string;
+}
+
+/** Rows of the roll, top to bottom. Melodic: pitches folded to the key around the clip's notes; Beat: one row per drum (hat on top); sampler: one row per slice. */
+export function rollRows(p: Project, c: Column, scene: number, fold: boolean, window?: [number, number]): RollRow[] {
+  const pt = p.patterns[scene];
+  if (c.kind === 'beat') return [...c.tracks].reverse().map((t) => ({ track: t, note: null, label: p.tracks[t].name }));
+  const t = c.tracks[0];
+  const tr = p.tracks[t];
+  if (tr.kind === 'sampler') {
+    const n = Math.max(1, tr.slices);
+    return Array.from({ length: n }, (_, i) => ({ track: t, note: n - 1 - i, label: String(n - i) }));
+  }
+  const len = Math.min(pt.trackLen[t] ?? pt.length, pt.length);
+  const [lo, hi] = window ?? windowFor(pt.steps[t], len, DEFAULT_NOTES[tr.kind]?.[0] ?? 60);
+  const used = rects(pt.steps[t], len).map((r) => r.pitch);
+  return rowsFor(p.key, fold, lo, hi, used).map((n) => ({ track: t, note: n, label: noteLabel(n) }));
+}
+
+const NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+export const noteLabel = (n: number) => `${NAMES[((n % 12) + 12) % 12]}${Math.floor(n / 12) - 1}`;
+
+/** Only the rows that hold notes (the ⤡ "fit" view), keeping at least one. */
+export function fitRows(p: Project, rows: RollRow[], scene: number): RollRow[] {
+  const pt = p.patterns[scene];
+  const used = rows.filter((r) => {
+    const row = pt.steps[r.track];
+    const len = Math.min(pt.trackLen[r.track] ?? pt.length, pt.length);
+    return row.slice(0, len).some((s) => s.on && (r.note === null || s.notes.includes(r.note)));
+  });
+  return used.length ? used : rows.slice(0, 1);
+}
+
+/** Thumbnail of a clip: bars in 0..1 coordinates (x along the loop, y top = high), for the grid cells. */
+export interface Thumb { x: number; y: number; w: number }
+export function thumb(p: Project, c: Column, scene: number): Thumb[] {
+  const pt = p.patterns[scene];
+  if (!pt) return [];
+  const total = clipLen(p, c, scene);
+  const out: Thumb[] = [];
+  if (c.kind === 'beat') {
+    const rows = [...c.tracks].reverse();
+    rows.forEach((t, r) => {
+      const len = Math.min(pt.trackLen[t] ?? pt.length, pt.length);
+      for (let i = 0; i < len; i++) if (pt.steps[t][i]?.on) out.push({ x: i / total, y: (r + 0.5) / rows.length, w: 1 / total });
+    });
+    return out;
+  }
+  const t = c.tracks[0];
+  const len = Math.min(pt.trackLen[t] ?? pt.length, pt.length);
+  const bars = rects(pt.steps[t], len);
+  if (!bars.length) return [];
+  const lo = Math.min(...bars.map((b) => b.pitch));
+  const hi = Math.max(...bars.map((b) => b.pitch));
+  const span = Math.max(1, hi - lo);
+  for (const b of bars) out.push({ x: b.step / total, y: hi === lo ? 0.5 : 0.1 + 0.8 * (1 - (b.pitch - lo) / span), w: b.len / total });
+  return out;
+}
+
+/** Notes on these kinds have a length you can drag; drum hits are one step. */
+export const canStretch = (kind: TrackKind) => isMelodic(kind) || kind === 'sampler';
+
+/** Notes a sound-preview pad plays: pad 0 is the lowest; melodic pads walk up the key from the track's register. */
+export function padNotes(p: Project, track: number, pad: number): number[] {
+  const t = p.tracks[track];
+  if (!t) return [];
+  if (t.kind === 'sampler') return [pad % Math.max(1, t.slices)];
+  if (!isMelodic(t.kind)) return [];
+  const base = (DEFAULT_NOTES[t.kind]?.[0] ?? 60) - 7;
+  const scale = rowsFor(p.key, true, base, base + 36).reverse();
+  const n = scale[Math.min(pad, scale.length - 1)];
+  return isPoly(t.kind) ? [n, ...[2, 4].map((d) => scale[Math.min(pad + d, scale.length - 1)])] : [n];
+}

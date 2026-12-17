@@ -51,6 +51,16 @@ export const TOUR: TourStep[] = [
   { id: 'done', tab: 'create', target: 'settings', title: "You're ready", body: 'Settings holds language, theme, MIDI and this tour. Start by tapping a clip in Create, then press Play.' },
 ];
 
+/** The phone's simple interface has three screens and one menu: a short tour of its own. */
+export const PHONE_TOUR: TourStep[] = [
+  { id: 'p-welcome', tab: 'create', title: 'Welcome to Groove', body: 'Make a beat in three screens: clips, notes and sounds. Everything else is under ⋯.' },
+  { id: 'p-grid', tab: 'create', target: 'simple-grid', title: 'Clips', body: 'Each column is an instrument, each row a part of the song. Tap + to make a clip, tap a clip to play it, tap it again to edit its notes. Hold a clip for more.' },
+  { id: 'p-head', tab: 'create', target: 'simple-head', title: 'Sounds', body: 'Tap an instrument at the top of its column to pick a sound or a drum kit and try it on the pads.' },
+  { id: 'p-add', tab: 'create', target: 'simple-add', title: 'Add instruments', body: 'Beat, Synth or Audio adds a column.' },
+  { id: 'p-play', tab: 'create', target: 'simple-play', title: 'Play', body: 'Start and stop here. Undo and redo sit on the left.' },
+  { id: 'p-more', tab: 'create', target: 'simple-more', title: 'Everything else', body: 'Tempo and key, recording and export, scenes, the song timeline, the mixer, live play, ideas and settings.' },
+];
+
 const KEY = 'groove.tour';
 const VERSION_KEY = 'groove.tour.v';
 
