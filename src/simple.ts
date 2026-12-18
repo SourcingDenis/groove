@@ -55,7 +55,7 @@ export interface RollRow {
 }
 
 /** Rows of the roll, top to bottom. Melodic: pitches folded to the key around the clip's notes; Beat: one row per drum (hat on top); sampler: one row per slice. */
-export function rollRows(p: Project, c: Column, scene: number, fold: boolean, window?: [number, number]): RollRow[] {
+export function rollRows(p: Project, c: Column, scene: number, fold: boolean, window?: [number, number], extra: number[] = []): RollRow[] {
   const pt = p.patterns[scene];
   if (c.kind === 'beat') return [...c.tracks].reverse().map((t) => ({ track: t, note: null, label: p.tracks[t].name }));
   const t = c.tracks[0];
@@ -66,7 +66,7 @@ export function rollRows(p: Project, c: Column, scene: number, fold: boolean, wi
   }
   const len = Math.min(pt.trackLen[t] ?? pt.length, pt.length);
   const [lo, hi] = window ?? windowFor(pt.steps[t], len, DEFAULT_NOTES[tr.kind]?.[0] ?? 60);
-  const used = rects(pt.steps[t], len).map((r) => r.pitch);
+  const used = [...rects(pt.steps[t], len).map((r) => r.pitch), ...extra];
   return rowsFor(p.key, fold, lo, hi, used).map((n) => ({ track: t, note: n, label: noteLabel(n) }));
 }
 
