@@ -113,7 +113,7 @@ describe('chain tail', () => {
   });
 
   it('a reverb rings for its tail setting', () => {
-    expect(chainTailSeconds([dev('reverb', { decay: 4 })], 120)).toBe(4);
+    expect(chainTailSeconds([dev('reverb', { decay: 4 })], 120)).toBeCloseTo(4.01);
   });
 
   it('delay repeats last until they are 60 dB down, longer when slower or with more feedback', () => {
@@ -129,5 +129,19 @@ describe('chain tail', () => {
 
   it('takes the longest effect and is capped', () => {
     expect(chainTailSeconds([dev('reverb', { decay: 2 }), dev('delay', { time: 3, feedback: 0.9 })], 60)).toBe(MAX_CHAIN_TAIL);
+  });
+});
+
+describe('spectral delay and reverb', () => {
+  it('old projects get transparent defaults for the new parameters', () => {
+    expect(clampParams('delay', { time: 1, feedback: 0.5, mix: 0.3 })).toMatchObject({ focus: 0, drift: 0 });
+    expect(clampParams('reverb', { decay: 3, mix: 0.4 })).toMatchObject({ lowcut: 20, highcut: 18000, bloomAmt: 0, predelay: 0.01, decay: 3 });
+  });
+  it('clamps the new ranges', () => {
+    expect(clampParams('delay', { focus: 99, drift: 9 })).toMatchObject({ focus: 12, drift: 2 });
+    expect(clampParams('reverb', { lowcut: 1, highcut: 99999, bloomAmt: -50 })).toMatchObject({ lowcut: 20, highcut: 18000, bloomAmt: -12 });
+  });
+  it('the reverb tail counts its pre-delay', () => {
+    expect(chainTailSeconds([{ ...defaultDevice('reverb', 'r'), params: { ...defaultDevice('reverb', 'r').params, decay: 4, predelay: 0.2 } }], 120)).toBeCloseTo(4.2);
   });
 });

@@ -88,18 +88,27 @@ function core(d: Device): Core {
       const hp = new Tone.Filter({ frequency: 20, type: 'highpass', Q: 0.5 });
       const fb = new Tone.Gain(0.4);
       const wet = new Tone.Gain(0.35);
+      // a resonant band in the loop: it is applied again on every repeat, so the colour builds up as the echoes go
+      const peak = new Tone.Filter({ frequency: 1200, type: 'peaking', Q: 1.5, gain: 0 });
+      const sweep = new Tone.LFO({ frequency: 0.2, min: 1200, max: 1200 }).connect(peak.frequency).start();
       head.connect(dry);
       dry.connect(tail);
       head.connect(delay);
-      delay.chain(lp, hp, fb);
+      delay.chain(lp, hp, peak, fb);
       fb.connect(delay);
-      hp.connect(wet); // tapped after both filters: even the first repeat is already darker
+      peak.connect(wet); // tapped after the filters: even the first repeat is already darker and coloured
       wet.connect(tail);
       return {
-        head, tail, nodes: [head, tail, dry, delay, lp, hp, fb, wet],
+        head, tail, nodes: [head, tail, dry, delay, lp, hp, peak, sweep, fb, wet],
         apply: (p, at) => {
           delay.delayTime.value = Tone.Time(DELAY_TIMES[Math.round(p.time)] ?? '8n.').toSeconds();
           fb.gain.rampTo(p.feedback, RAMP, at);
+          // the loop gain at the colour is feedback × focus: keep it under 1 or the echoes would run away
+          const room = p.feedback > 0 ? 20 * Math.log10(0.95 / p.feedback) : 12;
+          peak.gain.rampTo(Math.max(0, Math.min(p.focus, room)), RAMP, at);
+          const oct = p.drift ?? 0;
+          sweep.min = Math.max(40, p.color / Math.pow(2, oct));
+          sweep.max = Math.min(18000, p.color * Math.pow(2, oct));
           lp.frequency.rampTo(p.damp, RAMP, at);
           hp.frequency.rampTo(p.thin, RAMP, at);
           dry.gain.rampTo(1 - p.mix, RAMP, at);
@@ -108,14 +117,28 @@ function core(d: Device): Core {
       };
     }
     case 'reverb': {
-      const fx = new Tone.Reverb({ decay: 2.5, preDelay: 0.01, wet: 0.3 });
+      // dry + a wet path that is shaped like a send EQ: pre-delay, low cut, high damp and one broad band to lift or dip
+      const head = new Tone.Gain(1);
+      const mixer = new Tone.CrossFade(0.3); // 0 = dry (a), 1 = wet (b): the same equal-power law Tone's own effects use
+      const pre = new Tone.Delay({ delayTime: 0.01, maxDelay: 0.5 });
+      const fx = new Tone.Reverb({ decay: 2.5, preDelay: 0.01, wet: 1 });
+      const hp = new Tone.Filter({ frequency: 20, type: 'highpass', Q: 0.5 });
+      const lp = new Tone.Filter({ frequency: 18000, type: 'lowpass', Q: 0.5 });
+      const band = new Tone.Filter({ frequency: 1000, type: 'peaking', Q: 0.8, gain: 0 });
+      head.connect(mixer.a);
+      head.chain(pre, fx, hp, lp, band, mixer.b);
       let decay = 2.5;
       return {
-        head: fx, tail: fx, nodes: [fx], ready: fx.ready,
+        head, tail: mixer, nodes: [head, mixer, pre, fx, hp, lp, band], ready: fx.ready,
         apply: (p, at) => {
           // a new decay rebuilds the impulse response: only do it when it really changed
           if (Math.abs(p.decay - decay) > 0.04) { decay = p.decay; fx.decay = p.decay; }
-          fx.wet.rampTo(p.mix, RAMP, at);
+          pre.delayTime.rampTo(p.predelay, RAMP, at);
+          hp.frequency.rampTo(p.lowcut, RAMP, at);
+          lp.frequency.rampTo(p.highcut, RAMP, at);
+          band.frequency.rampTo(p.bloom, RAMP, at);
+          band.gain.rampTo(p.bloomAmt, RAMP, at);
+          mixer.fade.rampTo(p.mix, RAMP, at);
         },
       };
     }

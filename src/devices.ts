@@ -57,10 +57,21 @@ export const DEVICE_DEFS: DeviceDef[] = [
     // dub: every repeat passes through these, so the echoes get darker and thinner as they die away
     { key: 'damp', label: 'Dark repeats', min: 600, max: 18000, step: 1, def: 18000, unit: 'Hz', log: true },
     { key: 'thin', label: 'Thin repeats', min: 20, max: 1500, step: 1, def: 20, unit: 'Hz', log: true },
+    // spectral: a resonant band that every repeat passes through again, so the echoes bloom around one colour
+    { key: 'color', label: 'Echo colour', min: 200, max: 8000, step: 1, def: 1200, unit: 'Hz', log: true },
+    { key: 'focus', label: 'Echo focus', min: 0, max: 12, step: 0.5, def: 0, unit: 'dB' },
+    // the colour slowly drifts up and down by this many octaves, so the repeats sweep
+    { key: 'drift', label: 'Colour drift', min: 0, max: 2, step: 0.05, def: 0, unit: 'x' },
     MIX,
   ] },
   { kind: 'reverb', name: 'Reverb', params: [
     { key: 'decay', label: 'Tail', min: 0.3, max: 8, step: 0.1, def: 2.5, unit: 's' },
+    { key: 'predelay', label: 'Pre-delay', min: 0, max: 0.25, step: 0.005, def: 0.01, unit: 's' },
+    // spectral: shape the tail itself, the way you would EQ a send
+    { key: 'lowcut', label: 'Low cut', min: 20, max: 1500, step: 1, def: 20, unit: 'Hz', log: true },
+    { key: 'highcut', label: 'High damp', min: 600, max: 18000, step: 1, def: 18000, unit: 'Hz', log: true },
+    { key: 'bloom', label: 'Tail colour', min: 200, max: 8000, step: 1, def: 1000, unit: 'Hz', log: true },
+    { key: 'bloomAmt', label: 'Tail bloom', min: -12, max: 12, step: 0.5, def: 0, unit: 'dB' },
     { ...MIX, def: 0.3 },
   ] },
   { kind: 'chorus', name: 'Chorus', params: [
@@ -140,7 +151,7 @@ const DELAY_BEATS = [0.25, 0.5, 0.75, 1, 1.5, 2];
 export function chainTailSeconds(devices: Device[], bpm: number): number {
   let tail = 0;
   for (const d of devices) {
-    if (d.kind === 'reverb') tail = Math.max(tail, d.params.decay ?? 0);
+    if (d.kind === 'reverb') tail = Math.max(tail, (d.params.decay ?? 0) + (d.params.predelay ?? 0));
     else if (d.kind === 'delay') {
       const fb = Math.min(0.95, Math.max(0, d.params.feedback ?? 0));
       const t = (DELAY_BEATS[Math.round(d.params.time ?? 0)] ?? 0.5) * (60 / bpm);
