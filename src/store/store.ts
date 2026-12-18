@@ -915,6 +915,35 @@ export class Store {
     return start;
   }
 
+  /**
+   * The song from the rows of the clip grid: the given scenes one after another from bar 0, each clip a block as long as its
+   * scene, replacing what was on the timeline, as ONE undo step. Scenes with no clips are skipped, and so is any that would run
+   * past the end of the timeline. Returns how many scenes were placed (0 changes nothing).
+   */
+  arrFromScenes(scenes: number[]): number {
+    if (this.sketching()) return 0;
+    const placed: ArrBlock[] = [];
+    let start = 0;
+    let n = 0;
+    for (const scene of scenes) {
+      const pt = this.project.patterns[scene];
+      if (!pt) continue;
+      const tracks = this.project.tracks.map((_, i) => i).filter((i) => pt.has[i]);
+      if (!tracks.length) continue;
+      const bars = Math.max(1, Math.ceil(pt.length / BAR_STEPS));
+      if (start + bars > MAX_BARS) break;
+      for (const track of tracks) placed.push({ track, scene, start, bars });
+      start += bars;
+      n++;
+    }
+    if (!n) return 0;
+    this.edit((p) => {
+      p.arr = placed.reduce((arr, blk) => placeBlock(arr, blk), [] as ArrBlock[]);
+      p.arrLoop = null;
+    });
+    return n;
+  }
+
   arrClear() {
     if (this.sketching()) return;
     this.edit((p) => { p.arr = []; p.mode = 'session'; p.arrLoop = null; });

@@ -6,8 +6,7 @@
   import type { Library } from '../store/library';
   import type { ProjectMeta } from '../store/persist';
   import type { Project } from '../model';
-  import { encodeShare, MAX_SHARE_URL, shareUrl, tracksWithSamples } from '../projects';
-  import { shareLink } from '../share';
+  import { shareBeat as makeBeatLink } from '../beatlink';
   import { download } from '../export/wav';
   import { GENRES, starterProject } from '../lab/starter';
 
@@ -74,20 +73,19 @@
   async function shareBeat() {
     error = '';
     link = '';
-    const url = shareUrl(location, await encodeShare($state.snapshot(project) as Project));
-    if (url.length > MAX_SHARE_URL) {
+    const r = await makeBeatLink(
+      $state.snapshot(project) as Project,
+      { title: tl('A beat made in Groove'), text: tl('Open it to play and remix: {name}', { name: library.current?.name ?? '' }) },
+      location,
+      navigator,
+    );
+    if (r.status === 'toobig') {
       error = tl('This beat is too big for a link: use Export file instead.');
       return;
     }
-    const lost = tracksWithSamples(project);
-    const r = await shareLink(navigator, {
-      title: tl('A beat made in Groove'),
-      text: tl('Open it to play and remix: {name}', { name: library.current?.name ?? '' }),
-      url,
-    });
-    if (r === 'failed') link = url;
-    note = (r === 'copied' ? tl('Link copied') : r === 'failed' ? tl('Could not share: copy the link below') : '')
-      + (lost.length ? ' ' + tl('Samples stay on this device: {names}.', { names: lost.join(', ') }) : '');
+    if (r.status === 'failed') link = r.url;
+    note = (r.status === 'copied' ? tl('Link copied') : r.status === 'failed' ? tl('Could not share: copy the link below') : '')
+      + (r.samples.length ? ' ' + tl('Samples stay on this device: {names}.', { names: r.samples.join(', ') }) : '');
   }
 </script>
 

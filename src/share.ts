@@ -37,3 +37,27 @@ export async function shareLink(nav: Nav, data: ShareData): Promise<ShareResult>
     return 'failed';
   }
 }
+
+export interface FileShareData { files: File[]; title?: string; text?: string }
+export type FileShareResult = 'shared' | 'cancelled' | 'unsupported' | 'failed';
+
+interface FileNav {
+  share?: (d: FileShareData) => Promise<void>;
+  canShare?: (d: FileShareData) => boolean;
+}
+
+/**
+ * Sends a file through the system share sheet (a messenger, Files, AirDrop). 'unsupported' means this browser cannot share
+ * files (no sheet, or it refuses this kind of file): the caller saves the file instead. The sheet only opens from a tap, so
+ * call this straight from the click handler, with the file already made.
+ */
+export async function shareFile(nav: FileNav, file: File, data: { title?: string; text?: string } = {}): Promise<FileShareResult> {
+  const payload: FileShareData = { files: [file], ...data };
+  if (!nav.share || !nav.canShare || !nav.canShare(payload)) return 'unsupported';
+  try {
+    await nav.share(payload);
+    return 'shared';
+  } catch (e) {
+    return (e as Error)?.name === 'AbortError' ? 'cancelled' : 'failed';
+  }
+}

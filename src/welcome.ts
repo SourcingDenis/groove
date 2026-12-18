@@ -43,12 +43,14 @@ export function markWelcomeSeen(storage: WelcomeEnv['storage']) {
   markTourSeen(storage);
 }
 
-/** A hint the phone shows once, in place. `text` is English source text, passed through `tl()` by Hint.svelte. */
-export interface PhoneHint { id: string; text: string }
+/** A hint the phone shows once, in place. `text` and `action` are English source text, passed through `tl()` by Hint.svelte. */
+export interface PhoneHint { id: string; text: string; action?: string }
 
 export const PHONE_HINTS = {
   /** on the clip grid, until a clip is opened or the card is closed */
   grid: { id: 'p-grid', text: 'Tap a clip to play it, tap it again to edit its notes. Hold a clip for more.' },
+  /** once two rows hold clips: they can become a song in one tap */
+  song: { id: 'p-song', text: 'Each row is a part of the song. Line the rows up on a timeline to play it start to finish.', action: 'Make a song' },
 } as const satisfies Record<string, PhoneHint>;
 
 /** The hints belong to people who came through the start screen; someone who already had beats here sees nothing new. */

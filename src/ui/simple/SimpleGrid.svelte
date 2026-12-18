@@ -2,8 +2,11 @@
   import { tl } from '../../i18n.svelte';
   import type { Engine, PlayPosition } from '../../engine/engine';
   import type { Project, TrackKind } from '../../model';
+  import { STOP } from '../../engine/sequencer';
   import { clipLen, hasClip, thumb, type Column } from '../../simple';
+  import Icon from '../Icon.svelte';
   import KindIcon from './KindIcon.svelte';
+  import { colLabel } from './names';
 
   interface Props {
     project: Project;
@@ -13,7 +16,7 @@
     cols: Column[];
     /** open a clip in the editor (creating it when the slot is empty) */
     onOpen: (c: Column, scene: number) => void;
-    /** hold on a clip */
+    /** hold on a clip, or its ⋯ */
     onMenu: (c: Column, scene: number) => void;
     onSound: (c: Column) => void;
     onAdd: (kind: TrackKind | 'beat') => void;
@@ -24,12 +27,17 @@
   // rows grow with the song: at least 8, two past the last used scene
   const lastUsed = $derived(project.patterns.reduce((m, pt, i) => (cols.some((c) => c.tracks.some((t) => pt.has[t])) ? i : m), -1));
   const rows = $derived(Math.min(project.patterns.length, Math.max(8, lastUsed + 2)));
+  const scenes = $derived(Array.from({ length: rows }, (_, i) => i));
   const hasBeat = $derived(cols.some((c) => c.kind === 'beat'));
 
   const live = (c: Column, s: number) => playing && c.tracks.some((t) => pos.tracks[t]?.clip === s);
   const queued = (c: Column, s: number) => playing && c.tracks.some((t) => pos.tracks[t]?.queued === s);
   /** stopped, the current scene is what ▶ plays */
   const picked = (c: Column, s: number) => !playing && project.current === s && hasClip(project, c, s);
+  const sceneUsed = (s: number) => cols.some((c) => hasClip(project, c, s));
+  const sceneLive = (s: number) => playing && pos.tracks.some((x) => x.clip === s);
+  /** ■ was pressed: the clips stop at the end of the bar, not at once */
+  const stopping = $derived(playing && pos.tracks.some((x) => x.clip !== null && x.queued === STOP));
   function progress(c: Column, s: number) {
     const t = c.tracks.find((x) => pos.tracks[x]?.clip === s);
     const st = t === undefined ? undefined : pos.tracks[t];
@@ -38,6 +46,11 @@
     return ((st.pos % len) + 1) / len;
   }
   const color = (c: Column) => `var(--clip-${c.color % 14})`;
+
+  /** the clip tapped last: it says what a second tap does ("Edit ›") and gets a ⋯ that opens what a hold opens */
+  let touched = $state<{ id: string; s: number } | null>(null);
+  const chosen = (c: Column, s: number) =>
+    touched?.id === c.id && touched.s === s && hasClip(project, c, s) && (live(c, s) || queued(c, s) || picked(c, s));
 
   // tap launches (or, on the clip that already plays, opens it); hold opens the clip menu
   const HOLD_MS = 420;
@@ -67,6 +80,7 @@
   }
   function tap(c: Column, s: number) {
     if (!hasClip(project, c, s) || live(c, s) || picked(c, s)) { onOpen(c, s); return; }
+    touched = { id: c.id, s };
     if (playing) for (const t of c.tracks) engine.launchClip(t, s);
     else engine.launchScene(s);
   }
@@ -83,40 +97,59 @@
 
 <div class="grid" data-tour="simple-grid">
   <div class="cols">
+    <!-- the scene rail: each row is a part of the song; ▶ plays the whole row, ■ stops every clip -->
+    <div class="rail">
+      <button class="stopall" class:pending={stopping} disabled={!playing} onclick={() => engine.stopAll()} aria-label={tl('Stop all clips')}><Icon name="stop" size={18} /></button>
+      {#each scenes as s}
+        <button class="scene" data-tour={s === 0 ? 'simple-rail' : undefined} class:used={sceneUsed(s)} class:live={sceneLive(s)} class:cur={!playing && project.current === s}
+          onclick={() => engine.launchScene(s, true)} aria-label={tl('Play scene {n}', { n: s + 1 })}>
+          <span class="n">{s + 1}</span><Icon name="play" size={14} />
+        </button>
+      {/each}
+    </div>
+
     {#each cols as c, ci (c.id)}
       <div class="col">
-        <button class="head" data-tour={ci === 0 ? 'simple-head' : undefined} style:color={color(c)} onclick={() => onSound(c)} aria-label={tl('Sound of {name}', { name: c.kind === 'beat' ? tl('Beat') : c.name })}>
-          <KindIcon kind={c.kind} size={28} />
+        <button class="head" data-tour={ci === 0 ? 'simple-head' : undefined} style:color={color(c)} onclick={() => onSound(c)} aria-label={tl('Sound of {name}', { name: colLabel(c) })}>
+          <KindIcon kind={c.kind} size={24} />
+          <span class="nm">{colLabel(c)}</span>
         </button>
-        {#each Array.from({ length: rows }, (_, i) => i) as s}
+        {#each scenes as s}
           {@const has = hasClip(project, c, s)}
-          <button
-            class="cell"
-            class:has
-            class:live={live(c, s)}
-            class:queued={queued(c, s)}
-            class:picked={picked(c, s)}
-            style:--c={color(c)}
-            aria-label={has ? tl('{name}, scene {n}', { name: c.kind === 'beat' ? tl('Beat') : c.name, n: s + 1 }) : tl('New clip: {name}, scene {n}', { name: c.kind === 'beat' ? tl('Beat') : c.name, n: s + 1 })}
-            onpointerdown={(e) => down(e, c, s)}
-            onpointermove={move}
-            onpointerup={up}
-            onpointercancel={cancel}
-            onpointerleave={cancel}
-            oncontextmenu={(e) => e.preventDefault()}
-            onclick={(e) => click(e, c, s)}
-          >
-            {#if has}
-              <svg class="thumb" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-                {#each thumb(project, c, s) as b}
-                  <rect x={b.x * 100} y={b.y * 100 - 4} width={Math.max(1.2, b.w * 100 - 0.8)} height="8" />
-                {/each}
-              </svg>
-              {#if live(c, s)}<i class="prog" style:width={`${progress(c, s) * 100}%`}></i>{/if}
-            {:else}
-              <span class="plus" aria-hidden="true">+</span>
+          {@const sel = chosen(c, s)}
+          <div class="slot" style:--c={color(c)}>
+            <button
+              class="cell"
+              class:has
+              class:live={live(c, s)}
+              class:queued={queued(c, s)}
+              class:picked={picked(c, s)}
+              aria-label={has ? tl('{name}, scene {n}', { name: colLabel(c), n: s + 1 }) : tl('New clip: {name}, scene {n}', { name: colLabel(c), n: s + 1 })}
+              onpointerdown={(e) => down(e, c, s)}
+              onpointermove={move}
+              onpointerup={up}
+              onpointercancel={cancel}
+              onpointerleave={cancel}
+              oncontextmenu={(e) => e.preventDefault()}
+              onclick={(e) => click(e, c, s)}
+            >
+              {#if has}
+                <svg class="thumb" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                  {#each thumb(project, c, s) as b}
+                    <rect x={b.x * 100} y={b.y * 100 - 4} width={Math.max(1.2, b.w * 100 - 0.8)} height="8" />
+                  {/each}
+                </svg>
+                {#if live(c, s)}<i class="prog" style:width={`${progress(c, s) * 100}%`}></i>{/if}
+                {#if sel}<span class="edit" aria-hidden="true">{tl('Edit ›')}</span>{/if}
+              {:else}
+                <span class="plus" aria-hidden="true">+</span>
+              {/if}
+            </button>
+            <!-- beside the cell, not inside it: a button cannot hold a button -->
+            {#if sel}
+              <button class="more" onclick={() => onMenu(c, s)} aria-label={tl('Clip menu: {name}, scene {n}', { name: colLabel(c), n: s + 1 })}><span aria-hidden="true">⋯</span></button>
             {/if}
-          </button>
+          </div>
         {/each}
       </div>
     {/each}
@@ -142,15 +175,36 @@
 </div>
 
 <style>
-  .grid { flex: 1 1 auto; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .grid { flex: 1 1 auto; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; --head: 64px; --row: 92px; }
   .cols { display: flex; min-height: 100%; width: max-content; min-width: 100%; }
-  .col { flex: 0 0 auto; width: max(104px, calc((100vw - 92px) / 3)); display: flex; flex-direction: column; border-right: 1px solid var(--surface-0); }
-  .head {
-    position: sticky; top: 0; z-index: 2; height: 52px; border: 0; border-radius: 0; background: var(--surface-1);
-    border-bottom: 1px solid var(--surface-0); display: flex; align-items: center; justify-content: center;
+
+  .rail { position: sticky; left: 0; z-index: 4; flex: 0 0 44px; width: 44px; display: flex; flex-direction: column; background: var(--surface-1); border-right: 1px solid var(--surface-0); }
+  .stopall {
+    position: sticky; top: 0; z-index: 5; flex: 0 0 var(--head); height: var(--head); width: 44px; padding: 0; border: 0; border-radius: 0;
+    background: var(--surface-1); border-bottom: 1px solid var(--surface-0); display: flex; align-items: center; justify-content: center; color: var(--text-1);
   }
+  .stopall:disabled { color: var(--text-3); }
+  .stopall.pending { animation: blink .5s steps(2, jump-none) infinite; }
+  @media (prefers-reduced-motion: reduce) { .stopall.pending { animation: none; background: var(--surface-3, var(--surface-2)); } }
+  .scene {
+    flex: 0 0 var(--row); height: var(--row); width: 44px; padding: 0; border: 0; border-radius: 0; background: var(--surface-2); border-bottom: 1px solid var(--surface-0);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--text-2); font-size: var(--fs-label);
+  }
+  .scene .n { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .scene.used { color: var(--text-1); }
+  .scene.cur { box-shadow: inset 0 0 0 2px var(--text-1); }
+  .scene.live { background: var(--on); color: var(--on-text); }
+
+  /* three and a half columns on screen: the next one peeks in, so it is clear the grid goes on */
+  .col { flex: 0 0 auto; width: clamp(88px, calc((100vw - 44px) / 3.6), 128px); display: flex; flex-direction: column; border-right: 1px solid var(--surface-0); }
+  .head {
+    position: sticky; top: 0; z-index: 2; height: var(--head); border: 0; border-radius: 0; background: var(--surface-1); padding: 0 4px;
+    border-bottom: 1px solid var(--surface-0); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  }
+  .nm { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-label); color: var(--text-2); }
+  .slot { position: relative; flex: 0 0 var(--row); height: var(--row); }
   .cell {
-    position: relative; height: 92px; flex: 0 0 auto; border: 0; border-radius: 0; padding: 0; overflow: hidden;
+    position: relative; display: block; width: 100%; height: 100%; border: 0; border-radius: 0; padding: 0; overflow: hidden;
     background: var(--surface-2); border-bottom: 1px solid var(--surface-0); color: var(--text-3);
     touch-action: pan-x pan-y; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none;
   }
@@ -164,6 +218,12 @@
   .thumb { position: absolute; inset: 14% 4%; width: 92%; height: 72%; }
   .thumb rect { fill: rgba(0, 0, 0, .55); }
   .prog { position: absolute; left: 0; bottom: 0; height: 4px; background: rgba(0, 0, 0, .55); }
+  /* the clip tapped last: what a second tap does, written on it (white on a dark pill: legible on every clip colour) */
+  .edit { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); padding: 2px 8px; border-radius: 999px; background: rgba(0, 0, 0, .72); color: #fff; font-size: var(--fs-label); white-space: nowrap; pointer-events: none; }
+  /* 44 x 44 to touch, a smaller dot to look at */
+  .more { position: absolute; top: 0; right: 0; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 0; background: transparent; display: grid; place-items: center; }
+  .more span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: rgba(0, 0, 0, .72); color: #fff; font-size: 18px; line-height: 1; padding-bottom: 4px; }
+
   .add {
     flex: 0 0 auto; width: 92px; display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 10px;
     padding: 8px; background: var(--surface-1); position: relative; align-self: stretch;

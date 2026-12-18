@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export type MorePage = 'tempo' | 'record' | 'scenes' | 'song' | 'mixer' | 'mixer-full' | 'live' | 'ideas' | 'tracks' | 'sound';
+  export type MorePage = 'tempo' | 'share' | 'song' | 'mixer' | 'mixer-full' | 'live' | 'ideas' | 'tracks' | 'sound';
 </script>
 
 <script lang="ts">
@@ -14,13 +14,14 @@
   import { CLIP_COLORS, type Key, type Project, type ScaleId, type TrackKind } from '../../model';
   import { pitchClassName, SCALES } from '../../notes';
   import type { UserPreset } from '../../presets';
-  import { columns, hasClip, isDrum, type Column } from '../../simple';
+  import { columns, hasClip, isDrum, usedScenes, type Column } from '../../simple';
   import type { Store } from '../../store/store';
   import { MAX_TRACKS } from '../../tracks';
   import Hint from '../Hint.svelte';
-  import { dismissHint } from '../../tour';
+  import { dismissHint, hintSeen } from '../../tour';
   import { autoGenerateLeft, PHONE_HINTS, usedAutoGenerate } from '../../welcome';
   import KindIcon from './KindIcon.svelte';
+  import { colLabel } from './names';
   import SimpleClip from './SimpleClip.svelte';
   import SimpleGrid from './SimpleGrid.svelte';
   import SimpleSound from './SimpleSound.svelte';
@@ -48,6 +49,8 @@
     busy: boolean;
     renderHint: string;
     stemsHint: string;
+    /** the audio made on the Share page, kept until the project changes */
+    rendered: { name: string; size: number } | null;
     song: boolean;
     onToggle: () => void;
     onProjects: () => void;
@@ -57,6 +60,9 @@
     onRecSet: () => void;
     onRender: () => void;
     onStems: () => void;
+    onShareLink: () => void;
+    onShareAudio: () => void;
+    onSaveAudio: () => void;
     onSong: () => void;
     /** the full step editor for a step of the current scene */
     onStep: (track: number, step: number) => void;
@@ -121,6 +127,7 @@
     push({ kind: 'clip', col: c.id, scene });
     if (!p.hints) return;
     dismissHint(PHONE_HINTS.grid.id); // the gesture the card teaches has just been used
+    hintTick++;
     // a newcomer's first empty clips open with the generator already holding a take: a line to hear beats a blank roll
     if (c.kind !== 'sampler' && !hasClip(p.project, c, scene) && autoGenerateLeft(storage())) {
       usedAutoGenerate(storage());
@@ -212,22 +219,28 @@
 
   let more = $state(false);
   const PAGES: { id: MorePage; label: string; hint: string }[] = [
-    { id: 'tempo', label: 'Tempo and key', hint: 'BPM, swing, key, metronome' },
-    { id: 'record', label: 'Record and export', hint: 'Record what you play, WAV, stems' },
-    { id: 'scenes', label: 'Scenes', hint: 'Launch a whole row at once' },
-    { id: 'song', label: 'Song', hint: 'Lay scenes out on a timeline' },
-    { id: 'mixer', label: 'Mixer', hint: 'Levels, pan, sends' },
-    { id: 'live', label: 'Play live', hint: 'Pads, keyboard, XY effects, motion' },
     { id: 'ideas', label: 'Ideas', hint: 'Record a hum, catch a spark' },
+    { id: 'song', label: 'Song', hint: 'Lay scenes out on a timeline' },
+    { id: 'share', label: 'Share and export', hint: 'Link, audio, stems, recording' },
+    { id: 'live', label: 'Play live', hint: 'Pads, keyboard, XY effects, motion' },
+    { id: 'tempo', label: 'Tempo and key', hint: 'BPM, swing, key, metronome' },
+    { id: 'mixer', label: 'Mixer', hint: 'Levels, pan, sends' },
     { id: 'tracks', label: 'Tracks', hint: 'Rename, reorder, remove' },
   ];
   const pageTitle = (id: MorePage) => (id === 'sound' ? tl('Sound') : id === 'mixer-full' ? tl('Mixer') : tl(PAGES.find((x) => x.id === id)?.label ?? ''));
   const onMixer = $derived(top.kind === 'page' && top.page === 'mixer');
 
-  const sceneUsed = (s: number) => p.project.tracks.some((_, t) => p.project.patterns[s].has[t]);
-  const sceneLive = (s: number) => p.playing && p.pos.tracks.some((x) => x.clip === s);
+  // the rows of the grid are the parts of a song: one tap lines them up on the timeline (one undo step)
+  const rowsFilled = $derived(usedScenes(p.project));
+  function makeSong() {
+    if (p.store.arrFromScenes(rowsFilled)) notifyUndo(tl('Song made from the rows'), p.store);
+  }
+  // hints close for good, but `hintSeen` reads storage: this counter makes what depends on it look again
+  let hintTick = $state(0);
+  const seen = (id: string) => { void hintTick; return hintSeen(id); };
+  const songHintOn = $derived(p.hints && rowsFilled.length >= 2 && !p.project.arr.length && seen(PHONE_HINTS.grid.id) && !seen(PHONE_HINTS.song.id));
 
-  const colName = (c: Column) => (c.kind === 'beat' ? tl('Beat') : c.name);
+  const colName = colLabel;
   const color = (c: Column) => `var(--clip-${c.color % 14})`;
   const recording = $derived(p.recNotes || p.recSet);
 </script>
@@ -265,10 +278,17 @@
   <main>
     {#if top.kind === 'grid'}
       {#if p.hints}
-        <div class="hintbar"><Hint id={PHONE_HINTS.grid.id} text={PHONE_HINTS.grid.text} /></div>
+        <div class="hintbar">
+          {#if songHintOn}
+            <Hint id={PHONE_HINTS.song.id} text={PHONE_HINTS.song.text} onclose={() => hintTick++}
+              action={{ label: PHONE_HINTS.song.action, run: () => { makeSong(); openPage('song'); } }} />
+          {:else}
+            <Hint id={PHONE_HINTS.grid.id} text={PHONE_HINTS.grid.text} onclose={() => hintTick++} />
+          {/if}
+        </div>
       {/if}
       <SimpleGrid project={p.project} engine={p.engine} pos={p.pos} playing={p.playing} {cols} {canAdd}
-        onOpen={openClip} onMenu={(c, s) => { menu = { col: c.id, scene: s }; if (p.hints) dismissHint(PHONE_HINTS.grid.id); }} onSound={openSound} onAdd={add} />
+        onOpen={openClip} onMenu={(c, s) => { menu = { col: c.id, scene: s }; if (p.hints) { dismissHint(PHONE_HINTS.grid.id); hintTick++; } }} onSound={openSound} onAdd={add} />
     {:else if top.kind === 'clip'}
       {@const cur = colById(top.col)}
       {#if cur}
@@ -315,25 +335,36 @@
             </div>
           </div>
           <button class="card toggle" class:on={p.metro} aria-pressed={p.metro} onclick={p.onMetro}><Icon name="metronome" /> {tl('Metronome')}</button>
-        {:else if top.page === 'record'}
+        {:else if top.page === 'share'}
+          <button class="card item primary" disabled={p.busy} onclick={p.onShareLink}>
+            <b>{tl('Share a link to this beat')}</b><small>{tl('Whoever opens it can play it and make their own version.')}</small>
+          </button>
+          <!-- two steps on purpose: the system share sheet only opens from a tap, and a render is too long to wait out inside one -->
+          {#if p.rendered}
+            <button class="card item primary" onclick={p.onShareAudio}>
+              <b>{tl('Share the audio')} ↗</b><small>{p.rendered.name} · {(p.rendered.size / 1048576).toFixed(1)} MB</small>
+            </button>
+            <button class="card item" onclick={p.onSaveAudio}><b>{tl('Save the audio to this device')}</b><small>{p.rendered.name}</small></button>
+          {:else}
+            <button class="card item" disabled={p.busy || p.recSet} onclick={p.onRender}>
+              <b>{p.busy ? tl('Making the audio…') : tl('Make audio to share')}</b><small>{p.renderHint}</small>
+            </button>
+          {/if}
+          <button class="card item" disabled={p.busy || p.recSet} onclick={p.onStems}><b>{tl('Export stems (ZIP)')}</b><small>{p.stemsHint}</small></button>
+          <span class="lbl sect">{tl('Record')}</span>
           <button class="card item" class:on={p.recNotes} aria-pressed={p.recNotes} onclick={p.onRecNotes}>
             <b>{p.recNotes ? tl('Stop recording notes') : tl('Record notes')}</b><small>{tl('Writes what you play and every knob you move into the pattern.')}</small>
           </button>
           <button class="card item" class:on={p.recSet} aria-pressed={p.recSet} disabled={p.busy && !p.recSet} onclick={p.onRecSet}>
             <b>{p.recSet ? tl('Stop and save') : tl('Record set')}</b><small>{tl('Records everything you hear: mutes, XY pad effects, repeats.')}</small>
           </button>
-          <button class="card item" disabled={p.busy || p.recSet} onclick={p.onRender}><b>{tl('Render song to WAV')}</b><small>{p.renderHint}</small></button>
-          <button class="card item" disabled={p.busy || p.recSet} onclick={p.onStems}><b>{tl('Export stems (ZIP)')}</b><small>{p.stemsHint}</small></button>
-        {:else if top.page === 'scenes'}
-          <div class="scenes">
-            {#each p.project.patterns as pt, s}
-              <button class:used={sceneUsed(s)} class:live={sceneLive(s)} class:cur={!p.playing && p.project.current === s} onclick={() => p.engine.launchScene(s, true)}>
-                <Icon name="play" size={14} /> {pt.name}
-              </button>
-            {/each}
-          </div>
-          <button class="card toggle" onclick={() => p.engine.stopAll()} disabled={!p.playing}><Icon name="stop" size={16} /> {tl('Stop all clips')}</button>
         {:else if top.page === 'song'}
+          {#if rowsFilled.length}
+            <button class="card item primary" onclick={makeSong}>
+              <b>{p.project.arr.length ? tl('Rebuild the song from the rows') : tl('Make a song from the rows')}</b>
+              <small>{tl('Each filled row becomes one part of the song, in order.')}</small>
+            </button>
+          {/if}
           <button class="card toggle" class:on={p.song} aria-pressed={p.song} onclick={p.onSong}>{p.song ? tl('Playing the song') : tl('Play as a song')}</button>
           {@render p.arrange()}
         {:else if top.page === 'mixer-full'}
@@ -371,7 +402,7 @@
         {@const cur = colById(top.col)}
         {#if cur}<button class="gen" class:on={gen.open} aria-pressed={gen.open} onclick={() => (gen.open ? (gen.open = false) : generate(cur, top.scene))}><Icon name="spark" size={18} /> {tl('Generate')}</button>{/if}
       {:else if recording}
-        <button class="rec" onclick={() => openPage('record')}><i aria-hidden="true"></i>{tl('Recording')}</button>
+        <button class="rec" onclick={() => openPage('share')}><i aria-hidden="true"></i>{tl('Recording')}</button>
       {:else}
         <button class="bpm-ro" onclick={() => openPage('tempo')} aria-label={tl('Tempo and key')}>{p.project.bpm} BPM</button>
         <button class="ic" class:cur={onMixer} aria-pressed={onMixer} onclick={() => (onMixer ? back() : openPage('mixer'))} aria-label={tl('Mixer')}>
@@ -439,11 +470,14 @@
   .play { width: 60px; height: 60px; border-radius: 50%; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-2); border-color: transparent; color: var(--text-1); }
   .play.on { background: var(--on); color: var(--on-text); }
 
-  .card { background: var(--surface-1); border: 1px solid var(--divider); border-radius: var(--r-panel); padding: 12px; display: flex; flex-direction: column; gap: 8px; align-items: stretch; color: var(--text-1); text-align: left; }
+  /* never squeezed by a tall panel below: the page scrolls instead (a button would otherwise clip its own text) */
+  .card { flex: 0 0 auto; background: var(--surface-1); border: 1px solid var(--divider); border-radius: var(--r-panel); padding: 12px; display: flex; flex-direction: column; gap: 8px; align-items: stretch; color: var(--text-1); text-align: left; }
   .card.toggle { flex-direction: row; align-items: center; justify-content: center; font-size: var(--fs-title); min-height: 56px; }
   .card.on { background: var(--on); color: var(--on-text); }
   .card.item small { color: var(--text-2); font-size: var(--fs-label); }
   .card.item.on small { color: inherit; }
+  .card.primary { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface-1)); }
+  .sect { margin-top: 8px; }
   .lbl { font-size: var(--fs-label); color: var(--text-2); }
   .bpm { display: flex; gap: 6px; }
   .bpm button { min-width: 64px; font-size: var(--fs-value); }
@@ -451,11 +485,6 @@
   .row { display: flex; gap: 6px; }
   .row select { flex: 1; min-height: var(--ctl); }
   input[type='range'] { width: 100%; accent-color: var(--accent); min-height: var(--ctl); margin: 0; }
-  .scenes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
-  .scenes button { min-height: 52px; display: flex; align-items: center; gap: 8px; justify-content: flex-start; color: var(--text-3); }
-  .scenes .used { color: var(--text-1); }
-  .scenes .cur { box-shadow: inset 0 0 0 2px var(--text-1); }
-  .scenes .live { background: var(--on); color: var(--on-text); }
   .tracks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
   .tracks li { display: flex; align-items: center; gap: 6px; background: var(--surface-1); border-radius: var(--r-ctl); padding: 4px 4px 4px 12px; }
   .tracks .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--c); flex: 0 0 auto; }

@@ -65,6 +65,15 @@ describe('i18n', () => {
     expect(i18n.lang).toBe('en');
   });
 
+  it('leaves a name alone even when it is also the name of an object member', () => {
+    setLang('uk');
+    try {
+      for (const name of ['constructor', 'toString', 'hasOwnProperty', '__proto__']) expect(tl(name), name).toBe(name);
+    } finally {
+      setLang('en', false);
+    }
+  });
+
   it('every literal passed to tl() has a Ukrainian entry', () => {
     const missing = new Set<string>();
     for (const f of files('src')) {

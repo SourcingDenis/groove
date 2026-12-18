@@ -3,7 +3,7 @@
   import { notify, notifyUndo, revalidateToast, showToast } from './toast.svelte';
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { Engine, NO_POSITION, type PlayPosition } from '../engine/engine';
   import { Store } from '../store/store';
   import { newId } from '../engine/samples';
@@ -51,6 +51,9 @@
   import { stemTracks } from '../export/stems';
   import { zip } from '../export/zip';
   import { download } from '../export/wav';
+  import { shareBeat as makeBeatLink } from '../beatlink';
+  import { shareFile } from '../share';
+  import { usedScenes } from '../simple';
 
   const store = new Store();
   store.onBlocked = () => notify(tl('Sketching: nothing gets deleted until the timer ends.'), 3000);
@@ -269,6 +272,53 @@
       busy = false;
     }
   }
+  // --- the phone's Share page: a link, or audio that is made first and sent with a second tap ---
+  let rendered = $state<{ blob: Blob; name: string } | null>(null);
+  // audio belongs to the project it was made from
+  $effect(() => { void project; untrack(() => (rendered = null)); });
+  const fileBase = () => projectName.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'groove';
+  async function makeAudio() {
+    busy = true;
+    failure = '';
+    notice = tl('Rendering…');
+    try {
+      rendered = { blob: await renderProject(project), name: `${fileBase()}.wav` };
+      notice = '';
+    } catch (e) {
+      failure = e instanceof Error ? e.message : tl('Could not render');
+      notice = '';
+    } finally {
+      busy = false;
+    }
+  }
+  function saveAudio() {
+    if (!rendered) return;
+    download(rendered.blob, rendered.name);
+    notice = tl('Done: {name}', { name: rendered.name });
+  }
+  async function shareAudio() {
+    const r = rendered;
+    if (!r) return;
+    // straight from the tap, the file already made: the share sheet needs a fresh gesture
+    const res = await shareFile(navigator, new File([r.blob], r.name, { type: 'audio/wav' }), { title: projectName });
+    if (res === 'unsupported' || res === 'failed') saveAudio();
+  }
+  async function shareBeatLink() {
+    notice = '';
+    failure = '';
+    const r = await makeBeatLink(
+      $state.snapshot(project) as Project,
+      { title: tl('A beat made in Groove'), text: tl('Open it to play and remix: {name}', { name: projectName }) },
+      location,
+      navigator,
+    );
+    if (r.status === 'toobig') failure = tl('This beat is too big for a link: use Export file instead.');
+    else if (r.status === 'failed') failure = tl('Could not share the link.');
+    else if (r.status === 'copied') notice = tl('Link copied');
+    if (r.samples.length && (r.status === 'shared' || r.status === 'copied')) {
+      notice = `${notice} ${tl('Samples stay on this device: {names}.', { names: r.samples.join(', ') })}`.trim();
+    }
+  }
   const stemsHint = $derived(tl('One WAV per track ({n}) in a ZIP, each through the same mix.', { n: stemTracks(project).length }));
   const renderHint = $derived(
     tl('Faster than real time: {what}, ≈ {seconds} s + tail.', {
@@ -362,9 +412,14 @@
   function toggleSong() {
     if (project.mode === 'arrangement') { store.setMode('session'); return; }
     if (!project.arr.length) {
-      if (!phone) section = 'arrange';
-      notice = tl('Lay scenes out on the timeline first, then play them as a song.');
-      return;
+      if (!phone) {
+        section = 'arrange';
+        notice = tl('Lay scenes out on the timeline first, then play them as a song.');
+        return;
+      }
+      // the phone has no timeline to fill by hand: the filled rows of the grid become the song
+      if (store.arrFromScenes(usedScenes(project))) notifyUndo(tl('Song made from the rows'), store);
+      else { notice = tl('Fill a row of the grid first, then play the rows as a song.'); return; }
     }
     store.setMode('arrangement');
     if (!engine.isPlaying) void engine.play('current').then(() => (playing = true));
@@ -601,6 +656,7 @@
       {busy}
       {renderHint}
       {stemsHint}
+      rendered={rendered ? { name: rendered.name, size: rendered.blob.size } : null}
       song={project.mode === 'arrangement'}
       onToggle={toggle}
       onProjects={() => (sheet = 'project')}
@@ -608,8 +664,11 @@
       onMetro={toggleMetro}
       onRecNotes={() => setRec(!rec)}
       onRecSet={() => void toggleSet()}
-      onRender={() => void renderSong()}
+      onRender={() => void makeAudio()}
       onStems={() => void renderStemsZip()}
+      onShareLink={() => void shareBeatLink()}
+      onShareAudio={() => void shareAudio()}
+      onSaveAudio={saveAudio}
       onSong={toggleSong}
       onStep={(track, step) => (editing = { track, step })}
       onSoundTrack={(t) => (soundTrack = t)}

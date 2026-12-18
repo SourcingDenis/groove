@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrangementAt, arrBars, arrFromSong, blockAt, clipBars, loopBetween, moveBlock, placeBlock, recordBar, removeBlock, resizeBlock, validLoop } from '../src/arrangement';
+import { arrangementAt, arrBars, arrFromSong, blockAt, clipBars, loopBetween, MAX_BARS, moveBlock, placeBlock, recordBar, removeBlock, resizeBlock, validLoop } from '../src/arrangement';
 import { defaultProject, migrate, type ArrBlock } from '../src/model';
 import { renderSeconds } from '../src/export/render';
 import { Store } from '../src/store/store';
@@ -118,6 +118,41 @@ describe('Store: arrangement', () => {
     expect(n).toBe(s.get().patterns[0].has.filter(Boolean).length);
     expect(s.arrAppendScene(0)).toBe(1);
     expect(s.arrAppendScene(9)).toBe(-1); // an empty scene adds nothing
+  });
+  it('makes a song from the rows: filled scenes one after another, one undo step', () => {
+    const s = new Store();
+    s.selectPattern(1);
+    s.toggleStep(3, 0); // a bass clip in row 2
+    s.selectPattern(3);
+    s.setLength(32);
+    s.toggleStep(0, 0); // a two-bar kick clip in row 4
+    s.arrPlace(b(0, 5, 0, 8)); // what was on the timeline goes
+    const before = s.get().arr;
+    expect(s.arrFromScenes([0, 1, 2, 3])).toBe(3); // row 3 is empty and skipped
+    const arr = s.get().arr;
+    expect(arrBars(arr)).toBe(1 + 1 + 2);
+    expect(arr.filter((x) => x.scene === 5)).toEqual([]);
+    expect(arr.filter((x) => x.scene === 0).every((x) => x.start === 0 && x.bars === 1)).toBe(true);
+    expect(arr.filter((x) => x.scene === 1).map((x) => [x.track, x.start, x.bars])).toEqual([[3, 1, 1]]);
+    expect(arr.filter((x) => x.scene === 3).map((x) => [x.track, x.start, x.bars])).toEqual([[0, 2, 2]]);
+    s.undo();
+    expect(s.get().arr).toEqual(before);
+    s.redo();
+    expect(s.get().arr).toEqual(arr);
+  });
+  it('a song from rows with nothing in them changes nothing and leaves no undo step', () => {
+    const s = new Store();
+    expect(s.arrFromScenes([])).toBe(0);
+    expect(s.arrFromScenes([9, 12])).toBe(0);
+    expect(s.canUndo).toBe(false);
+    expect(s.get().arr).toEqual([]);
+  });
+  it('a song from rows stops at the end of the timeline and leaves the play mode alone', () => {
+    const s = new Store();
+    s.setLength(64); // scene 0 is four bars long
+    expect(s.arrFromScenes(Array(20).fill(0))).toBe(MAX_BARS / 4);
+    expect(arrBars(s.get().arr)).toBe(MAX_BARS);
+    expect(s.get().mode).toBe('session');
   });
   it('mode needs blocks; clearing returns to Session; switching is not undoable', () => {
     const s = new Store();

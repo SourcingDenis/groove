@@ -42,7 +42,8 @@ export function setLang(lang: Lang, remember = true) {
 
 /** English is the source text; the Ukrainian table maps it. `{name}` placeholders are filled from `vars`. */
 export function tl(en: string, vars?: Record<string, string | number>): string {
-  let s = i18n.lang === 'uk' ? (UK[en] ?? en) : en;
+  // own keys only: a track a person named "constructor" must not come back as a function
+  let s = i18n.lang === 'uk' && Object.prototype.hasOwnProperty.call(UK, en) ? UK[en] : en;
   if (vars) s = s.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''));
   return s;
 }

@@ -6,6 +6,7 @@ import { columns } from '../src/simple';
 import { markTourSeen, tourSeen, tourToOffer } from '../src/tour';
 import {
   autoGenerateLeft, markWelcomeSeen, phoneHintsOn, phoneProject, PHONE_HINTS, usedAutoGenerate, welcomeLikely, welcomeSeen, welcomeToOffer,
+  type PhoneHint,
 } from '../src/welcome';
 
 const mem = (init: Record<string, string> = {}) => {
@@ -71,8 +72,11 @@ describe('the hints that replace the modal tour', () => {
     expect(phoneHintsOn(s)).toBe(true);
   });
 
-  it('have a Ukrainian text each', () => {
-    for (const h of Object.values(PHONE_HINTS)) expect(UK[h.text], h.id).toBeTruthy();
+  it('have a Ukrainian text each, and a Ukrainian button where they have one', () => {
+    for (const h of Object.values(PHONE_HINTS) as PhoneHint[]) {
+      expect(UK[h.text], h.id).toBeTruthy();
+      if (h.action) expect(UK[h.action], `${h.id} button`).toBeTruthy();
+    }
   });
 
   it('have distinct ids', () => {
