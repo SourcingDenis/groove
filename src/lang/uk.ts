@@ -1258,6 +1258,7 @@ export const UK: Record<string, string> = {
   "Rebuild the song from the rows": "Перезібрати пісню з рядів",
   "Each filled row becomes one part of the song, in order.": "Кожен заповнений ряд стає частиною пісні, по черзі.",
   "Fill a row of the grid first, then play the rows as a song.": "Спершу заповніть ряд сітки, а потім грайте ряди як пісню.",
+  "The project changed while the audio was being made: make it again.": "Проєкт змінився, поки створювалося аудіо: зробіть його ще раз.",
   "Could not share the link.": "Не вдалося поділитися посиланням.",
   "Each row is a part of the song. Line the rows up on a timeline to play it start to finish.": "Кожен ряд — частина пісні. Розкладіть ряди на таймлайні, щоб зіграти її від початку до кінця.",
   "Make a song": "Зробити пісню",

@@ -281,9 +281,12 @@
     busy = true;
     failure = '';
     notice = tl('Rendering…');
+    const src = project;
     try {
-      rendered = { blob: await renderProject(project), name: `${fileBase()}.wav` };
-      notice = '';
+      const blob = await renderProject(src);
+      // edited while it rendered: that audio is not this project's any more, so it is not offered
+      if (project === src) { rendered = { blob, name: `${fileBase()}.wav` }; notice = ''; }
+      else notice = tl('The project changed while the audio was being made: make it again.');
     } catch (e) {
       failure = e instanceof Error ? e.message : tl('Could not render');
       notice = '';
