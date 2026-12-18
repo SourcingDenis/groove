@@ -13,6 +13,8 @@ import type { Store } from './store';
  */
 export class Library {
   current: ProjectMeta | null = null;
+  /** `start` found nothing saved: this browser has never made a beat here (also true when storage is blocked) */
+  firstRun = false;
   private saver: ReturnType<typeof autosave> | null = null;
   /** told after every change of the list or of the open project */
   onChange: (() => void) | null = null;
@@ -31,6 +33,7 @@ export class Library {
       await this.loadSamples(opened.project);
     } else {
       // storage blocked or nothing saved yet: keep the default project and give it a slot
+      this.firstRun = true;
       this.current = await createProject(FIRST_NAME, this.store.get());
     }
     this.saver = autosave((fn) => this.store.subscribe(fn), () => this.current?.id ?? null);

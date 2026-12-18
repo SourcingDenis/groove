@@ -17,6 +17,9 @@
   import { columns, hasClip, isDrum, type Column } from '../../simple';
   import type { Store } from '../../store/store';
   import { MAX_TRACKS } from '../../tracks';
+  import Hint from '../Hint.svelte';
+  import { dismissHint } from '../../tour';
+  import { autoGenerateLeft, PHONE_HINTS, usedAutoGenerate } from '../../welcome';
   import KindIcon from './KindIcon.svelte';
   import SimpleClip from './SimpleClip.svelte';
   import SimpleGrid from './SimpleGrid.svelte';
@@ -38,6 +41,8 @@
     canRedo: boolean;
     userPresets: UserPreset[];
     metro: boolean;
+    /** the one-time hints are on: this person came through the start screen */
+    hints: boolean;
     recNotes: boolean;
     recSet: boolean;
     busy: boolean;
@@ -109,10 +114,18 @@
     if ((t.kind === 'clip' || t.kind === 'sound') && !colById(t.col)) stack = [{ kind: 'grid' }];
   });
 
+  const storage = (): Storage | null => { try { return localStorage; } catch { return null; } };
   function openClip(c: Column, scene: number) {
     // an empty slot becomes a clip with its first note
     p.store.selectPattern(scene);
     push({ kind: 'clip', col: c.id, scene });
+    if (!p.hints) return;
+    dismissHint(PHONE_HINTS.grid.id); // the gesture the card teaches has just been used
+    // a newcomer's first empty clips open with the generator already holding a take: a line to hear beats a blank roll
+    if (c.kind !== 'sampler' && !hasClip(p.project, c, scene) && autoGenerateLeft(storage())) {
+      usedAutoGenerate(storage());
+      gen.open = true;
+    }
   }
   function openSound(c: Column) {
     push({ kind: 'sound', col: c.id });
@@ -120,6 +133,10 @@
   function openPage(page: MorePage) {
     more = false;
     push({ kind: 'page', page });
+  }
+  /** Open a page of the ⋯ menu from outside (the start screen sends a newcomer to Ideas). */
+  export function goPage(page: MorePage) {
+    openPage(page);
   }
 
   // --- adding instruments ---
@@ -247,8 +264,11 @@
 
   <main>
     {#if top.kind === 'grid'}
+      {#if p.hints}
+        <div class="hintbar"><Hint id={PHONE_HINTS.grid.id} text={PHONE_HINTS.grid.text} /></div>
+      {/if}
       <SimpleGrid project={p.project} engine={p.engine} pos={p.pos} playing={p.playing} {cols} {canAdd}
-        onOpen={openClip} onMenu={(c, s) => (menu = { col: c.id, scene: s })} onSound={openSound} onAdd={add} />
+        onOpen={openClip} onMenu={(c, s) => { menu = { col: c.id, scene: s }; if (p.hints) dismissHint(PHONE_HINTS.grid.id); }} onSound={openSound} onAdd={add} />
     {:else if top.kind === 'clip'}
       {@const cur = colById(top.col)}
       {#if cur}
@@ -404,6 +424,7 @@
   .tabs button { flex: 0 0 auto; background: transparent; border: 0; border-radius: 0; font-size: var(--fs-title); padding: 0 10px; min-height: 48px; opacity: .55; scroll-snap-align: center; }
   .tabs button.sel { opacity: 1; font-weight: 600; box-shadow: inset 0 -2px 0 currentColor; }
   main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .hintbar { flex: 0 0 auto; padding: 0 8px; background: var(--surface-0); }
   .page { flex: 1 1 auto; overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
   footer { flex: 0 0 auto; display: flex; align-items: center; gap: 4px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: var(--surface-1); border-top: 1px solid var(--surface-0); }
   .mid { flex: 1 1 auto; display: flex; justify-content: center; min-width: 0; }

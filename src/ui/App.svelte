@@ -28,6 +28,7 @@
   import Nav, { type ViewId } from './Nav.svelte';
   import TopBar from './TopBar.svelte';
   import SimpleShell from './simple/SimpleShell.svelte';
+  import Welcome from './simple/Welcome.svelte';
   import GenerateSheet from './GenerateSheet.svelte';
   import ProjectSheet from './ProjectSheet.svelte';
   import SettingsSheet from './SettingsSheet.svelte';
@@ -39,7 +40,9 @@
   import { SignalTracker } from '../visual/signal';
   import DesktopShell from './desktop/DesktopShell.svelte';
   import { isDesktop } from './layout.svelte';
-  import { markTourSeen, PHONE_TOUR, tourSeenVersion, tourSteps, tourToOffer, type TourMode, type TourStep } from '../tour';
+  import { dismissHint, markTourSeen, PHONE_TOUR, tourSeenVersion, tourSteps, tourToOffer, type TourMode, type TourStep } from '../tour';
+  import { markWelcomeSeen, phoneHintsOn, phoneProject, PHONE_HINTS, welcomeLikely, welcomeToOffer, type WelcomeEnv } from '../welcome';
+  import { starterProject, type Genre } from '../lab/starter';
   import { Performer } from '../live/perform';
   import { keyAction, noteTarget, notesFor } from '../live/input';
   import { Midi } from '../live/midi';
@@ -135,9 +138,14 @@
   onMount(() => {
     let storage: Storage | null = null;
     try { storage = localStorage; } catch { /* storage blocked */ }
-    const offer = tourToOffer({ storage, webdriver: navigator.webdriver });
-    if (!offer) return;
-    const t = setTimeout(() => { if (!updateReady) startTour(offer); }, 800);
+    if (!tourToOffer({ storage, webdriver: navigator.webdriver })) return;
+    // the phone's first run opens on the start screen instead; the tour is one of its answers
+    const t = setTimeout(() => {
+      if (updateReady || welcome) return;
+      // asked again now: the start screen may have been answered meanwhile, and that settles the tour
+      const offer = tourToOffer({ storage, webdriver: navigator.webdriver });
+      if (offer) startTour(offer);
+    }, 800);
     return () => clearTimeout(t);
   });
   let rec = $state(false);
@@ -301,8 +309,14 @@
 
   onMount(() => {
     void listUserPresets().then((l) => (userPresets = l));
-    void library.start().then(readSharedLink);
-    return () => library.stop();
+    void library.start().then(() => {
+      // nothing saved here before: ask what to start with (the library knows only now)
+      if (welcome === 'wait') welcome = welcomeToOffer(welcomeEnv(), library.firstRun) ? 'show' : null;
+      return readSharedLink();
+    });
+    // storage that never answers must not leave the veil up
+    const giveUp = setTimeout(() => { if (welcome === 'wait') welcome = null; }, 4000);
+    return () => { clearTimeout(giveUp); library.stop(); };
   });
 
   async function toggle() {
@@ -361,6 +375,53 @@
   phoneMq?.addEventListener('change', () => (phone = phoneMq.matches));
   // the phone's screen stack lives inside the shell: ask it to go home (an idea was just put into the project)
   let shell = $state<ReturnType<typeof SimpleShell> | undefined>();
+
+  // --- the phone's first run: "What shall we start with?" (src/welcome.ts) ---
+  const localStore = (): Storage | null => { try { return localStorage; } catch { return null; } };
+  const welcomeEnv = (): WelcomeEnv => ({ storage: localStore(), phone, webdriver: navigator.webdriver, sharedLink: location.hash.startsWith(SHARE_PREFIX) });
+  // 'wait' covers the app while the library looks for saved beats, so a newcomer never sees the default grid flash by
+  let welcome = $state<'wait' | 'show' | null>(welcomeLikely(welcomeEnv()) ? 'wait' : null);
+  // the one-time hints on the grid are for people who came through the start screen
+  let hints = $state(phoneHintsOn(localStore()));
+  function answerWelcome() {
+    welcome = null;
+    markWelcomeSeen(localStore());
+    hints = true;
+  }
+  /** whatever the answer, the first project is trimmed for the phone: Beat, Bass, Chords, Lead */
+  const leanStart = () => store.replace(phoneProject(store.get()));
+  async function welcomeStyle(g: Genre) {
+    // audio unlocks inside the tap itself (browsers allow it nowhere else): start it before anything is awaited
+    const ready = engine.ensureBuilt().catch(() => {});
+    const first = library.current;
+    try {
+      await library.create(tl(g.label), phoneProject(starterProject(g)));
+      // the empty default that was just made for this browser is not a project anyone chose to keep
+      if (first && library.current && first.id !== library.current.id) await library.remove(first.id);
+    } catch {
+      notify(tl('Could not start that style. Try another one.'), 4000);
+      return;
+    }
+    await ready;
+    answerWelcome();
+    await toggle();
+  }
+  function welcomeIdeas() {
+    leanStart();
+    answerWelcome();
+    shell?.goPage('ideas');
+  }
+  function welcomeSimple() {
+    leanStart();
+    answerWelcome();
+  }
+  function welcomeTour() {
+    leanStart();
+    answerWelcome();
+    // the tour says what the hint on the grid says
+    dismissHint(PHONE_HINTS.grid.id);
+    startTour('full');
+  }
   const playingPattern = $derived(playing ? pos.pattern : -1);
 </script>
 
@@ -534,6 +595,7 @@
       {canRedo}
       {userPresets}
       {metro}
+      {hints}
       recNotes={rec}
       {recSet}
       {busy}
@@ -642,6 +704,12 @@
 
 <Toast />
 
+{#if welcome === 'wait'}
+  <div class="veil" aria-hidden="true"></div>
+{:else if welcome === 'show'}
+  <Welcome onStyle={welcomeStyle} onIdeas={welcomeIdeas} onSimple={welcomeSimple} onTour={welcomeTour} onSkip={welcomeSimple} />
+{/if}
+
 {#if touring}
   <Tour steps={tourList} onShow={showTourStep} onClose={endTour} />
 {/if}
@@ -666,6 +734,7 @@
     z-index: 20;
   }
   .err { color: var(--danger); }
+  .veil { position: fixed; inset: 0; z-index: 40; background: var(--surface-0); }
   .seg2 { display: flex; gap: 2px; }
   .seg2 button { flex: 1; min-height: var(--ctl); font-size: var(--fs-body); }
   .seg2 .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
