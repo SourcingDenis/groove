@@ -156,7 +156,7 @@
   {#if ['kick', 'snare', 'hat', 'bass', 'lead', 'chord', 'bell'].includes(track.kind)}
     <details class="fold" data-tour="generate">
       <summary>{tl('Generate')}</summary>
-      <GeneratePanel {project} {store} {engine} {selected} />
+      <GeneratePanel {project} {store} {engine} {selected} acid={false} />
     </details>
   {/if}
 

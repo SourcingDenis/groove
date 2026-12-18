@@ -182,7 +182,8 @@
     note = tl('The critic forgot your taste.');
   }
 
-  const cells = $derived(span);
+  /** the strip shows one cycle of the line, whatever its length */
+  const cells = $derived(cur ? cur.line.total : 16);
   const rowOf = (hits: GenHit[]) => Array.from({ length: cells }, (_, i) => hits.find((h) => h.step === i));
   const why = (r: Ranked) => [...r.scored.good.map((k) => tl(TERM_LABELS[k])), ...r.scored.bad.map((k) => '− ' + tl(TERM_LABELS[k]))].join(' · ');
   /** how much of the score is the taste's: it grows with the verdicts, up to 70% */
@@ -221,7 +222,7 @@
         <button class="pick" class:sel={active === i} aria-pressed={active === i} onclick={() => { active = i; if (previewing) void play(); }}>
           <b>{Math.round(p.scored.score * 100)}%</b>
           <span class="why">{why(p)}</span>
-          <span class="meta">{p.line.loop === 16 ? tl('{n} bars', { n: p.line.total / 16 }) : tl('{n} steps', { n: p.line.loop })} · {Math.round(p.line.swingPct * 100)}%{#if p.scored.taste !== undefined} · {tl('you')} {Math.round(p.scored.taste * 100)}%{/if}</span>
+          <span class="meta">{p.line.loop === 16 ? (p.line.total === 16 ? tl('1 bar') : tl('{n} bars', { n: p.line.total / 16 })) : tl('{n} steps', { n: p.line.loop })} · {Math.round(p.line.swingPct * 100)}%{#if p.scored.taste !== undefined} · {tl('you')} {Math.round(p.scored.taste * 100)}%{/if}</span>
         </button>
       {/each}
     </div>

@@ -17,8 +17,10 @@
     store: Store;
     engine: Engine;
     selected: number;
+    /** show the acid critic; the Generate sheet has it, the Sound page does not */
+    acid?: boolean;
   }
-  let { project, store, engine, selected }: Props = $props();
+  let { project, store, engine, selected, acid = true }: Props = $props();
 
   interface Part { kind: PartKind; track: number; hits: GenHit[] }
   interface Cand {
@@ -239,7 +241,7 @@
   </label>
   {#if note}<p class="note" role="status">{note}</p>{/if}
 
-  {#if track.kind === 'bass' || track.kind === 'lead'}
+  {#if acid && (track.kind === 'bass' || track.kind === 'lead')}
     <details class="acid-box">
       <summary>{tl('Acid line: the critic picks 3 of 500')}</summary>
       <AcidPanel {project} {store} {engine} {selected} />
