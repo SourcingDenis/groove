@@ -226,8 +226,9 @@ export class Store {
   /**
    * Write a whole phrase (a beatbox or hummed take) into a scene as one undo step. The tracks in
    * `writes` are cleared first and get the phrase's length (1, 2 or 4 bars); the scene grows to fit.
+   * A write's `loop` makes the track repeat after that many steps (a polymeter against the bar).
    */
-  setPhrase(scene: number, bars: number, writes: { track: number; hits: { step: number; notes: number[]; vel: number; len?: number; slide?: boolean; accent?: boolean; prob?: number; ratchet?: number; nudge?: number; every?: [number, number] }[] }[]) {
+  setPhrase(scene: number, bars: number, writes: { track: number; loop?: number; hits: { step: number; notes: number[]; vel: number; len?: number; slide?: boolean; accent?: boolean; prob?: number; ratchet?: number; nudge?: number; every?: [number, number]; locks?: { tone?: number; decay?: number } }[] }[]) {
     const length = bars * 16;
     if (!LENGTHS.includes(length) || !this.project.patterns[scene]) return;
     this.edit((p) => {
@@ -239,20 +240,27 @@ export class Store {
       ensureRows(pt, length);
       for (const w of writes) {
         if (!p.tracks[w.track]) continue;
-        pt.trackLen[w.track] = length;
+        const loop = w.loop && w.loop >= 1 && w.loop < length ? Math.floor(w.loop) : length;
+        pt.trackLen[w.track] = loop;
         pt.steps[w.track] = Array.from({ length: Math.max(pt.length, length) }, emptyStep);
         for (const h of w.hits) {
-          if (h.step < 0 || h.step >= length) continue;
+          if (h.step < 0 || h.step >= loop) continue;
           const st = pt.steps[w.track][h.step];
           st.on = true;
           st.notes = [...h.notes];
           st.vel = Math.min(1, Math.max(0.05, h.vel));
-          if (h.len && h.len > 1) st.len = Math.min(h.len, length - h.step);
+          if (h.len && h.len > 1) st.len = Math.min(h.len, loop - h.step);
           if (h.slide) st.slide = true;
           if (h.accent) st.accent = true;
           if (h.prob !== undefined) st.prob = Math.min(1, Math.max(0, h.prob));
           if (h.ratchet && h.ratchet > 1) st.ratchet = Math.min(4, Math.round(h.ratchet));
           if (h.nudge) st.nudge = Math.min(0.5, Math.max(-0.5, h.nudge));
+          if (h.locks) {
+            const lk: { tone?: number; decay?: number } = {};
+            if (h.locks.tone !== undefined) lk.tone = Math.min(1, Math.max(0, h.locks.tone));
+            if (h.locks.decay !== undefined) lk.decay = Math.min(1, Math.max(0, h.locks.decay));
+            if (Object.keys(lk).length) st.locks = lk;
+          }
           if (h.every) {
             const b = Math.max(1, Math.min(MAX_EVERY, Math.round(h.every[1])));
             if (b > 1) st.every = [Math.max(1, Math.min(b, Math.round(h.every[0]))), b];
