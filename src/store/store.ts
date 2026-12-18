@@ -3,12 +3,12 @@ import { clampPatch } from '../lab/genome';
 import { addTrack, moveTrack, removeTrack, renameTrack } from '../tracks';
 import { transposeInScale } from '../notes';
 import { MAX_EVERY } from '../engine/sequencer';
-import { arrBars, BAR_STEPS, MAX_BARS, moveBlock, placeBlock, recordBar, removeBlock, resizeBlock, validLoop } from '../arrangement';
+import { arrBars, BAR_STEPS, cleanMarks, eraseRange, fillAll, layering, MAX_BARS, moveBlock, placeBlock, recordBar, removeBlock, resizeBlock, skeleton, validLoop, type FormId } from '../arrangement';
 import { findParam, movePoint, removePoint, setPoint, snapT } from '../automation';
 import { canAddDevice, clampParams, defaultDevice, moveDevice } from '../devices';
 import { clones, generations, kickBass, linearDrums, splitLine, transform, type SplitMode, type TransformOp } from '../variation';
 import { mulberry32 } from '../lab/generate';
-import { type ArpMode, type ArrBlock, type ArrLoop, type DeviceKind, type Follow, isMelodic, isPoly, type Key, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, LENGTHS, type Project, type SoundParams, type Step, type StepLocks } from '../model';
+import { type ArpMode, type ArrBlock, type ArrLoop, type Mark, type DeviceKind, type Follow, isMelodic, isPoly, type Key, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, LENGTHS, type Project, type SoundParams, type Step, type StepLocks } from '../model';
 
 type Listener = (p: Project) => void;
 const MAX_CLIP = Math.max(...LENGTHS);
@@ -906,6 +906,43 @@ export class Store {
   arrRecord(bars: { track: number; scene: number }[], bar: number, pass: number) {
     if (!bars.length || bar >= MAX_BARS) return;
     this.edit((p) => { for (const b of bars) p.arr = recordBar(p.arr, b.track, b.scene, bar); }, true, `arrrec:${pass}`);
+  }
+
+  // --- arranging by subtraction ---
+
+  /** Every track plays its clip through `bars` bars at once (replacing the timeline): then take things away. */
+  arrFillAll(scene: number, bars: number) {
+    const arr = fillAll(this.project, scene, bars);
+    if (!arr.length) return;
+    this.edit((p) => { p.arr = arr; p.arrLoop = null; });
+  }
+
+  /** The layering form (tracks come in one by one, then leave in reverse), replacing the timeline. */
+  arrLayer(scene: number, bars: number, every = 4) {
+    const arr = layering(this.project, scene, bars, every);
+    if (!arr.length) return;
+    this.edit((p) => { p.arr = arr; p.arrLoop = null; });
+  }
+
+  /** Cuts bars [from, to) out of one track (an erase drag); one undo step. */
+  arrErase(track: number, from: number, to: number) {
+    const next = eraseRange(this.project.arr, track, from, to);
+    if (next.length === this.project.arr.length && next.every((b, i) => b === this.project.arr[i])) return;
+    this.edit((p) => { p.arr = eraseRange(p.arr, track, from, to); });
+  }
+
+  /** Section markers (empty list = none). */
+  arrSetMarks(marks: Mark[]) {
+    this.edit((p) => {
+      const m = cleanMarks(marks);
+      if (m.length) p.marks = m;
+      else delete p.marks;
+    });
+  }
+
+  /** Markers of a form over the arrangement's length (or `bars` when it is empty). */
+  arrSkeleton(form: FormId, bars: number) {
+    this.arrSetMarks(skeleton(form, bars));
   }
 
   /** Arrangement plays the timeline, Session plays what you launch. Switching is not an undo step. */
