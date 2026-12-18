@@ -3,6 +3,7 @@
   import { tl } from '../../i18n.svelte';
   import type { Engine } from '../../engine/engine';
   import { rankPart, TERM_LABELS, type Features, type Part, type RankedPart } from '../../lab/critic';
+  import { rerollPiece, similarTakes } from '../../lab/similar';
   import { passedOver, tasteOf, wrote } from '../critic.svelte';
   import { barsFor, hitsOf, nextRole, ORDER, ROLE_KIND, ROLE_LABEL, roleOf, sceneContext, tiled, type Role } from '../../lab/build';
   import { MOOD_DEFS, MOODS, newSeed, STYLES, type DrumHits, type GenHit, type MoodId, type PartKind } from '../../lab/generate';
@@ -29,7 +30,7 @@
   }
   let { project, store, engine, playing, cols, col, scene, ghost = $bindable(), onGoto, canAdd }: Props = $props();
 
-  interface Cand { id: number; seed: number; bars: number; mood: MoodId; parts: Ghost['parts']; from: Role[]; part: Part; features: Features; good: string[]; taught: boolean }
+  interface Cand { id: number; seed: number; bars: number; mood: MoodId; parts: Ghost['parts']; from: Role[]; part: Part; features: Features; good: string[]; taught: boolean; qid: number; mode: 'fresh' | 'similar' | 'piece' }
 
   const role = $derived(roleOf(col.kind));
   const shapeKind: Record<Role, PartKind> = { beat: 'drums', bass: 'bass', chords: 'chords', lead: 'melody', bells: 'melody' };
@@ -44,35 +45,66 @@
   let counter = 0;
   const at = $derived(cand ? history.findIndex((h) => h.id === cand!.id) : -1);
 
-  // the critic's best takes for the current settings, handed out one by one
-  let queue: RankedPart[] = [];
-  let queueSig = '';
-  /** how many takes the critic hears for each batch */
+  // the critic's best takes, handed out one by one. A batch is fresh takes, takes similar to an anchor, or the
+  // anchor with one piece rolled again; it is made again when its settings change or it runs out.
+  type Mode = 'fresh' | 'similar' | 'piece';
+  interface Queue { id: number; mode: Mode; sig: string; items: RankedPart[]; anchor: Part | null; bars: number }
+  let queue: Queue | null = null;
+  let qid = 0;
+  /** how many takes the critic hears for each fresh batch */
   const HEARD = 120;
 
+  /** The clip as it is now, `bars` long, as a part: what a similar take or a piece starts from. */
+  function clipPart(bars: number): Part | null {
+    if (!role || !hasClip(project, col, scene)) return null;
+    if (role === 'beat') {
+      const d: DrumHits = { kick: [], snare: [], hat: [] };
+      for (const t of col.tracks) {
+        const k = project.tracks[t].kind as keyof DrumHits;
+        const row = tiled(project, scene, t, bars);
+        if (row && k in d) d[k] = hitsOf(row);
+      }
+      return d;
+    }
+    const row = tiled(project, scene, col.tracks[0], bars);
+    return row ? hitsOf(row) : null;
+  }
+
   /**
-   * The next candidate for this part, fitted to the rest of the scene, heard straight away. The critic makes
-   * 120 takes, scores them against the scene, the mood and what the user kept before, and hands out the best
-   * ones that differ. `rolled`: the take on screen was passed over (Another), which tells the critic a little.
+   * The next candidate, heard straight away. `fresh`: the critic makes 120 takes fitted to the scene and hands out
+   * the best that differ (with a piece chosen on the ruler, only the piece is rolled again). `similar`: small changes
+   * to the take on screen (or the clip), the best of them. A take on screen that is rolled past tells the critic a little.
    */
-  function make(rolled = false) {
+  function make(rolled = false, want: 'fresh' | 'similar' = 'fresh') {
     if (!role) return;
     if (rolled && cand && !cand.taught) { passedOver(role, cand.features); cand.taught = true; }
-    const bars = gen.want ?? (hasClip(project, col, scene) ? barsFor(clipLen(project, col, scene)) : sceneBars());
+    const piece = gen.piece;
+    // a similar take or a piece keeps the length of what it starts from
+    const own = cand?.bars ?? (hasClip(project, col, scene) ? barsFor(clipLen(project, col, scene)) : null);
+    const mode: Mode = want === 'similar' ? 'similar' : piece && (cand || own) ? 'piece' : 'fresh';
+    const bars = mode === 'fresh' ? gen.want ?? own ?? sceneBars() : own ?? 2;
     const ctx = sceneContext(project, scene, bars, col.tracks);
     const key = $state.snapshot(project.key);
-    const sig = JSON.stringify([role, gen.mood, gen.density, gen.shape[role], bars, key, ctx]);
-    if (!queue.length || sig !== queueSig) {
-      queue = rankPart(role, { key, mood: gen.mood, bars, density: gen.density, seed: newSeed(), style: gen.shape[role] }, ctx, tasteOf(role), HEARD, 6);
-      queueSig = sig;
+    const settings = JSON.stringify([role, gen.mood, gen.density, gen.shape[role], bars, key, ctx, mode, piece]);
+    // the batch goes on while the take on screen came from it (or there is none yet)
+    const going = queue && queue.mode === mode && queue.sig === settings && (mode === 'fresh' || cand?.qid === queue.id);
+    if (!going || !queue!.items.length) {
+      const anchor = mode === 'fresh' ? null : going && queue ? queue.anchor : cand ? ($state.snapshot(cand.part) as Part) : clipPart(bars);
+      if (mode !== 'fresh' && !anchor) return;
+      const o = { key, mood: gen.mood, bars, density: gen.density, seed: newSeed(), style: gen.shape[role] };
+      const taste = tasteOf(role);
+      const items = mode === 'fresh' ? rankPart(role, o, ctx, taste, HEARD, 6)
+        : mode === 'similar' ? similarTakes({ role, source: anchor!, o, ctx, taste, piece: piece ?? undefined })
+        : rerollPiece({ role, source: anchor!, o, ctx, taste, piece: piece! });
+      queue = { id: ++qid, mode, sig: settings, items, anchor, bars };
     }
-    const best = queue.shift();
+    const best = queue!.items.shift();
     if (!best) return;
     const { seed, part: res } = best;
     const parts: Ghost['parts'] = role === 'beat'
       ? col.tracks.flatMap((t) => { const k = project.tracks[t].kind as keyof DrumHits; return (res as DrumHits)[k] ? [{ track: t, hits: (res as DrumHits)[k] }] : []; })
       : [{ track: col.tracks[0], hits: res as GenHit[] }];
-    const c: Cand = { id: ++counter, seed, bars, mood: gen.mood, parts, from: ctx.from, part: res, features: best.features, good: best.scored.good, taught: false };
+    const c: Cand = { id: ++counter, seed, bars, mood: gen.mood, parts, from: ctx.from, part: res, features: best.features, good: best.scored.good, taught: false, qid: queue!.id, mode };
     history = [c, ...history].slice(0, 12);
     kept = false;
     show(c);
@@ -118,6 +150,15 @@
     cand = null;
     ghost = null;
   }
+  /** "2.3" for the third beat of bar 2 */
+  const beatName = (s: number) => `${Math.floor(s / 16) + 1}.${Math.floor((s % 16) / 4) + 1}`;
+  const pieceName = (p: [number, number]) => (p[1] - p[0] <= 4 ? beatName(p[0]) : `${beatName(p[0])}–${beatName(p[1] - 1)}`);
+  // a new piece: the next roll is for it
+  $effect(() => {
+    void gen.piece;
+    untrack(() => { if (queue?.mode !== 'fresh') queue = null; });
+  });
+
   function browse(d: number) {
     const c = history[at - d];
     if (c) show(c);
@@ -163,10 +204,12 @@
   onMount(() => {
     stepsEl?.querySelector<HTMLElement>('.cur')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
     gen.want = null;
+    gen.piece = null;
     if (role && !hasClip(project, col, scene)) make();
   });
   onDestroy(() => {
     gen.want = null;
+    gen.piece = null;
     engine.stopPreview();
     ghost = null;
   });
@@ -204,23 +247,41 @@
 
     <div class="act">
       {#if cand}
-        <button class="ic" onclick={() => browse(-1)} disabled={at >= history.length - 1} aria-label={tl('Previous take')}><Icon name="left" size={18} /></button>
-        <button class="roll" onclick={() => make(true)}><Icon name="dice" size={18} /> {tl('Another')}</button>
-        <button class="ic" onclick={() => browse(1)} disabled={at <= 0} aria-label={tl('Next take')}><Icon name="right" size={18} /></button>
+        <button class="roll" onclick={() => make(true)}><Icon name="dice" size={18} /> {gen.piece ? tl('The piece') : tl('Another')}</button>
+        <button class="roll" onclick={() => make(true, 'similar')} title={tl('A small change to this take')}><span class="approx" aria-hidden="true">≈</span> {tl('Similar')}</button>
         <button class="ic" class:on={listening} aria-pressed={listening} onclick={() => (listening ? hush() : listen())} aria-label={listening ? tl('Stop listening') : tl('Listen')}>
           <Icon name={listening ? 'stop' : 'play'} size={18} />
         </button>
-        <button class="ic" onclick={discard} aria-label={tl('Discard')}><Icon name="close" size={18} /></button>
         <button class="keep" onclick={keep}>{tl('Use')}</button>
       {:else}
-        <button class="roll wide" onclick={() => make()}><Icon name="spark" size={18} /> {hasClip(project, col, scene) ? tl('Roll again') : tl('Generate {part}', { part: tl(ROLE_LABEL[role]).toLowerCase() })}</button>
+        <button class="roll wide" onclick={() => make()}><Icon name="spark" size={18} />
+          {gen.piece && hasClip(project, col, scene) ? tl('Roll the piece {at}', { at: pieceName(gen.piece) }) : hasClip(project, col, scene) ? tl('Roll again') : tl('Generate {part}', { part: tl(ROLE_LABEL[role]).toLowerCase() })}</button>
+        {#if hasClip(project, col, scene)}
+          <button class="roll" onclick={() => make(false, 'similar')} title={tl('A small change to the clip')}><span class="approx" aria-hidden="true">≈</span> {tl('Similar')}</button>
+        {/if}
         {#if next && (kept || filled[role])}
           <button class="keep" onclick={() => onGoto(next)} disabled={!colOf(next) && !canAdd}>{tl('Next: {part}', { part: tl(ROLE_LABEL[next]) })} ›</button>
         {/if}
       {/if}
     </div>
-    <p class="cap">
-      {#if cand}{#if cand.good.length}<span class="why">{tl('Picked for: {why}', { why: cand.good.map((g) => tl(TERM_LABELS[g])).join(', ') })}</span>{/if}{fits(cand)} · {cand.bars === 1 ? tl('1 bar') : tl('{n} bars', { n: cand.bars })} · {tl('Use writes it, Undo takes it back')}
+    {#if cand || gen.piece || hasClip(project, col, scene)}
+      <div class="takes">
+        {#if cand}
+          <button class="sm" onclick={() => browse(-1)} disabled={at >= history.length - 1} aria-label={tl('Previous take')}><Icon name="left" size={14} /></button>
+          <button class="sm" onclick={() => browse(1)} disabled={at <= 0} aria-label={tl('Next take')}><Icon name="right" size={14} /></button>
+          <button class="sm" onclick={discard} aria-label={tl('Discard')}><Icon name="close" size={14} /></button>
+        {/if}
+        {#if gen.piece}
+          <span class="piece">{tl('Piece {at}', { at: pieceName(gen.piece) })}
+            <button class="x" onclick={() => (gen.piece = null)} aria-label={tl('Whole clip again')}>✕</button></span>
+        {:else}
+          <span class="tip">↔ {tl('Drag the ruler to change a piece')}</span>
+        {/if}
+      </div>
+    {/if}
+    <p class="cap" title={cand ? `${fits(cand)} · ${cand.bars === 1 ? tl('1 bar') : tl('{n} bars', { n: cand.bars })} · ${tl('Use writes it, Undo takes it back')}` : undefined}>
+      {#if cand}
+        {#if cand.mode === 'similar'}{tl('A small change to the take')}{:else if cand.mode === 'piece' && gen.piece}{tl('Only {at} is new', { at: pieceName(gen.piece) })}{:else}{fits(cand)}{/if}{#if cand.good.length} · {tl('Picked for: {why}', { why: cand.good.map((g) => tl(TERM_LABELS[g])).join(', ') })}{/if}
       {:else if kept && !next}{tl('Every part of the scene is in. Press ▶ to hear it.')}
       {:else if kept}{tl('Written. Go on to the next part, or roll this one again.')}
       {:else}{tl('A dashed line on the roll is a take: listen, roll again, use it.')}{/if}
@@ -255,6 +316,14 @@
   .roll { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 12px; background: var(--surface-2); border-color: transparent; }
   .roll.wide { flex: 1; color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface-1)); }
   .keep { margin-left: auto; min-height: 44px; padding: 0 16px; background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; white-space: nowrap; }
-  .why { display: block; color: var(--text-2); }
+  .approx { font-size: 20px; line-height: 1; }
+  .act { flex-wrap: wrap; }
+  .act .roll { flex: 1 1 auto; }
+  .tip { margin-left: auto; font-size: var(--fs-caption); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .takes { display: flex; align-items: center; gap: 4px; }
+  .sm { min-width: 34px; min-height: 30px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-2); border-color: transparent; }
+  .piece { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; padding: 0 4px 0 10px; min-height: 30px; border-radius: 999px; font-size: var(--fs-label); background: color-mix(in srgb, var(--accent) 18%, var(--surface-2)); color: var(--text-1); }
+  .piece .x { min-width: 26px; min-height: 26px; padding: 0; border-radius: 50%; background: transparent; border-color: transparent; font-size: 12px; }
+  .cap { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
   .cap { margin: 0; font-size: var(--fs-caption); color: var(--text-3); }
 </style>

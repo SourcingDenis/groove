@@ -4,7 +4,7 @@ import {
   emptyTaste, emptyTastes, FEATURES, judge, learn, likeness, loadLedger, loadTastes, partFeatures, rankPart, record, saveLedger, saveTastes,
   scorePart, settle, SETTLE_MS, TERM_LABELS, tasteProbability, vecOf, type Part,
 } from '../src/lab/critic';
-import type { GenHit, MoodId } from '../src/lab/generate';
+import type { DrumHits, GenHit, MoodId } from '../src/lab/generate';
 import { UK } from '../src/lang/uk';
 import { defaultProject, type Key } from '../src/model';
 import { Store } from '../src/store/store';
@@ -139,7 +139,7 @@ describe('critic: verdicts from what happens to a written part', () => {
     const s = new Store(defaultProject());
     const part = buildPart(role, opts(9), { from: [] });
     const writes = role === 'beat'
-      ? (['kick', 'snare', 'hat'] as const).map((k, i) => ({ track: tracks[i], hits: (part as Record<string, GenHit[]>)[k] }))
+      ? (['kick', 'snare', 'hat'] as const).map((k, i) => ({ track: tracks[i], hits: (part as DrumHits)[k] }))
       : [{ track, hits: part as GenHit[] }];
     s.setPhrase(1, 2, writes);
     const f = partFeatures(role, part, { from: [] }, key, 2);
