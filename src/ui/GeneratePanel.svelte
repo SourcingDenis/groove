@@ -3,7 +3,7 @@
   import Icon from './Icon.svelte';
   import { onDestroy } from 'svelte';
   import { tl } from '../i18n.svelte';
-  import { chordsFromSteps, DEFAULT_MOOD, generate, generateDrums, generateScene, MOOD_DEFS, MOODS, newSeed, STYLES, stepsOn, type DrumHits, type GenHit, type GenKind, type MoodId, type PartKind } from '../lab/generate';
+  import { DEFAULT_MOOD, generateScene, MOOD_DEFS, MOODS, newSeed, STYLES, stepsOn, type DrumHits, type GenHit, type GenKind, type MoodId, type PartKind } from '../lab/generate';
   import { RANGE } from '../lab/phrase';
   import { pitchClassName, SCALES } from '../notes';
   import type { Project } from '../model';
@@ -11,6 +11,9 @@
   import type { Store } from '../store/store';
   import Slider from './Slider.svelte';
   import AcidPanel from './AcidPanel.svelte';
+  import { sceneContext, type Role } from '../lab/build';
+  import { rankPart, TERM_LABELS, type Features, type Part as CPart } from '../lab/critic';
+  import { passedOver, tasteOf, wrote } from './critic.svelte';
 
   interface Props {
     project: Project;
@@ -31,6 +34,8 @@
     /** what each line would write, and on which track */
     parts: Part[];
     note: string;
+    /** a single part the critic picked: what it needs to learn from it */
+    critic?: { role: Role; tracks: number[]; part: CPart; features: Features; taught?: boolean };
   }
 
   const track = $derived(project.tracks[selected]);
@@ -80,6 +85,8 @@
 
   /** Builds a candidate from the clip's kick and chords and starts hearing it; nothing is written yet. */
   function make(scene: boolean, roll: boolean) {
+    // rolling past a take the critic picked tells it a little
+    if (roll && cand?.critic && !cand.critic.taught) { passedOver(cand.critic.role, cand.critic.features); cand.critic.taught = true; }
     if (roll) seed = newSeed();
     const pt = project.patterns[project.current];
     const kickTrack = firstOf(['kick']);
@@ -110,25 +117,21 @@
       add('melody', ['lead'], r.melody);
       if (!parts.length) { note = tl('This project has no bass, lead or chord track.'); return; }
       c = { id: ++counter, scene: true, bars, seed, parts, note: tl('Scene · {mood} · {key} · {bars} · seed {seed}', { mood: moodLabel, key: keyText(), bars: barsText(bars), seed }) };
-    } else if (kind === 'drums') {
-      const parts = drumParts(generateDrums({ bars, style, density, seed, mood }));
-      c = { id: ++counter, scene: false, bars, seed, parts, note: tl('Drums · {mood} · {bars} · seed {seed}', { mood: moodLabel, bars: barsText(bars), seed }) };
     } else {
-      const chordTrack = firstOf(['chord']);
-      const chords = kind !== 'chords' && chordTrack >= 0 && pt.has[chordTrack] ? chordsFromSteps(pt.steps[chordTrack], bars) : undefined;
-      const hits = generate(kind, {
-        key,
-        bars,
-        style,
-        mood,
-        density,
-        seed,
-        range: RANGE[track.kind],
-        kickSteps: kind === 'bass' ? kickSteps : undefined,
-        chords: chords?.some((x) => x.length) ? chords : undefined,
-        expressive: track.kind === 'bass' || track.kind === 'lead',
-      });
-      c = { id: ++counter, scene: false, bars, seed, parts: [{ kind, track: selected, hits }], note: tl('{mood} · {key} · {bars} · {n} notes · seed {seed}', { mood: moodLabel, key: keyText(), bars: barsText(bars), n: hits.length, seed }) };
+      // the critic hears 120 takes from this seed and keeps the one that fits the scene, the mood and your taste
+      const role: Role = kind === 'drums' ? 'beat' : kind === 'bass' ? 'bass' : kind === 'chords' ? 'chords' : track.kind === 'bell' ? 'bells' : 'lead';
+      const tracks = role === 'beat' ? (['kick', 'snare', 'hat'] as const).map((k) => firstOf([k])).filter((t) => t >= 0) : [selected];
+      const ctx = sceneContext(project, project.current, bars, tracks);
+      const best = rankPart(role, { key, mood, bars, density, seed, style }, ctx, tasteOf(role), 120, 1)[0];
+      if (!best) { note = tl('Nothing to write for this track.'); return; }
+      const why = best.scored.good.length ? ` · ${tl('Picked for: {why}', { why: best.scored.good.map((g) => tl(TERM_LABELS[g])).join(', ') })}` : '';
+      const critic = { role, tracks, part: best.part, features: best.features };
+      if (role === 'beat') {
+        c = { id: ++counter, scene: false, bars, seed, parts: drumParts(best.part as DrumHits), critic, note: tl('Drums · {mood} · {bars} · seed {seed}', { mood: moodLabel, bars: barsText(bars), seed }) + why };
+      } else {
+        const hits = best.part as GenHit[];
+        c = { id: ++counter, scene: false, bars, seed, parts: [{ kind, track: selected, hits }], critic, note: tl('{mood} · {key} · {bars} · {n} notes · seed {seed}', { mood: moodLabel, key: keyText(), bars: barsText(bars), n: hits.length, seed }) + why };
+      }
     }
     show(c);
     history = [c, ...history.filter((h) => h.id !== c.id)].slice(0, 8);
@@ -156,6 +159,7 @@
     if (!cand) return;
     stop();
     store.setPhrase(project.current, cand.bars, writes);
+    if (cand.critic) wrote(cand.critic.role, project.current, cand.critic.tracks, $state.snapshot(cand.critic.part) as CPart, $state.snapshot(cand.critic.features));
     note = tl('Written to the clip: {n} tracks. Undo brings back what was there.', { n: writes.length });
     cand = null;
   }

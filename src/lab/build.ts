@@ -54,6 +54,8 @@ export interface SceneContext {
   chords?: number[][];
   /** the bass's root pitch class per bar (null where it is silent) */
   bassRoots?: (number | null)[];
+  /** the bass's hits, for the critic to hear clashes */
+  bass?: GenHit[];
   /** the lead's hits, for the bells to answer */
   lead?: GenHit[];
   /** roles the context came from */
@@ -86,8 +88,9 @@ export function sceneContext(p: Project, scene: number, bars: number, skip: numb
   if (DRUMS.some((k) => firstWith(p, scene, [k], skip) >= 0)) ctx.from.push('beat');
   const bass = firstWith(p, scene, ['bass'], skip);
   if (bass >= 0) {
-    const roots = bassRoots(tiled(p, scene, bass, bars)!, bars);
-    if (roots.some((r) => r !== null)) { ctx.bassRoots = roots; ctx.from.push('bass'); }
+    const row = tiled(p, scene, bass, bars)!;
+    const roots = bassRoots(row, bars);
+    if (roots.some((r) => r !== null)) { ctx.bassRoots = roots; ctx.bass = hitsOf(row); ctx.from.push('bass'); }
   }
   const chord = firstWith(p, scene, ['chord'], skip);
   if (chord >= 0) {
