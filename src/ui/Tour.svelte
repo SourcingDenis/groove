@@ -133,6 +133,8 @@
   p { margin: 0; font-size: var(--fs-body); line-height: 1.4; }
   .btns { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; margin-top: 4px; }
   .btns button { min-height: var(--ctl); min-width: 64px; }
+  /* sideways the screen is wide and short: a wider card needs fewer lines, and may use more of the height */
+  @media (orientation: landscape) and (max-height: 500px) { .card { max-width: 640px; max-height: 62vh; } }
   .skip { background: transparent; color: var(--text-2); }
   .next { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 </style>

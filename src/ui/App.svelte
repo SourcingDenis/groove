@@ -3,7 +3,7 @@
   import { notify, notifyUndo, revalidateToast, showToast } from './toast.svelte';
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { Engine, NO_POSITION, type PlayPosition } from '../engine/engine';
   import { Store } from '../store/store';
   import { newId } from '../engine/samples';
@@ -28,18 +28,21 @@
   import Nav, { type ViewId } from './Nav.svelte';
   import TopBar from './TopBar.svelte';
   import SimpleShell from './simple/SimpleShell.svelte';
+  import Welcome from './simple/Welcome.svelte';
   import GenerateSheet from './GenerateSheet.svelte';
   import ProjectSheet from './ProjectSheet.svelte';
   import SettingsSheet from './SettingsSheet.svelte';
   import Visualizer from './Visualizer.svelte';
   import type { VoiceConfig } from '../presets';
-  import { applyUpdate, keepAwake, onPwa } from '../pwa/pwa';
+  import { applyUpdate, install, isIos, keepAwake, onPwa } from '../pwa/pwa';
   import Tour from './Tour.svelte';
   import Visuals from './Visuals.svelte';
   import { SignalTracker } from '../visual/signal';
   import DesktopShell from './desktop/DesktopShell.svelte';
-  import { isDesktop } from './layout.svelte';
-  import { markTourSeen, PHONE_TOUR, tourSeenVersion, tourSteps, tourToOffer, type TourMode, type TourStep } from '../tour';
+  import { isDesktop, layout } from './layout.svelte';
+  import { dismissHint, markTourSeen, PHONE_TOUR, tourSeenVersion, tourSteps, tourToOffer, type TourMode, type TourStep } from '../tour';
+  import { countLaunch, markWelcomeSeen, phoneHintsOn, phoneProject, PHONE_HINTS, welcomeLikely, welcomeToOffer, type WelcomeEnv } from '../welcome';
+  import { starterProject, type Genre } from '../lab/starter';
   import { Performer } from '../live/perform';
   import { keyAction, noteTarget, notesFor } from '../live/input';
   import { Midi } from '../live/midi';
@@ -48,6 +51,9 @@
   import { stemTracks } from '../export/stems';
   import { zip } from '../export/zip';
   import { download } from '../export/wav';
+  import { shareBeat as makeBeatLink } from '../beatlink';
+  import { shareFile } from '../share';
+  import { usedScenes } from '../simple';
 
   const store = new Store();
   store.onBlocked = () => notify(tl('Sketching: nothing gets deleted until the timer ends.'), 3000);
@@ -135,9 +141,14 @@
   onMount(() => {
     let storage: Storage | null = null;
     try { storage = localStorage; } catch { /* storage blocked */ }
-    const offer = tourToOffer({ storage, webdriver: navigator.webdriver });
-    if (!offer) return;
-    const t = setTimeout(() => { if (!updateReady) startTour(offer); }, 800);
+    if (!tourToOffer({ storage, webdriver: navigator.webdriver })) return;
+    // the phone's first run opens on the start screen instead; the tour is one of its answers
+    const t = setTimeout(() => {
+      if (updateReady || welcome) return;
+      // asked again now: the start screen may have been answered meanwhile, and that settles the tour
+      const offer = tourToOffer({ storage, webdriver: navigator.webdriver });
+      if (offer) startTour(offer);
+    }, 800);
     return () => clearTimeout(t);
   });
   let rec = $state(false);
@@ -261,6 +272,56 @@
       busy = false;
     }
   }
+  // --- the phone's Share page: a link, or audio that is made first and sent with a second tap ---
+  let rendered = $state<{ blob: Blob; name: string } | null>(null);
+  // audio belongs to the project it was made from
+  $effect(() => { void project; untrack(() => (rendered = null)); });
+  const fileBase = () => projectName.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'groove';
+  async function makeAudio() {
+    busy = true;
+    failure = '';
+    notice = tl('Rendering…');
+    const src = project;
+    try {
+      const blob = await renderProject(src);
+      // edited while it rendered: that audio is not this project's any more, so it is not offered
+      if (project === src) { rendered = { blob, name: `${fileBase()}.wav` }; notice = ''; }
+      else notice = tl('The project changed while the audio was being made: make it again.');
+    } catch (e) {
+      failure = e instanceof Error ? e.message : tl('Could not render');
+      notice = '';
+    } finally {
+      busy = false;
+    }
+  }
+  function saveAudio() {
+    if (!rendered) return;
+    download(rendered.blob, rendered.name);
+    notice = tl('Done: {name}', { name: rendered.name });
+  }
+  async function shareAudio() {
+    const r = rendered;
+    if (!r) return;
+    // straight from the tap, the file already made: the share sheet needs a fresh gesture
+    const res = await shareFile(navigator, new File([r.blob], r.name, { type: 'audio/wav' }), { title: projectName });
+    if (res === 'unsupported' || res === 'failed') saveAudio();
+  }
+  async function shareBeatLink() {
+    notice = '';
+    failure = '';
+    const r = await makeBeatLink(
+      $state.snapshot(project) as Project,
+      { title: tl('A beat made in Groove'), text: tl('Open it to play and remix: {name}', { name: projectName }) },
+      location,
+      navigator,
+    );
+    if (r.status === 'toobig') failure = tl('This beat is too big for a link: use Export file instead.');
+    else if (r.status === 'failed') failure = tl('Could not share the link.');
+    else if (r.status === 'copied') notice = tl('Link copied');
+    if (r.samples.length && (r.status === 'shared' || r.status === 'copied')) {
+      notice = `${notice} ${tl('Samples stay on this device: {names}.', { names: r.samples.join(', ') })}`.trim();
+    }
+  }
   const stemsHint = $derived(tl('One WAV per track ({n}) in a ZIP, each through the same mix.', { n: stemTracks(project).length }));
   const renderHint = $derived(
     tl('Faster than real time: {what}, ≈ {seconds} s + tail.', {
@@ -283,7 +344,10 @@
     store.arrSetLoop(loopBetween(0, Math.min(4, bars) - 1));
   }
   const projectName = $derived.by(() => { void libVersion; return library.current?.name ?? 'Groove'; });
-  onPwa((s) => (updateReady = s.update));
+  // what the phone's "put it on the home screen" card needs: how many visits this is, and whether the browser can do it
+  let installed = $state(false);
+  let canInstall = $state(false);
+  onPwa((s) => { updateReady = s.update; installed = s.installed; canInstall = s.canInstall; });
 
   store.subscribe((p) => {
     project = p;
@@ -301,8 +365,14 @@
 
   onMount(() => {
     void listUserPresets().then((l) => (userPresets = l));
-    void library.start().then(readSharedLink);
-    return () => library.stop();
+    void library.start().then(() => {
+      // nothing saved here before: ask what to start with (the library knows only now)
+      if (welcome === 'wait') welcome = welcomeToOffer(welcomeEnv(), library.firstRun) ? 'show' : null;
+      return readSharedLink();
+    });
+    // storage that never answers must not leave the veil up
+    const giveUp = setTimeout(() => { if (welcome === 'wait') welcome = null; }, 4000);
+    return () => { clearTimeout(giveUp); library.stop(); };
   });
 
   async function toggle() {
@@ -348,17 +418,71 @@
   function toggleSong() {
     if (project.mode === 'arrangement') { store.setMode('session'); return; }
     if (!project.arr.length) {
-      if (!phone) section = 'arrange';
-      notice = tl('Lay scenes out on the timeline first, then play them as a song.');
-      return;
+      if (!phone) {
+        section = 'arrange';
+        notice = tl('Lay scenes out on the timeline first, then play them as a song.');
+        return;
+      }
+      // the phone has no timeline to fill by hand: the filled rows of the grid become the song
+      if (store.arrFromScenes(usedScenes(project))) notifyUndo(tl('Song made from the rows'), store);
+      else { notice = tl('Fill a row of the grid first, then play the rows as a song.'); return; }
     }
     store.setMode('arrangement');
     if (!engine.isPlaying) void engine.play('current').then(() => (playing = true));
   }
   // below 600 px the steps pane leaves out the visualizer so the grid starts higher
-  const phoneMq = typeof matchMedia === 'function' ? matchMedia('(max-width: 599px)') : null;
-  let phone = $state(phoneMq?.matches ?? false);
-  phoneMq?.addEventListener('change', () => (phone = phoneMq.matches));
+  // a phone, in either orientation (src/ui/layout.ts): turning it must not swap the whole interface
+  const phone = $derived(layout.phone);
+  // the phone's screen stack lives inside the shell: ask it to go home (an idea was just put into the project)
+  let shell = $state<ReturnType<typeof SimpleShell> | undefined>();
+
+  // --- the phone's first run: "What shall we start with?" (src/welcome.ts) ---
+  const localStore = (): Storage | null => { try { return localStorage; } catch { return null; } };
+  const welcomeEnv = (): WelcomeEnv => ({ storage: localStore(), phone, webdriver: navigator.webdriver, sharedLink: location.hash.startsWith(SHARE_PREFIX) });
+  // 'wait' covers the app while the library looks for saved beats, so a newcomer never sees the default grid flash by
+  let welcome = $state<'wait' | 'show' | null>(welcomeLikely(welcomeEnv()) ? 'wait' : null);
+  // the one-time hints on the grid are for people who came through the start screen
+  let hints = $state(phoneHintsOn(localStore()));
+  const launches = countLaunch(localStore());
+  function answerWelcome() {
+    welcome = null;
+    markWelcomeSeen(localStore());
+    hints = true;
+  }
+  /** whatever the answer, the first project is trimmed for the phone: Beat, Bass, Chords, Lead */
+  const leanStart = () => store.replace(phoneProject(store.get()));
+  async function welcomeStyle(g: Genre) {
+    // audio unlocks inside the tap itself (browsers allow it nowhere else): start it before anything is awaited
+    const ready = engine.ensureBuilt().catch(() => {});
+    const first = library.current;
+    try {
+      await library.create(tl(g.label), phoneProject(starterProject(g)));
+      // the empty default that was just made for this browser is not a project anyone chose to keep
+      if (first && library.current && first.id !== library.current.id) await library.remove(first.id);
+    } catch {
+      notify(tl('Could not start that style. Try another one.'), 4000);
+      return;
+    }
+    await ready;
+    answerWelcome();
+    await toggle();
+  }
+  function welcomeIdeas() {
+    leanStart();
+    answerWelcome();
+    shell?.goPage('ideas');
+  }
+  function welcomeSimple() {
+    leanStart();
+    answerWelcome();
+  }
+  function welcomeTour() {
+    leanStart();
+    answerWelcome();
+    // the tour says what the hint on the grid says
+    dismissHint(PHONE_HINTS.grid.id);
+    startTour('full');
+  }
   const playingPattern = $derived(playing ? pos.pattern : -1);
 </script>
 
@@ -449,7 +573,12 @@
 
 {#snippet ideasPane()}
     <IdeasPage {project} {store} {engine} {library} onLoaded={() => sampleVersion++}
-      onShowClips={() => { section = 'create'; pane = 'clips'; visuals = false; window.scrollTo(0, 0); }} />
+      onShowClips={(message) => {
+        // the phone has no tabs: go back to its clip grid, and say what happened since the Ideas page is left behind
+        if (phone) { shell?.home(); if (message) notify(message, 6000); }
+        else { section = 'create'; pane = 'clips'; visuals = false; }
+        window.scrollTo(0, 0);
+      }} />
 {/snippet}
 
 {#snippet mixerPane()}
@@ -515,6 +644,7 @@
 {:else if phone}
   <div class="shell phone">
     <SimpleShell
+      bind:this={shell}
       {project}
       {store}
       {engine}
@@ -526,11 +656,15 @@
       {canRedo}
       {userPresets}
       {metro}
+      {hints}
+      install={{ launches, installed, canInstall, ios: isIos() }}
+      onInstall={() => void install()}
       recNotes={rec}
       {recSet}
       {busy}
       {renderHint}
       {stemsHint}
+      rendered={rendered ? { name: rendered.name, size: rendered.blob.size } : null}
       song={project.mode === 'arrangement'}
       onToggle={toggle}
       onProjects={() => (sheet = 'project')}
@@ -538,8 +672,11 @@
       onMetro={toggleMetro}
       onRecNotes={() => setRec(!rec)}
       onRecSet={() => void toggleSet()}
-      onRender={() => void renderSong()}
+      onRender={() => void makeAudio()}
       onStems={() => void renderStemsZip()}
+      onShareLink={() => void shareBeatLink()}
+      onShareAudio={() => void shareAudio()}
+      onSaveAudio={saveAudio}
       onSong={toggleSong}
       onStep={(track, step) => (editing = { track, step })}
       onSoundTrack={(t) => (soundTrack = t)}
@@ -634,6 +771,12 @@
 
 <Toast />
 
+{#if welcome === 'wait'}
+  <div class="veil" aria-hidden="true"></div>
+{:else if welcome === 'show'}
+  <Welcome onStyle={welcomeStyle} onIdeas={welcomeIdeas} onSimple={welcomeSimple} onTour={welcomeTour} onSkip={welcomeSimple} />
+{/if}
+
 {#if touring}
   <Tour steps={tourList} onShow={showTourStep} onClose={endTour} />
 {/if}
@@ -658,6 +801,7 @@
     z-index: 20;
   }
   .err { color: var(--danger); }
+  .veil { position: fixed; inset: 0; z-index: 40; background: var(--surface-0); }
   .seg2 { display: flex; gap: 2px; }
   .seg2 button { flex: 1; min-height: var(--ctl); font-size: var(--fs-body); }
   .seg2 .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
@@ -679,5 +823,11 @@
     .shell { --rail: 84px; padding-left: var(--rail); }
     main { padding-bottom: 8px; }
     .update { bottom: 12px; }
+    /* a phone turned sideways is this wide too, but it has no rail of the tablet's to leave room for */
+    .shell.phone { padding-left: 0; }
+  }
+  /* sideways the phone's footer is a column at the side, so nothing sits along the bottom edge */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .phone ~ .update { bottom: calc(12px + env(safe-area-inset-bottom)); }
   }
 </style>

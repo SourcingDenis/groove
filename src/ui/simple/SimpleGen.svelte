@@ -212,8 +212,7 @@
   .gen { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--surface-1); border-top: 1px solid var(--surface-0); }
   .steps { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
   .steps::-webkit-scrollbar { display: none; }
-  .step { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 36px; padding: 0 6px; font-size: var(--fs-caption); background: transparent; border-color: transparent; color: var(--text-3); }
-  .step.done { color: var(--text-2); }
+  .step { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 36px; padding: 0 6px; font-size: var(--fs-caption); background: transparent; border-color: transparent; color: var(--text-2); }
   .step.cur { color: var(--text-1); background: var(--surface-2); box-shadow: inset 0 -2px 0 var(--c); }
   .step .dot { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; font-size: 11px; border: 1px solid currentColor; }
   .step.done .dot { background: var(--c); border-color: var(--c); color: var(--surface-0); }
@@ -233,5 +232,5 @@
   .roll { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 12px; background: var(--surface-2); border-color: transparent; }
   .roll.wide { flex: 1; color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface-1)); }
   .keep { margin-left: auto; min-height: 44px; padding: 0 16px; background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; white-space: nowrap; }
-  .cap { margin: 0; font-size: var(--fs-caption); color: var(--text-3); }
+  .cap { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
 </style>

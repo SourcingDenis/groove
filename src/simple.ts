@@ -39,6 +39,9 @@ export const columnOf = (cols: Column[], track: number) => cols.find((c) => c.tr
 /** A column holds a clip in a scene when any of its tracks does. */
 export const hasClip = (p: Project, c: Column, scene: number) => c.tracks.some((t) => !!p.patterns[scene]?.has[t]);
 
+/** The scenes that hold at least one clip, in order: the rows of the grid that make a song. */
+export const usedScenes = (p: Project): number[] => p.patterns.flatMap((pt, s) => (p.tracks.some((_, t) => pt.has[t]) ? [s] : []));
+
 /** Loop length of a column's clip: its longest track. */
 export function clipLen(p: Project, c: Column, scene: number): number {
   const pt = p.patterns[scene];

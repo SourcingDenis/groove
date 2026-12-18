@@ -183,4 +183,12 @@
   .pad { aspect-ratio: 1 / 0.7; border: 0; border-radius: 0; background: var(--surface-2); color: var(--text-2); font-size: var(--fs-label); touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
   .few .pad { aspect-ratio: auto; min-height: 120px; }
   .pad.lit, .pad:active { background: var(--c); color: var(--on-track); }
+  /* sideways there are ~350 px: slimmer bars and one row of pads (eight notes) leave room for the list */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .tabs button, .search { min-height: 44px; }
+    .list button { min-height: 52px; }
+    .pads { max-height: 62px; overflow: hidden; }
+    .pads:not(.few) { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+    .pad, .few .pad { aspect-ratio: auto; min-height: 0; height: 60px; }
+  }
 </style>

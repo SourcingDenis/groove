@@ -6,6 +6,7 @@
   import { canStretch, clipLen, fitRows, hasClip, rollRows, type Column, type RollRow } from '../../simple';
   import type { Store } from '../../store/store';
   import { onMount, tick, untrack } from 'svelte';
+  import Icon from '../Icon.svelte';
   import { gen, type Ghost } from './gen.svelte';
 
   interface Props {
@@ -253,7 +254,13 @@
   </div>
 
   {#if !hasClip(project, col, scene)}
-    <p class="empty">{tl('Tap the grid to add notes.')}</p>
+    <div class="empty">
+      <span>{tl('Tap the grid to add notes.')}</span>
+      <!-- the quickest way to a first line: let the generator write one (it has no say over audio tracks) -->
+      {#if (col.kind === 'beat' || melodic) && !gen.open}
+        <button class="make" onclick={() => (gen.open = true)}><Icon name="spark" size={18} /> {tl('Generate for me')}</button>
+      {/if}
+    </div>
   {/if}
 
   <div class="scroll" bind:this={scroller} bind:clientHeight={height} style:--cw={`${cellW}px`} style:--rh={`${ROW_H}px`}>
@@ -313,7 +320,9 @@
   .sel { background: var(--selected) !important; color: var(--on-selected); }
   .ic { min-width: 40px; min-height: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-2); border-color: transparent; }
   .ic svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-  .empty { margin: 0; padding: 6px 12px; font-size: var(--fs-label); color: var(--text-2); background: var(--surface-1); }
+  .empty { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; font-size: var(--fs-label); color: var(--text-2); background: var(--surface-1); }
+  .make { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; min-height: var(--ctl); padding: 0 16px; border-radius: 999px; font-size: var(--fs-body); font-weight: 600;
+    color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
   .scroll { flex: 1 1 auto; overflow: auto; min-height: 0; overscroll-behavior: contain; background: var(--surface-0); }
   .inner { position: relative; }
   .ruler { position: sticky; top: 0; z-index: 3; display: flex; background: var(--surface-1); border-bottom: 1px solid var(--surface-0); }
@@ -336,5 +345,6 @@
   .ghost { position: absolute; height: calc(var(--rh) - 4px); border-radius: 3px; pointer-events: none; z-index: 1;
     background: color-mix(in srgb, var(--c) 35%, transparent); border: 2px dashed var(--text-1); box-sizing: border-box; }
   .head { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text-1); pointer-events: none; }
-  .hint { margin: 0; padding: 6px 12px; font-size: var(--fs-caption); color: var(--text-3); background: var(--surface-1); }
+  /* the roll's only teaching line: --text-2 (AA on every surface), never the disabled grey */
+  .hint { margin: 0; padding: 6px 12px; font-size: var(--fs-label); color: var(--text-2); background: var(--surface-1); }
 </style>

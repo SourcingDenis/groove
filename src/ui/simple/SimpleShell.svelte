@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export type MorePage = 'tempo' | 'record' | 'scenes' | 'song' | 'mixer' | 'mixer-full' | 'live' | 'ideas' | 'tracks' | 'sound';
+  export type MorePage = 'tempo' | 'share' | 'song' | 'mixer' | 'mixer-full' | 'live' | 'ideas' | 'tracks' | 'sound';
 </script>
 
 <script lang="ts">
@@ -14,10 +14,14 @@
   import { CLIP_COLORS, type Key, type Project, type ScaleId, type TrackKind } from '../../model';
   import { pitchClassName, SCALES } from '../../notes';
   import type { UserPreset } from '../../presets';
-  import { columns, hasClip, isDrum, type Column } from '../../simple';
+  import { columns, hasClip, isDrum, usedScenes, type Column } from '../../simple';
   import type { Store } from '../../store/store';
   import { MAX_TRACKS } from '../../tracks';
+  import Hint from '../Hint.svelte';
+  import { dismissHint, hintSeen } from '../../tour';
+  import { autoGenerateLeft, INSTALL_HINT, installOffer, PHONE_HINTS, usedAutoGenerate, type InstallEnv } from '../../welcome';
   import KindIcon from './KindIcon.svelte';
+  import { colLabel } from './names';
   import SimpleClip from './SimpleClip.svelte';
   import SimpleGrid from './SimpleGrid.svelte';
   import SimpleSound from './SimpleSound.svelte';
@@ -38,11 +42,18 @@
     canRedo: boolean;
     userPresets: UserPreset[];
     metro: boolean;
+    /** the one-time hints are on: this person came through the start screen */
+    hints: boolean;
+    /** what the "put it on the home screen" card needs to know about this device and visit */
+    install: Omit<InstallEnv, 'playing' | 'dismissed'>;
+    onInstall: () => void;
     recNotes: boolean;
     recSet: boolean;
     busy: boolean;
     renderHint: string;
     stemsHint: string;
+    /** the audio made on the Share page, kept until the project changes */
+    rendered: { name: string; size: number } | null;
     song: boolean;
     onToggle: () => void;
     onProjects: () => void;
@@ -52,6 +63,9 @@
     onRecSet: () => void;
     onRender: () => void;
     onStems: () => void;
+    onShareLink: () => void;
+    onShareAudio: () => void;
+    onSaveAudio: () => void;
     onSong: () => void;
     /** the full step editor for a step of the current scene */
     onStep: (track: number, step: number) => void;
@@ -92,6 +106,16 @@
   function back() {
     if (stack.length > 1) history.back();
   }
+  /** Back to the clip grid from wherever the person is (an idea or a project was just put there). */
+  export function home() {
+    more = false;
+    menu = null;
+    if (stack.length < 2) return;
+    // one step through the history, so the browser's Back stack stays in step with `stack`
+    history.go(1 - stack.length);
+    // if no popstate comes (entries lost), do not leave the person on the old screen
+    setTimeout(() => { if (stack.length > 1) stack = [{ kind: 'grid' }]; }, 300);
+  }
   const colById = (id: string) => cols.find((c) => c.id === id) ?? null;
   // a column that went away (its track was removed) sends the screen back to the grid
   $effect(() => {
@@ -99,10 +123,19 @@
     if ((t.kind === 'clip' || t.kind === 'sound') && !colById(t.col)) stack = [{ kind: 'grid' }];
   });
 
+  const storage = (): Storage | null => { try { return localStorage; } catch { return null; } };
   function openClip(c: Column, scene: number) {
     // an empty slot becomes a clip with its first note
     p.store.selectPattern(scene);
     push({ kind: 'clip', col: c.id, scene });
+    if (!p.hints) return;
+    dismissHint(PHONE_HINTS.grid.id); // the gesture the card teaches has just been used
+    hintTick++;
+    // a newcomer's first empty clips open with the generator already holding a take: a line to hear beats a blank roll
+    if (c.kind !== 'sampler' && !hasClip(p.project, c, scene) && autoGenerateLeft(storage())) {
+      usedAutoGenerate(storage());
+      gen.open = true;
+    }
   }
   function openSound(c: Column) {
     push({ kind: 'sound', col: c.id });
@@ -110,6 +143,10 @@
   function openPage(page: MorePage) {
     more = false;
     push({ kind: 'page', page });
+  }
+  /** Open a page of the ⋯ menu from outside (the start screen sends a newcomer to Ideas). */
+  export function goPage(page: MorePage) {
+    openPage(page);
   }
 
   // --- adding instruments ---
@@ -185,22 +222,29 @@
 
   let more = $state(false);
   const PAGES: { id: MorePage; label: string; hint: string }[] = [
-    { id: 'tempo', label: 'Tempo and key', hint: 'BPM, swing, key, metronome' },
-    { id: 'record', label: 'Record and export', hint: 'Record what you play, WAV, stems' },
-    { id: 'scenes', label: 'Scenes', hint: 'Launch a whole row at once' },
-    { id: 'song', label: 'Song', hint: 'Lay scenes out on a timeline' },
-    { id: 'mixer', label: 'Mixer', hint: 'Levels, pan, sends' },
-    { id: 'live', label: 'Play live', hint: 'Pads, keyboard, XY effects, motion' },
     { id: 'ideas', label: 'Ideas', hint: 'Record a hum, catch a spark' },
+    { id: 'song', label: 'Song', hint: 'Lay scenes out on a timeline' },
+    { id: 'share', label: 'Share and export', hint: 'Link, audio, stems, recording' },
+    { id: 'live', label: 'Play live', hint: 'Pads, keyboard, XY effects, motion' },
+    { id: 'tempo', label: 'Tempo and key', hint: 'BPM, swing, key, metronome' },
+    { id: 'mixer', label: 'Mixer', hint: 'Levels, pan, sends' },
     { id: 'tracks', label: 'Tracks', hint: 'Rename, reorder, remove' },
   ];
   const pageTitle = (id: MorePage) => (id === 'sound' ? tl('Sound') : id === 'mixer-full' ? tl('Mixer') : tl(PAGES.find((x) => x.id === id)?.label ?? ''));
   const onMixer = $derived(top.kind === 'page' && top.page === 'mixer');
 
-  const sceneUsed = (s: number) => p.project.tracks.some((_, t) => p.project.patterns[s].has[t]);
-  const sceneLive = (s: number) => p.playing && p.pos.tracks.some((x) => x.clip === s);
+  // the rows of the grid are the parts of a song: one tap lines them up on the timeline (one undo step)
+  const rowsFilled = $derived(usedScenes(p.project));
+  function makeSong() {
+    if (p.store.arrFromScenes(rowsFilled)) notifyUndo(tl('Song made from the rows'), p.store);
+  }
+  // hints close for good, but `hintSeen` reads storage: this counter makes what depends on it look again
+  let hintTick = $state(0);
+  const seen = (id: string) => { void hintTick; return hintSeen(id); };
+  const installKind = $derived(installOffer({ ...p.install, playing: p.playing, dismissed: seen(INSTALL_HINT.id) }));
+  const songHintOn = $derived(p.hints && rowsFilled.length >= 2 && !p.project.arr.length && seen(PHONE_HINTS.grid.id) && !seen(PHONE_HINTS.song.id));
 
-  const colName = (c: Column) => (c.kind === 'beat' ? tl('Beat') : c.name);
+  const colName = colLabel;
   const color = (c: Column) => `var(--clip-${c.color % 14})`;
   const recording = $derived(p.recNotes || p.recSet);
 </script>
@@ -237,16 +281,34 @@
 
   <main>
     {#if top.kind === 'grid'}
+      {#if p.hints}
+        <div class="hintbar">
+          {#if songHintOn}
+            <Hint id={PHONE_HINTS.song.id} text={PHONE_HINTS.song.text} onclose={() => hintTick++}
+              action={{ label: PHONE_HINTS.song.action, run: () => { makeSong(); openPage('song'); } }} />
+          {:else if !seen(PHONE_HINTS.grid.id)}
+            <Hint id={PHONE_HINTS.grid.id} text={PHONE_HINTS.grid.text} onclose={() => hintTick++} />
+          {:else if installKind === 'prompt'}
+            <Hint id={INSTALL_HINT.id} text={INSTALL_HINT.prompt.text} onclose={() => hintTick++}
+              action={{ label: INSTALL_HINT.prompt.action, run: p.onInstall }} />
+          {:else if installKind === 'ios'}
+            <Hint id={INSTALL_HINT.id} text={INSTALL_HINT.ios.text} onclose={() => hintTick++} />
+          {/if}
+        </div>
+      {/if}
       <SimpleGrid project={p.project} engine={p.engine} pos={p.pos} playing={p.playing} {cols} {canAdd}
-        onOpen={openClip} onMenu={(c, s) => (menu = { col: c.id, scene: s })} onSound={openSound} onAdd={add} />
+        onOpen={openClip} onMenu={(c, s) => { menu = { col: c.id, scene: s }; if (p.hints) { dismissHint(PHONE_HINTS.grid.id); hintTick++; } }} onSound={openSound} onAdd={add} />
     {:else if top.kind === 'clip'}
       {@const cur = colById(top.col)}
       {#if cur}
         {#key top.col}
-          <SimpleClip project={p.project} store={p.store} engine={p.engine} pos={p.pos} playing={p.playing} col={cur} scene={top.scene} onStep={p.onStep} {ghost} />
-          {#if gen.open}
-            <SimpleGen project={p.project} store={p.store} engine={p.engine} playing={p.playing} {cols} col={cur} scene={top.scene} {canAdd} bind:ghost onGoto={gotoRole} />
-          {/if}
+          <!-- the roll, and under it the generator; sideways, side by side -->
+          <div class="edit">
+            <SimpleClip project={p.project} store={p.store} engine={p.engine} pos={p.pos} playing={p.playing} col={cur} scene={top.scene} onStep={p.onStep} {ghost} />
+            {#if gen.open}
+              <SimpleGen project={p.project} store={p.store} engine={p.engine} playing={p.playing} {cols} col={cur} scene={top.scene} {canAdd} bind:ghost onGoto={gotoRole} />
+            {/if}
+          </div>
         {/key}
       {/if}
     {:else if top.kind === 'sound'}
@@ -285,25 +347,36 @@
             </div>
           </div>
           <button class="card toggle" class:on={p.metro} aria-pressed={p.metro} onclick={p.onMetro}><Icon name="metronome" /> {tl('Metronome')}</button>
-        {:else if top.page === 'record'}
+        {:else if top.page === 'share'}
+          <button class="card item primary" disabled={p.busy} onclick={p.onShareLink}>
+            <b>{tl('Share a link to this beat')}</b><small>{tl('Whoever opens it can play it and make their own version.')}</small>
+          </button>
+          <!-- two steps on purpose: the system share sheet only opens from a tap, and a render is too long to wait out inside one -->
+          {#if p.rendered}
+            <button class="card item primary" onclick={p.onShareAudio}>
+              <b>{tl('Share the audio')} ↗</b><small>{p.rendered.name} · {(p.rendered.size / 1048576).toFixed(1)} MB</small>
+            </button>
+            <button class="card item" onclick={p.onSaveAudio}><b>{tl('Save the audio to this device')}</b><small>{p.rendered.name}</small></button>
+          {:else}
+            <button class="card item" disabled={p.busy || p.recSet} onclick={p.onRender}>
+              <b>{p.busy ? tl('Making the audio…') : tl('Make audio to share')}</b><small>{p.renderHint}</small>
+            </button>
+          {/if}
+          <button class="card item" disabled={p.busy || p.recSet} onclick={p.onStems}><b>{tl('Export stems (ZIP)')}</b><small>{p.stemsHint}</small></button>
+          <span class="lbl sect">{tl('Record')}</span>
           <button class="card item" class:on={p.recNotes} aria-pressed={p.recNotes} onclick={p.onRecNotes}>
             <b>{p.recNotes ? tl('Stop recording notes') : tl('Record notes')}</b><small>{tl('Writes what you play and every knob you move into the pattern.')}</small>
           </button>
           <button class="card item" class:on={p.recSet} aria-pressed={p.recSet} disabled={p.busy && !p.recSet} onclick={p.onRecSet}>
             <b>{p.recSet ? tl('Stop and save') : tl('Record set')}</b><small>{tl('Records everything you hear: mutes, XY pad effects, repeats.')}</small>
           </button>
-          <button class="card item" disabled={p.busy || p.recSet} onclick={p.onRender}><b>{tl('Render song to WAV')}</b><small>{p.renderHint}</small></button>
-          <button class="card item" disabled={p.busy || p.recSet} onclick={p.onStems}><b>{tl('Export stems (ZIP)')}</b><small>{p.stemsHint}</small></button>
-        {:else if top.page === 'scenes'}
-          <div class="scenes">
-            {#each p.project.patterns as pt, s}
-              <button class:used={sceneUsed(s)} class:live={sceneLive(s)} class:cur={!p.playing && p.project.current === s} onclick={() => p.engine.launchScene(s, true)}>
-                <Icon name="play" size={14} /> {pt.name}
-              </button>
-            {/each}
-          </div>
-          <button class="card toggle" onclick={() => p.engine.stopAll()} disabled={!p.playing}><Icon name="stop" size={16} /> {tl('Stop all clips')}</button>
         {:else if top.page === 'song'}
+          {#if rowsFilled.length}
+            <button class="card item primary" onclick={makeSong}>
+              <b>{p.project.arr.length ? tl('Rebuild the song from the rows') : tl('Make a song from the rows')}</b>
+              <small>{tl('Each filled row becomes one part of the song, in order.')}</small>
+            </button>
+          {/if}
           <button class="card toggle" class:on={p.song} aria-pressed={p.song} onclick={p.onSong}>{p.song ? tl('Playing the song') : tl('Play as a song')}</button>
           {@render p.arrange()}
         {:else if top.page === 'mixer-full'}
@@ -341,7 +414,7 @@
         {@const cur = colById(top.col)}
         {#if cur}<button class="gen" class:on={gen.open} aria-pressed={gen.open} onclick={() => (gen.open ? (gen.open = false) : generate(cur, top.scene))}><Icon name="spark" size={18} /> {tl('Generate')}</button>{/if}
       {:else if recording}
-        <button class="rec" onclick={() => openPage('record')}><i aria-hidden="true"></i>{tl('Recording')}</button>
+        <button class="rec" onclick={() => openPage('share')}><i aria-hidden="true"></i>{tl('Recording')}</button>
       {:else}
         <button class="bpm-ro" onclick={() => openPage('tempo')} aria-label={tl('Tempo and key')}>{p.project.bpm} BPM</button>
         <button class="ic" class:cur={onMixer} aria-pressed={onMixer} onclick={() => (onMixer ? back() : openPage('mixer'))} aria-label={tl('Mixer')}>
@@ -384,8 +457,17 @@
 {/if}
 
 <style>
-  .simple { height: 100dvh; display: flex; flex-direction: column; background: var(--surface-0); padding-top: env(safe-area-inset-top); }
-  header { flex: 0 0 auto; display: flex; align-items: center; gap: 4px; min-height: 56px; padding: 0 6px; background: var(--surface-1); border-bottom: 1px solid var(--surface-0); }
+  /* The page body already pads for the notch and the home bar. Take that padding back and hand it to the header and the footer, so their
+     backgrounds reach the screen edges and nothing is padded twice (that cost 47 px at the top and pushed the footer off the bottom). */
+  .simple {
+    height: 100dvh; display: flex; flex-direction: column; background: var(--surface-0);
+    margin: calc(-1 * env(safe-area-inset-top)) calc(-1 * env(safe-area-inset-right)) calc(-1 * env(safe-area-inset-bottom)) calc(-1 * env(safe-area-inset-left));
+  }
+  header {
+    flex: 0 0 auto; display: flex; align-items: center; gap: 4px; min-height: calc(56px + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) calc(6px + env(safe-area-inset-right)) 0 calc(6px + env(safe-area-inset-left));
+    background: var(--surface-1); border-bottom: 1px solid var(--surface-0);
+  }
   .ic { min-width: 48px; min-height: 48px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: transparent; border-color: transparent; font-size: 22px; color: var(--text-2); }
   .title { flex: 1 1 auto; min-width: 0; text-align: center; font-size: var(--fs-title); font-weight: 600; color: var(--text-1); background: transparent; border-color: transparent; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .done { background: transparent; border-color: transparent; color: var(--text-1); font-size: var(--fs-title); padding: 0 10px; }
@@ -393,9 +475,14 @@
   .tabs::-webkit-scrollbar { display: none; }
   .tabs button { flex: 0 0 auto; background: transparent; border: 0; border-radius: 0; font-size: var(--fs-title); padding: 0 10px; min-height: 48px; opacity: .55; scroll-snap-align: center; }
   .tabs button.sel { opacity: 1; font-weight: 600; box-shadow: inset 0 -2px 0 currentColor; }
-  main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+  .hintbar { flex: 0 0 auto; padding: 0 8px; background: var(--surface-0); }
+  .edit { display: contents; }
   .page { flex: 1 1 auto; overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
-  footer { flex: 0 0 auto; display: flex; align-items: center; gap: 4px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: var(--surface-1); border-top: 1px solid var(--surface-0); }
+  footer {
+    flex: 0 0 auto; display: flex; align-items: center; gap: 4px; background: var(--surface-1); border-top: 1px solid var(--surface-0);
+    padding: 6px calc(8px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));
+  }
   .mid { flex: 1 1 auto; display: flex; justify-content: center; min-width: 0; }
   .mid { gap: 8px; align-items: center; }
   .bpm-ro { color: var(--text-2); font-size: var(--fs-label); font-variant-numeric: tabular-nums; background: transparent; border-color: transparent; }
@@ -408,11 +495,14 @@
   .play { width: 60px; height: 60px; border-radius: 50%; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-2); border-color: transparent; color: var(--text-1); }
   .play.on { background: var(--on); color: var(--on-text); }
 
-  .card { background: var(--surface-1); border: 1px solid var(--divider); border-radius: var(--r-panel); padding: 12px; display: flex; flex-direction: column; gap: 8px; align-items: stretch; color: var(--text-1); text-align: left; }
+  /* never squeezed by a tall panel below: the page scrolls instead (a button would otherwise clip its own text) */
+  .card { flex: 0 0 auto; background: var(--surface-1); border: 1px solid var(--divider); border-radius: var(--r-panel); padding: 12px; display: flex; flex-direction: column; gap: 8px; align-items: stretch; color: var(--text-1); text-align: left; }
   .card.toggle { flex-direction: row; align-items: center; justify-content: center; font-size: var(--fs-title); min-height: 56px; }
   .card.on { background: var(--on); color: var(--on-text); }
   .card.item small { color: var(--text-2); font-size: var(--fs-label); }
   .card.item.on small { color: inherit; }
+  .card.primary { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface-1)); }
+  .sect { margin-top: 8px; }
   .lbl { font-size: var(--fs-label); color: var(--text-2); }
   .bpm { display: flex; gap: 6px; }
   .bpm button { min-width: 64px; font-size: var(--fs-value); }
@@ -420,17 +510,12 @@
   .row { display: flex; gap: 6px; }
   .row select { flex: 1; min-height: var(--ctl); }
   input[type='range'] { width: 100%; accent-color: var(--accent); min-height: var(--ctl); margin: 0; }
-  .scenes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
-  .scenes button { min-height: 52px; display: flex; align-items: center; gap: 8px; justify-content: flex-start; color: var(--text-3); }
-  .scenes .used { color: var(--text-1); }
-  .scenes .cur { box-shadow: inset 0 0 0 2px var(--text-1); }
-  .scenes .live { background: var(--on); color: var(--on-text); }
   .tracks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
   .tracks li { display: flex; align-items: center; gap: 6px; background: var(--surface-1); border-radius: var(--r-ctl); padding: 4px 4px 4px 12px; }
   .tracks .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--c); flex: 0 0 auto; }
   .tracks input { flex: 1; min-width: 0; min-height: var(--ctl); font: inherit; color: var(--text-1); background: transparent; border: 0; user-select: text; -webkit-user-select: text; }
   .tracks small { color: var(--text-2); font-size: var(--fs-caption); }
-  .tracks button { min-width: 40px; padding: 0; }
+  .tracks button { min-width: var(--ctl); padding: 0; }
   .danger { color: var(--danger); }
 
   .mi { display: flex; align-items: center; gap: 10px; justify-content: flex-start; min-height: 52px; font-size: var(--fs-title); text-align: left; }
@@ -439,4 +524,26 @@
   .colors { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; padding: 4px 0; }
   .colors button { aspect-ratio: 1; min-height: 0; padding: 0; border-radius: 50%; border: 2px solid transparent; }
   .colors button.sel { border-color: var(--text-1); }
+
+  /* A phone turned sideways is wide and about 400 px tall: the footer becomes a column at the right, the header is slimmer,
+     and the screen's height goes to the grid and the piano roll. */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .simple { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); }
+    header { grid-column: 1 / -1; min-height: calc(44px + env(safe-area-inset-top)); }
+    header .ic { min-height: 44px; min-width: 44px; }
+    header .tabs button { min-height: 44px; }
+    main { grid-column: 1; grid-row: 2; padding-right: 0; }
+    .edit { display: flex; flex: 1 1 auto; min-height: 0; }
+    .edit > :global(.clip) { flex: 1 1 0; min-width: 0; }
+    .edit > :global(.gen) { flex: 0 0 min(380px, 54%); overflow-y: auto; border-top: 0; border-left: 1px solid var(--surface-0); }
+    footer {
+      grid-column: 2; grid-row: 2; flex-direction: column; justify-content: flex-end; gap: 4px; width: calc(96px + env(safe-area-inset-right));
+      padding: 6px calc(8px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) 8px; border-top: 0; border-left: 1px solid var(--surface-0);
+    }
+    footer .ic { min-height: 44px; }
+    .mid { flex: 1 1 auto; flex-direction: column; justify-content: center; gap: 4px; }
+    .gen { flex-direction: column; gap: 2px; padding: 6px 4px; border-radius: 16px; min-height: 52px; font-size: var(--fs-label); max-width: 100%; }
+    .rec { padding: 0 8px; font-size: var(--fs-label); }
+    .play { width: 56px; height: 56px; }
+  }
 </style>

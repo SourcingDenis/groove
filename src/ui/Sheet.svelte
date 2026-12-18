@@ -3,10 +3,31 @@
   import type { Snippet } from 'svelte';
   import { onMount } from 'svelte';
   import { tl } from '../i18n.svelte';
+  import { layout } from './layout.svelte';
 
   interface Props { title: string; onClose: () => void; children: Snippet }
   let { title, onClose, children }: Props = $props();
   let dlg: HTMLDialogElement | undefined = $state();
+
+  // On a phone the sheet sits at the bottom, where the thumb is, and a pull on its top edge closes it.
+  let dy = $state(0);
+  let drag = $state<{ y: number; id: number } | null>(null);
+  const CLOSE_PULL = 90;
+  function down(e: PointerEvent) {
+    // buttons keep their own taps: capturing the pointer would swallow the click on the cross
+    if (!layout.phone || (e.target as HTMLElement).closest('button')) return;
+    drag = { y: e.clientY, id: e.pointerId };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  }
+  function move(e: PointerEvent) {
+    if (drag && e.pointerId === drag.id) dy = Math.max(0, e.clientY - drag.y);
+  }
+  function up(e: PointerEvent) {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag = null;
+    if (dy > CLOSE_PULL) onClose();
+    else dy = 0;
+  }
 
   onMount(() => {
     dlg?.showModal();
@@ -19,8 +40,10 @@
 
 <!-- the native dialog gives a focus trap, Escape and a backdrop -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<dialog bind:this={dlg} class="sheet" aria-label={title} onclose={onClose} onclick={backdrop}>
-  <header>
+<dialog bind:this={dlg} class="sheet" class:dragging={drag !== null} style:transform={dy ? `translateY(${dy}px)` : undefined} aria-label={title} onclose={onClose} onclick={backdrop}>
+  <!-- the pull is a shortcut: the cross and the backdrop close the sheet for everyone else -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <header onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
     <h2>{title}</h2>
     <button class="x" onclick={onClose} aria-label={tl('Close')}><Icon name="close" /></button>
   </header>
@@ -38,4 +61,19 @@
   h2 { margin: 0; font-size: var(--fs-value); }
   .x { min-width: var(--ctl); }
   .body { overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+
+  /* phones (the rule of src/ui/layout.ts PHONE_QUERY): a bottom sheet, with a grabber, clear of the home bar */
+  @media (max-width: 599px), (max-height: 500px) and (pointer: coarse) {
+    .sheet {
+      width: 100%; max-width: min(560px, 100%); max-height: 88dvh; margin: auto auto 0;
+      border-radius: var(--r-panel) var(--r-panel) 0 0; border-bottom: 0;
+      transition: transform .18s ease-out; animation: rise .2s ease-out;
+    }
+    .sheet.dragging { transition: none; }
+    header { position: relative; padding-top: 16px; touch-action: none; }
+    header::before { content: ''; position: absolute; top: 6px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--text-3); }
+    .body { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+  }
+  @keyframes rise { from { transform: translateY(32px); opacity: .4; } }
+  @media (prefers-reduced-motion: reduce) { .sheet { animation: none; transition: none; } }
 </style>

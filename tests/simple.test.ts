@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultProject, track } from '../src/model';
-import { clipLen, columnOf, columns, fitRows, hasClip, padNotes, rollRows, thumb } from '../src/simple';
+import { clipLen, columnOf, columns, fitRows, hasClip, padNotes, rollRows, thumb, usedScenes } from '../src/simple';
 import { Store } from '../src/store/store';
 
 describe('simple interface: columns', () => {
@@ -109,5 +109,23 @@ describe('simple interface: mixer', () => {
     expect(shiftVols([-4, -8], -4, -60)).toEqual([-60, -60]);
     // up from silence: the tracks come back together
     expect(shiftVols([-60, -60], -60, -20)).toEqual([-20, -20]);
+  });
+});
+
+describe('simple interface: the rows of a song', () => {
+  it('lists the scenes that hold a clip, in order', () => {
+    const s = new Store();
+    expect(usedScenes(s.get())).toEqual([0]); // the default project has one beat
+    s.selectPattern(2);
+    s.toggleStep(3, 0);
+    s.selectPattern(5);
+    s.toggleStep(0, 4);
+    expect(usedScenes(s.get())).toEqual([0, 2, 5]);
+  });
+
+  it('is empty for a project with no clips', () => {
+    const p = defaultProject();
+    p.patterns.forEach((pt) => pt.has.fill(false));
+    expect(usedScenes(p)).toEqual([]);
   });
 });
