@@ -1,4 +1,4 @@
-import type { ArrBlock, ArrLoop, Pattern, Project } from './model';
+import { emptyStep, type ArrBlock, type ArrLoop, type Mark, type Pattern, type Project, type Step, type TrackKind } from './model';
 
 /** Arrangement bars are 16 steps; the timeline is at most this long. */
 export const BAR_STEPS = 16;
@@ -140,3 +140,153 @@ export function recordBar(arr: ArrBlock[], track: number, scene: number, bar: nu
   if (prev) return placeBlock(arr.filter((b) => b !== prev), { ...prev, bars: prev.bars + 1 });
   return placeBlock(arr, { track, scene, start: bar, bars: 1 });
 }
+
+// --- arranging by subtraction (after "Making Music", D. DeSantis: maximal density, formal skeletons, layering) ---
+
+/** The scene a track takes its clip from: `scene` when it holds one there, else the first scene that does; -1 = none. */
+export function sceneFor(p: Pick<Project, 'patterns'>, track: number, scene: number): number {
+  if (p.patterns[scene]?.has[track]) return scene;
+  return p.patterns.findIndex((pt) => pt.has[track]);
+}
+
+/**
+ * Maximal density: every track that has a clip anywhere plays through bars 0..bars at once (from `scene`
+ * where it has a clip there). The rest of the work is taking things away.
+ */
+export function fillAll(p: Pick<Project, 'patterns' | 'tracks'>, scene: number, bars: number): ArrBlock[] {
+  const n = Math.max(1, Math.min(MAX_BARS, Math.round(bars)));
+  return p.tracks.flatMap((_, track) => {
+    const s = sceneFor(p, track, scene);
+    return s < 0 ? [] : [{ track, scene: s, start: 0, bars: n }];
+  });
+}
+
+/** Cuts bars [from, to) out of a track's blocks: blocks are trimmed, or split around the hole. */
+export function eraseRange(arr: ArrBlock[], track: number, from: number, to: number): ArrBlock[] {
+  const a = Math.max(0, Math.min(from, to));
+  const b = Math.min(MAX_BARS, Math.max(from, to));
+  if (b <= a) return arr;
+  const out: ArrBlock[] = [];
+  for (const o of arr) {
+    if (o.track !== track || blockEnd(o) <= a || o.start >= b) { out.push(o); continue; }
+    if (o.start < a) out.push({ ...o, bars: a - o.start });
+    if (blockEnd(o) > b) out.push({ ...o, start: b, bars: blockEnd(o) - b });
+  }
+  return sorted(out);
+}
+
+export type FormId = 'song' | 'dance' | 'arc';
+/** Section names and their share of the whole. */
+export const FORMS: Record<FormId, [string, number][]> = {
+  song: [['Intro', 1], ['Verse', 1], ['Chorus', 1], ['Verse', 1], ['Chorus', 1], ['Bridge', 1], ['Chorus', 1], ['Outro', 1]],
+  dance: [['Intro', 2], ['Build', 2], ['Drop', 4], ['Break', 2], ['Build', 2], ['Drop', 2], ['Outro', 2]],
+  arc: [['Exposition', 3], ['Climax', 3], ['Resolution', 2]],
+};
+
+/**
+ * Markers for a form over `bars` bars. Sections are whole multiples of 4 bars where the length allows
+ * (else whole bars); the last section takes what is left. Every marker starts on its own bar.
+ */
+export function skeleton(form: FormId, bars: number): Mark[] {
+  const total = Math.max(1, Math.min(MAX_BARS, Math.round(bars)));
+  const parts = FORMS[form];
+  const weight = parts.reduce((s, [, w]) => s + w, 0);
+  const unit = total >= parts.length * 4 ? 4 : 1;
+  const out: Mark[] = [];
+  let at = 0;
+  parts.forEach(([label, w], i) => {
+    if (at >= total) return;
+    out.push({ bar: at, label });
+    if (i === parts.length - 1) return;
+    const len = Math.max(1, Math.round((total * w) / weight / unit)) * unit;
+    at = Math.min(total, at + len);
+  });
+  return out;
+}
+
+/** Order tracks come in for a layering form: the pulse first, the top line last. */
+const ENTRY: Record<TrackKind, number> = { kick: 0, hat: 1, bass: 2, snare: 3, chord: 4, sampler: 5, lead: 6, bell: 7 };
+
+/**
+ * A layering form: the tracks that have a clip come in one at a time every `every` bars (pulse first),
+ * all play in the middle, then leave in reverse order (last in, first out) so the track ends as it began.
+ * `every` shrinks so the whole thing fits in `bars`.
+ */
+export function layering(p: Pick<Project, 'patterns' | 'tracks'>, scene: number, bars: number, every = 4): ArrBlock[] {
+  const total = Math.max(1, Math.min(MAX_BARS, Math.round(bars)));
+  const ts = p.tracks
+    .map((t, i) => ({ i, s: sceneFor(p, i, scene), rank: ENTRY[t.kind] ?? 9 }))
+    .filter((x) => x.s >= 0)
+    .sort((a, b) => a.rank - b.rank || a.i - b.i);
+  if (!ts.length) return [];
+  const step = Math.max(1, Math.min(every, Math.floor(total / (2 * ts.length))));
+  return sorted(
+    ts.flatMap(({ i, s }, k) => {
+      const start = k * step;
+      const end = total - k * step;
+      return end > start ? [{ track: i, scene: s, start, bars: end - start }] : [];
+    }),
+  );
+}
+
+/** Sorted, one marker per bar (a later one replaces an earlier one on the same bar), inside the timeline. */
+export function cleanMarks(marks: Mark[]): Mark[] {
+  const by = new Map<number, string>();
+  for (const m of marks) {
+    const bar = Math.round(m.bar);
+    const label = m.label.trim().slice(0, 40);
+    if (bar >= 0 && bar < MAX_BARS && label) by.set(bar, label);
+  }
+  return [...by].map(([bar, label]) => ({ bar, label })).sort((a, b) => a.bar - b.bar);
+}
+
+// --- finishing: endings and one-off events ---
+
+/** The blocks that play in `bar`. */
+export const blocksAt = (arr: ArrBlock[], bar: number): ArrBlock[] => arr.filter((b) => bar >= b.start && bar < blockEnd(b));
+
+/**
+ * The 16 steps a clip plays in the `k`-th bar of its block: it starts with the block and loops on its own
+ * length `n`, so a 3-bar clip or a 12-step one comes out right.
+ */
+export function barOfClip(row: Step[], n: number, k: number): Step[] {
+  const len = Math.max(1, Math.min(n, row.length));
+  const from = (k * BAR_STEPS) % len;
+  return Array.from({ length: BAR_STEPS }, (_, i) => {
+    const s = row[(from + i) % len] ?? emptyStep();
+    return { ...s, notes: [...s.notes], locks: s.locks ? { ...s.locks } : undefined };
+  });
+}
+
+/** A last chord: only the first hit of the bar, on the downbeat, a melodic note ringing through the bar. */
+export function stopHit(bar: Step[], melodic: boolean): Step[] {
+  const first = bar.findIndex((s) => s.on);
+  const out = Array.from({ length: BAR_STEPS }, emptyStep);
+  if (first < 0) return out;
+  const s = bar[first];
+  out[0] = { ...s, notes: [...s.notes], nudge: 0, prob: 1, cond: undefined, every: undefined, ratchet: 1, slide: undefined, accent: true, len: melodic ? BAR_STEPS : s.len };
+  return out;
+}
+
+/** Leaving order for a strip-down ending: the top line first, the pulse last. */
+export function leavingOrder(tracks: { track: number; kind: TrackKind }[]): number[] {
+  return [...tracks].sort((a, b) => (ENTRY[b.kind] ?? 9) - (ENTRY[a.kind] ?? 9) || b.track - a.track).map((t) => t.track);
+}
+
+/**
+ * A strip-down ending after bar `at`: every track that was playing goes on, and one leaves every `every`
+ * bars (top line first) until only the pulse is left, which plays `every` bars on its own.
+ */
+export function stripDown(arr: ArrBlock[], tracks: { track: number; kind: TrackKind; scene: number }[], at: number, every = 1): ArrBlock[] {
+  const order = leavingOrder(tracks);
+  let out = arr;
+  order.forEach((track, k) => {
+    const scene = tracks.find((t) => t.track === track)!.scene;
+    const bars = Math.min(MAX_BARS - at, (k + 1) * every);
+    if (bars >= 1) out = placeBlock(out, { track, scene, start: at, bars });
+  });
+  return out;
+}
+
+/** The first scene with no clip at all, or -1. */
+export const emptyScene = (patterns: Pattern[]): number => patterns.findIndex((pt) => pt.has.every((h) => !h));

@@ -1,6 +1,6 @@
 <script lang="ts">
   import Toast from './Toast.svelte';
-  import { notifyUndo, revalidateToast, showToast } from './toast.svelte';
+  import { notify, notifyUndo, revalidateToast, showToast } from './toast.svelte';
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import { onMount } from 'svelte';
@@ -17,6 +17,8 @@
   import MixerPage from './MixerPage.svelte';
   import PatternPads from './PatternPads.svelte';
   import AutomationLane from './AutomationLane.svelte';
+  import DevelopTools from './DevelopTools.svelte';
+  import SketchTimer from './SketchTimer.svelte';
   import PianoRoll from './PianoRoll.svelte';
   import SessionView from './SessionView.svelte';
   import ArrangementView from './ArrangementView.svelte';
@@ -48,6 +50,7 @@
   import { download } from '../export/wav';
 
   const store = new Store();
+  store.onBlocked = () => notify(tl('Sketching: nothing gets deleted until the timer ends.'), 3000);
   const engine = new Engine(store);
   const performer = new Performer(engine, store);
   const tracker = new SignalTracker();
@@ -417,6 +420,7 @@
       onRow={(t, op) => store.editRow(t, op)}
     />
     {/if}
+    <DevelopTools {project} {store} track={gridTrack} />
     <AutomationLane
       {project}
       {store}
@@ -465,7 +469,9 @@
 {/snippet}
 
 {#snippet topBar()}
+  {#snippet sketch()}<SketchTimer {store} />{/snippet}
   <TopBar
+    extra={sketch}
     docked={false}
     {projectName}
     {playing}

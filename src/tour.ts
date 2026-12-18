@@ -23,7 +23,7 @@ export interface TourStep {
 }
 
 /** Raise this when steps are added: people who saw an older tour are offered just the new steps once. */
-export const TOUR_VERSION = 3;
+export const TOUR_VERSION = 4;
 
 export const TOUR: TourStep[] = [
   { id: 'welcome', tab: 'create', title: 'Welcome to Groove', body: 'A groovebox for jamming and making beats on your phone or computer. This one-minute tour shows what each part does. You can skip it any time.' },
@@ -35,6 +35,8 @@ export const TOUR: TourStep[] = [
   { id: 'arrangement', tab: 'arrange', target: 'arr-switch', title: 'Arrangement', body: 'Open Arrange to lay scenes out on a timeline and play a whole song from the first bar.' },
   { id: 'arrangement2', tab: 'arrange', target: 'arr-switch', since: 2, title: 'Edit the timeline', body: 'Tap a block, then drag it to move it or drag its right edge to stretch it. Drag across the bar numbers to loop part of the song. ● Record launches writes the clips you launch in Create onto the timeline.' },
   { id: 'grid', tab: 'create', pane: 'steps', target: 'grid', title: 'Steps', body: 'Tap steps to switch them on. Hold a step to open its editor: chance, ratchets, slide, accent, FILL and per-step sound changes. Melodic tracks also have a piano roll with long notes.' },
+  { id: 'develop', tab: 'create', pane: 'steps', target: 'develop', since: 4, title: 'Develop a clip', body: 'Under the steps, Develop turns a clip around (inverted, backwards, slower, faster), writes variations that each change one thing into the scenes below, lines up kick and bass, and freezes a clip to audio when it is done.' },
+  { id: 'shape', tab: 'arrange', target: 'arr-shape', since: 4, title: 'Arrange by taking away', body: 'Fill everything plays every clip at once; Erase cuts what is not needed. Sections marks a form above the lanes, and Finish adds an ending or a bar that happens only once. ✎ Sketch in the top bar is a timer during which nothing can be deleted.' },
   { id: 'automation', tab: 'create', pane: 'steps', target: 'automation', title: 'Automation', body: 'Draw a curve for a fader or knob under the clip and it repeats with the clip. With REC on, moving a control while playing records the curve for you.' },
   { id: 'generate', tab: 'create', pane: 'steps', target: 'gen-steps', since: 2, title: 'Generate: bass, melody, chords, drums', body: 'Open Generate to get a line in the project key and hear it before you keep it. Generate all makes drums, chords, bass and melody that fit together; 🔒 keeps one while you re-roll the rest.' },
   { id: 'presets', tab: 'create', pane: 'sound', target: 'presets', title: 'Sound: presets', body: 'Pick a preset or a drum kit and shape it with the sliders. Your own sounds are saved under My presets.' },
