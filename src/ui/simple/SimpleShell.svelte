@@ -22,6 +22,9 @@
   import SimpleGrid from './SimpleGrid.svelte';
   import SimpleSound from './SimpleSound.svelte';
   import SimpleMixer from './SimpleMixer.svelte';
+  import SimpleGen from './SimpleGen.svelte';
+  import { gen, type Ghost } from './gen.svelte';
+  import { ROLE_KIND, roleOf, type Role } from '../../lab/build';
 
   interface Props {
     project: Project;
@@ -52,8 +55,6 @@
     onSong: () => void;
     /** the full step editor for a step of the current scene */
     onStep: (track: number, step: number) => void;
-    /** the generator for a track (the scene is already current) */
-    onGenerate: (track: number) => void;
     /** the track the full sound page shows */
     onSoundTrack: (track: number) => void;
     ideas: Snippet;
@@ -150,9 +151,36 @@
     if (!menuCol) return;
     for (const t of menuCol.tracks) p.store.setTrackColor(t, color);
   }
+  // --- generating: a bar under the roll, the take drawn on it; the parts go beat, bass, chords, lead, bells ---
+  let ghost = $state<Ghost | null>(null);
   function generate(c: Column, scene: number) {
-    p.store.selectPattern(scene);
-    p.onGenerate(c.tracks[0]);
+    gen.open = true;
+    const t = top;
+    if (t.kind === 'clip' && t.col === c.id && t.scene === scene) return;
+    openClip(c, scene);
+  }
+  // the bar belongs to the clip screen
+  $effect(() => {
+    if (top.kind !== 'clip' && gen.open) gen.open = false;
+  });
+  /** the clip of a role in the scene on screen, adding its instrument when the project has none */
+  function gotoRole(role: Role) {
+    const t = top;
+    if (t.kind !== 'clip') return;
+    let c = cols.find((x) => roleOf(x.kind) === role);
+    if (!c) {
+      const kind = ROLE_KIND[role];
+      const before = p.project.tracks.length;
+      if (kind === 'beat') {
+        if (before + 3 > MAX_TRACKS) return;
+        for (const k of ['kick', 'snare', 'hat'] as const) p.store.addTrack(k);
+      } else p.store.addTrack(kind);
+      if (p.project.tracks.length === before) return;
+      c = columns(p.store.get()).find((x) => x.tracks.includes(before));
+      if (!c) return;
+    }
+    p.store.selectPattern(t.scene);
+    swap({ kind: 'clip', col: c.id, scene: t.scene });
   }
 
   let more = $state(false);
@@ -215,7 +243,10 @@
       {@const cur = colById(top.col)}
       {#if cur}
         {#key top.col}
-          <SimpleClip project={p.project} store={p.store} engine={p.engine} pos={p.pos} playing={p.playing} col={cur} scene={top.scene} onStep={p.onStep} />
+          <SimpleClip project={p.project} store={p.store} engine={p.engine} pos={p.pos} playing={p.playing} col={cur} scene={top.scene} onStep={p.onStep} {ghost} />
+          {#if gen.open}
+            <SimpleGen project={p.project} store={p.store} engine={p.engine} playing={p.playing} {cols} col={cur} scene={top.scene} {canAdd} bind:ghost onGoto={gotoRole} />
+          {/if}
         {/key}
       {/if}
     {:else if top.kind === 'sound'}
@@ -308,7 +339,7 @@
     <span class="mid">
       {#if top.kind === 'clip'}
         {@const cur = colById(top.col)}
-        {#if cur}<button class="gen" onclick={() => generate(cur, top.scene)}><Icon name="spark" size={18} /> {tl('Generate')}</button>{/if}
+        {#if cur}<button class="gen" class:on={gen.open} aria-pressed={gen.open} onclick={() => (gen.open ? (gen.open = false) : generate(cur, top.scene))}><Icon name="spark" size={18} /> {tl('Generate')}</button>{/if}
       {:else if recording}
         <button class="rec" onclick={() => openPage('record')}><i aria-hidden="true"></i>{tl('Recording')}</button>
       {:else}
@@ -371,6 +402,7 @@
   .ic.cur { color: var(--text-1); }
   .mx { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; }
   .gen { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface-1)); border-radius: 999px; padding: 0 16px; }
+  .gen.on { background: var(--accent); color: var(--on-accent); }
   .rec { display: inline-flex; align-items: center; gap: 8px; color: var(--record); background: transparent; border-color: var(--record); border-radius: 999px; }
   .rec i { width: 10px; height: 10px; border-radius: 50%; background: var(--record); }
   .play { width: 60px; height: 60px; border-radius: 50%; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-2); border-color: transparent; color: var(--text-1); }

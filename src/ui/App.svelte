@@ -542,7 +542,6 @@
       onStems={() => void renderStemsZip()}
       onSong={toggleSong}
       onStep={(track, step) => (editing = { track, step })}
-      onGenerate={(t) => (genFor = t)}
       onSoundTrack={(t) => (soundTrack = t)}
       ideas={ideasPane}
       mixer={mixerPane}

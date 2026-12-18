@@ -343,6 +343,7 @@ export class Engine {
   // --- preview: hear a candidate phrase without writing it ---
   private previewTimer: ReturnType<typeof setInterval> | null = null;
   private previewTracks: number[] = [];
+  private replaced = new Set<number>();
   get previewing() { return this.previewTimer !== null; }
   /** told when a preview ends by itself (a one-shot) */
   onPreviewEnd: (() => void) | null = null;
@@ -353,8 +354,10 @@ export class Engine {
    * second ahead, so stopping cuts the sound within that. While the transport runs, the preview starts on
    * the next bar so it stays in time with it.
    */
-  async previewPhrase(parts: { track: number; hits: GenHit[] }[], bars: number, loop = true) {
+  async previewPhrase(parts: { track: number; hits: GenHit[] }[], bars: number, loop = true, opts: { replace?: number[] } = {}) {
     this.stopPreview();
+    // tracks whose own clip stays silent while the transport plays, so the candidate is heard in its place
+    this.replaced = new Set(opts.replace ?? []);
     await this.ensureBuilt();
     const bpm = this.store.get().bpm;
     const passSec = bars * 16 * (60 / bpm / 4);
@@ -408,6 +411,7 @@ export class Engine {
     const now = Tone.now();
     for (const t of this.previewTracks) this.voices[t]?.releaseHeld?.(now);
     this.previewTracks = [];
+    this.replaced.clear();
   }
 
   /**
@@ -882,6 +886,7 @@ export class Engine {
       const pos = posOf[track];
       // a hit recorded into this step just before it played has been heard already
       if (this.skip.has(`${l.clip}:${pos}:${track}`)) return;
+      if (this.replaced.has(track)) return;
       const t = triggerForTrack(project, l.clip, track, pos, { fill: this.fill }, audible);
       if (t) triggers.push({ ...t, pos });
     });

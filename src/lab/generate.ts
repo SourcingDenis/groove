@@ -322,6 +322,8 @@ export interface GenOptions {
   chords?: number[][];
   /** bass and lead only: allow slides and accents */
   expressive?: boolean;
+  /** the progression to use instead of the mood's own (e.g. one heard in a bass line already there) */
+  harmony?: BarChord[];
 }
 
 // ------------------------------------------------------------------ helpers
@@ -395,9 +397,47 @@ export function harmony(key: Key, mood: string, bars: number, seed: number): Bar
   });
 }
 
+/**
+ * A progression that sits on a bass line already there: `roots` is the bass's root pitch class in each bar
+ * (null where it is silent). Each bar gets a chord of the mood built on that root, the same chord every time
+ * the root comes back; a root the mood has no chord on gets the scale's own triad. A bass that holds one note
+ * (a pedal) leaves the mood's own progression moving above it.
+ */
+export function harmonyOverBass(key: Key, mood: string, roots: (number | null)[], seed: number): BarChord[] {
+  const bars = roots.length;
+  const own = harmony(key, mood, bars, seed);
+  const heard = roots.filter((r): r is number => r !== null);
+  if (new Set(heard.map(pc)).size <= 1) return own;
+  const m = moodOf(mood);
+  const major = isMajor(key);
+  const rng = mulberry32(seed ^ 0x2545f491);
+  const all = m.progs(major).flat();
+  const scale = m.scale(major).map((i) => pc(key.root + i));
+  const memo = new Map<number, BarChord>();
+  let last: number | null = null;
+  return roots.map((r0, b) => {
+    const r = r0 === null ? last : pc(r0);
+    if (r === null) return own[b];
+    last = r;
+    const hit = memo.get(r);
+    if (hit) return hit;
+    const fits = all.filter((ch) => pc(key.root + ch.root) === r);
+    let q: number[];
+    if (fits.length) q = pick(rng, fits).q;
+    else {
+      const third = [3, 4].find((i) => scale.includes(pc(r + i))) ?? (major ? 4 : 3);
+      const fifth = [7, 6, 8].find((i) => scale.includes(pc(r + i))) ?? 7;
+      q = [0, third, fifth];
+    }
+    const ch: BarChord = { root: r, pcs: [...new Set(q.map((t) => pc(r + t)))], q };
+    memo.set(r, ch);
+    return ch;
+  });
+}
+
 /** Bar chords from given chord notes (a chord clip), falling back to the mood's own where a bar is silent. */
 function barChords(o: GenOptions): BarChord[] {
-  const own = harmony(o.key, o.mood ?? DEFAULT_MOOD, o.bars, o.seed);
+  const own = o.harmony?.length === o.bars ? o.harmony : harmony(o.key, o.mood ?? DEFAULT_MOOD, o.bars, o.seed);
   return own.map((ch, b) => {
     const notes = o.chords?.[b];
     if (!notes?.length) return ch;
@@ -1010,7 +1050,7 @@ export function generateChords(o: GenOptions): GenHit[] {
   const shape = pickShape('chords', o.style, m, rng);
   const range = o.range ?? RANGE.chord;
   const total = o.bars * 16;
-  const chords = harmony(o.key, o.mood ?? DEFAULT_MOOD, o.bars, o.seed);
+  const chords = o.harmony?.length === o.bars ? o.harmony : harmony(o.key, o.mood ?? DEFAULT_MOOD, o.bars, o.seed);
   const [vLo, vHi] = m.vel;
   const hits: GenHit[] = [];
   let prev: number[] | null = null;
