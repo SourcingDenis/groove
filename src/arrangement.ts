@@ -1,4 +1,4 @@
-import type { ArrBlock, ArrLoop, Mark, Pattern, Project, TrackKind } from './model';
+import { emptyStep, type ArrBlock, type ArrLoop, type Mark, type Pattern, type Project, type Step, type TrackKind } from './model';
 
 /** Arrangement bars are 16 steps; the timeline is at most this long. */
 export const BAR_STEPS = 16;
@@ -239,3 +239,54 @@ export function cleanMarks(marks: Mark[]): Mark[] {
   }
   return [...by].map(([bar, label]) => ({ bar, label })).sort((a, b) => a.bar - b.bar);
 }
+
+// --- finishing: endings and one-off events ---
+
+/** The blocks that play in `bar`. */
+export const blocksAt = (arr: ArrBlock[], bar: number): ArrBlock[] => arr.filter((b) => bar >= b.start && bar < blockEnd(b));
+
+/**
+ * The 16 steps a clip plays in the `k`-th bar of its block: it starts with the block and loops on its own
+ * length `n`, so a 3-bar clip or a 12-step one comes out right.
+ */
+export function barOfClip(row: Step[], n: number, k: number): Step[] {
+  const len = Math.max(1, Math.min(n, row.length));
+  const from = (k * BAR_STEPS) % len;
+  return Array.from({ length: BAR_STEPS }, (_, i) => {
+    const s = row[(from + i) % len] ?? emptyStep();
+    return { ...s, notes: [...s.notes], locks: s.locks ? { ...s.locks } : undefined };
+  });
+}
+
+/** A last chord: only the first hit of the bar, on the downbeat, a melodic note ringing through the bar. */
+export function stopHit(bar: Step[], melodic: boolean): Step[] {
+  const first = bar.findIndex((s) => s.on);
+  const out = Array.from({ length: BAR_STEPS }, emptyStep);
+  if (first < 0) return out;
+  const s = bar[first];
+  out[0] = { ...s, notes: [...s.notes], nudge: 0, prob: 1, cond: undefined, every: undefined, ratchet: 1, slide: undefined, accent: true, len: melodic ? BAR_STEPS : s.len };
+  return out;
+}
+
+/** Leaving order for a strip-down ending: the top line first, the pulse last. */
+export function leavingOrder(tracks: { track: number; kind: TrackKind }[]): number[] {
+  return [...tracks].sort((a, b) => (ENTRY[b.kind] ?? 9) - (ENTRY[a.kind] ?? 9) || b.track - a.track).map((t) => t.track);
+}
+
+/**
+ * A strip-down ending after bar `at`: every track that was playing goes on, and one leaves every `every`
+ * bars (top line first) until only the pulse is left, which plays `every` bars on its own.
+ */
+export function stripDown(arr: ArrBlock[], tracks: { track: number; kind: TrackKind; scene: number }[], at: number, every = 1): ArrBlock[] {
+  const order = leavingOrder(tracks);
+  let out = arr;
+  order.forEach((track, k) => {
+    const scene = tracks.find((t) => t.track === track)!.scene;
+    const bars = Math.min(MAX_BARS - at, (k + 1) * every);
+    if (bars >= 1) out = placeBlock(out, { track, scene, start: at, bars });
+  });
+  return out;
+}
+
+/** The first scene with no clip at all, or -1. */
+export const emptyScene = (patterns: Pattern[]): number => patterns.findIndex((pt) => pt.has.every((h) => !h));

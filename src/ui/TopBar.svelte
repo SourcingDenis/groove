@@ -5,8 +5,11 @@
   import RecordMenu from './RecordMenu.svelte';
   import type { Key, ScaleId } from '../model';
   import { pitchClassName, SCALES } from '../notes';
+  import type { Snippet } from 'svelte';
 
   interface Props {
+    /** extra controls at the start of the right-hand group (the sketch timer) */
+    extra?: Snippet;
     projectName: string;
     playing: boolean;
     /** steps since Play, -1 when stopped */
@@ -129,6 +132,7 @@
     {#if recording}
       <span class="live" role="status" aria-label={tl('Recording {time}', { time: clock })}><i aria-hidden="true"></i>{clock}</span>
     {/if}
+    {#if p.extra && !p.docked}{@render p.extra()}{/if}
     {#if !p.docked}
       <RecordMenu recNotes={p.recNotes} recSet={p.recSet} busy={p.busy} renderHint={p.renderHint} onRecNotes={p.onRecNotes} onRecSet={p.onRecSet} onRender={p.onRender} stemsHint={p.stemsHint} onStems={p.onStems} />
     {/if}

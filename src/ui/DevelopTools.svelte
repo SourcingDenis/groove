@@ -4,7 +4,10 @@
   import type { Store } from '../store/store';
   import type { SplitMode, TransformOp } from '../variation';
   import { newSeed } from '../lab/generate';
-  import { notifyUndo, showToast } from './toast.svelte';
+  import { notify, notifyUndo } from './toast.svelte';
+  import { renderClipLoop } from '../export/render';
+  import { newId, registerSample } from '../engine/samples';
+  import { saveSample } from '../store/persist';
 
   /**
    * Ways to develop a clip, after "Making Music" (D. DeSantis): note transformations, variations that
@@ -34,7 +37,7 @@
   let mode = $state<'clones' | 'chain'>('clones');
   function variations(count: number) {
     const to = store.variationsBelow(track, scene, mode, count, newSeed());
-    if (!to.length) { showToast({ message: tl('No empty scenes below this clip'), undo: () => {} }, 3000); return; }
+    if (!to.length) { notify(tl('No empty scenes below this clip')); return; }
     notifyUndo(tl('Variations in scenes {a}–{b}', { a: to[0] + 1, b: to[to.length - 1] + 1 }), store);
   }
 
@@ -48,6 +51,26 @@
   let splitTo = $state(-1);
   let split = $state<SplitMode>('alternate');
   const target = $derived(others.includes(splitTo) ? splitTo : (others[0] ?? -1));
+  // rendering as commitment: the clip becomes audio on a new sampler track, the original is muted
+  let freezing = $state(false);
+  async function freeze() {
+    if (freezing) return;
+    if (project.tracks.length >= 16) { notify(tl('Up to {n} tracks.', { n: 16 })); return; }
+    freezing = true;
+    try {
+      const { wav, bars } = await renderClipLoop($state.snapshot(project) as Project, track, scene);
+      const id = newId();
+      await registerSample(id, wav);
+      await saveSample(id, wav);
+      const name = tl('{name} audio', { name: project.tracks[track].name });
+      if (store.freezeClip(track, scene, id, name, bars) >= 0) notifyUndo(tl('Frozen into {name}; the original is muted', { name }), store);
+    } catch (e) {
+      notify(e instanceof Error ? e.message : tl('Could not render the clip'));
+    } finally {
+      freezing = false;
+    }
+  }
+
   const SPLITS: { id: SplitMode; label: string }[] = [
     { id: 'alternate', label: 'Every other note' },
     { id: 'pairs', label: 'In pairs' },
@@ -77,6 +100,11 @@
       <button onclick={() => variations(8)}>×8</button>
     </div>
     <p class="hint">{tl('Each variation changes one thing (rhythm, a pitch, a length, an accent, one note more or less, the ending) and goes into the empty scenes below. Keep the ones you like.')}</p>
+    <div class="trow">
+      <span class="cap">{tl('Commit')}</span>
+      <button disabled={freezing} onclick={freeze}>{freezing ? tl('Rendering…') : tl('Freeze to audio')}</button>
+    </div>
+    <p class="hint">{tl('Freeze renders this clip with its sound and effects onto a new sampler track and mutes the original: no more tweaking, move on.')}</p>
   {/if}
   <div class="trow">
     <span class="cap">{tl('Kick + bass as one line')}</span>

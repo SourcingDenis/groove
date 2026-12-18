@@ -161,6 +161,23 @@
     note = '';
   }
 
+  // --- finishing: an ending after the last bar, something that happens only once ---
+  let endKind = $state<'loop' | 'strip' | 'stop'>('loop');
+  let onceKind = $state<'vary' | 'drums' | 'silence'>('vary');
+  let onceBar = $state(1);
+  function addEnding() {
+    const r = store.arrEnding(endKind, 4, tl('Ending'));
+    if (r === 'empty') note = tl('Arrange something first: the ending is made from the last bar.');
+    else if (r === 'full') note = tl('No room: the timeline or the scenes are full.');
+    else { note = ''; sel = null; notifyUndo(tl('Ending added at bar {bar}', { bar: r + 1 }), store); }
+  }
+  function addOnce() {
+    const bar = Math.max(1, Math.min(total, Math.round(onceBar))) - 1;
+    const ok = store.arrOneOff(bar, onceKind, Date.now() % 1e6, tl('Once'));
+    if (!ok) note = onceKind === 'vary' ? tl('Nothing plays in bar {bar}, or no scene is empty.', { bar: bar + 1 }) : tl('Nothing to take out in bar {bar}.', { bar: bar + 1 });
+    else { note = ''; sel = null; notifyUndo(tl('Bar {bar} happens only once now', { bar: bar + 1 }), store); }
+  }
+
   // --- section markers: a row above the lanes; tap a bar to name it ---
   const marks = $derived(project.marks ?? []);
   const markAt = (bar: number) => marks.find((m) => m.bar === bar);
@@ -248,7 +265,7 @@
     <button class="add" onclick={append}>{tl('+ Add to end')}</button>
   </div>
 
-  <div class="shape" role="group" aria-label={tl('Shape the song')}>
+  <div class="shape" role="group" aria-label={tl('Shape the song')} data-tour="arr-shape">
     <select aria-label={tl('Length')} bind:value={size}>
       {#each [16, 32, 64] as n (n)}<option value={n}>{tl('{n} bars', { n })}</option>{/each}
     </select>
@@ -261,6 +278,21 @@
     </select>
     <button onclick={sections}>{tl('Sections')}</button>
     <button class="erase" class:on={erase} aria-pressed={erase} onclick={() => { erase = !erase; sel = null; }}>{tl('Erase')}</button>
+  </div>
+  <div class="shape" role="group" aria-label={tl('Finish')}>
+    <select aria-label={tl('Ending')} bind:value={endKind}>
+      <option value="loop">{tl('Loop the last bar ×4')}</option>
+      <option value="strip">{tl('Strip down, one by one')}</option>
+      <option value="stop">{tl('Stop on one hit')}</option>
+    </select>
+    <button disabled={!total} onclick={addEnding}>{tl('Add ending')}</button>
+    <select aria-label={tl('One-off event')} bind:value={onceKind}>
+      <option value="vary">{tl('A bar that changes once')}</option>
+      <option value="drums">{tl('Drums out for a bar')}</option>
+      <option value="silence">{tl('A bar of silence')}</option>
+    </select>
+    <label class="at">{tl('bar')} <input type="number" min="1" max={Math.max(1, total)} bind:value={onceBar} /></label>
+    <button disabled={!total} onclick={addOnce}>{tl('Once')}</button>
   </div>
   {#if erase}<p class="hint">{tl('Erase: drag across a lane to cut those bars out of it. Arrange by taking away.')}</p>{/if}
 
@@ -364,6 +396,8 @@
   .recarr { white-space: nowrap; }
   .shape { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   .shape button, .shape select { min-height: var(--ctl); padding: 0 10px; font-size: var(--fs-body); }
+  .at { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-label); color: var(--text-2); }
+  .at input { width: 4.5em; min-height: var(--ctl); }
   .erase.on { background: var(--danger); border-color: var(--danger); color: var(--on-record, #fff); }
   .mk { height: 22px; padding: 0; border: 0; border-radius: 0; background: var(--surface-1); font-size: var(--fs-label); color: var(--text-1); position: relative; overflow: visible; text-align: left; }
   .mk.in { background: color-mix(in srgb, var(--accent) 10%, var(--surface-1)); }

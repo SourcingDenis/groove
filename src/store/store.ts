@@ -3,10 +3,10 @@ import { clampPatch } from '../lab/genome';
 import { addTrack, moveTrack, removeTrack, renameTrack } from '../tracks';
 import { transposeInScale } from '../notes';
 import { MAX_EVERY } from '../engine/sequencer';
-import { arrBars, BAR_STEPS, cleanMarks, eraseRange, fillAll, layering, MAX_BARS, moveBlock, placeBlock, recordBar, removeBlock, resizeBlock, skeleton, validLoop, type FormId } from '../arrangement';
+import { arrBars, BAR_STEPS, barOfClip, blocksAt, cleanMarks, emptyScene, eraseRange, fillAll, layering, stopHit, stripDown, MAX_BARS, moveBlock, placeBlock, recordBar, removeBlock, resizeBlock, skeleton, validLoop, type FormId } from '../arrangement';
 import { findParam, movePoint, removePoint, setPoint, snapT } from '../automation';
 import { canAddDevice, clampParams, defaultDevice, moveDevice } from '../devices';
-import { clones, generations, kickBass, linearDrums, splitLine, transform, type SplitMode, type TransformOp } from '../variation';
+import { clones, generations, kickBass, linearDrums, mutate, splitLine, transform, type SplitMode, type TransformOp } from '../variation';
 import { mulberry32 } from '../lab/generate';
 import { type ArpMode, type ArrBlock, type ArrLoop, type Mark, type DeviceKind, type Follow, isMelodic, isPoly, type Key, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, LENGTHS, type Project, type SoundParams, type Step, type StepLocks } from '../model';
 
@@ -37,6 +37,23 @@ export class Store {
   private lastNotes: Record<number, number[]> = {};
   /** told about every knob move (mixer, macros, devices): App uses it to record movements while REC runs */
   paramHook: ((track: number, param: string, value: number) => void) | null = null;
+  /**
+   * A sketch session ("write first, edit later"): until this time (ms) nothing gets deleted — clips,
+   * scenes, blocks, tracks and devices stay. Not part of the project and not an undo step.
+   */
+  sketchUntil: number | null = null;
+  /** told when a delete was refused because a sketch session is running */
+  onBlocked: (() => void) | null = null;
+
+  /** True (and tells `onBlocked`) while a sketch session forbids deleting. */
+  private sketching(): boolean {
+    if (this.sketchUntil === null || Date.now() >= this.sketchUntil) return false;
+    this.blockedOn = { stamp: this.undoStamp };
+    this.onBlocked?.();
+    return true;
+  }
+  /** Set when a delete was refused, cleared by the next edit: lets an "X deleted · Undo" notice stay away. */
+  blockedOn: { stamp: unknown } | null = null;
 
   constructor(initial: Project = defaultProject()) {
     this.project = initial;
@@ -61,6 +78,7 @@ export class Store {
 
   /** Apply an edit to a copy; `record` false = no undo entry (e.g. live knob drags, pattern switching). */
   private edit(fn: (draft: Project) => void, record = true, key = '') {
+    this.blockedOn = null;
     const next = structuredClone(this.project);
     fn(next);
     if (record) {
@@ -154,6 +172,7 @@ export class Store {
     this.edit((p) => void addTrack(p, kind));
   }
   removeTrack(i: number) {
+    if (this.sketching()) return;
     if (this.project.tracks.length <= 1 || !this.project.tracks[i]) return;
     this.edit((p) => void removeTrack(p, i));
     this.lastNotes = {};
@@ -321,6 +340,7 @@ export class Store {
   }
 
   deleteClip(track: number, scene: number) {
+    if (this.sketching()) return;
     this.edit((p) => {
       const pt = p.patterns[scene];
       if (!pt) return;
@@ -385,6 +405,7 @@ export class Store {
   }
 
   deleteClips(tracks: number[], scene: number) {
+    if (this.sketching()) return;
     this.edit((p) => {
       const pt = p.patterns[scene];
       if (!pt) return;
@@ -526,6 +547,7 @@ export class Store {
   }
 
   removeDevice(track: number, id: string) {
+    if (this.sketching()) return;
     this.edit((p) => { p.tracks[track].devices = p.tracks[track].devices.filter((d) => d.id !== id); });
   }
 
@@ -601,6 +623,7 @@ export class Store {
   }
 
   clearPattern() {
+    if (this.sketching()) return;
     this.edit((p) => {
       const cur = p.patterns[p.current];
       p.patterns[p.current] = { ...emptyPattern(cur.name, p.tracks.length, cur.length), trackLen: [...cur.trackLen] };
@@ -867,6 +890,7 @@ export class Store {
   }
 
   arrRemove(track: number, start: number) {
+    if (this.sketching()) return;
     this.edit((p) => { p.arr = removeBlock(p.arr, track, start); });
   }
 
@@ -884,6 +908,7 @@ export class Store {
   }
 
   arrClear() {
+    if (this.sketching()) return;
     this.edit((p) => { p.arr = []; p.mode = 'session'; p.arrLoop = null; });
   }
 
@@ -926,6 +951,7 @@ export class Store {
 
   /** Cuts bars [from, to) out of one track (an erase drag); one undo step. */
   arrErase(track: number, from: number, to: number) {
+    if (this.sketching()) return;
     const next = eraseRange(this.project.arr, track, from, to);
     if (next.length === this.project.arr.length && next.every((b, i) => b === this.project.arr[i])) return;
     this.edit((p) => { p.arr = eraseRange(p.arr, track, from, to); });
@@ -943,6 +969,114 @@ export class Store {
   /** Markers of a form over the arrangement's length (or `bars` when it is empty). */
   arrSkeleton(form: FormId, bars: number) {
     this.arrSetMarks(skeleton(form, bars));
+  }
+
+  // --- finishing ---
+
+  /**
+   * An ending after the arrangement, from what plays in its last bar:
+   *  - 'loop': that bar, copied into an empty scene, repeated `bars` times (a short loop as an ending)
+   *  - 'strip': every track goes on and one leaves each bar, top line first, until the pulse is alone
+   *  - 'stop': one last hit of everything on a downbeat
+   * Returns the bar it starts at, or an error: 'empty' (no arrangement), 'full' (no room / no empty scene).
+   */
+  arrEnding(kind: 'loop' | 'strip' | 'stop', bars = 4, name = 'Ending'): number | 'empty' | 'full' {
+    const p0 = this.project;
+    const at = arrBars(p0.arr);
+    if (!at) return 'empty';
+    const playing = blocksAt(p0.arr, at - 1);
+    if (!playing.length) return 'empty';
+    const need = kind === 'stop' ? 1 : kind === 'loop' ? bars : playing.length;
+    if (at + Math.min(need, 1) > MAX_BARS) return 'full';
+    const scene = kind === 'strip' ? -1 : emptyScene(p0.patterns);
+    if (kind !== 'strip' && scene < 0) return 'full';
+    this.edit((p) => {
+      if (kind === 'strip') {
+        p.arr = stripDown(p.arr, playing.map((b) => ({ track: b.track, kind: p.tracks[b.track].kind, scene: b.scene })), at);
+        return;
+      }
+      const pt = p.patterns[scene];
+      pt.name = name;
+      pt.length = BAR_STEPS;
+      for (const b of playing) {
+        const src = p.patterns[b.scene];
+        const bar = barOfClip(src.steps[b.track], src.trackLen[b.track] ?? src.length, at - 1 - b.start);
+        pt.steps[b.track] = kind === 'stop' ? stopHit(bar, isMelodic(p.tracks[b.track].kind)) : bar;
+        pt.trackLen[b.track] = BAR_STEPS;
+        pt.has[b.track] = true;
+        p.arr = placeBlock(p.arr, { track: b.track, scene, start: at, bars: kind === 'stop' ? 1 : Math.min(bars, MAX_BARS - at) });
+      }
+      pt.trackLen = pt.trackLen.map((n) => Math.min(n, BAR_STEPS));
+    });
+    return at;
+  }
+
+  /**
+   * Something that happens only once, in bar `bar` of the arrangement:
+   *  - 'vary': every clip playing there changes one thing for that bar only (a new scene holds the copies)
+   *  - 'drums': the drums drop out for that bar
+   *  - 'silence': everything stops for that bar (the effects ring on)
+   * Returns false when nothing plays there (or 'vary' finds no empty scene).
+   */
+  arrOneOff(bar: number, kind: 'vary' | 'drums' | 'silence', seed = 1, name = 'Once'): boolean {
+    const playing = blocksAt(this.project.arr, bar);
+    const drums = (t: number) => ['kick', 'snare', 'hat'].includes(this.project.tracks[t].kind);
+    const hit = kind === 'drums' ? playing.filter((b) => drums(b.track)) : playing;
+    if (!hit.length) return false;
+    const scene = kind === 'vary' ? emptyScene(this.project.patterns) : -1;
+    if (kind === 'vary' && scene < 0) return false;
+    this.edit((p) => {
+      if (kind !== 'vary') {
+        for (const b of hit) p.arr = eraseRange(p.arr, b.track, bar, bar + 1);
+        return;
+      }
+      const pt = p.patterns[scene];
+      pt.name = name;
+      pt.length = BAR_STEPS;
+      const rng = mulberry32(seed);
+      for (const b of hit) {
+        const src = p.patterns[b.scene];
+        const one = barOfClip(src.steps[b.track], src.trackLen[b.track] ?? src.length, bar - b.start);
+        pt.steps[b.track] = mutate(one, BAR_STEPS, 'any', rng, p.key, isMelodic(p.tracks[b.track].kind)).row;
+        pt.trackLen[b.track] = BAR_STEPS;
+        pt.has[b.track] = true;
+        p.arr = placeBlock(p.arr, { track: b.track, scene, start: bar, bars: 1 });
+      }
+      pt.trackLen = pt.trackLen.map((n) => Math.min(n, BAR_STEPS));
+    });
+    return true;
+  }
+
+  /**
+   * Rendering as commitment: the audio of `track`'s clip in `scene` (already rendered and registered as
+   * sample `sampleId`, `bars` bars long) goes onto a new sampler track as one slice per bar, playing in
+   * that scene; the original track is muted. One undo step. Returns the new track, or -1.
+   */
+  freezeClip(track: number, scene: number, sampleId: string, name: string, bars: number): number {
+    if (this.project.tracks.length >= 16 || !this.project.patterns[scene]?.has[track]) return -1;
+    let made = -1;
+    this.edit((p) => {
+      if (!addTrack(p, 'sampler')) return;
+      made = p.tracks.length - 1;
+      const t = p.tracks[made];
+      t.name = name.slice(0, 24);
+      t.sample = sampleId;
+      t.sampleName = name;
+      t.slices = bars;
+      t.vol = 0;
+      t.sendA = 0;
+      t.sendB = 0;
+      t.duck = 0;
+      t.params = { ...t.params, decay: 1, tone: 1, tune: 0 };
+      const pt = p.patterns[scene];
+      const row = Array.from({ length: pt.length }, emptyStep);
+      for (let b = 0; b < bars && b * BAR_STEPS < pt.length; b++) row[b * BAR_STEPS] = { ...emptyStep(), on: true, notes: [b], vel: 1 };
+      pt.steps[made] = row;
+      pt.trackLen[made] = pt.length;
+      pt.has[made] = true;
+      p.tracks[track].muted = true;
+    });
+    return made;
   }
 
   /** Arrangement plays the timeline, Session plays what you launch. Switching is not an undo step. */
