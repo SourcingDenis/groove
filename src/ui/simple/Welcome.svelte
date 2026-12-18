@@ -110,4 +110,12 @@
     .style b { font-size: var(--fs-label); }
     .link { font-size: var(--fs-body); }
   }
+  /* sideways: six styles to a row and the two other answers side by side, so it still needs no scrolling */
+  @media (orientation: landscape) and (max-height: 500px) {
+    header { min-height: 44px; }
+    .body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: start; }
+    h1, section { grid-column: 1 / -1; }
+    .styles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .link { min-height: 44px; }
+  }
 </style>

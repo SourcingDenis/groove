@@ -2,6 +2,14 @@ export type LayoutPref = 'auto' | 'desktop' | 'mobile';
 export const LAYOUT_KEY = 'groove.layout';
 export const DESKTOP_QUERY = '(min-width: 1024px) and (hover: hover) and (pointer: fine)';
 
+/** A phone is a narrow screen, or a short touch screen: turned sideways it is wider than 600 px but still only ~400 px tall. */
+export const PHONE_MAX_WIDTH = 599;
+export const PHONE_MAX_HEIGHT = 500;
+export const PHONE_QUERY = `(max-width: ${PHONE_MAX_WIDTH}px), (max-height: ${PHONE_MAX_HEIGHT}px) and (pointer: coarse)`;
+/** PHONE_QUERY for code that has numbers instead of a media query (and for the tests that pin the rule down). */
+export const isPhoneScreen = (width: number, height: number, coarse: boolean): boolean =>
+  width <= PHONE_MAX_WIDTH || (height <= PHONE_MAX_HEIGHT && coarse);
+
 export function readPref(storage: Pick<Storage, 'getItem'> | null): LayoutPref {
   try {
     const v = storage?.getItem(LAYOUT_KEY);

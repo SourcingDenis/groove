@@ -5,8 +5,8 @@ import { UK } from '../src/lang/uk';
 import { columns } from '../src/simple';
 import { markTourSeen, tourSeen, tourToOffer } from '../src/tour';
 import {
-  autoGenerateLeft, markWelcomeSeen, phoneHintsOn, phoneProject, PHONE_HINTS, usedAutoGenerate, welcomeLikely, welcomeSeen, welcomeToOffer,
-  type PhoneHint,
+  autoGenerateLeft, countLaunch, INSTALL_AFTER_LAUNCHES, INSTALL_HINT, installOffer, markWelcomeSeen, phoneHintsOn, phoneProject, PHONE_HINTS,
+  usedAutoGenerate, welcomeLikely, welcomeSeen, welcomeToOffer, type InstallEnv, type PhoneHint,
 } from '../src/welcome';
 
 const mem = (init: Record<string, string> = {}) => {
@@ -161,5 +161,38 @@ describe('the lean phone project', () => {
     }
     expect(JSON.stringify(p.patterns[0].steps[at(p, 'bass')])).toBe(JSON.stringify(full.patterns[0].steps[at(full, 'bass')]));
     expect(migrate(JSON.parse(JSON.stringify(p)))).not.toBeNull(); // saves and loads
+  });
+});
+
+describe('offering to install the app', () => {
+  const base: InstallEnv = { launches: INSTALL_AFTER_LAUNCHES, installed: false, canInstall: true, ios: false, playing: false, dismissed: false };
+  it('counts visits, this one included', () => {
+    const storage = mem();
+    expect(countLaunch(storage)).toBe(1);
+    expect(countLaunch(storage)).toBe(2);
+    expect(countLaunch(storage)).toBe(3);
+  });
+  it('counts nothing where nothing can be stored, so the offer never comes', () => {
+    expect(countLaunch(null)).toBe(1);
+    expect(countLaunch(blocked)).toBe(1);
+    expect(installOffer({ ...base, launches: countLaunch(blocked) })).toBeNull();
+  });
+  it('waits for the third visit', () => {
+    expect(installOffer({ ...base, launches: INSTALL_AFTER_LAUNCHES - 1 })).toBeNull();
+    expect(installOffer(base)).toBe('prompt');
+    expect(installOffer({ ...base, launches: 40 })).toBe('prompt');
+  });
+  it('uses the browser prompt when there is one and the Share-menu steps on iPhone', () => {
+    expect(installOffer({ ...base, canInstall: false, ios: true })).toBe('ios');
+    expect(installOffer({ ...base, canInstall: true, ios: true })).toBe('prompt');
+    expect(installOffer({ ...base, canInstall: false, ios: false })).toBeNull();
+  });
+  it('stays quiet when installed, playing or already closed', () => {
+    expect(installOffer({ ...base, installed: true })).toBeNull();
+    expect(installOffer({ ...base, playing: true })).toBeNull();
+    expect(installOffer({ ...base, dismissed: true })).toBeNull();
+  });
+  it('has Ukrainian text for both versions of the card', () => {
+    for (const s of [INSTALL_HINT.prompt.text, INSTALL_HINT.prompt.action, INSTALL_HINT.ios.text]) expect(UK[s], s).toBeTruthy();
   });
 });

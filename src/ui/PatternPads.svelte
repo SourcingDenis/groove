@@ -74,8 +74,8 @@
   .tools svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; color: var(--text-2); }
   :global([data-density='pointer']) .pad { min-height: 44px; padding: 2px 2px 10px; }
   :global([data-density='pointer']) .name { -webkit-line-clamp: 1; line-clamp: 1; }
-  /* 8 pads can't be 44px wide below ~385px: one sideways strip on the phone, 4 x 4 elsewhere */
-  @media (max-width: 384px) {
+  /* 8 pads can't be 44px wide below ~410px (the phone page pads its sides, the panel too): one sideways strip, or 4 x 4 */
+  @media (max-width: 409px) {
     .pads:not(.strip) { grid-template-columns: repeat(4, 1fr); }
     .pads.strip { display: flex; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
     .pads.strip::-webkit-scrollbar { display: none; }

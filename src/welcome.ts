@@ -70,6 +70,45 @@ export function usedAutoGenerate(storage: Pick<Storage, 'getItem' | 'setItem'> |
   try { storage?.setItem(AUTOGEN_KEY, String(Math.min(AUTOGEN_CLIPS, (Number(storage.getItem(AUTOGEN_KEY)) || 0) + 1))); } catch { /* private mode */ }
 }
 
+/** The grid hint that offers to put Groove on the home screen: no nagging, so it waits for a third visit. */
+export const INSTALL_HINT = {
+  id: 'p-install',
+  /** the browser can show its own install prompt */
+  prompt: { text: 'Install Groove: its own window, an icon on the screen, works offline.', action: 'Install' },
+  /** iPhone and iPad have no prompt: the person does it from Safari's Share menu */
+  ios: { text: 'On iPhone: the Share button in Safari → “Add to Home Screen”. After the first open it works offline.' },
+} as const;
+export const INSTALL_AFTER_LAUNCHES = 3;
+const LAUNCHES_KEY = 'groove.launches';
+
+/** Count this visit and say how many there have been, this one included. Without storage it stays 1 and the offer never comes. */
+export function countLaunch(storage: Pick<Storage, 'getItem' | 'setItem'> | null | undefined): number {
+  try {
+    const n = (Number(storage?.getItem(LAUNCHES_KEY)) || 0) + 1;
+    storage?.setItem(LAUNCHES_KEY, String(n));
+    return n;
+  } catch { return 1; }
+}
+
+export interface InstallEnv {
+  launches: number;
+  /** already running as an installed app */
+  installed: boolean;
+  /** the browser handed over an install prompt */
+  canInstall: boolean;
+  ios: boolean;
+  /** never over music */
+  playing: boolean;
+  /** the person closed this card before */
+  dismissed: boolean;
+}
+
+/** What to offer, if anything: the browser's prompt, the iPhone's two-step instructions, or nothing. */
+export function installOffer(e: InstallEnv): 'prompt' | 'ios' | null {
+  if (e.launches < INSTALL_AFTER_LAUNCHES || e.installed || e.playing || e.dismissed) return null;
+  return e.canInstall ? 'prompt' : e.ios ? 'ios' : null;
+}
+
 /**
  * The project the phone starts from: the clip grid shows every instrument as a column, so empty Bell and Sample
  * columns are a wall of "+" before the first note. They are dropped (an instrument is added when a part needs

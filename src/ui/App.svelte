@@ -34,14 +34,14 @@
   import SettingsSheet from './SettingsSheet.svelte';
   import Visualizer from './Visualizer.svelte';
   import type { VoiceConfig } from '../presets';
-  import { applyUpdate, keepAwake, onPwa } from '../pwa/pwa';
+  import { applyUpdate, install, isIos, keepAwake, onPwa } from '../pwa/pwa';
   import Tour from './Tour.svelte';
   import Visuals from './Visuals.svelte';
   import { SignalTracker } from '../visual/signal';
   import DesktopShell from './desktop/DesktopShell.svelte';
-  import { isDesktop } from './layout.svelte';
+  import { isDesktop, layout } from './layout.svelte';
   import { dismissHint, markTourSeen, PHONE_TOUR, tourSeenVersion, tourSteps, tourToOffer, type TourMode, type TourStep } from '../tour';
-  import { markWelcomeSeen, phoneHintsOn, phoneProject, PHONE_HINTS, welcomeLikely, welcomeToOffer, type WelcomeEnv } from '../welcome';
+  import { countLaunch, markWelcomeSeen, phoneHintsOn, phoneProject, PHONE_HINTS, welcomeLikely, welcomeToOffer, type WelcomeEnv } from '../welcome';
   import { starterProject, type Genre } from '../lab/starter';
   import { Performer } from '../live/perform';
   import { keyAction, noteTarget, notesFor } from '../live/input';
@@ -341,7 +341,10 @@
     store.arrSetLoop(loopBetween(0, Math.min(4, bars) - 1));
   }
   const projectName = $derived.by(() => { void libVersion; return library.current?.name ?? 'Groove'; });
-  onPwa((s) => (updateReady = s.update));
+  // what the phone's "put it on the home screen" card needs: how many visits this is, and whether the browser can do it
+  let installed = $state(false);
+  let canInstall = $state(false);
+  onPwa((s) => { updateReady = s.update; installed = s.installed; canInstall = s.canInstall; });
 
   store.subscribe((p) => {
     project = p;
@@ -425,9 +428,8 @@
     if (!engine.isPlaying) void engine.play('current').then(() => (playing = true));
   }
   // below 600 px the steps pane leaves out the visualizer so the grid starts higher
-  const phoneMq = typeof matchMedia === 'function' ? matchMedia('(max-width: 599px)') : null;
-  let phone = $state(phoneMq?.matches ?? false);
-  phoneMq?.addEventListener('change', () => (phone = phoneMq.matches));
+  // a phone, in either orientation (src/ui/layout.ts): turning it must not swap the whole interface
+  const phone = $derived(layout.phone);
   // the phone's screen stack lives inside the shell: ask it to go home (an idea was just put into the project)
   let shell = $state<ReturnType<typeof SimpleShell> | undefined>();
 
@@ -438,6 +440,7 @@
   let welcome = $state<'wait' | 'show' | null>(welcomeLikely(welcomeEnv()) ? 'wait' : null);
   // the one-time hints on the grid are for people who came through the start screen
   let hints = $state(phoneHintsOn(localStore()));
+  const launches = countLaunch(localStore());
   function answerWelcome() {
     welcome = null;
     markWelcomeSeen(localStore());
@@ -651,6 +654,8 @@
       {userPresets}
       {metro}
       {hints}
+      install={{ launches, installed, canInstall, ios: isIos() }}
+      onInstall={() => void install()}
       recNotes={rec}
       {recSet}
       {busy}
@@ -815,5 +820,11 @@
     .shell { --rail: 84px; padding-left: var(--rail); }
     main { padding-bottom: 8px; }
     .update { bottom: 12px; }
+    /* a phone turned sideways is this wide too, but it has no rail of the tablet's to leave room for */
+    .shell.phone { padding-left: 0; }
+  }
+  /* sideways the phone's footer is a column at the side, so nothing sits along the bottom edge */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .phone ~ .update { bottom: calc(12px + env(safe-area-inset-bottom)); }
   }
 </style>

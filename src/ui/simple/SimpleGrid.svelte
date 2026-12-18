@@ -176,6 +176,8 @@
 
 <style>
   .grid { flex: 1 1 auto; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; --head: 64px; --row: 92px; }
+  /* sideways: shorter rows, so three of them and the header fit a phone's 350 px */
+  @media (orientation: landscape) and (max-height: 500px) { .grid { --head: 52px; --row: 76px; } }
   .cols { display: flex; min-height: 100%; width: max-content; min-width: 100%; }
 
   .rail { position: sticky; left: 0; z-index: 4; flex: 0 0 44px; width: 44px; display: flex; flex-direction: column; background: var(--surface-1); border-right: 1px solid var(--surface-0); }

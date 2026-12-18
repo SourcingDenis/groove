@@ -35,8 +35,8 @@
   .help { display: block; font-size: var(--fs-label); }
   .q { --glow: #ff8a1f; position: relative; min-width: 24px; min-height: 24px; padding: 0; border-radius: 50%; color: var(--text-2); background: transparent; display: inline-flex; align-items: center; justify-content: center; }
   .q[aria-expanded='true'] { background: var(--surface-3); color: var(--text-1); }
-  /* a larger touch target than the 24 px drawn */
-  .q::before { content: ''; position: absolute; inset: -9px; }
+  /* a larger touch target than the 24 px drawn: the inset is measured from the padding box, inside the border, so 12 px a side gives 44+ */
+  .q::before { content: ''; position: absolute; inset: -12px; }
 
   /* until the first open: an orange glow with a ring that spreads and fades */
   .q.glow { color: var(--glow); border: 1.5px solid var(--glow); box-shadow: 0 0 6px 1px color-mix(in srgb, var(--glow) 70%, transparent); animation: glow 1.8s ease-in-out infinite; }

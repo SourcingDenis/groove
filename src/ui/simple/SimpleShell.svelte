@@ -19,7 +19,7 @@
   import { MAX_TRACKS } from '../../tracks';
   import Hint from '../Hint.svelte';
   import { dismissHint, hintSeen } from '../../tour';
-  import { autoGenerateLeft, PHONE_HINTS, usedAutoGenerate } from '../../welcome';
+  import { autoGenerateLeft, INSTALL_HINT, installOffer, PHONE_HINTS, usedAutoGenerate, type InstallEnv } from '../../welcome';
   import KindIcon from './KindIcon.svelte';
   import { colLabel } from './names';
   import SimpleClip from './SimpleClip.svelte';
@@ -44,6 +44,9 @@
     metro: boolean;
     /** the one-time hints are on: this person came through the start screen */
     hints: boolean;
+    /** what the "put it on the home screen" card needs to know about this device and visit */
+    install: Omit<InstallEnv, 'playing' | 'dismissed'>;
+    onInstall: () => void;
     recNotes: boolean;
     recSet: boolean;
     busy: boolean;
@@ -238,6 +241,7 @@
   // hints close for good, but `hintSeen` reads storage: this counter makes what depends on it look again
   let hintTick = $state(0);
   const seen = (id: string) => { void hintTick; return hintSeen(id); };
+  const installKind = $derived(installOffer({ ...p.install, playing: p.playing, dismissed: seen(INSTALL_HINT.id) }));
   const songHintOn = $derived(p.hints && rowsFilled.length >= 2 && !p.project.arr.length && seen(PHONE_HINTS.grid.id) && !seen(PHONE_HINTS.song.id));
 
   const colName = colLabel;
@@ -282,8 +286,13 @@
           {#if songHintOn}
             <Hint id={PHONE_HINTS.song.id} text={PHONE_HINTS.song.text} onclose={() => hintTick++}
               action={{ label: PHONE_HINTS.song.action, run: () => { makeSong(); openPage('song'); } }} />
-          {:else}
+          {:else if !seen(PHONE_HINTS.grid.id)}
             <Hint id={PHONE_HINTS.grid.id} text={PHONE_HINTS.grid.text} onclose={() => hintTick++} />
+          {:else if installKind === 'prompt'}
+            <Hint id={INSTALL_HINT.id} text={INSTALL_HINT.prompt.text} onclose={() => hintTick++}
+              action={{ label: INSTALL_HINT.prompt.action, run: p.onInstall }} />
+          {:else if installKind === 'ios'}
+            <Hint id={INSTALL_HINT.id} text={INSTALL_HINT.ios.text} onclose={() => hintTick++} />
           {/if}
         </div>
       {/if}
@@ -293,10 +302,13 @@
       {@const cur = colById(top.col)}
       {#if cur}
         {#key top.col}
-          <SimpleClip project={p.project} store={p.store} engine={p.engine} pos={p.pos} playing={p.playing} col={cur} scene={top.scene} onStep={p.onStep} {ghost} />
-          {#if gen.open}
-            <SimpleGen project={p.project} store={p.store} engine={p.engine} playing={p.playing} {cols} col={cur} scene={top.scene} {canAdd} bind:ghost onGoto={gotoRole} />
-          {/if}
+          <!-- the roll, and under it the generator; sideways, side by side -->
+          <div class="edit">
+            <SimpleClip project={p.project} store={p.store} engine={p.engine} pos={p.pos} playing={p.playing} col={cur} scene={top.scene} onStep={p.onStep} {ghost} />
+            {#if gen.open}
+              <SimpleGen project={p.project} store={p.store} engine={p.engine} playing={p.playing} {cols} col={cur} scene={top.scene} {canAdd} bind:ghost onGoto={gotoRole} />
+            {/if}
+          </div>
         {/key}
       {/if}
     {:else if top.kind === 'sound'}
@@ -445,8 +457,17 @@
 {/if}
 
 <style>
-  .simple { height: 100dvh; display: flex; flex-direction: column; background: var(--surface-0); padding-top: env(safe-area-inset-top); }
-  header { flex: 0 0 auto; display: flex; align-items: center; gap: 4px; min-height: 56px; padding: 0 6px; background: var(--surface-1); border-bottom: 1px solid var(--surface-0); }
+  /* The page body already pads for the notch and the home bar. Take that padding back and hand it to the header and the footer, so their
+     backgrounds reach the screen edges and nothing is padded twice (that cost 47 px at the top and pushed the footer off the bottom). */
+  .simple {
+    height: 100dvh; display: flex; flex-direction: column; background: var(--surface-0);
+    margin: calc(-1 * env(safe-area-inset-top)) calc(-1 * env(safe-area-inset-right)) calc(-1 * env(safe-area-inset-bottom)) calc(-1 * env(safe-area-inset-left));
+  }
+  header {
+    flex: 0 0 auto; display: flex; align-items: center; gap: 4px; min-height: calc(56px + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) calc(6px + env(safe-area-inset-right)) 0 calc(6px + env(safe-area-inset-left));
+    background: var(--surface-1); border-bottom: 1px solid var(--surface-0);
+  }
   .ic { min-width: 48px; min-height: 48px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: transparent; border-color: transparent; font-size: 22px; color: var(--text-2); }
   .title { flex: 1 1 auto; min-width: 0; text-align: center; font-size: var(--fs-title); font-weight: 600; color: var(--text-1); background: transparent; border-color: transparent; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .done { background: transparent; border-color: transparent; color: var(--text-1); font-size: var(--fs-title); padding: 0 10px; }
@@ -454,10 +475,14 @@
   .tabs::-webkit-scrollbar { display: none; }
   .tabs button { flex: 0 0 auto; background: transparent; border: 0; border-radius: 0; font-size: var(--fs-title); padding: 0 10px; min-height: 48px; opacity: .55; scroll-snap-align: center; }
   .tabs button.sel { opacity: 1; font-weight: 600; box-shadow: inset 0 -2px 0 currentColor; }
-  main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
   .hintbar { flex: 0 0 auto; padding: 0 8px; background: var(--surface-0); }
+  .edit { display: contents; }
   .page { flex: 1 1 auto; overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
-  footer { flex: 0 0 auto; display: flex; align-items: center; gap: 4px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: var(--surface-1); border-top: 1px solid var(--surface-0); }
+  footer {
+    flex: 0 0 auto; display: flex; align-items: center; gap: 4px; background: var(--surface-1); border-top: 1px solid var(--surface-0);
+    padding: 6px calc(8px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));
+  }
   .mid { flex: 1 1 auto; display: flex; justify-content: center; min-width: 0; }
   .mid { gap: 8px; align-items: center; }
   .bpm-ro { color: var(--text-2); font-size: var(--fs-label); font-variant-numeric: tabular-nums; background: transparent; border-color: transparent; }
@@ -490,7 +515,7 @@
   .tracks .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--c); flex: 0 0 auto; }
   .tracks input { flex: 1; min-width: 0; min-height: var(--ctl); font: inherit; color: var(--text-1); background: transparent; border: 0; user-select: text; -webkit-user-select: text; }
   .tracks small { color: var(--text-2); font-size: var(--fs-caption); }
-  .tracks button { min-width: 40px; padding: 0; }
+  .tracks button { min-width: var(--ctl); padding: 0; }
   .danger { color: var(--danger); }
 
   .mi { display: flex; align-items: center; gap: 10px; justify-content: flex-start; min-height: 52px; font-size: var(--fs-title); text-align: left; }
@@ -499,4 +524,26 @@
   .colors { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; padding: 4px 0; }
   .colors button { aspect-ratio: 1; min-height: 0; padding: 0; border-radius: 50%; border: 2px solid transparent; }
   .colors button.sel { border-color: var(--text-1); }
+
+  /* A phone turned sideways is wide and about 400 px tall: the footer becomes a column at the right, the header is slimmer,
+     and the screen's height goes to the grid and the piano roll. */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .simple { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); }
+    header { grid-column: 1 / -1; min-height: calc(44px + env(safe-area-inset-top)); }
+    header .ic { min-height: 44px; min-width: 44px; }
+    header .tabs button { min-height: 44px; }
+    main { grid-column: 1; grid-row: 2; padding-right: 0; }
+    .edit { display: flex; flex: 1 1 auto; min-height: 0; }
+    .edit > :global(.clip) { flex: 1 1 0; min-width: 0; }
+    .edit > :global(.gen) { flex: 0 0 min(380px, 54%); overflow-y: auto; border-top: 0; border-left: 1px solid var(--surface-0); }
+    footer {
+      grid-column: 2; grid-row: 2; flex-direction: column; justify-content: flex-end; gap: 4px; width: calc(96px + env(safe-area-inset-right));
+      padding: 6px calc(8px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) 8px; border-top: 0; border-left: 1px solid var(--surface-0);
+    }
+    footer .ic { min-height: 44px; }
+    .mid { flex: 1 1 auto; flex-direction: column; justify-content: center; gap: 4px; }
+    .gen { flex-direction: column; gap: 2px; padding: 6px 4px; border-radius: 16px; min-height: 52px; font-size: var(--fs-label); max-width: 100%; }
+    .rec { padding: 0 8px; font-size: var(--fs-label); }
+    .play { width: 56px; height: 56px; }
+  }
 </style>
