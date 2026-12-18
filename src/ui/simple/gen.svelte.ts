@@ -1,0 +1,16 @@
+import { DEFAULT_MOOD, type GenHit, type MoodId } from '../../lab/generate';
+import type { Role } from '../../lab/build';
+
+/** The phone generator's choices, kept while moving between the parts of a scene. */
+export const gen = $state({
+  /** the generator bar is open under the roll */
+  open: false,
+  mood: DEFAULT_MOOD as MoodId,
+  density: 0.6,
+  /** bars asked for on the roll's length buttons while a take is shown */
+  want: null as number | null,
+  shape: { beat: 'auto', bass: 'auto', chords: 'auto', lead: 'auto', bells: 'auto' } as Record<Role, string>,
+});
+
+/** A candidate drawn over the roll: the hits each track would get. */
+export type Ghost = { bars: number; parts: { track: number; hits: GenHit[] }[] };

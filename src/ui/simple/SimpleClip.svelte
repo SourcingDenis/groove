@@ -5,7 +5,8 @@
   import { addNote, clampLen, gridLevel, noteAt, rects, removePitch, rulerLabel } from '../../pianoroll';
   import { canStretch, clipLen, fitRows, hasClip, rollRows, type Column, type RollRow } from '../../simple';
   import type { Store } from '../../store/store';
-  import { onMount } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
+  import { gen, type Ghost } from './gen.svelte';
 
   interface Props {
     project: Project;
@@ -17,25 +18,38 @@
     scene: number;
     /** hold on a note: the full step editor */
     onStep: (track: number, step: number) => void;
+    /** a generated take, drawn dashed over the clip until it is kept or dropped */
+    ghost?: Ghost | null;
   }
-  let { project, store, engine, pos, playing, col, scene, onStep }: Props = $props();
+  let { project, store, engine, pos, playing, col, scene, onStep, ghost = null }: Props = $props();
 
   const ROW_H = 44;
   const LABEL_W = 44;
   const RULER_H = 30;
 
   const pt = $derived(project.patterns[scene]);
-  const total = $derived(clipLen(project, col, scene));
+  // a take longer than the clip shows at its own length until it is written
+  const total = $derived(Math.max(clipLen(project, col, scene), (ghost?.bars ?? 0) * 16));
   let fit = $state(false);
   // the pitch window moves by octaves; it starts around the notes already there
   let shift = $state(0);
+  // pitches of the generated take: the window stretches to show them, off-key ones get a row of their own
+  const ghostPitches = $derived(ghost ? [...new Set(ghost.parts.flatMap((g) => g.hits.flatMap((h) => h.notes)))] : []);
   const allRows = $derived.by(() => {
     const base = rollRows(project, col, scene, true);
-    if (!shift || base[0]?.note === null || project.tracks[col.tracks[0]].kind === 'sampler') return base;
+    if (base[0]?.note === null || project.tracks[col.tracks[0]].kind === 'sampler') return base;
+    if (!shift && !ghostPitches.length) return base;
     const notes = base.map((r) => r.note as number);
-    return rollRows(project, col, scene, true, [Math.max(0, Math.min(...notes) + shift * 12), Math.min(127, Math.max(...notes) + shift * 12)]);
+    let lo = Math.min(...notes) + shift * 12;
+    let hi = Math.max(...notes) + shift * 12;
+    if (ghostPitches.length) { lo = Math.min(lo, ...ghostPitches); hi = Math.max(hi, ...ghostPitches); }
+    return rollRows(project, col, scene, true, [Math.max(0, lo), Math.min(127, hi)], ghostPitches);
   });
-  const rows = $derived(fit ? fitRows(project, allRows, scene) : allRows);
+  const rows = $derived.by(() => {
+    if (!fit) return allRows;
+    const kept = new Set(fitRows(project, allRows, scene));
+    return allRows.filter((r) => kept.has(r) || (r.note !== null && ghostPitches.includes(r.note)) || (r.note === null && ghost?.parts.some((g) => g.track === r.track && g.hits.length)));
+  });
   const lenOf = (t: number) => Math.max(1, Math.min(pt.trackLen[t] ?? pt.length, pt.length));
   const melodic = $derived(col.kind !== 'beat' && project.tracks[col.tracks[0]].kind !== 'sampler');
 
@@ -61,6 +75,46 @@
       }
     });
     return out;
+  });
+  const ghostBars = $derived.by(() => {
+    const out: Bar[] = [];
+    if (!ghost) return out;
+    rows.forEach((r, i) => {
+      for (const g of ghost!.parts) {
+        if (g.track !== r.track) continue;
+        for (const h of g.hits) {
+          if (h.step >= total) continue;
+          if (r.note === null || h.notes.includes(r.note)) out.push({ row: i, step: h.step, len: r.note === null ? 1 : Math.max(1, Math.min(h.len, total - h.step)), vel: h.vel });
+        }
+      }
+    });
+    return out;
+  });
+  // a new take scrolls into view
+  $effect(() => {
+    const g = ghostBars;
+    if (!g.length || !scroller) return;
+    const top = Math.min(...g.map((b) => b.row)) * ROW_H;
+    const bottom = (Math.max(...g.map((b) => b.row)) + 1) * ROW_H;
+    const view = scroller.clientHeight - RULER_H;
+    void tick().then(() => {
+      if (!scroller) return;
+      const st = scroller.scrollTop;
+      if (top < st || bottom > st + view) scroller.scrollTop = Math.max(0, bottom - top > view ? top - ROW_H : (top + bottom) / 2 - view / 2);
+    });
+  });
+  // when a take is written (or dropped) the roll goes back to the clip's notes
+  let hadGhost = false;
+  $effect(() => {
+    const has = !!ghost;
+    if (has) { hadGhost = true; return; }
+    if (!hadGhost) return;
+    hadGhost = false;
+    const rowsWithNotes = untrack(() => bars.map((b) => b.row));
+    void tick().then(() => {
+      if (!scroller || !rowsWithNotes.length) return;
+      scroller.scrollTop = Math.max(0, (Math.min(...rowsWithNotes) - 1) * ROW_H);
+    });
   });
   const head = $derived.by(() => {
     if (!playing) return -1;
@@ -157,6 +211,8 @@
   });
 
   function setLen(n: number) {
+    // while a take is shown the buttons choose its length; it is written with Use
+    if (ghost) { gen.want = n / 16; return; }
     store.setClipLen(col.tracks, scene, n);
   }
 </script>
@@ -209,22 +265,25 @@
           oncontextmenu={(e) => e.preventDefault()}
         >
           {#each rows as r, i}
-            <div class="lane" class:dim={lenOf(r.track) < total} style:top={`${i * ROW_H}px`}>
-              {#if lenOf(r.track) < total}<i class="off" style:left={`${lenOf(r.track) * cellW}px`}></i>{/if}
+            <div class="lane" style:top={`${i * ROW_H}px`}>
+              {#if !ghost && lenOf(r.track) < total}<i class="off" style:left={`${lenOf(r.track) * cellW}px`}></i>{/if}
             </div>
           {/each}
           {#each Array.from({ length: total }, (_, i) => i) as i}
             {#if i > 0}<i class="vline {gridLevel(i)}" style:left={`${i * cellW}px`}></i>{/if}
           {/each}
+          {#each ghostBars as b}
+            <i class="ghost" style:left={`${b.step * cellW + 1}px`} style:top={`${b.row * ROW_H + 2}px`} style:width={`${b.len * cellW - 2}px`} style:opacity={0.6 + b.vel * 0.4}></i>
+          {/each}
           {#each bars as b}
-            <i class="note" style:left={`${b.step * cellW + 1}px`} style:top={`${b.row * ROW_H + 2}px`} style:width={`${b.len * cellW - 2}px`} style:opacity={0.55 + b.vel * 0.45}></i>
+            <i class="note" class:under={!!ghost} style:left={`${b.step * cellW + 1}px`} style:top={`${b.row * ROW_H + 2}px`} style:width={`${b.len * cellW - 2}px`} style:opacity={0.55 + b.vel * 0.45}></i>
           {/each}
           {#if head >= 0}<i class="head" style:left={`${head * cellW + cellW / 2}px`}></i>{/if}
         </div>
       </div>
     </div>
   </div>
-  <p class="hint">{melodic ? tl('Tap: add or remove. Drag right: longer. Hold: more.') : tl('Tap: add or remove. Hold: more.')}</p>
+  {#if !ghost}<p class="hint">{melodic ? tl('Tap: add or remove. Drag right: longer. Hold: more.') : tl('Tap: add or remove. Hold: more.')}</p>{/if}
 </div>
 
 <style>
@@ -254,6 +313,9 @@
   .vline.beat { opacity: .8; }
   .vline.bar { opacity: 1; width: 2px; background: var(--surface-0); }
   .note { position: absolute; height: calc(var(--rh) - 4px); background: var(--c); border-radius: 3px; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25); }
+  .note.under { filter: saturate(.3); opacity: .35 !important; }
+  .ghost { position: absolute; height: calc(var(--rh) - 4px); border-radius: 3px; pointer-events: none; z-index: 1;
+    background: color-mix(in srgb, var(--c) 35%, transparent); border: 2px dashed var(--text-1); box-sizing: border-box; }
   .head { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text-1); pointer-events: none; }
   .hint { margin: 0; padding: 6px 12px; font-size: var(--fs-caption); color: var(--text-3); background: var(--surface-1); }
 </style>
