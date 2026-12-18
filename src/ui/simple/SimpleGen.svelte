@@ -2,7 +2,9 @@
   import { onDestroy, onMount, untrack } from 'svelte';
   import { tl } from '../../i18n.svelte';
   import type { Engine } from '../../engine/engine';
-  import { barsFor, buildPart, hitsOf, nextRole, ORDER, ROLE_KIND, ROLE_LABEL, roleOf, sceneContext, tiled, type Role } from '../../lab/build';
+  import { rankPart, TERM_LABELS, type Features, type Part, type RankedPart } from '../../lab/critic';
+  import { passedOver, tasteOf, wrote } from '../critic.svelte';
+  import { barsFor, hitsOf, nextRole, ORDER, ROLE_KIND, ROLE_LABEL, roleOf, sceneContext, tiled, type Role } from '../../lab/build';
   import { MOOD_DEFS, MOODS, newSeed, STYLES, type DrumHits, type GenHit, type MoodId, type PartKind } from '../../lab/generate';
   import type { Project } from '../../model';
   import { clipLen, hasClip, type Column } from '../../simple';
@@ -27,7 +29,7 @@
   }
   let { project, store, engine, playing, cols, col, scene, ghost = $bindable(), onGoto, canAdd }: Props = $props();
 
-  interface Cand { id: number; seed: number; bars: number; mood: MoodId; parts: Ghost['parts']; from: Role[] }
+  interface Cand { id: number; seed: number; bars: number; mood: MoodId; parts: Ghost['parts']; from: Role[]; part: Part; features: Features; good: string[]; taught: boolean }
 
   const role = $derived(roleOf(col.kind));
   const shapeKind: Record<Role, PartKind> = { beat: 'drums', bass: 'bass', chords: 'chords', lead: 'melody', bells: 'melody' };
@@ -42,17 +44,35 @@
   let counter = 0;
   const at = $derived(cand ? history.findIndex((h) => h.id === cand!.id) : -1);
 
-  /** A new candidate for this part, fitted to the rest of the scene, heard straight away. */
-  function make() {
+  // the critic's best takes for the current settings, handed out one by one
+  let queue: RankedPart[] = [];
+  let queueSig = '';
+  /** how many takes the critic hears for each batch */
+  const HEARD = 120;
+
+  /**
+   * The next candidate for this part, fitted to the rest of the scene, heard straight away. The critic makes
+   * 120 takes, scores them against the scene, the mood and what the user kept before, and hands out the best
+   * ones that differ. `rolled`: the take on screen was passed over (Another), which tells the critic a little.
+   */
+  function make(rolled = false) {
     if (!role) return;
+    if (rolled && cand && !cand.taught) { passedOver(role, cand.features); cand.taught = true; }
     const bars = gen.want ?? (hasClip(project, col, scene) ? barsFor(clipLen(project, col, scene)) : sceneBars());
     const ctx = sceneContext(project, scene, bars, col.tracks);
-    const seed = newSeed();
-    const res = buildPart(role, { key: $state.snapshot(project.key), mood: gen.mood, bars, density: gen.density, seed, style: gen.shape[role] }, ctx);
+    const key = $state.snapshot(project.key);
+    const sig = JSON.stringify([role, gen.mood, gen.density, gen.shape[role], bars, key, ctx]);
+    if (!queue.length || sig !== queueSig) {
+      queue = rankPart(role, { key, mood: gen.mood, bars, density: gen.density, seed: newSeed(), style: gen.shape[role] }, ctx, tasteOf(role), HEARD, 6);
+      queueSig = sig;
+    }
+    const best = queue.shift();
+    if (!best) return;
+    const { seed, part: res } = best;
     const parts: Ghost['parts'] = role === 'beat'
       ? col.tracks.flatMap((t) => { const k = project.tracks[t].kind as keyof DrumHits; return (res as DrumHits)[k] ? [{ track: t, hits: (res as DrumHits)[k] }] : []; })
       : [{ track: col.tracks[0], hits: res as GenHit[] }];
-    const c: Cand = { id: ++counter, seed, bars, mood: gen.mood, parts, from: ctx.from };
+    const c: Cand = { id: ++counter, seed, bars, mood: gen.mood, parts, from: ctx.from, part: res, features: best.features, good: best.scored.good, taught: false };
     history = [c, ...history].slice(0, 12);
     kept = false;
     show(c);
@@ -87,6 +107,8 @@
     if (!cand) return;
     hush();
     store.setPhrase(scene, cand.bars, $state.snapshot(cand.parts));
+    // the critic waits to see what happens to it: kept, edited, cleared or written over
+    wrote(role!, scene, col.tracks, $state.snapshot(cand.part) as Part, $state.snapshot(cand.features));
     cand = null;
     ghost = null;
     kept = true;
@@ -183,7 +205,7 @@
     <div class="act">
       {#if cand}
         <button class="ic" onclick={() => browse(-1)} disabled={at >= history.length - 1} aria-label={tl('Previous take')}><Icon name="left" size={18} /></button>
-        <button class="roll" onclick={make}><Icon name="dice" size={18} /> {tl('Another')}</button>
+        <button class="roll" onclick={() => make(true)}><Icon name="dice" size={18} /> {tl('Another')}</button>
         <button class="ic" onclick={() => browse(1)} disabled={at <= 0} aria-label={tl('Next take')}><Icon name="right" size={18} /></button>
         <button class="ic" class:on={listening} aria-pressed={listening} onclick={() => (listening ? hush() : listen())} aria-label={listening ? tl('Stop listening') : tl('Listen')}>
           <Icon name={listening ? 'stop' : 'play'} size={18} />
@@ -191,14 +213,14 @@
         <button class="ic" onclick={discard} aria-label={tl('Discard')}><Icon name="close" size={18} /></button>
         <button class="keep" onclick={keep}>{tl('Use')}</button>
       {:else}
-        <button class="roll wide" onclick={make}><Icon name="spark" size={18} /> {hasClip(project, col, scene) ? tl('Roll again') : tl('Generate {part}', { part: tl(ROLE_LABEL[role]).toLowerCase() })}</button>
+        <button class="roll wide" onclick={() => make()}><Icon name="spark" size={18} /> {hasClip(project, col, scene) ? tl('Roll again') : tl('Generate {part}', { part: tl(ROLE_LABEL[role]).toLowerCase() })}</button>
         {#if next && (kept || filled[role])}
           <button class="keep" onclick={() => onGoto(next)} disabled={!colOf(next) && !canAdd}>{tl('Next: {part}', { part: tl(ROLE_LABEL[next]) })} ›</button>
         {/if}
       {/if}
     </div>
     <p class="cap">
-      {#if cand}{fits(cand)} · {cand.bars === 1 ? tl('1 bar') : tl('{n} bars', { n: cand.bars })} · {tl('Use writes it, Undo takes it back')}
+      {#if cand}{#if cand.good.length}<span class="why">{tl('Picked for: {why}', { why: cand.good.map((g) => tl(TERM_LABELS[g])).join(', ') })}</span>{/if}{fits(cand)} · {cand.bars === 1 ? tl('1 bar') : tl('{n} bars', { n: cand.bars })} · {tl('Use writes it, Undo takes it back')}
       {:else if kept && !next}{tl('Every part of the scene is in. Press ▶ to hear it.')}
       {:else if kept}{tl('Written. Go on to the next part, or roll this one again.')}
       {:else}{tl('A dashed line on the roll is a take: listen, roll again, use it.')}{/if}
@@ -233,5 +255,6 @@
   .roll { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 12px; background: var(--surface-2); border-color: transparent; }
   .roll.wide { flex: 1; color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface-1)); }
   .keep { margin-left: auto; min-height: 44px; padding: 0 16px; background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; white-space: nowrap; }
+  .why { display: block; color: var(--text-2); }
   .cap { margin: 0; font-size: var(--fs-caption); color: var(--text-3); }
 </style>
