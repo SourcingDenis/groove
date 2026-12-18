@@ -1,6 +1,7 @@
 <script lang="ts">
   import { notifyUndo } from './toast.svelte';
   import Icon from './Icon.svelte';
+  import SpectralPad from './SpectralPad.svelte';
   import { tl } from '../i18n.svelte';
   import { canAddDevice, DEVICE_DEFS, defOf, formatParam, fromSlider, toSlider } from '../devices';
   import type { DeviceKind, Track } from '../model';
@@ -12,6 +13,9 @@
     store: Store;
   }
   let { track, index, store }: Props = $props();
+
+  /** devices with a colour × amount pad: the two parameters it moves */
+  const PADS: Partial<Record<DeviceKind, [string, string]>> = { delay: ['color', 'focus'], reverb: ['bloom', 'bloomAmt'] };
 
   let open = $state<string | null>(null);
   let adding = $state(false);
@@ -41,6 +45,15 @@
       </div>
       {#if open === d.id}
         <div class="body">
+          {#if PADS[d.kind]}
+            {@const [kx, ky] = PADS[d.kind]}
+            {@const px = def.params.find((q) => q.key === kx)!}
+            {@const py = def.params.find((q) => q.key === ky)!}
+            <SpectralPad
+              x={px} y={py} xv={d.params[kx]} yv={d.params[ky]}
+              onChange={(a, b) => { store.setDeviceParam(index, d.id, kx, a); store.setDeviceParam(index, d.id, ky, b); }}
+            />
+          {/if}
           {#each def.params as p}
             {#if p.options}
               <div class="opt" role="group" aria-label={tl(p.label)}>

@@ -1,0 +1,79 @@
+<script lang="ts">
+  import { tl } from '../i18n.svelte';
+  import { formatParam, fromSlider, toSlider, type ParamDef } from '../devices';
+
+  /** A two-parameter pad that stays where you leave it: x = frequency (left low, right high), y = amount (up = more). */
+  interface Props {
+    x: ParamDef;
+    y: ParamDef;
+    xv: number;
+    yv: number;
+    onChange: (xv: number, yv: number) => void;
+  }
+  let { x, y, xv, yv, onChange }: Props = $props();
+
+  let el: HTMLDivElement;
+  let drag = $state(false);
+  const px = $derived(toSlider(x, xv));
+  const py = $derived(toSlider(y, yv));
+
+  function read(e: PointerEvent) {
+    const r = el.getBoundingClientRect();
+    const sx = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+    const sy = Math.min(1, Math.max(0, 1 - (e.clientY - r.top) / r.height));
+    onChange(fromSlider(x, sx), fromSlider(y, sy));
+  }
+  function down(e: PointerEvent) {
+    el.setPointerCapture(e.pointerId);
+    drag = true;
+    read(e);
+  }
+  function move(e: PointerEvent) {
+    if (drag) read(e);
+  }
+  function up() { drag = false; }
+  function key(e: KeyboardEvent) {
+    const d = e.shiftKey ? 0.1 : 0.02;
+    const dx = e.key === 'ArrowRight' ? d : e.key === 'ArrowLeft' ? -d : 0;
+    const dy = e.key === 'ArrowUp' ? d : e.key === 'ArrowDown' ? -d : 0;
+    if (!dx && !dy) return;
+    e.preventDefault();
+    onChange(fromSlider(x, Math.min(1, Math.max(0, px + dx))), fromSlider(y, Math.min(1, Math.max(0, py + dy))));
+  }
+</script>
+
+<div
+  bind:this={el}
+  class="pad"
+  class:on={drag}
+  role="slider"
+  tabindex="0"
+  aria-label={`${tl(x.label)} × ${tl(y.label)}`}
+  aria-valuetext={`${formatParam(x, xv)}, ${formatParam(y, yv)}`}
+  aria-valuenow={Math.round(px * 100)}
+  onpointerdown={down}
+  onpointermove={move}
+  onpointerup={up}
+  onpointercancel={up}
+  onkeydown={key}
+>
+  <i class="h" style:top={`${(1 - py) * 100}%`}></i>
+  <i class="v" style:left={`${px * 100}%`}></i>
+  <b style:left={`${px * 100}%`} style:top={`${(1 - py) * 100}%`}></b>
+  <small class="lo">{tl(x.label)} →</small>
+  <small class="hi">{tl(y.label)} ↑</small>
+  <output>{formatParam(x, xv)} · {formatParam(y, yv)}</output>
+</div>
+
+<style>
+  .pad { position: relative; width: 100%; aspect-ratio: 2.4; min-height: 96px; touch-action: none; background: var(--canvas); border: 1px solid var(--border); border-radius: var(--r-ctl); overflow: hidden; cursor: crosshair; }
+  .pad.on, .pad:focus-visible { border-color: var(--accent); }
+  i { position: absolute; background: color-mix(in srgb, var(--accent) 45%, transparent); pointer-events: none; }
+  .h { left: 0; right: 0; height: 1px; }
+  .v { top: 0; bottom: 0; width: 1px; }
+  b { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: var(--accent); pointer-events: none; box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 60%, transparent); }
+  small { position: absolute; font-size: var(--fs-label); color: var(--text-2); pointer-events: none; }
+  .lo { left: 6px; bottom: 4px; }
+  .hi { left: 6px; top: 4px; }
+  output { position: absolute; right: 6px; bottom: 4px; font-size: var(--fs-label); color: var(--text-2); font-variant-numeric: tabular-nums; pointer-events: none; }
+</style>
