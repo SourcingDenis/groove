@@ -184,7 +184,7 @@ export function features(): Feature[] {
         { t: tl('Projects, offline'), d: tl('Any number of beats, saved as you go; a .groove file for backups; installable, no network needed.') },
       ],
       where: [tl('Record menu'), tl('Project menu')],
-      phone: ['⋯', tl('Record and export')],
+      phone: ['⋯', tl('Share and export')],
       steps: [tl('Open the Record menu'), tl('Render a WAV or export stems'), tl('Or tap the project name → Share this beat')],
     },
   ];
@@ -233,12 +233,13 @@ export function firstBeat(): string[] {
 /** The same first beat on a phone: three screens, everything else under ⋯. */
 export function firstBeatPhone(): string[] {
   return [
-    tl('Open Groove on your phone and press ▶: a simple beat is already playing.'),
+    tl('Open Groove on your phone and tap a style: its beat starts playing.'),
     tl('Tap a coloured clip to launch it; tap it again to open its notes.'),
     tl('Tap the grid to add or remove notes; on Beat each row is a drum.'),
     tl('Tap ✦ Generate to write a bass line or a melody in a mood.'),
     tl('Tap the instrument icon at the top of a column to change the sound or turn its knobs.'),
-    tl('Open ⋯ → Record and export for a WAV, or the project name to share the beat.'),
+    tl('Tap ▶ by a row number to play the whole row. With two rows filled, open ⋯ → Song → Make a song from the rows.'),
+    tl('Open ⋯ → Share and export to send a link, or to make audio and share it.'),
   ];
 }
 

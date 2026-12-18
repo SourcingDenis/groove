@@ -27,7 +27,7 @@
   const FADERS = [0.74, 0.62, 0.68, 0.5];
 
   const screens = $derived([
-    { id: 'clips', title: tl('Clips'), text: tl('Columns are instruments, rows are parts of the song. Tap + to start a clip, tap a clip to play it, tap again to edit.') },
+    { id: 'clips', title: tl('Clips'), text: tl('Columns are instruments, rows are parts of the song, and ▶ by a row number plays the whole row. Tap + to start a clip, tap a clip to play it, tap again to edit.') },
     { id: 'roll', title: tl('Notes'), text: tl('One roll for every instrument: notes in the key for synths, a row per drum on the Beat. Tap, drag right for longer.') },
     { id: 'sound', title: tl('Sounds'), text: tl('Presets and kits with search, eight knobs, and pads to hear the sound right away.') },
     { id: 'mix', title: tl('Mixer'), text: tl('One tall fader per instrument with mute and solo. Everything else waits under ⋯.') },
@@ -38,7 +38,7 @@
   <div class="head" use:reveal>
     <p class="kicker">{tl('On a phone')}</p>
     <h2 id="phones-title">{tl('Three screens and a mixer. Nothing else in the way.')}</h2>
-    <p class="sub">{tl('On a phone Groove is as simple as a notebook: clips, notes, sounds. Tempo, recording, the song timeline, live play and the rest sit under one ⋯ button.')}</p>
+    <p class="sub">{tl('On a phone Groove is as simple as a notebook: clips, notes, sounds. Tempo, the song, sharing and export, live play and the rest sit under one ⋯ button.')}</p>
   </div>
 
   <ol class="row">
@@ -55,10 +55,12 @@
           <div class="screen">
             {#if s.id === 'clips'}
               <div class="grid">
+                <span class="rh">■</span>
                 {#each [0, 1, 2] as c}
-                  <span class="ch" style="color:{COLS[c]}">{c === 0 ? '▦' : c === 1 ? '∿' : '≋'}</span>
+                  <span class="ch" style="color:{COLS[c]}"><b>{c === 0 ? '▦' : c === 1 ? '∿' : '≋'}</b><small>{[tl('Beat'), tl('Bass'), tl('Lead')][c]}</small></span>
                 {/each}
                 {#each [0, 1, 2, 3, 4] as r}
+                  <span class="rl" class:live={r === 0}>{r + 1}<small>▶</small></span>
                   {#each [0, 1, 2] as c}
                     {#if has(c, r)}
                       <span class="clip" class:live={r === 0} style="--c:{COLS[c]}">
@@ -137,8 +139,15 @@
   .gen { flex: 1; text-align: center; font-size: 10px; color: var(--accent); border: 1px solid var(--accent); border-radius: 99px; padding: 3px 0; margin: 0 6px; }
   .play { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #333; color: #f2f2f2; font-size: 11px; }
 
-  .grid { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 26px repeat(5, 1fr); gap: 1px; background: #141414; }
-  .ch { display: grid; place-items: center; background: #1e1e1e; font-size: 14px; }
+  .grid { flex: 1; display: grid; grid-template-columns: 16px repeat(3, 1fr); grid-template-rows: 30px repeat(5, 1fr); gap: 1px; background: #141414; }
+  /* the rail: ■ stops everything, a number and ▶ play a whole row */
+  .rh, .rl { display: grid; place-items: center; align-content: center; background: #1e1e1e; color: #b4b4b4; font-size: 8px; line-height: 1; }
+  .rl { gap: 3px; background: #282828; }
+  .rl small { font-size: 6px; }
+  .rl.live { background: #f2f2f2; color: #111; }
+  .ch { display: grid; place-items: center; align-content: center; background: #1e1e1e; gap: 1px; }
+  .ch b { font-size: 13px; font-weight: 400; line-height: 1; }
+  .ch small { font-size: 7px; line-height: 1; color: #b4b4b4; }
   .clip { position: relative; background: color-mix(in srgb, var(--c) 62%, #1e1e1e); overflow: hidden; }
   .clip.live { background: var(--c); }
   .clip i { position: absolute; width: 8%; height: 7%; background: rgba(0, 0, 0, .5); }
