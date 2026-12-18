@@ -2,7 +2,8 @@
   import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import Slider from './Slider.svelte';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
+  import { loadLedger, record, saveLedger, settle, type LedgerEntry } from '../lab/verdicts';
   import { tl } from '../i18n.svelte';
   import {
     acidFeatures, answerLine, fillLine, learn, learnFromLines, lineFromSteps, loadTaste, notesOfLine, POSITIONS, rankAcid, reduceToOne, saveTaste,
@@ -27,6 +28,7 @@
   let vocal = $state(false);
   let setSwing = $state(true);
   let taste = $state<Taste>(loadTaste());
+  let ledger = $state<LedgerEntry[]>(loadLedger());
   let seed = $state(newSeed());
   let picks = $state<Ranked[]>([]);
   let active = $state(0);
@@ -106,20 +108,36 @@
     saveTaste(next);
   }
 
-  /** Writes the chosen line into the clip. It is the one the user kept; the others on screen are passed over. */
+  /** Looks at the lines written earlier: what stayed, what was edited and what was removed teaches the critic. */
+  function judgeLedger() {
+    if (!ledger.length) return;
+    const r = settle(taste, $state.snapshot(ledger), $state.snapshot(project), Date.now());
+    const n = r.counts.kept + r.counts.edited + r.counts.removed + r.counts.replaced;
+    if (!n) return;
+    ledger = r.ledger;
+    saveLedger(r.ledger);
+    remember(r.taste);
+    note = tl('Learned from what you did with earlier lines: {kept} stayed, {gone} removed.', { kept: r.counts.kept + r.counts.edited, gone: r.counts.removed + r.counts.replaced });
+  }
+  onMount(() => {
+    judgeLedger();
+    // every change of the project is a chance for a verdict: undo, a cleared clip, another line written over it
+    return store.subscribe(() => judgeLedger());
+  });
+
+  /** Writes the chosen line into the clip. The line is not judged now: the ledger watches what happens to it. */
   function use() {
     if (!cur) return;
     stop();
     const ctx = context();
-    let t = taste;
-    picks.forEach((p, i) => {
-      const f = i === active ? acidFeatures({ ...p.line, hits: hitsNow }, ctx) : p.features;
-      t = learn(t, f, i === active, i === active ? 1 : 0.35);
-    });
-    remember(t);
+    // the two lines passed over teach at once; the written one waits for its verdict
+    remember(picks.reduce((t, p, i) => (i === active ? t : learn(t, p.features, false, 0.35)), taste));
+    const f = acidFeatures({ ...cur.line, hits: hitsNow }, ctx);
+    ledger = record(ledger, project.current, selected, { hits: hitsNow }, f, Date.now());
+    saveLedger($state.snapshot(ledger));
     store.setPhrase(project.current, cur.line.loop === 16 ? cur.line.total / 16 : 1, [{ track: selected, loop: cur.line.loop === 16 ? undefined : cur.line.loop, hits: hitsNow }]);
     if (setSwing) store.setSwing(cur.line.swing);
-    note = tl('Written to the clip. The critic remembers what you kept. Undo brings back what was there.');
+    note = tl('Written to the clip. The critic watches whether it stays. Undo brings back what was there.');
     picks = [];
     shown = [];
   }
