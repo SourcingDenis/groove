@@ -1,6 +1,17 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { UK } from '../src/lang/uk';
-import { markTourSeen, shouldAutoStart, TOUR, tourSeen } from '../src/tour';
+import { markTourSeen, PHONE_TOUR, shouldAutoStart, TOUR, tourSeen } from '../src/tour';
+
+/** Every Svelte source under src/ui, as one text: where the `data-tour` targets live. */
+function uiSource(dir = 'src/ui'): string {
+  return readdirSync(dir).map((n) => {
+    const p = join(dir, n);
+    if (statSync(p).isDirectory()) return uiSource(p);
+    return n.endsWith('.svelte') ? readFileSync(p, 'utf8') : '';
+  }).join('\n');
+}
 
 const mem = () => {
   const m = new Map<string, string>();
@@ -20,6 +31,24 @@ describe('tour data', () => {
   it('starts with a card without a target and covers every tab', () => {
     expect(TOUR[0].target).toBeUndefined();
     expect(new Set(TOUR.map((s) => s.tab)).size).toBe(5);
+  });
+});
+
+describe('phone tour data', () => {
+  it('has unique ids, a first card without a target and a Ukrainian text for every string', () => {
+    expect(new Set(PHONE_TOUR.map((s) => s.id)).size).toBe(PHONE_TOUR.length);
+    expect(PHONE_TOUR[0].target).toBeUndefined();
+    for (const s of PHONE_TOUR) {
+      expect(UK[s.title], s.title).toBeTruthy();
+      expect(UK[s.body], s.body).toBeTruthy();
+    }
+  });
+  it('points only at elements that exist in the markup', () => {
+    const src = uiSource();
+    for (const s of PHONE_TOUR) {
+      if (!s.target) continue;
+      expect(src.includes(`"${s.target}"`) || src.includes(`'${s.target}'`), `${s.id}: data-tour ${s.target}`).toBe(true);
+    }
   });
 });
 

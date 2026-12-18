@@ -57,6 +57,29 @@ for (const theme of ['dark', 'light']) {
   });
 }
 
+describe('phone legibility', () => {
+  const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  /** the declarations of the rule whose selector is exactly `sel` */
+  const rule = (src: string, sel: string) => {
+    const esc = sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return src.match(new RegExp(`^\\s*${esc}\\s*\\{([^}]*)\\}`, 'm'))?.[1] ?? '';
+  };
+  it('teaching text uses --text-2 (AA on every surface), never the disabled grey', () => {
+    const clip = read('../src/ui/simple/SimpleClip.svelte');
+    const gen = read('../src/ui/simple/SimpleGen.svelte');
+    for (const [src, sel] of [[clip, '.hint'], [gen, '.cap'], [gen, '.step']] as const) {
+      const body = rule(src, sel);
+      expect(body, sel).toContain('color: var(--text-2)');
+      expect(body, sel).not.toContain('--text-3');
+    }
+  });
+  it('lets people pinch-zoom the page', () => {
+    const html = read('../index.html');
+    expect(html).toMatch(/name="viewport"/);
+    expect(html).not.toMatch(/user-scalable\s*=\s*(no|0)/i);
+  });
+});
+
 describe('design system structure', () => {
   it('defines the type scale, 4 px grid and both densities', () => {
     for (const n of ['caption', 'label', 'body', 'title', 'value', 'display']) expect(css).toContain(`--fs-${n}:`);

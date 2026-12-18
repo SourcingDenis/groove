@@ -92,6 +92,16 @@
   function back() {
     if (stack.length > 1) history.back();
   }
+  /** Back to the clip grid from wherever the person is (an idea or a project was just put there). */
+  export function home() {
+    more = false;
+    menu = null;
+    if (stack.length < 2) return;
+    // one step through the history, so the browser's Back stack stays in step with `stack`
+    history.go(1 - stack.length);
+    // if no popstate comes (entries lost), do not leave the person on the old screen
+    setTimeout(() => { if (stack.length > 1) stack = [{ kind: 'grid' }]; }, 300);
+  }
   const colById = (id: string) => cols.find((c) => c.id === id) ?? null;
   // a column that went away (its track was removed) sends the screen back to the grid
   $effect(() => {

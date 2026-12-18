@@ -336,5 +336,6 @@
   .ghost { position: absolute; height: calc(var(--rh) - 4px); border-radius: 3px; pointer-events: none; z-index: 1;
     background: color-mix(in srgb, var(--c) 35%, transparent); border: 2px dashed var(--text-1); box-sizing: border-box; }
   .head { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text-1); pointer-events: none; }
-  .hint { margin: 0; padding: 6px 12px; font-size: var(--fs-caption); color: var(--text-3); background: var(--surface-1); }
+  /* the roll's only teaching line: --text-2 (AA on every surface), never the disabled grey */
+  .hint { margin: 0; padding: 6px 12px; font-size: var(--fs-label); color: var(--text-2); background: var(--surface-1); }
 </style>

@@ -359,6 +359,8 @@
   const phoneMq = typeof matchMedia === 'function' ? matchMedia('(max-width: 599px)') : null;
   let phone = $state(phoneMq?.matches ?? false);
   phoneMq?.addEventListener('change', () => (phone = phoneMq.matches));
+  // the phone's screen stack lives inside the shell: ask it to go home (an idea was just put into the project)
+  let shell = $state<ReturnType<typeof SimpleShell> | undefined>();
   const playingPattern = $derived(playing ? pos.pattern : -1);
 </script>
 
@@ -449,7 +451,12 @@
 
 {#snippet ideasPane()}
     <IdeasPage {project} {store} {engine} {library} onLoaded={() => sampleVersion++}
-      onShowClips={() => { section = 'create'; pane = 'clips'; visuals = false; window.scrollTo(0, 0); }} />
+      onShowClips={(message) => {
+        // the phone has no tabs: go back to its clip grid, and say what happened since the Ideas page is left behind
+        if (phone) { shell?.home(); if (message) notify(message, 6000); }
+        else { section = 'create'; pane = 'clips'; visuals = false; }
+        window.scrollTo(0, 0);
+      }} />
 {/snippet}
 
 {#snippet mixerPane()}
@@ -515,6 +522,7 @@
 {:else if phone}
   <div class="shell phone">
     <SimpleShell
+      bind:this={shell}
       {project}
       {store}
       {engine}

@@ -6,6 +6,7 @@ import { initPwa } from './pwa/pwa';
 import { applyTheme, loadTheme } from './ui/theme';
 
 applyTheme(loadTheme());
-setLang(i18n.lang);
+// only sets <html lang>: a language guessed from the device is not stored, a chosen one already is
+setLang(i18n.lang, false);
 initPwa();
 mount(Root, { target: document.getElementById('app')! });

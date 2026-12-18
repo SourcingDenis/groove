@@ -30,8 +30,8 @@
     library: Library;
     /** a sample was put into the project (the sampler redraws) */
     onLoaded: () => void;
-    /** open the clip grid after an idea went into the project */
-    onShowClips: () => void;
+    /** open the clip grid after an idea went into the project; `message` says what happened (this page is left behind) */
+    onShowClips: (message?: string) => void;
   }
   let { project, store, engine, library, onLoaded, onShowClips }: Props = $props();
 
@@ -250,7 +250,7 @@
     notice = overwrote
       ? tl('Written into the current scene (no free scene left); undo brings the old clips back.')
       : tl('Written into scene {n} with its sounds. Undo takes it back.', { n: scene + 1 });
-    onShowClips();
+    onShowClips(notice);
   }
 
   async function openAsProject(i: Idea) {
@@ -267,7 +267,7 @@
       await intoSampler(i);
     }
     notice = tl('Opened as a new project: “{name}”.', { name: i.name });
-    onShowClips();
+    onShowClips(notice);
   }
 
   async function saveFile(i: Idea) {
