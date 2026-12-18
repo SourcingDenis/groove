@@ -17,6 +17,7 @@
   import MixerPage from './MixerPage.svelte';
   import PatternPads from './PatternPads.svelte';
   import AutomationLane from './AutomationLane.svelte';
+  import DevelopTools from './DevelopTools.svelte';
   import PianoRoll from './PianoRoll.svelte';
   import SessionView from './SessionView.svelte';
   import ArrangementView from './ArrangementView.svelte';
@@ -417,6 +418,7 @@
       onRow={(t, op) => store.editRow(t, op)}
     />
     {/if}
+    <DevelopTools {project} {store} track={gridTrack} />
     <AutomationLane
       {project}
       {store}

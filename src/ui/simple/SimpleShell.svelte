@@ -8,6 +8,7 @@
   import Icon from '../Icon.svelte';
   import Sheet from '../Sheet.svelte';
   import { notifyUndo } from '../toast.svelte';
+  import { newSeed } from '../../lab/generate';
   import type { Engine, PlayPosition } from '../../engine/engine';
   import type { Performer } from '../../live/perform';
   import { CLIP_COLORS, type Key, type Project, type ScaleId, type TrackKind } from '../../model';
@@ -131,6 +132,13 @@
     const to = p.store.duplicateClips(menuCol.tracks, menu.scene);
     menu = null;
     if (to >= 0) notifyUndo(tl('Clip duplicated'), p.store);
+  }
+  /** Four variations of a one-instrument clip, one change each, into the empty scenes below (variation.ts). */
+  function vary() {
+    if (!menu || !menuCol || menuCol.tracks.length !== 1) return;
+    const to = p.store.variationsBelow(menuCol.tracks[0], menu.scene, 'clones', 4, newSeed());
+    menu = null;
+    if (to.length) notifyUndo(tl('Variations in scenes {a}–{b}', { a: to[0] + 1, b: to[to.length - 1] + 1 }), p.store);
   }
   function remove() {
     if (!menu || !menuCol) return;
@@ -323,6 +331,9 @@
     <button class="mi" onclick={() => { menu = null; openClip(c, m.scene); }}><Icon name="pencil" /> {tl('Edit notes')}</button>
     <button class="mi" onclick={() => { menu = null; generate(c, m.scene); }}><Icon name="spark" /> {tl('Generate')}</button>
     <button class="mi" onclick={duplicate} disabled={!p.project.patterns.some((pt, i) => i > m.scene && c.tracks.every((t) => !pt.has[t]))}><Icon name="arrow-down" /> {tl('Duplicate below')}</button>
+    {#if c.tracks.length === 1}
+      <button class="mi" onclick={vary} disabled={!p.project.patterns.some((pt, i) => i > m.scene && !pt.has[c.tracks[0]])}><Icon name="spark" /> {tl('4 variations below')}</button>
+    {/if}
     <div class="colors" role="group" aria-label={tl('Colour')}>
       {#each Array.from({ length: 8 }, (_, i) => i) as ci}
         <button style:background={`var(--clip-${ci})`} class:sel={c.color % 8 === ci && c.color < CLIP_COLORS} aria-label={tl('Colour {n}', { n: ci + 1 })} onclick={() => recolor(ci)}></button>

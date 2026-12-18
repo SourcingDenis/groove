@@ -6,9 +6,21 @@ import { MAX_EVERY } from '../engine/sequencer';
 import { arrBars, BAR_STEPS, MAX_BARS, moveBlock, placeBlock, recordBar, removeBlock, resizeBlock, validLoop } from '../arrangement';
 import { findParam, movePoint, removePoint, setPoint, snapT } from '../automation';
 import { canAddDevice, clampParams, defaultDevice, moveDevice } from '../devices';
+import { clones, generations, kickBass, linearDrums, splitLine, transform, type SplitMode, type TransformOp } from '../variation';
+import { mulberry32 } from '../lab/generate';
 import { type ArpMode, type ArrBlock, type ArrLoop, type DeviceKind, type Follow, isMelodic, isPoly, type Key, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, LENGTHS, type Project, type SoundParams, type Step, type StepLocks } from '../model';
 
 type Listener = (p: Project) => void;
+const MAX_CLIP = Math.max(...LENGTHS);
+/** Grows a scene to the smallest bar length that holds `n` steps. */
+function growTo(pt: Project['patterns'][number], n: number) {
+  const L = LENGTHS.find((x) => x >= n) ?? MAX_CLIP;
+  if (pt.length >= L) return;
+  pt.length = L;
+  ensureRows(pt, L);
+}
+/** A row of exactly `len` steps. */
+const fitRow = (row: Step[], len: number): Step[] => Array.from({ length: len }, (_, i) => row[i] ?? emptyStep());
 const HISTORY_LIMIT = 100;
 /** Edits with the same key inside this window share one undo entry (slider drags). */
 const COALESCE_MS = 700;
@@ -616,6 +628,87 @@ export class Store {
       true,
       `tracklen:${this.project.current}:${track}`,
     );
+  }
+
+  // --- developing material (variation.ts): one undo step each ---
+
+  /** A rule-based change of one clip (invert, retrograde, augment…). Augment may grow the scene to fit. */
+  transformClip(track: number, scene: number, op: TransformOp) {
+    const pt0 = this.project.patterns[scene];
+    if (!pt0?.has[track]) return;
+    this.edit((p) => {
+      const pt = p.patterns[scene];
+      const n = pt.trackLen[track] ?? pt.length;
+      const r = transform(pt.steps[track], n, op, p.key, isMelodic(p.tracks[track].kind), MAX_CLIP);
+      if (r.n > pt.length) growTo(pt, r.n);
+      pt.steps[track] = fitRow(r.row, pt.length);
+      pt.trackLen[track] = Math.min(r.n, pt.length);
+    });
+  }
+
+  /**
+   * Variations of a clip written into the next empty scenes of its column: 'clones' are each one change
+   * away from the clip, 'chain' each one change from the one before. Returns the scenes written (may be
+   * fewer than `count` when the column fills up).
+   */
+  variationsBelow(track: number, scene: number, mode: 'clones' | 'chain', count: number, seed: number): number[] {
+    const p0 = this.project;
+    const src0 = p0.patterns[scene];
+    if (!src0?.has[track]) return [];
+    const to: number[] = [];
+    for (let i = scene + 1; i < p0.patterns.length && to.length < count; i++) if (!p0.patterns[i].has[track]) to.push(i);
+    if (!to.length) return [];
+    this.edit((p) => {
+      const src = p.patterns[scene];
+      const n = src.trackLen[track] ?? src.length;
+      const rng = mulberry32(seed);
+      const melodic = isMelodic(p.tracks[track].kind);
+      const vs = (mode === 'clones' ? clones : generations)(src.steps[track], n, to.length, rng, p.key, melodic);
+      to.forEach((s, k) => {
+        const dst = p.patterns[s];
+        if (dst.length < src.length) growTo(dst, src.length);
+        dst.has[track] = true;
+        dst.steps[track] = fitRow(vs[k].row, dst.length);
+        dst.trackLen[track] = Math.min(n, dst.length);
+      });
+    });
+    return to;
+  }
+
+  /** Kick and bass as one line in a scene: the bass gets out of the kick's way. */
+  kickBass(scene: number, kick: number, bass: number, mode: 'duck' | 'shift') {
+    const pt0 = this.project.patterns[scene];
+    if (!pt0?.has[kick] || !pt0.has[bass]) return;
+    this.edit((p) => {
+      const pt = p.patterns[scene];
+      pt.steps[bass] = fitRow(kickBass(pt.steps[kick], pt.trackLen[kick], pt.steps[bass], pt.trackLen[bass], mode), pt.length);
+    });
+  }
+
+  /** Linear drumming in a scene: no two of `tracks` on one step (earlier tracks win). */
+  linearDrums(scene: number, tracks: number[], move: boolean) {
+    const pt0 = this.project.patterns[scene];
+    const ts = tracks.filter((t) => pt0?.has[t]);
+    if (ts.length < 2) return;
+    this.edit((p) => {
+      const pt = p.patterns[scene];
+      const out = linearDrums(ts.map((t) => pt.steps[t]), ts.map((t) => pt.trackLen[t]), move);
+      ts.forEach((t, k) => (pt.steps[t] = out[k]));
+    });
+  }
+
+  /** Splits the line of `from` between `from` and `to` (hocket / sound-colour melody); `to` gets the clip's length. */
+  splitLine(scene: number, from: number, to: number, mode: SplitMode) {
+    const pt0 = this.project.patterns[scene];
+    if (!pt0?.has[from] || from === to || !this.project.tracks[to]) return;
+    this.edit((p) => {
+      const pt = p.patterns[scene];
+      const [a, b] = splitLine(pt.steps[from], pt.trackLen[from], mode);
+      pt.steps[from] = a;
+      pt.steps[to] = b;
+      pt.trackLen[to] = pt.trackLen[from];
+      pt.has[to] = true;
+    });
   }
 
   private clipboard: Project['patterns'][number] | null = null;
