@@ -1079,4 +1079,6 @@ export const UK: Record<string, string> = {
   "Audio tracks are not generated. Pick a part above.": "Аудіодоріжки не генеруються. Оберіть партію вгорі.",
   "Part by part, on a phone": "Партія за партією, на телефоні",
   "The take is drawn on the roll as dashed notes. Beat, bass, chords, lead, bells, in order: each part fits the ones already in the scene.": "Варіант малюється на ролі пунктирними нотами. Біт, бас, акорди, лід, дзвіночки — по черзі: кожна партія пасує до тих, що вже є в сцені.",
+  "Whole clip on screen": "Увесь кліп на екрані",
+  "Back to the full range": "Повернути весь діапазон",
 };

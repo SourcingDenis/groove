@@ -23,7 +23,7 @@
   }
   let { project, store, engine, pos, playing, col, scene, onStep, ghost = null }: Props = $props();
 
-  const ROW_H = 44;
+  const ROW = 44;
   const LABEL_W = 44;
   const RULER_H = 30;
 
@@ -47,15 +47,21 @@
   });
   const rows = $derived.by(() => {
     if (!fit) return allRows;
+    // the whole clip: from the highest to the lowest note (the take's too), one row of air each side
     const kept = new Set(fitRows(project, allRows, scene));
-    return allRows.filter((r) => kept.has(r) || (r.note !== null && ghostPitches.includes(r.note)) || (r.note === null && ghost?.parts.some((g) => g.track === r.track && g.hits.length)));
+    const idx = allRows.flatMap((r, i) => (kept.has(r) || (r.note !== null && ghostPitches.includes(r.note)) ? [i] : []));
+    if (!idx.length || allRows[0]?.note === null || (!ghost && !hasClip(project, col, scene))) return allRows;
+    return allRows.slice(Math.max(0, Math.min(...idx) - 1), Math.min(allRows.length, Math.max(...idx) + 2));
   });
   const lenOf = (t: number) => Math.max(1, Math.min(pt.trackLen[t] ?? pt.length, pt.length));
   const melodic = $derived(col.kind !== 'beat' && project.tracks[col.tracks[0]].kind !== 'sampler');
 
   // cells fill the screen width for one bar; longer clips scroll sideways
   let width = $state(360);
-  const cellW = $derived(Math.max(20, Math.floor((width - LABEL_W) / 16)));
+  // ⤢ the whole clip on screen: the loop fits the width, the rows share the height
+  let height = $state(400);
+  const cellW = $derived(fit ? Math.max(10, Math.floor((width - LABEL_W) / total)) : Math.max(20, Math.floor((width - LABEL_W) / 16)));
+  const ROW_H = $derived(fit ? Math.min(200, Math.max(28, Math.floor((height - RULER_H) / Math.max(1, rows.length)))) : ROW);
 
   /** every edit goes to this scene: the store edits the current one */
   function focus() {
@@ -210,6 +216,19 @@
     if (scroller && first > 0) scroller.scrollTop = Math.max(0, (first - 1) * ROW_H);
   });
 
+  function toggleFit() {
+    fit = !fit;
+    void tick().then(() => {
+      if (!scroller) return;
+      scroller.scrollLeft = 0;
+      if (fit) scroller.scrollTop = 0;
+      else {
+        const first = bars.length ? Math.min(...bars.map((b) => b.row)) : -1;
+        if (first > 0) scroller.scrollTop = Math.max(0, (first - 1) * ROW_H);
+      }
+    });
+  }
+
   function setLen(n: number) {
     // while a take is shown the buttons choose its length; it is written with Use
     if (ghost) { gen.want = n / 16; return; }
@@ -228,8 +247,8 @@
       <button class="ic" onclick={() => (shift -= 1)} aria-label={tl('Octave down')}>▼</button>
       <button class="ic" onclick={() => (shift += 1)} aria-label={tl('Octave up')}>▲</button>
     {/if}
-    <button class="ic" class:sel={fit} aria-pressed={fit} onclick={() => (fit = !fit)} aria-label={fit ? tl('Show all rows') : tl('Only rows with notes')} title={fit ? tl('Show all rows') : tl('Only rows with notes')}>
-      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">{#if fit}<path d="M4 10V4h6M20 14v6h-6M4 4l6 6M20 20l-6-6" />{:else}<path d="M10 4v6H4M14 20v-6h6M4 4l6 6M20 20l-6-6" />{/if}</svg>
+    <button class="ic" class:sel={fit} aria-pressed={fit} onclick={toggleFit} aria-label={fit ? tl('Back to the full range') : tl('Whole clip on screen')} title={fit ? tl('Back to the full range') : tl('Whole clip on screen')}>
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">{#if fit}<path d="M10 4v6H4M14 20v-6h6M4 4l6 6M20 20l-6-6" />{:else}<path d="M4 10V4h6M20 14v6h-6M4 4l6 6M20 20l-6-6" />{/if}</svg>
     </button>
   </div>
 
@@ -237,7 +256,7 @@
     <p class="empty">{tl('Tap the grid to add notes.')}</p>
   {/if}
 
-  <div class="scroll" bind:this={scroller} style:--cw={`${cellW}px`} style:--rh={`${ROW_H}px`}>
+  <div class="scroll" bind:this={scroller} bind:clientHeight={height} style:--cw={`${cellW}px`} style:--rh={`${ROW_H}px`}>
     <div class="inner" style:width={`${LABEL_W + total * cellW}px`}>
       <div class="ruler" style:height={`${RULER_H}px`}>
         <span class="corner" aria-hidden="true"></span>
