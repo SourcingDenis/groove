@@ -8,7 +8,7 @@
   {#if toast.current}
     <div class="toast">
       <span class="msg">{toast.current.message}</span>
-      <button class="undo" onclick={undoToast}><Icon name="undo" /> {tl('Undo')}</button>
+      {#if !toast.current.info}<button class="undo" onclick={undoToast}><Icon name="undo" /> {tl('Undo')}</button>{/if}
       <button class="x" aria-label={tl('Dismiss')} onclick={dismissToast}><Icon name="close" /></button>
     </div>
   {/if}

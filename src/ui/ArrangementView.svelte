@@ -8,7 +8,7 @@
   import type { Project } from '../model';
   import type { Store } from '../store/store';
   import type { Engine, PlayPosition } from '../engine/engine';
-  import { arrBars, blockAt, blockEnd, clipBars, loopBetween, MAX_BARS, validLoop } from '../arrangement';
+  import { arrBars, blockAt, blockEnd, clipBars, loopBetween, MAX_BARS, skeleton, validLoop, type FormId } from '../arrangement';
 
   interface Props {
     project: Project;
@@ -116,9 +116,86 @@
     sel = { track, start: g.start };
   }
   function cellClick(track: number, bar: number) {
+    if (erase) return;
     if (dragged) { dragged = false; return; }
     tapCell(track, bar);
   }
+
+  // --- arranging by subtraction: start full (or from a form) and take things away ---
+  let size = $state(32);
+  let form = $state<FormId>('dance');
+  let erase = $state(false);
+  let wipe = $state<{ track: number; from: number; to: number; id: number } | null>(null);
+  const inWipe = (track: number, bar: number) => !!wipe && wipe.track === track && bar >= Math.min(wipe.from, wipe.to) && bar <= Math.max(wipe.from, wipe.to);
+  function wipeDown(e: PointerEvent, track: number, bar: number) {
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    wipe = { track, from: bar, to: bar, id: e.pointerId };
+  }
+  function wipeMove(e: PointerEvent) {
+    if (!wipe || e.pointerId !== wipe.id) return;
+    const b = barAt(e);
+    if (b !== null && b !== wipe.to) wipe = { ...wipe, to: b };
+  }
+  function wipeUp(e: PointerEvent) {
+    if (!wipe || e.pointerId !== wipe.id) return;
+    const { track, from, to } = wipe;
+    wipe = null;
+    const before = store.undoStamp;
+    store.arrErase(track, Math.min(from, to), Math.max(from, to) + 1);
+    if (store.undoStamp !== before) sel = null;
+  }
+  function fill() {
+    store.arrFillAll(brush, size);
+    sel = null;
+    erase = true;
+    note = tl('Everything plays at once. Now drag across a lane to take things away.');
+  }
+  function layer() {
+    store.arrLayer(brush, size);
+    sel = null;
+    note = '';
+  }
+  function sections() {
+    // the section names are written in the interface language
+    store.arrSetMarks(skeleton(form, total || size).map((m) => ({ ...m, label: tl(m.label) })));
+    note = '';
+  }
+
+  // --- finishing: an ending after the last bar, something that happens only once ---
+  let endKind = $state<'loop' | 'strip' | 'stop'>('loop');
+  let onceKind = $state<'vary' | 'drums' | 'silence'>('vary');
+  let onceBar = $state(1);
+  function addEnding() {
+    const r = store.arrEnding(endKind, 4, tl('Ending'));
+    if (r === 'empty') note = tl('Arrange something first: the ending is made from the last bar.');
+    else if (r === 'full') note = tl('No room: the timeline or the scenes are full.');
+    else { note = ''; sel = null; notifyUndo(tl('Ending added at bar {bar}', { bar: r + 1 }), store); }
+  }
+  function addOnce() {
+    const bar = Math.max(1, Math.min(total, Math.round(onceBar))) - 1;
+    const ok = store.arrOneOff(bar, onceKind, Date.now() % 1e6, tl('Once'));
+    if (!ok) note = onceKind === 'vary' ? tl('Nothing plays in bar {bar}, or no scene is empty.', { bar: bar + 1 }) : tl('Nothing to take out in bar {bar}.', { bar: bar + 1 });
+    else { note = ''; sel = null; notifyUndo(tl('Bar {bar} happens only once now', { bar: bar + 1 }), store); }
+  }
+
+  // --- section markers: a row above the lanes; tap a bar to name it ---
+  const marks = $derived(project.marks ?? []);
+  const markAt = (bar: number) => marks.find((m) => m.bar === bar);
+  let markBar = $state<number | null>(null);
+  let markText = $state('');
+  function tapMark(bar: number) {
+    sel = null;
+    markBar = bar;
+    markText = markAt(bar)?.label ?? '';
+  }
+  function saveMark() {
+    if (markBar === null) return;
+    const at = markBar;
+    const rest = marks.filter((m) => m.bar !== at);
+    store.arrSetMarks(markText.trim() ? [...rest, { bar: at, label: markText.trim() }] : rest);
+    markBar = null;
+  }
+  const sectionOf = (bar: number) => [...marks].reverse().find((m) => m.bar <= bar);
 
   // --- loop range: drag across the bar numbers; a tap clears it ---
   const loop = $derived(validLoop(project.arrLoop));
@@ -188,6 +265,37 @@
     <button class="add" onclick={append}>{tl('+ Add to end')}</button>
   </div>
 
+  <div class="shape" role="group" aria-label={tl('Shape the song')} data-tour="arr-shape">
+    <select aria-label={tl('Length')} bind:value={size}>
+      {#each [16, 32, 64] as n (n)}<option value={n}>{tl('{n} bars', { n })}</option>{/each}
+    </select>
+    <button onclick={fill} title={tl('Every clip plays through the whole length: then take things away')}>{tl('Fill everything')}</button>
+    <button onclick={layer} title={tl('Tracks come in one by one, then leave in reverse')}>{tl('Layering')}</button>
+    <select aria-label={tl('Form')} bind:value={form}>
+      <option value="dance">{tl('Build and drop')}</option>
+      <option value="song">{tl('Verse and chorus')}</option>
+      <option value="arc">{tl('Rise, peak, resolve')}</option>
+    </select>
+    <button onclick={sections}>{tl('Sections')}</button>
+    <button class="erase" class:on={erase} aria-pressed={erase} onclick={() => { erase = !erase; sel = null; }}>{tl('Erase')}</button>
+  </div>
+  <div class="shape" role="group" aria-label={tl('Finish')}>
+    <select aria-label={tl('Ending')} bind:value={endKind}>
+      <option value="loop">{tl('Loop the last bar ×4')}</option>
+      <option value="strip">{tl('Strip down, one by one')}</option>
+      <option value="stop">{tl('Stop on one hit')}</option>
+    </select>
+    <button disabled={!total} onclick={addEnding}>{tl('Add ending')}</button>
+    <select aria-label={tl('One-off event')} bind:value={onceKind}>
+      <option value="vary">{tl('A bar that changes once')}</option>
+      <option value="drums">{tl('Drums out for a bar')}</option>
+      <option value="silence">{tl('A bar of silence')}</option>
+    </select>
+    <label class="at">{tl('bar')} <input type="number" min="1" max={Math.max(1, total)} bind:value={onceBar} /></label>
+    <button disabled={!total} onclick={addOnce}>{tl('Once')}</button>
+  </div>
+  {#if erase}<p class="hint">{tl('Erase: drag across a lane to cut those bars out of it. Arrange by taking away.')}</p>{/if}
+
   <div class="scroller" role="grid" aria-label={tl('Arrangement timeline')} bind:clientWidth={scrollW}>
     <div class="grid" style:grid-template-columns="{NAME_W}px repeat({cols}, minmax(var(--cell), 1fr))">
       <i class="probe" aria-hidden="true" bind:clientWidth={cellW}></i>
@@ -196,6 +304,13 @@
         <span class="num" class:now={bar === nowBar} class:loop={inLoop(bar)} data-bar={bar}
           role="button" tabindex="-1" aria-label={tl('Bar {bar}: drag to set the loop', { bar: bar + 1 })}
           onpointerdown={(e) => loopDown(e, bar)} onpointermove={loopMove} onpointerup={loopUp} onpointercancel={() => (loopFrom = null)}>{bar + 1}</span>
+      {/each}
+      <span class="name mk-name">{tl('Sections')}</span>
+      {#each Array.from({ length: cols }, (_, i) => i) as bar (bar)}
+        {@const m = markAt(bar)}
+        <button class="mk" class:start={!!m} class:in={!m && !!sectionOf(bar)} class:sel={markBar === bar}
+          aria-label={m ? tl('Section {label} at bar {bar}', { label: m.label, bar: bar + 1 }) : tl('Name a section at bar {bar}', { bar: bar + 1 })}
+          onclick={() => tapMark(bar)}>{#if m}<span>{m.label}</span>{/if}</button>
       {/each}
       {#each project.tracks as tr, track (track)}
         <span class="name" style:--c="var(--clip-{tr.color})">{tr.name}</span>
@@ -211,13 +326,16 @@
             class:dragging={!!drag && b && drag.track === track && drag.start === b.start}
             class:grab={b && sel && sel.track === track && sel.start === b.start}
             class:now={bar === nowBar}
+            class:wipe={inWipe(track, bar)}
+            class:erasing={erase}
+            data-bar={bar}
             style:--c="var(--clip-{tr.color})"
             aria-label={b ? tl('{name}, scene {n}, bar {bar}', { name: tr.name, n: b.scene + 1, bar: bar + 1 }) : tl('{name}, bar {bar}: empty', { name: tr.name, bar: bar + 1 })}
             onclick={() => cellClick(track, bar)}
-            onpointerdown={(e) => dragStart(e, track, bar)}
-            onpointermove={dragMove}
-            onpointerup={dragEnd}
-            onpointercancel={() => (drag = null)}
+            onpointerdown={(e) => (erase ? wipeDown(e, track, bar) : dragStart(e, track, bar))}
+            onpointermove={(e) => (erase ? wipeMove(e) : dragMove(e))}
+            onpointerup={(e) => (erase ? wipeUp(e) : dragEnd(e))}
+            onpointercancel={() => { drag = null; wipe = null; }}
           >{#if b && b.start === bar}{b.scene + 1}{/if}</button>
         {/each}
       {/each}
@@ -225,7 +343,15 @@
   </div>
 
   <div class="panel">
-    {#if selBlock}
+    {#if markBar !== null}
+      <form class="markf" onsubmit={(e) => { e.preventDefault(); saveMark(); }}>
+        <label for="mk">{tl('Section at bar {bar}', { bar: markBar + 1 })}</label>
+        <input id="mk" maxlength="40" placeholder={tl('Intro, Drop, Break…')} bind:value={markText} />
+        <button type="submit">{tl('Save')}</button>
+        {#if markAt(markBar)}<button type="button" class="danger" onclick={() => { markText = ''; saveMark(); }}>{tl('Delete')}</button>{/if}
+        <button type="button" onclick={() => (markBar = null)}>{tl('Cancel')}</button>
+      </form>
+    {:else if selBlock}
       <output class="what">{project.tracks[selBlock.track].name} · {scene(selBlock.scene)} · {tl('bars {a}–{b}', { a: selBlock.start + 1, b: blockEnd(selBlock) })}</output>
       <div class="btns">
         <button aria-label={tl('Earlier scene')} onclick={() => store.arrSetScene(selBlock.track, selBlock.start, selBlock.scene - 1)} disabled={selBlock.scene <= 0}>{tl('Scene')} −</button>
@@ -268,6 +394,22 @@
   .cell.dragging { opacity: 0.45; }
   .cell.ghost { outline: 2px dashed var(--on); outline-offset: -2px; }
   .recarr { white-space: nowrap; }
+  .shape { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .shape button, .shape select { min-height: var(--ctl); padding: 0 10px; font-size: var(--fs-body); }
+  .at { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-label); color: var(--text-2); }
+  .at input { width: 4.5em; min-height: var(--ctl); }
+  .erase.on { background: var(--danger); border-color: var(--danger); color: var(--on-record, #fff); }
+  .mk { height: 22px; padding: 0; border: 0; border-radius: 0; background: var(--surface-1); font-size: var(--fs-label); color: var(--text-1); position: relative; overflow: visible; text-align: left; }
+  .mk.in { background: color-mix(in srgb, var(--accent) 10%, var(--surface-1)); }
+  .mk.start { background: color-mix(in srgb, var(--accent) 30%, var(--surface-1)); box-shadow: inset 2px 0 0 var(--accent); }
+  .mk span { position: absolute; left: 4px; top: 50%; transform: translateY(-50%); white-space: nowrap; z-index: 1; pointer-events: none; font-weight: 600; }
+  .mk.sel { outline: 2px solid var(--on); outline-offset: -2px; }
+  .mk-name { height: 22px; color: var(--text-2); border-left-color: transparent; }
+  .cell.erasing { touch-action: none; cursor: crosshair; }
+  .cell.wipe { background: repeating-linear-gradient(45deg, var(--danger) 0 4px, transparent 4px 8px); }
+  .markf { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .markf input { flex: 1; min-width: 8em; min-height: var(--ctl); }
+  .markf button { min-height: var(--ctl); padding: 0 10px; }
   .recarr.on { background: var(--record); border-color: var(--record); color: var(--on-record); }
   .rec-hint { color: var(--danger); }
   .cell { height: var(--cell); width: 100%; min-width: var(--cell); padding: 0; border: 0; border-radius: 0; background: var(--surface-1); font-size: var(--fs-label); color: var(--on-track); font-weight: 600; }

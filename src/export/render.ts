@@ -51,6 +51,25 @@ export async function renderStems(project: Project, onProgress?: (done: number, 
   return out;
 }
 
+/**
+ * One clip as a seamless loop, for freezing it into audio: `track` alone in `scene`, rendered through its
+ * sound, devices, fader and sends. Two passes are rendered and the second is kept, so what rings over the
+ * loop point (a delay, a reverb) is already in its start. Returns the WAV and its length in bars.
+ */
+export async function renderClipLoop(project: Project, track: number, scene: number): Promise<{ wav: Blob; bars: number }> {
+  const p = plain(project);
+  p.arr = [];
+  p.current = scene;
+  p.tracks.forEach((t, j) => { t.solo = j === track; t.muted = false; });
+  const steps = p.patterns[scene]?.length ?? BAR_STEPS;
+  const buf = await renderBuffer(p, 2);
+  const sr = buf.sampleRate;
+  const len = Math.round(steps * (60 / p.bpm / 4) * sr);
+  const out = new AudioBuffer({ length: len, numberOfChannels: buf.numberOfChannels, sampleRate: sr });
+  for (let c = 0; c < buf.numberOfChannels; c++) out.copyToChannel(buf.getChannelData(c).subarray(len, 2 * len), c);
+  return { wav: audioBufferToWav(out), bars: Math.max(1, Math.round(steps / BAR_STEPS)) };
+}
+
 async function renderBuffer(p: Project, loopsIn?: number): Promise<AudioBuffer> {
   p.mode = p.arr.length > 0 ? 'arrangement' : 'session';
   const loops = loopsIn ?? LOOPS_WITHOUT_ARR;

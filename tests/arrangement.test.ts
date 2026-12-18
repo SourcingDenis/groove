@@ -213,3 +213,64 @@ describe('arrangement 2.0', () => {
     expect(s.get().arrLoop).toBeNull();
   });
 });
+
+describe('arranging by subtraction', () => {
+  it('fillAll puts every track with a clip anywhere on the whole timeline', async () => {
+    const { fillAll, sceneFor } = await import('../src/arrangement');
+    const { defaultProject } = await import('../src/model');
+    const p = defaultProject();
+    p.patterns[2].has[4] = true; // lead only has a clip in scene 3
+    const arr = fillAll(p, 0, 32);
+    expect(arr.map((b) => b.track)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(arr.every((b) => b.start === 0 && b.bars === 32)).toBe(true);
+    expect(arr.find((b) => b.track === 4)?.scene).toBe(2);
+    expect(sceneFor(p, 7, 0)).toBe(-1);
+  });
+  it('eraseRange trims and splits', async () => {
+    const { eraseRange } = await import('../src/arrangement');
+    const arr = [{ track: 0, scene: 0, start: 0, bars: 16 }, { track: 1, scene: 0, start: 0, bars: 16 }];
+    expect(eraseRange(arr, 0, 4, 8)).toEqual([{ track: 0, scene: 0, start: 0, bars: 4 }, { track: 0, scene: 0, start: 8, bars: 8 }, arr[1]]);
+    expect(eraseRange(arr, 0, 0, 16).filter((b) => b.track === 0)).toEqual([]);
+    expect(eraseRange(arr, 0, 12, 4)[0]).toEqual({ track: 0, scene: 0, start: 0, bars: 4 });
+  });
+  it('skeletons fill the length exactly, in whole sections', async () => {
+    const { skeleton, FORMS } = await import('../src/arrangement');
+    for (const form of ['song', 'dance', 'arc'] as const) {
+      for (const bars of [16, 32, 64]) {
+        const m = skeleton(form, bars);
+        expect(m[0].bar).toBe(0);
+        expect(m.map((x) => x.label)).toEqual(FORMS[form].map(([l]) => l).slice(0, m.length));
+        for (let i = 1; i < m.length; i++) expect(m[i].bar).toBeGreaterThan(m[i - 1].bar);
+        expect(m[m.length - 1].bar).toBeLessThan(bars);
+      }
+    }
+    expect(skeleton('dance', 64).map((x) => x.bar)).toEqual([0, 8, 16, 32, 40, 48, 56]);
+    expect(skeleton('arc', 64).map((x) => x.bar)).toEqual([0, 24, 48]);
+  });
+  it('layering: pulse first, last in leaves first, fits the length', async () => {
+    const { layering } = await import('../src/arrangement');
+    const { defaultProject } = await import('../src/model');
+    const p = defaultProject();
+    const arr = layering(p, 0, 32, 4);
+    const byTrack = Object.fromEntries(arr.map((b) => [b.track, b]));
+    expect(byTrack[0]).toMatchObject({ start: 0, bars: 32 }); // kick
+    expect(byTrack[2].start).toBeLessThan(byTrack[3].start); // hat before bass
+    for (const b of arr) expect(b.start + b.bars).toBeLessThanOrEqual(32);
+    const starts = arr.map((b) => b.start).sort((a, b) => a - b);
+    expect(new Set(starts).size).toBe(arr.length);
+  });
+  it('markers round-trip through the store, the migration and a share link', async () => {
+    const { Store } = await import('../src/store/store');
+    const { compact, expand } = await import('../src/projects');
+    const { migrate } = await import('../src/model');
+    const s = new Store();
+    s.arrSkeleton('arc', 32);
+    expect(s.get().marks).toEqual([{ bar: 0, label: 'Exposition' }, { bar: 12, label: 'Climax' }, { bar: 24, label: 'Resolution' }]);
+    const back = migrate(expand(JSON.parse(JSON.stringify(compact(s.get())))))!;
+    expect(back.marks).toEqual(s.get().marks);
+    s.arrSetMarks([]);
+    expect(s.get().marks).toBeUndefined();
+    s.undo();
+    expect(s.get().marks?.length).toBe(3);
+  });
+});

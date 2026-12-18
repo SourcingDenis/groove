@@ -146,6 +146,12 @@ export interface ArrBlock {
   bars: number;
 }
 
+/** A labelled section start on the timeline. */
+export interface Mark {
+  bar: number;
+  label: string;
+}
+
 /** A stretch of the timeline that plays over and over instead of the whole arrangement. */
 export interface ArrLoop {
   start: number;
@@ -173,6 +179,8 @@ export interface Project {
   mode: 'session' | 'arrangement';
   /** loop range of the timeline; null = the whole arrangement loops */
   arrLoop?: ArrLoop | null;
+  /** section markers above the timeline (Intro, Drop…), sorted by bar */
+  marks?: Mark[];
   /** seconds for a ducked track to come back up after a kick */
   duckRelease: number;
   /** note editor and keyboards offer only the notes of this key */
@@ -343,6 +351,11 @@ export function migrate(raw: unknown): Project | null {
   }
   if (p.mode !== 'arrangement') p.mode = 'session';
   if (p.arrLoop && (typeof p.arrLoop.start !== 'number' || typeof p.arrLoop.bars !== 'number')) p.arrLoop = null;
+  if (p.marks !== undefined) {
+    const ok = Array.isArray(p.marks) ? p.marks.filter((m) => m && typeof m.bar === 'number' && typeof m.label === 'string') : [];
+    if (ok.length) p.marks = ok.map((m) => ({ bar: Math.max(0, Math.round(m.bar)), label: m.label.slice(0, 40) })).sort((a, b) => a.bar - b.bar);
+    else delete p.marks;
+  }
   delete old.song;
   delete old.songMode;
   p.version = PROJECT_VERSION;
