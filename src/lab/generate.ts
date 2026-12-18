@@ -32,6 +32,8 @@ export interface GenHit {
   nudge?: number;
   /** [a, b]: plays only on pass a of every b passes through the clip */
   every?: [number, number];
+  /** sound of this step only: filter cutoff (`tone`) and decay, both 0..1 (acid lines) */
+  locks?: { tone?: number; decay?: number };
 }
 
 export type GenKind = 'bass' | 'melody' | 'chords';

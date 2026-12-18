@@ -10,6 +10,7 @@
   import type { Engine } from '../engine/engine';
   import type { Store } from '../store/store';
   import Slider from './Slider.svelte';
+  import AcidPanel from './AcidPanel.svelte';
 
   interface Props {
     project: Project;
@@ -237,9 +238,18 @@
     <input type="number" min="0" max="999999" value={seed} aria-label={tl('Seed')} onchange={(e) => (seed = Math.max(0, Math.floor(+e.currentTarget.value || 0)))} />
   </label>
   {#if note}<p class="note" role="status">{note}</p>{/if}
+
+  {#if track.kind === 'bass' || track.kind === 'lead'}
+    <details class="acid-box">
+      <summary>{tl('Acid line: the critic picks 3 of 500')}</summary>
+      <AcidPanel {project} {store} {engine} {selected} />
+    </details>
+  {/if}
 </div>
 
 <style>
+  .acid-box { border-top: 1px solid var(--border); padding-top: 6px; }
+  .acid-box summary { min-height: var(--ctl); display: flex; align-items: center; cursor: pointer; color: var(--text-1); }
   .gen { display: flex; flex-direction: column; gap: 8px; padding: 6px 0; }
   .note { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
   .note { color: var(--on); }
