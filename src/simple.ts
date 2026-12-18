@@ -140,3 +140,15 @@ export function shiftVols(vols: number[], from: number, to: number, min = -60, m
 /** A column is muted (soloed) when all its tracks are. */
 export const columnMuted = (p: Project, c: Column) => c.tracks.every((t) => p.tracks[t].muted);
 export const columnSolo = (p: Project, c: Column) => c.tracks.every((t) => p.tracks[t].solo);
+
+// --- pinch zoom on the roll: two fingers apart or together stretch the time axis ---
+
+/** The zoom after the fingers moved from `d0` to `d` pixels apart, kept between `min` and `max`. */
+export function pinchZoom(zoom0: number, d0: number, d: number, min: number, max: number): number {
+  if (!(d0 > 0) || !(d > 0)) return Math.min(max, Math.max(min, zoom0));
+  return Math.min(max, Math.max(min, (zoom0 * d) / d0));
+}
+
+/** The scroll position that keeps step `stepAt` under x = `mid` (relative to the roll's left edge) at the new cell width. */
+export const anchorScroll = (stepAt: number, cellW: number, mid: number, label: number): number =>
+  Math.max(0, stepAt * cellW + label - mid);

@@ -111,3 +111,20 @@ describe('simple interface: mixer', () => {
     expect(shiftVols([-60, -60], -60, -20)).toEqual([-20, -20]);
   });
 });
+
+import { anchorScroll, pinchZoom } from '../src/simple';
+
+describe('pinch zoom', () => {
+  it('follows the distance between the fingers, within the limits', () => {
+    expect(pinchZoom(1, 100, 200, 0.5, 4)).toBe(2);
+    expect(pinchZoom(1, 100, 50, 0.5, 4)).toBe(0.5);
+    expect(pinchZoom(2, 100, 400, 0.5, 4)).toBe(4);
+    expect(pinchZoom(1, 0, 80, 0.5, 4)).toBe(1);
+  });
+  it('keeps the step under the fingers in place', () => {
+    // step 8 sat at x = 200 with 20 px cells and a 44 px label: scroll 8*20+44-200 = 4
+    expect(anchorScroll(8, 20, 200, 44)).toBe(4);
+    expect(anchorScroll(8, 40, 200, 44)).toBe(164);
+    expect(anchorScroll(0, 20, 200, 44)).toBe(0);
+  });
+});

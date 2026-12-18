@@ -3,7 +3,7 @@
   import type { Engine, PlayPosition } from '../../engine/engine';
   import { isPoly, LENGTHS, type Project } from '../../model';
   import { addNote, clampLen, gridLevel, noteAt, rects, removePitch, rulerLabel } from '../../pianoroll';
-  import { canStretch, clipLen, fitRows, hasClip, rollRows, type Column, type RollRow } from '../../simple';
+  import { anchorScroll, canStretch, clipLen, fitRows, hasClip, pinchZoom, rollRows, type Column, type RollRow } from '../../simple';
   import type { Store } from '../../store/store';
   import { onMount, tick, untrack } from 'svelte';
   import { gen, type Ghost } from './gen.svelte';
@@ -61,7 +61,12 @@
   let width = $state(360);
   // ⤢ the whole clip on screen: the loop fits the width, the rows share the height
   let height = $state(400);
-  const cellW = $derived(fit ? Math.max(10, Math.floor((width - LABEL_W) / total)) : Math.max(20, Math.floor((width - LABEL_W) / 16)));
+  // two fingers on the roll stretch the time axis: zoom 1 is one bar across the screen
+  let zoom = $state(1);
+  const CELL_MIN = 10;
+  const CELL_MAX = 96;
+  const baseW = $derived(Math.max(20, Math.floor((width - LABEL_W) / 16)));
+  const cellW = $derived(fit ? Math.max(10, Math.floor((width - LABEL_W) / total)) : Math.min(CELL_MAX, Math.max(CELL_MIN, Math.round(baseW * zoom))));
   const ROW_H = $derived(fit ? Math.min(200, Math.max(28, Math.floor((height - RULER_H) / Math.max(1, rows.length)))) : ROW);
 
   /** every edit goes to this scene: the store edits the current one */
@@ -162,7 +167,7 @@
 
   // nothing changes on touch-down, so a finger that scrolls the rows leaves the clip alone
   function down(e: PointerEvent) {
-    if (!surface) return;
+    if (!surface || pinch) return;
     const { step, row } = cell(e);
     const r = rows[row];
     if (!r || step < 0 || step >= lenOf(r.track)) return;
@@ -210,6 +215,33 @@
     else add(d.row, d.step);
   }
 
+  // --- pinch: the fingers' distance along x sets the zoom; the step between them stays between them ---
+  const fingers = new Map<number, number>();
+  let pinch: { d0: number; zoom0: number } | null = null;
+  const spread = () => { const x = [...fingers.values()]; return Math.max(24, Math.abs(x[0] - x[1])); };
+  function fingerDown(e: PointerEvent) {
+    if (e.pointerType === 'mouse') return;
+    fingers.set(e.pointerId, e.clientX);
+    if (fingers.size === 2 && !fit) {
+      release(); // the first finger was only the start of a pinch: no note
+      pinch = { d0: spread(), zoom0: zoom };
+    }
+  }
+  function fingerMove(e: PointerEvent) {
+    if (!fingers.has(e.pointerId)) return;
+    fingers.set(e.pointerId, e.clientX);
+    if (!pinch || fingers.size !== 2 || !scroller) return;
+    const left = scroller.getBoundingClientRect().left;
+    const mid = [...fingers.values()].reduce((a, b) => a + b, 0) / 2 - left;
+    const stepAt = (scroller.scrollLeft + mid - LABEL_W) / cellW;
+    zoom = pinchZoom(pinch.zoom0, pinch.d0, spread(), CELL_MIN / baseW, CELL_MAX / baseW);
+    void tick().then(() => { if (scroller) scroller.scrollLeft = anchorScroll(stepAt, cellW, mid, LABEL_W); });
+  }
+  function fingerUp(e: PointerEvent) {
+    fingers.delete(e.pointerId);
+    if (fingers.size < 2) pinch = null;
+  }
+
   // open on the notes already there, not on the top of the range
   let scroller: HTMLDivElement | undefined = $state();
   onMount(() => {
@@ -240,6 +272,7 @@
   function setLen(n: number) {
     // while a take is shown the buttons choose its length; it is written with Use
     if (ghost) { gen.want = n / 16; return; }
+    zoom = 1;
     store.setClipLen(col.tracks, scene, n);
   }
 </script>
@@ -268,7 +301,8 @@
     <p class="empty">{tl('Tap the grid to add notes.')}</p>
   {/if}
 
-  <div class="scroll" bind:this={scroller} bind:clientHeight={height} style:--cw={`${cellW}px`} style:--rh={`${ROW_H}px`}>
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="scroll" bind:this={scroller} onpointerdowncapture={fingerDown} onpointermove={fingerMove} onpointerup={fingerUp} onpointercancel={fingerUp} bind:clientHeight={height} style:--cw={`${cellW}px`} style:--rh={`${ROW_H}px`}>
     <div class="inner" style:width={`${LABEL_W + total * cellW}px`}>
       <div class="ruler" style:height={`${RULER_H}px`}>
         <span class="corner" aria-hidden="true"></span>
@@ -314,7 +348,7 @@
       </div>
     </div>
   </div>
-  {#if !ghost}<p class="hint">{melodic ? tl('Tap: add or remove. Drag right: longer. Hold: more.') : tl('Tap: add or remove. Hold: more.')}</p>{/if}
+  {#if !ghost}<p class="hint">{melodic ? tl('Tap: add or remove. Drag right: longer. Hold: more. Pinch: zoom.') : tl('Tap: add or remove. Hold: more. Pinch: zoom.')}</p>{/if}
 </div>
 
 <style>
@@ -328,7 +362,7 @@
   .ic { min-width: 40px; min-height: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-2); border-color: transparent; }
   .ic svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
   .empty { margin: 0; padding: 6px 12px; font-size: var(--fs-label); color: var(--text-2); background: var(--surface-1); }
-  .scroll { flex: 1 1 auto; overflow: auto; min-height: 0; overscroll-behavior: contain; background: var(--surface-0); }
+  .scroll { flex: 1 1 auto; overflow: auto; touch-action: pan-x pan-y; min-height: 0; overscroll-behavior: contain; background: var(--surface-0); }
   .inner { position: relative; }
   .ruler { position: sticky; top: 0; z-index: 3; display: flex; background: var(--surface-1); border-bottom: 1px solid var(--surface-0); }
   .corner { position: sticky; left: 0; flex: 0 0 44px; background: var(--surface-1); z-index: 1; }

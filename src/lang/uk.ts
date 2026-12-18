@@ -978,6 +978,8 @@ export const UK: Record<string, string> = {
   "Tap the grid to add notes.": "Торкніться сітки, щоб додати ноти.",
   "Tap: add or remove. Drag right: longer. Hold: more.": "Дотик: додати чи прибрати. Тягніть праворуч: довше. Утримуйте: більше.",
   "Tap: add or remove. Hold: more.": "Дотик: додати чи прибрати. Утримуйте: більше.",
+  "Tap: add or remove. Drag right: longer. Hold: more. Pinch: zoom.": "Дотик: додати чи прибрати. Тягніть праворуч: довше. Утримуйте: більше. Щипок: масштаб.",
+  "Tap: add or remove. Hold: more. Pinch: zoom.": "Дотик: додати чи прибрати. Утримуйте: більше. Щипок: масштаб.",
   "Sound of {name}": "Звук: {name}",
   "{name}, scene {n}": "{name}, сцена {n}",
   "New clip: {name}, scene {n}": "Новий кліп: {name}, сцена {n}",
