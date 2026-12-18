@@ -148,6 +148,12 @@
     if (!d.moved && d.wasSelected && !d.created) removeSelected();
   }
 
+  function eraseAll() {
+    store.deleteClips([track], project.current);
+    sel = null;
+    notifyUndo(tl('Clip erased'), store);
+  }
+
   function removeSelected() {
     if (!selBar) return;
     store.setStep(track, selBar.step, removePitch(row[selBar.step], selBar.pitch));
@@ -228,6 +234,7 @@
     <button class:sel={fold} aria-pressed={fold} onclick={() => (fold = !fold)}>{tl('Scale')}</button>
     <button onclick={() => page(-1)} aria-label={tl('Back through steps')}><Icon name="left" /></button>
     <button onclick={() => page(1)} aria-label={tl('Forward through steps')}><Icon name="right" /></button>
+    <button class="danger" disabled={!pattern.has[track]} onclick={eraseAll}>{tl('Erase all')}</button>
   </div>
 
   <div class="map" aria-hidden="true" title={tl('Visible range')}>
@@ -326,7 +333,7 @@
   .chips { display: flex; flex-wrap: wrap; gap: 2px; }
   .chip { min-height: var(--ctl); padding: 0 8px; font-size: var(--fs-body); }
   .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
-  .tools { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; }
+  .tools { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; }
   .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
 
   .scroller { position: relative; overflow: auto; height: min(52vh, 420px); border: 1px solid var(--border); border-radius: var(--r-cell); background: var(--surface-0); overscroll-behavior: contain; }
