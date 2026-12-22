@@ -10,7 +10,8 @@
   import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
-  import { onMount, untrack } from 'svelte';
+  import { onMount, type Snippet, tick, untrack } from 'svelte';
+  import { isDesktop } from './layout.svelte';
   import type { Engine } from '../engine/engine';
   import { canSlide } from '../engine/sequencer';
   import { DEFAULT_NOTES, isPoly, type Project, type Step } from '../model';
@@ -29,13 +30,14 @@
     pos: number;
     onSel: (track: number) => void;
     onGrid: () => void;
+    /** on a wide screen: what stands before and after the roll's own buttons, in one bar with them instead of the track list */
+    lead?: Snippet;
+    tail?: Snippet;
   }
-  let { project, store, engine, track, pos, onSel, onGrid }: Props = $props();
+  let { project, store, engine, track, pos, onSel, onGrid, lead, tail }: Props = $props();
 
-  const CELL = 44;
   const KEYS_W = 48;
   const RULER_H = 28;
-  const LANE_H = 60;
 
   const pattern = $derived(project.patterns[project.current]);
   const row = $derived(pattern.steps[track]);
@@ -45,6 +47,12 @@
   const mono = $derived(canSlide(kind));
   const bars = $derived(rects(row, trackLen));
   const total = $derived(pattern.length);
+  /** a mouse needs less room than a finger: lower rows, and steps as wide as lets the clip fill the window */
+  const dense = $derived(isDesktop());
+  let viewW = $state(0);
+  const CELL = $derived(dense && viewW ? Math.max(28, Math.min(72, Math.floor((viewW - KEYS_W) / total))) : 44);
+  const ROW = $derived(dense ? 22 : 44);
+  const LANE_H = $derived(dense ? 48 : 60);
   const rulerSteps = $derived(Array.from({ length: total }, (_, i) => i));
   const tonic = (p: number) => (((p - project.key.root) % 12) + 12) % 12 === 0;
   const GRIP = 18;
@@ -90,6 +98,7 @@
     if (shownTrack === track) return;
     shownTrack = track;
     untrack(resetWindow);
+    void tick().then(() => { if (scroller) reveal(); });
   });
   // another scene: other notes (`project` is a new object after every edit, so the number itself is compared)
   const scene = $derived(project.current);
@@ -97,11 +106,13 @@
     void scene;
     untrack(() => (sel = []));
   });
-  onMount(() => {
+  /** Scrolls to the highest note. */
+  function reveal() {
     const top = bars.length ? Math.max(...bars.map((b) => b.pitch)) : hi - 12;
     const r = rows.indexOf(top);
-    if (r > 0) scroller.scrollTop = Math.max(0, (r - 1) * CELL);
-  });
+    if (r > 0) scroller.scrollTop = Math.max(0, (r - 1) * ROW);
+  }
+  onMount(reveal);
 
   const rows = $derived(rowsFor(project.key, fold, lo, hi, heldPitches ?? bars.map((b) => b.pitch)));
   const rowOf = (pitch: number) => rows.indexOf(pitch);
@@ -136,7 +147,7 @@
   /** Position on the surface, in cells. */
   function at(e: PointerEvent, el: HTMLElement) {
     const r = el.getBoundingClientRect();
-    return { x: (e.clientX - r.left) / CELL, y: (e.clientY - r.top) / CELL };
+    return { x: (e.clientX - r.left) / CELL, y: (e.clientY - r.top) / ROW };
   }
   const gripOf = (b: NoteRect) => Math.min(GRIP, (b.len * CELL) / 3) / CELL;
 
@@ -175,8 +186,8 @@
     const d = drag;
     const { x, y } = at(e, surface);
     // a finger going up or down from an empty place means to scroll, not to draw
-    if (d.kind === 'new' && !d.moved && e.pointerType === 'touch' && Math.abs(y - d.y) * CELL > 10 && Math.abs(y - d.y) > Math.abs(x - d.x)) { cancel(); return; }
-    if (Math.hypot(x - d.x, d.kind === 'new' || d.kind === 'size' ? 0 : y - d.y) * CELL > 8) d.moved = true;
+    if (d.kind === 'new' && !d.moved && e.pointerType === 'touch' && Math.abs(y - d.y) * ROW > 10 && Math.abs(y - d.y) * ROW > Math.abs(x - d.x) * CELL) { cancel(); return; }
+    if (Math.hypot((x - d.x) * CELL, d.kind === 'new' || d.kind === 'size' ? 0 : (y - d.y) * ROW) > 8) d.moved = true;
     if (!d.moved) return;
     if (d.kind === 'box') {
       box = { x0: d.x, y0: d.y, x1: x, y1: y };
@@ -240,7 +251,7 @@
     const hold = (e: TouchEvent) => {
       const r = surface.getBoundingClientRect();
       const t = e.touches[0];
-      const pitch = rows[Math.floor((t.clientY - r.top) / CELL)];
+      const pitch = rows[Math.floor((t.clientY - r.top) / ROW)];
       if (selecting || (pitch !== undefined && noteAt(row, trackLen, Math.floor((t.clientX - r.left) / CELL), pitch))) e.preventDefault();
     };
     surface.addEventListener('touchstart', hold, { passive: false });
@@ -363,12 +374,13 @@
     scroller.scrollBy({ left: d * CELL * 4, behavior: 'smooth' });
   }
 
-  const barStyle = (b: NoteRect) => `left:${b.step * CELL + 1}px;top:${rowOf(b.pitch) * CELL + 1}px;width:${b.len * CELL - 2}px;height:${CELL - 2}px`;
+  const barStyle = (b: NoteRect) => `left:${b.step * CELL + 1}px;top:${rowOf(b.pitch) * ROW + 1}px;width:${b.len * CELL - 2}px;height:${ROW - 2}px`;
   const colour = $derived(`var(--clip-${project.tracks[track].color})`);
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions, a11y_no_noninteractive_element_interactions -->
-<section class="roll" data-tour="grid" onkeydown={key}>
+<section class="roll" class:dense data-tour="grid" onkeydown={key}>
+  {#if !lead}
   <div class="bar">
     <div class="chips" role="tablist" aria-label={tl('Track')}>
       {#each project.tracks as t, i}
@@ -380,14 +392,19 @@
       <button class="sel" aria-pressed="true">{tl('Roll')}</button>
     </div>
   </div>
+  {/if}
 
-  <div class="tools">
+  <div class="tools" class:one={!!lead}>
+    {@render lead?.()}
     <button onclick={() => octave(-1)} aria-label={tl('Octave down')}>−8va</button>
     <button onclick={() => octave(1)} aria-label={tl('Octave up')}>+8va</button>
     <button class:sel={fold} aria-pressed={fold} onclick={() => (fold = !fold)}>{tl('Scale')}</button>
     <button class:sel={selecting} aria-pressed={selecting} onclick={() => (selecting = !selecting)} title={tl('Drag a box around notes to select them. With a mouse: hold Shift.')}>{tl('Select')}</button>
-    <button onclick={() => page(-1)} aria-label={tl('Back through steps')}><Icon name="left" /></button>
-    <button onclick={() => page(1)} aria-label={tl('Forward through steps')}><Icon name="right" /></button>
+    {#if !dense}
+      <button onclick={() => page(-1)} aria-label={tl('Back through steps')}><Icon name="left" /></button>
+      <button onclick={() => page(1)} aria-label={tl('Forward through steps')}><Icon name="right" /></button>
+    {/if}
+    {@render tail?.()}
   </div>
 
   <div class="map" aria-hidden="true" title={tl('Visible range')}>
@@ -396,20 +413,20 @@
   </div>
 
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-  <div class="scroller" bind:this={scroller} tabindex="0" role="application" aria-label={tl('Piano roll')}>
-    <div class="inner" style:width={`${KEYS_W + total * CELL}px`} style:height={`${RULER_H + rows.length * CELL + LANE_H}px`}>
+  <div class="scroller" bind:this={scroller} bind:clientWidth={viewW} tabindex="0" role="application" aria-label={tl('Piano roll')}>
+    <div class="inner" style:width={`${KEYS_W + total * CELL}px`} style:height={`${RULER_H + rows.length * ROW + LANE_H}px`}>
       <div class="ruler" style:height={`${RULER_H}px`}>
         {#each rulerSteps as i}
           <span class={gridLevel(i)} class:out={i >= trackLen} class:now={i === head} style:left={`${KEYS_W + i * CELL}px`} style:width={`${CELL}px`}>{rulerLabel(i)}</span>
         {/each}
       </div>
       {#if total > trackLen}
-        <i class="beyond" style:left={`${KEYS_W + trackLen * CELL}px`} style:top={`${RULER_H}px`} style:width={`${(total - trackLen) * CELL}px`} style:height={`${rows.length * CELL}px`}></i>
+        <i class="beyond" style:left={`${KEYS_W + trackLen * CELL}px`} style:top={`${RULER_H}px`} style:width={`${(total - trackLen) * CELL}px`} style:height={`${rows.length * ROW}px`}></i>
       {/if}
-      <i class="loopend" style:left={`${KEYS_W + trackLen * CELL - 2}px`} style:height={`${RULER_H + rows.length * CELL}px`}><b>{tl('Loop end')}</b></i>
+      <i class="loopend" style:left={`${KEYS_W + trackLen * CELL - 2}px`} style:height={`${RULER_H + rows.length * ROW}px`}><b>{tl('Loop end')}</b></i>
       <div class="keys">
         {#each rows as p}
-          <span class="key" class:black={isBlackKey(p)} class:c={p % 12 === 0} class:tonic={tonic(p)} style:height={`${CELL}px`}>{noteName(p)}</span>
+          <span class="key" class:black={isBlackKey(p)} class:c={p % 12 === 0} class:tonic={tonic(p)} style:height={`${ROW}px`}>{noteName(p)}</span>
         {/each}
       </div>
       <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -420,7 +437,7 @@
         style:left={`${KEYS_W}px`}
         style:top={`${RULER_H}px`}
         style:width={`${trackLen * CELL}px`}
-        style:height={`${rows.length * CELL}px`}
+        style:height={`${rows.length * ROW}px`}
         style:--cell={`${CELL}px`}
         onpointerdown={down}
         onpointermove={move}
@@ -429,7 +446,7 @@
         oncontextmenu={(e) => e.preventDefault()}
       >
         {#each rows as p, r}
-          <i class="lane" class:black={isBlackKey(p)} class:tonic={tonic(p)} class:c={p % 12 === 0} style:top={`${r * CELL}px`} style:height={`${CELL}px`}></i>
+          <i class="lane" class:black={isBlackKey(p)} class:tonic={tonic(p)} class:c={p % 12 === 0} style:top={`${r * ROW}px`} style:height={`${ROW}px`}></i>
         {/each}
         {#if head >= 0}<i class="play" style:left={`${head * CELL}px`} style:width={`${CELL}px`}></i>{/if}
         {#each bars as b (`${b.step}:${b.pitch}`)}
@@ -451,9 +468,9 @@
             </i>
           {/if}
         {/each}
-        {#if box}<i class="box" style:left={`${Math.min(box.x0, box.x1) * CELL}px`} style:top={`${Math.min(box.y0, box.y1) * CELL}px`} style:width={`${Math.abs(box.x1 - box.x0) * CELL}px`} style:height={`${Math.abs(box.y1 - box.y0) * CELL}px`}></i>{/if}
+        {#if box}<i class="box" style:left={`${Math.min(box.x0, box.x1) * CELL}px`} style:top={`${Math.min(box.y0, box.y1) * ROW}px`} style:width={`${Math.abs(box.x1 - box.x0) * CELL}px`} style:height={`${Math.abs(box.y1 - box.y0) * ROW}px`}></i>{/if}
         {#if tip && rowOf(tip.pitch) >= 0}
-          <i class="tip" style:left={`${(tip.step + tip.len) * CELL}px`} style:top={`${Math.max(0, rowOf(tip.pitch) * CELL - 24)}px`}>{tl('{n} steps · to {end}', { n: tip.len, end: tip.step + tip.len })}</i>
+          <i class="tip" style:left={`${(tip.step + tip.len) * CELL}px`} style:top={`${Math.max(0, rowOf(tip.pitch) * ROW - 24)}px`}>{tl('{n} steps · to {end}', { n: tip.len, end: tip.step + tip.len })}</i>
         {/if}
       </div>
       <div class="lanebar" style:height={`${LANE_H}px`}>
@@ -485,7 +502,8 @@
       <button disabled={!selBar} class="danger" onclick={removeSelected}>{tl('Delete')}</button>
     </div>
     <div class="props">
-      <Slider label={tl('Volume')} value={topVel} reset={0.9} min={0.05} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => selBar && store.setRow(track, scaleVel(raw(), stepsOf(selBars), v), 'rollvel')} />
+      <!-- with a mouse the lane under the notes does this -->
+      {#if !dense}<Slider label={tl('Volume')} value={topVel} reset={0.9} min={0.05} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => selBar && store.setRow(track, scaleVel(raw(), stepsOf(selBars), v), 'rollvel')} />{/if}
       {#if mono}
         <div class="toggles">
           <button disabled={!selBar} class:sel={!!selStep?.slide} aria-pressed={!!selStep?.slide} onclick={() => patch({ slide: !selStep?.slide })}>{tl('Slide')}</button>
@@ -493,8 +511,8 @@
         </div>
       {/if}
     </div>
+    <Help text={tl('Tap — note · drag a note — move it · drag its right edge — length · tap the selected note again — delete. Shift + drag or Select — several notes at once · Alt + drag — a copy. The bars below are volume: drag across them to draw.')} />
   </div>
-  <Help text={tl('Tap — note · drag a note — move it · drag its right edge — length · tap the selected note again — delete. Shift + drag or Select — several notes at once · Alt + drag — a copy. The bars below are volume: drag across them to draw.')} />
 </section>
 
 <style>
@@ -562,5 +580,16 @@
   .btns button { min-height: var(--ctl); padding: 0 2px; font-size: var(--fs-body); }
   .props { display: flex; flex-direction: column; gap: 2px; }
   .toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+  .tools.one { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+  .tools.one > button { padding: 0 8px; }
+  /* a wide screen: the notes take whatever height the editor has */
+  .roll.dense { border: 0; padding: 0; gap: 4px; }
+  .dense .scroller { flex: 1 1 0; height: auto; min-height: 160px; }
+  .dense .note { padding: 2px 4px 2px 7px; line-height: 14px; }
+  .dense .note .vel { height: 3px; }
+  .dense .note-bar { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 0; }
+  .dense .what { flex: 0 0 auto; min-width: 11em; }
+  .dense .btns { display: flex; flex-wrap: wrap; }
+  .dense .btns button, .dense .toggles button { padding: 0 8px; }
   .hint { margin: 0 4px; font-size: var(--fs-label); color: var(--text-2); }
 </style>

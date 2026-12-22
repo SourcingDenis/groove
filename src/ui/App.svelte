@@ -11,6 +11,7 @@
   import { Library } from '../store/library';
   import { decodeShare, SHARE_PREFIX } from '../projects';
   import type { Project } from '../model';
+  import { LENGTHS } from '../model';
   import type { UserPreset } from '../presets';
   import LivePage from './LivePage.svelte';
   import IdeasPage from './IdeasPage.svelte';
@@ -446,6 +447,12 @@
   /** What the counter shows: the place in the song when the song plays, else the time since Play. */
   const counter = $derived(playing ? (pos.bar >= 0 ? pos.bar * 16 + pos.step : pos.g) : project.mode === 'arrangement' && songFrom !== null ? songFrom * 16 : -1);
 
+  /** On a wide screen the clip, its editor and the sound are side by side, so they are always about one track. */
+  function pickTrack(t: number) {
+    gridTrack = t;
+    soundTrack = t;
+  }
+
   function editClip(track: number, scene: number) {
     store.selectPattern(scene);
     gridTrack = track;
@@ -550,11 +557,29 @@
 <svelte:window onkeydown={onKey} onkeyup={(e) => performer.up(`key:${e.code}`)} onblur={() => performer.upAll()} />
 
 {#snippet clipsPane()}
-    <SessionView {project} {store} {engine} {pos} {playing} onEdit={editClip} onGenerate={(t) => (genFor = t)} onSelect={desktop ? editClip : undefined} selTrack={gridTrack} />
+    <SessionView {project} {store} {engine} {pos} {playing} onEdit={editClip} onGenerate={desktop ? undefined : (t) => (genFor = t)} onSelect={desktop ? editClip : undefined} selTrack={gridTrack} />
 {/snippet}
 
 {#snippet arrangePane()}
     <div class="arr" data-tour="arr-switch"><ArrangementView {project} {store} {engine} {pos} {playing} {songFrom} onSongFrom={setSongFrom} onPlayFrom={(b) => void playFrom(b)} /></div>
+{/snippet}
+
+<!-- the clip editor's bar on a wide screen: one row, shared by the steps and the roll -->
+{#snippet clipLead()}
+    <select class="ce-track" aria-label={tl('Track')} value={gridTrack} onchange={(e) => pickTrack(+e.currentTarget.value)}>
+      {#each project.tracks as t, i}<option value={i}>{t.name}</option>{/each}
+    </select>
+    <div class="ce-seg" role="group" aria-label={tl('View')}>
+      <button class:sel={!rollOn} aria-pressed={!rollOn} onclick={() => (view = 'grid')}>{tl('Step')}</button>
+      <button class:sel={rollOn} aria-pressed={rollOn} disabled={!melodic(gridTrack)} onclick={() => (view = 'roll')}>{tl('Roll')}</button>
+    </div>
+    <select aria-label={tl('Clip length')} title={tl('Clip length')} value={project.patterns[project.current].length} onchange={(e) => store.setLength(+e.currentTarget.value)}>
+      {#each LENGTHS as n}<option value={n}>{n === 16 ? tl('1 bar') : n === 32 ? tl('2 bars') : tl('4 bars')}</option>{/each}
+    </select>
+{/snippet}
+{#snippet clipTail()}
+    <div class="ce-quant"><QuantizeSlider {project} {store} scene={project.current} tracks={[gridTrack]} /></div>
+    <button class="ce-gen" data-tour="gen-steps" onclick={() => (genFor = gridTrack)}><Icon name="spark" /> {tl('Generate')}</button>
 {/snippet}
 
 {#snippet stepsPane()}
@@ -571,11 +596,13 @@
       onClear={() => { store.clearPattern(); notifyUndo(tl('Pattern cleared'), store); }}
     />
     {/if}
+    {#if !desktop}
     <button class="gen" data-tour="gen-steps" onclick={() => (genFor = gridTrack)}>
       <span><Icon name="spark" /> {tl('Generate')}</span>
       <small>{project.tracks[gridTrack]?.name} · {tl('bass, melody, chords, drums')}</small>
     </button>
     <QuantizeSlider {project} {store} scene={project.current} tracks={[gridTrack]} />
+    {/if}
     {#if rollOn}
       <PianoRoll
         {project}
@@ -585,6 +612,8 @@
         pos={playing && pos.tracks[gridTrack]?.clip === project.current ? pos.tracks[gridTrack].pos : -1}
         onSel={(t) => { gridTrack = t; if (!melodic(t)) view = 'grid'; }}
         onGrid={() => (view = 'grid')}
+        lead={desktop ? clipLead : undefined}
+        tail={desktop ? clipTail : undefined}
       />
     {:else}
     <StepGrid
@@ -594,7 +623,7 @@
       trackLen={project.patterns[project.current].trackLen}
       pos={project.tracks.map((_, t) => (playing && pos.tracks[t]?.clip === project.current ? pos.tracks[t].pos : -1))}
       sel={gridTrack}
-      onSel={(t) => (gridTrack = t)}
+      onSel={(t) => (desktop ? pickTrack(t) : (gridTrack = t))}
       onLength={(n) => store.setLength(n)}
       onCleared={() => notifyUndo(tl('Page cleared'), store)}
       onTrackLen={(t, n) => store.setTrackLen(t, n)}
@@ -602,8 +631,10 @@
       onEdit={(t, s) => (editing = { track: t, step: s })}
       onMute={(t) => store.toggleMute(t)}
       onSolo={(t) => store.toggleSolo(t)}
-      onRoll={(t) => { if (melodic(t)) { gridTrack = t; view = 'roll'; } }}
+      onRoll={(t) => { if (melodic(t)) { if (desktop) pickTrack(t); gridTrack = t; view = 'roll'; } }}
       onRow={(t, op) => store.editRow(t, op)}
+      lead={desktop ? clipLead : undefined}
+      tail={desktop ? clipTail : undefined}
     />
     {/if}
     <DevelopTools {project} {store} track={gridTrack} />
@@ -621,7 +652,7 @@
       {store}
       {engine}
       selected={soundTrack}
-      onSelect={(i) => (soundTrack = i)}
+      onSelect={(i) => (desktop ? pickTrack(i) : (soundTrack = i))}
       {activeSlice}
       {sampleVersion}
       onSlice={(n) => (activeSlice = n)}
@@ -874,6 +905,16 @@
   .seg2 button { flex: 1; min-height: var(--ctl); font-size: var(--fs-body); }
   .seg2 .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
   .back { align-self: flex-start; }
+  .ce-track { font-weight: 600; max-width: 12em; }
+  .ce-track, .ce-track ~ select { min-height: var(--ctl); }
+  .ce-seg { display: flex; gap: 2px; }
+  .ce-seg button { padding: 0 10px; min-height: var(--ctl); }
+  .ce-seg .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
+  /* nothing recorded in this clip: no slider, and no room kept for it */
+  .ce-quant { flex: 0 1 260px; min-width: 0; margin-left: auto; }
+  .ce-quant:empty { display: none; }
+  .ce-quant:empty + .ce-gen { margin-left: auto; }
+  .ce-gen { min-height: var(--ctl); padding: 0 10px; color: var(--accent); border-color: var(--accent); font-weight: 600; white-space: nowrap; }
   .gen { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 0 14px; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface-1)); }
   .gen span { color: var(--accent); font-weight: 700; white-space: nowrap; }
   .gen small { color: var(--text-2); font-size: var(--fs-label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
