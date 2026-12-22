@@ -24,6 +24,8 @@ export interface Voice {
   lift?(time: number, notes: number[]): void;
   /** end a held (legato) note, and everything still pressed */
   releaseHeld?(time: number): void;
+  /** ends hits that would ring on by themselves: a long sample */
+  cut?(time: number): void;
   setParams(p: SoundParams): void;
   dispose(): void;
 }
@@ -178,8 +180,13 @@ function poly(make: () => Tone.PolySynth, apply: (s: Tone.PolySynth, p: SoundPar
 function sampler(source: SamplerSource): Voice {
   const filter = new Tone.Filter(toneHz(1), 'lowpass');
   let base = defaultParams();
+  const sounding = new Set<Tone.ToneBufferSource>();
   return {
     node: filter,
+    cut(time) {
+      sounding.forEach((s) => s.stop(time));
+      sounding.clear();
+    },
     trigger(time, vel, notes, o = {}) {
       const { buffer, slices } = source();
       const p = o.params ?? base;
@@ -197,8 +204,9 @@ function sampler(source: SamplerSource): Voice {
         playbackRate: Math.pow(2, p.tune / 12),
         fadeIn: 0.002,
         fadeOut: 0.01,
-        onended: () => src.dispose(),
+        onended: () => { sounding.delete(src); src.dispose(); },
       });
+      sounding.add(src);
       src.connect(filter);
       src.start(time, idx * sliceDur, gate, vel);
     },

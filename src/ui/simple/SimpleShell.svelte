@@ -9,6 +9,7 @@
   import Sheet from '../Sheet.svelte';
   import { notify, notifyUndo } from '../toast.svelte';
   import { closeTopSheet } from '../sheets';
+  import { holdsNotes } from '../../engine/sequencer';
   import { newSeed } from '../../lab/generate';
   import type { Engine, PlayPosition } from '../../engine/engine';
   import type { Performer } from '../../live/perform';
@@ -228,6 +229,20 @@
     if (t.kind === 'clip' && t.col === c.id && t.scene === scene) return;
     openClip(c, scene);
   }
+  /** Develop a track's clip of the current scene (asked for from the full Sound page). */
+  export function develop(track: number) {
+    const c = cols.find((x) => x.tracks.includes(track));
+    if (c) generate(c, p.project.current);
+  }
+  /** the slot already has notes: its bar develops them instead of generating */
+  const written = (c: Column, scene: number) => c.tracks.some((t) => holdsNotes(p.project.patterns[scene], t));
+  /** the same instrument in another scene, where a take was put or a new clip is to be made */
+  function gotoScene(scene: number) {
+    const t = top;
+    if (t.kind !== 'clip') return;
+    p.store.selectPattern(scene);
+    swap({ ...t, scene });
+  }
   // the bar belongs to the clip screen
   $effect(() => {
     if (top.kind !== 'clip' && gen.open) gen.open = false;
@@ -332,12 +347,12 @@
     {:else if top.kind === 'clip'}
       {@const cur = colById(top.col)}
       {#if cur}
-        {#key top.col}
+        {#key `${top.col}:${top.scene}`}
           <!-- the roll, and under it the generator; sideways, side by side -->
           <div class="edit">
             <SimpleClip project={p.project} store={p.store} engine={p.engine} pos={p.pos} playing={p.playing} col={cur} scene={top.scene} onStep={p.onStep} {ghost} />
             {#if gen.open}
-              <SimpleGen project={p.project} store={p.store} engine={p.engine} playing={p.playing} {cols} col={cur} scene={top.scene} {canAdd} bind:ghost onGoto={gotoRole} />
+              <SimpleGen project={p.project} store={p.store} engine={p.engine} {cols} col={cur} scene={top.scene} {canAdd} bind:ghost onGoto={gotoRole} onScene={gotoScene} />
             {/if}
           </div>
         {/key}
@@ -440,7 +455,7 @@
     <span class="mid">
       {#if top.kind === 'clip'}
         {@const cur = colById(top.col)}
-        {#if cur}<button class="gen" class:on={gen.open} aria-pressed={gen.open} onclick={() => (gen.open ? (gen.open = false) : generate(cur, top.scene))}><Icon name="spark" size={18} /> {tl('Generate')}</button>{/if}
+        {#if cur}<button class="gen" class:on={gen.open} aria-pressed={gen.open} onclick={() => (gen.open ? (gen.open = false) : generate(cur, top.scene))}><Icon name="spark" size={18} /> {written(cur, top.scene) ? tl('Develop') : tl('Generate')}</button>{/if}
       {:else if recording}
         <button class="rec" onclick={() => openPage(p.recNotes ? 'live' : 'share')}><i aria-hidden="true"></i>{p.count === null ? tl('Recording') : tl('Count-in {n}', { n: p.count })}</button>
       {:else}
@@ -466,7 +481,7 @@
   <Sheet title={`${colName(c)} · ${p.project.patterns[m.scene].name}`} onClose={() => (menu = null)}>
     {#if menuLive}<button class="mi" onclick={stopTrack}><Icon name="stop" /> {tl('Stop this track')}</button>{/if}
     <button class="mi" onclick={() => { menu = null; openClip(c, m.scene); }}><Icon name="pencil" /> {tl('Edit notes')}</button>
-    <button class="mi" onclick={() => { menu = null; generate(c, m.scene); }}><Icon name="spark" /> {tl('Generate')}</button>
+    <button class="mi" onclick={() => { menu = null; generate(c, m.scene); }}><Icon name="spark" /> {written(c, m.scene) ? tl('Develop') : tl('Generate')}</button>
     <button class="mi" onclick={duplicate} disabled={!p.project.patterns.some((pt, i) => i > m.scene && c.tracks.every((t) => !pt.has[t]))}><Icon name="arrow-down" /> {tl('Duplicate below')}</button>
     {#if c.tracks.length === 1}
       <button class="mi" onclick={vary} disabled={!p.project.patterns.some((pt, i) => i > m.scene && !pt.has[c.tracks[0]])}><Icon name="spark" /> {tl('4 variations below')}</button>

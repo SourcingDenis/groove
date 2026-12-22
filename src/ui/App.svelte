@@ -3,7 +3,9 @@
   import { notify, notifyUndo, revalidateToast, showToast } from './toast.svelte';
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
+  import { holdsNotes } from '../engine/sequencer';
+  import { genTracks } from '../lab/build';
   import { Engine, NO_POSITION, type PlayPosition } from '../engine/engine';
   import { Store } from '../store/store';
   import { newId } from '../engine/samples';
@@ -100,6 +102,20 @@
   let sheet = $state<'project' | 'settings' | null>(null);
   // the generator, opened from Steps or Clips on a track
   let genFor = $state<number | null>(null);
+  // Generate makes new clips; a clip that has notes gets Develop, under the steps or the roll
+  let devOpen = $state(false);
+  const written = (t: number) => genTracks(project, t).some((x) => holdsNotes(project.patterns[project.current], x));
+  function develop(t: number) {
+    genFor = null;
+    if (phoneUi) { shell?.develop(t); return; }
+    // the drums are generated together: develop one that has notes
+    const mine = genTracks(project, t);
+    const track = holdsNotes(project.patterns[project.current], t) ? t : (mine.find((x) => holdsNotes(project.patterns[project.current], x)) ?? t);
+    section = 'create';
+    editClip(track, project.current);
+    devOpen = true;
+    void tick().then(() => document.querySelector('[data-tour="develop"]')?.scrollIntoView({ block: 'nearest' }));
+  }
   let gridTrack = $state(0);
   let view = $state<'grid' | 'roll'>('grid');
   const melodic = (t: number) => ['bass', 'lead', 'chord', 'bell'].includes(project.tracks[t]?.kind);
@@ -559,7 +575,7 @@
 <svelte:window onkeydown={onKey} onkeyup={(e) => performer.up(`key:${e.code}`)} onblur={() => performer.upAll()} />
 
 {#snippet clipsPane()}
-    <SessionView {project} {store} {engine} {pos} {playing} onEdit={editClip} onGenerate={desktop ? undefined : (t) => (genFor = t)} onSelect={desktop ? editClip : undefined} selTrack={gridTrack} />
+    <SessionView {project} {store} {engine} {pos} {playing} onEdit={editClip} onGenerate={desktop ? undefined : (t) => (genFor = t)} onDevelop={develop} onSelect={desktop ? editClip : undefined} selTrack={gridTrack} />
 {/snippet}
 
 {#snippet arrangePane()}
@@ -581,7 +597,7 @@
 {/snippet}
 {#snippet clipTail()}
     <div class="ce-quant"><QuantizeSlider {project} {store} scene={project.current} tracks={[gridTrack]} /></div>
-    <button class="ce-gen" data-tour="gen-steps" onclick={() => (genFor = gridTrack)}><Icon name="spark" /> {tl('Generate')}</button>
+    <button class="ce-gen" data-tour="gen-steps" onclick={() => (written(gridTrack) ? develop(gridTrack) : (genFor = gridTrack))}><Icon name="spark" /> {written(gridTrack) ? tl('Develop') : tl('Generate')}</button>
 {/snippet}
 
 {#snippet stepsPane()}
@@ -599,9 +615,9 @@
     />
     {/if}
     {#if !desktop}
-    <button class="gen" data-tour="gen-steps" onclick={() => (genFor = gridTrack)}>
-      <span><Icon name="spark" /> {tl('Generate')}</span>
-      <small>{project.tracks[gridTrack]?.name} · {tl('bass, melody, chords, drums')}</small>
+    <button class="gen" data-tour="gen-steps" onclick={() => (written(gridTrack) ? develop(gridTrack) : (genFor = gridTrack))}>
+      <span><Icon name="spark" /> {written(gridTrack) ? tl('Develop') : tl('Generate')}</span>
+      <small>{project.tracks[gridTrack]?.name} · {written(gridTrack) ? tl('Transform, variations, split') : tl('bass, melody, chords, drums')}</small>
     </button>
     <QuantizeSlider {project} {store} scene={project.current} tracks={[gridTrack]} />
     {/if}
@@ -639,7 +655,7 @@
       tail={desktop ? clipTail : undefined}
     />
     {/if}
-    <DevelopTools {project} {store} track={gridTrack} />
+    <DevelopTools {project} {store} track={gridTrack} bind:open={devOpen} />
     <AutomationLane
       {project}
       {store}
@@ -663,6 +679,7 @@
       {playing}
       onSaveUser={saveUser}
       onDeleteUser={deleteUser}
+      onDevelop={develop}
     />
 {/snippet}
 
@@ -868,7 +885,7 @@
 {/if}
 
 {#if genFor !== null}
-  <GenerateSheet {project} {store} {engine} track={genFor} onTrack={(t) => { gridTrack = t; soundTrack = t; }} onClose={() => (genFor = null)} />
+  <GenerateSheet {project} {store} {engine} track={genFor} onTrack={(t) => { gridTrack = t; soundTrack = t; }} onDevelop={develop} onClose={() => (genFor = null)} />
 {/if}
 
 <Toast />

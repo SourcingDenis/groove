@@ -200,6 +200,8 @@ export class Engine {
   /** `countIn`: one bar of clicks first, then the music from its start. */
   async play(from: 'current' | 'none' = 'current', countIn = false) {
     await this.ensureBuilt();
+    // the song was asked for: a take that was looping makes way for it
+    if (this.previewing) { this.stopPreview(); this.onPreviewEnd?.(); }
     const project = this.store.get();
     this.resetPosition(project, from);
     this.countLeft = countIn ? COUNT_IN : 0;
@@ -274,6 +276,12 @@ export class Engine {
   launchClip(t: number, i: number) {
     const has = clipsOf(this.store.get().patterns[i])[t];
     this.setQueued(t, has ? i : STOP);
+  }
+
+  /** A clip just written into a scene that is playing starts with the rest of it. */
+  joinScene(tracks: number[], scene: number) {
+    if (!this.running || this.store.get().mode === 'arrangement' || !this.launch.some((l) => l.clip === scene)) return;
+    for (const t of tracks) this.launchClip(t, scene);
   }
 
   stopTrack(t: number) { this.setQueued(t, STOP); }
@@ -524,34 +532,42 @@ export class Engine {
   // --- preview: hear a candidate phrase without writing it ---
   private previewTimer: ReturnType<typeof setInterval> | null = null;
   private previewTracks: number[] = [];
-  private replaced = new Set<number>();
+  /** audio time from which only the preview is heard; null = no preview */
+  private soloFrom: number | null = null;
+  private previewId = 0;
   get previewing() { return this.previewTimer !== null; }
-  /** told when a preview ends by itself (a one-shot) */
+  /** told when a preview ends by itself: a one-shot is over, or the song was started */
   onPreviewEnd: (() => void) | null = null;
 
   /**
    * Plays phrases (one per track, `bars` long) through the tracks' own voices, chains and faders, looping
-   * until `stopPreview`. The project is not touched. Hits are handed to the audio clock a fraction of a
+   * until `stopPreview`. A preview is heard alone: playing clips go silent when it starts and come back, still
+   * in time, when it stops. The project is not touched. Hits are handed to the audio clock a fraction of a
    * second ahead, so stopping cuts the sound within that. While the transport runs, the preview starts on
-   * the next bar so it stays in time with it.
+   * the next beat.
    */
-  async previewPhrase(parts: { track: number; hits: GenHit[] }[], bars: number, loop = true, opts: { replace?: number[] } = {}) {
+  async previewPhrase(parts: { track: number; hits: GenHit[] }[], bars: number, loop = true) {
+    // from one take to the next the clips stay silent
+    const alone = this.soloFrom;
     this.stopPreview();
-    // tracks whose own clip stays silent while the transport plays, so the candidate is heard in its place
-    this.replaced = new Set(opts.replace ?? []);
+    this.soloFrom = alone;
+    const mine = ++this.previewId;
     await this.ensureBuilt();
+    // stopped, or another take asked for, while the engine was being built
+    if (mine !== this.previewId) return;
     const bpm = this.store.get().bpm;
     const passSec = bars * 16 * (60 / bpm / 4);
     const lanes = parts.filter((p) => this.voices[p.track]).map((p) => ({ track: p.track, events: previewTimes(p.hits, bpm), next: 0 }));
     // pass through the phrase, so steps that play only on some passes (a:b) or by chance sound like they will in the clip
     let pass = 0;
-    if (!lanes.length) return;
+    if (!lanes.length) { this.soloFrom = null; return; }
     let start = Tone.now() + 0.08;
     if (this.running) {
       const tp = this.transport;
-      const toBar = (tp.nextSubdivision('1m') as number) - tp.seconds;
-      if (Number.isFinite(toBar) && toBar > 0 && toBar < 8) start = Tone.now() + toBar;
+      const toBeat = (tp.nextSubdivision('4n') as number) - tp.seconds;
+      if (Number.isFinite(toBeat) && toBeat > 0 && toBeat < 3) start = Tone.now() + toBeat;
     }
+    this.soloFrom ??= start;
     this.previewTracks = lanes.map((l) => l.track);
     const AHEAD = 0.25;
     this.previewTimer = setInterval(() => {
@@ -592,7 +608,8 @@ export class Engine {
     const now = Tone.now();
     for (const t of this.previewTracks) this.voices[t]?.releaseHeld?.(now);
     this.previewTracks = [];
-    this.replaced.clear();
+    this.soloFrom = null;
+    this.previewId++;
   }
 
   /**
@@ -1133,13 +1150,15 @@ export class Engine {
 
     this.runAutomation(project, launch, posOf, time);
 
+    // a take is being tried out: only it is heard, the clips keep their place
+    const alone = this.soloFrom !== null && time >= this.soloFrom - 0.01;
     const triggers: (Trigger & { pos: number })[] = [];
     launch.forEach((l, track) => {
       if (l.clip === null) return;
       const pos = posOf[track];
       // a hit recorded into this step just before it played has been heard already
       if (this.skip.has(`${l.clip}:${pos}:${track}`)) return;
-      if (this.replaced.has(track)) return;
+      if (alone) return;
       const t = triggerForTrack(project, l.clip, track, pos, { fill: this.fill }, plays);
       if (t) triggers.push({ ...t, pos });
     });
@@ -1149,7 +1168,8 @@ export class Engine {
     // a held (legato) note ends here unless this step glides on from it
     const gliding = new Set(triggers.filter((t, i) => t.slide && hits[i].length).map((t) => t.track));
     // a note longer than a step keeps its voice held until its last step is over
-    this.voices.forEach((v, i) => { if (!gliding.has(i) && time >= (this.holdUntil[i] ?? 0) - stepSeconds * 0.4) v.releaseHeld?.(time); });
+    if (alone) this.voices.forEach((v, i) => { if (this.previewTracks.includes(i)) return; v.releaseHeld?.(time); v.cut?.(time); });
+    else this.voices.forEach((v, i) => { if (!gliding.has(i) && time >= (this.holdUntil[i] ?? 0) - stepSeconds * 0.4) v.releaseHeld?.(time); });
 
     const sendLocked = new Set<number>();
     triggers.forEach((trig, n) => {

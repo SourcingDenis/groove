@@ -30,8 +30,10 @@
     playing: boolean;
     onSaveUser: (name: string, config?: VoiceConfig) => void;
     onDeleteUser: (id: string) => void;
+    /** Generate on a clip that has notes sends the person to Develop */
+    onDevelop: (track: number) => void;
   }
-  let { project, store, engine, selected, onSelect, activeSlice, sampleVersion, onSlice, onLoaded, userPresets, playing, onSaveUser, onDeleteUser }: Props = $props();
+  let { project, store, engine, selected, onSelect, activeSlice, sampleVersion, onSlice, onLoaded, userPresets, playing, onSaveUser, onDeleteUser, onDevelop }: Props = $props();
 
   const track = $derived(project.tracks[selected]);
   const isDrum = $derived(['kick', 'snare', 'hat'].includes(track.kind));
@@ -158,7 +160,7 @@
   {#if ['kick', 'snare', 'hat', 'bass', 'lead', 'chord', 'bell'].includes(track.kind)}
     <details class="fold" data-tour="generate">
       <summary>{tl('Generate')}</summary>
-      <GeneratePanel {project} {store} {engine} {selected} acid={false} />
+      <GeneratePanel {project} {store} {engine} {selected} acid={false} {onDevelop} />
     </details>
   {/if}
 

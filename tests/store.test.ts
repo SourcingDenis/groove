@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { holdsNotes, newClipScene } from '../src/engine/sequencer';
+import { genTracks } from '../src/lab/build';
 import { Store } from '../src/store/store';
 
 describe('Store', () => {
@@ -240,5 +242,40 @@ describe('knob moves without undo', () => {
     s.undo();
     expect(s.get().patterns[0].steps[2][1].on).toBe(was);
     expect(s.get().tracks[0].vol).toBe(-9);
+  });
+});
+
+describe('Generate writes only into new clips', () => {
+  const project = () => { const s = new Store(plainProject()); return s; };
+  const hit = [{ step: 0, notes: [40], vel: 1, len: 1 }];
+  it('takes the slot itself when it is empty, or was made but has no notes', () => {
+    const s = project();
+    const free = s.get().patterns.findIndex((p) => !p.has[3]);
+    expect(newClipScene(s.get(), [3], free)).toBe(free);
+    s.createClip(3, free);
+    expect(newClipScene(s.get(), [3], free)).toBe(free);
+  });
+  it('goes on to the next scene where all of its tracks are free, around the end', () => {
+    const s = project();
+    s.setPhrase(1, 1, [{ track: 3, hits: hit }]);
+    s.setPhrase(2, 1, [{ track: 0, hits: hit }]);
+    expect(holdsNotes(s.get().patterns[1], 3)).toBe(true);
+    const to = newClipScene(s.get(), [0, 3], 1);
+    expect(to).toBeGreaterThan(2);
+    expect([0, 3].some((t) => s.get().patterns[to].has[t])).toBe(false);
+    const n = s.get().patterns.length;
+    for (let i = 0; i < n; i++) if (i !== 2) s.setPhrase(i, 1, [{ track: 5, hits: hit }]);
+    s.deleteClip(5, 2);
+    expect(newClipScene(s.get(), [5], n - 1)).toBe(2);
+  });
+  it('says so when no slot is left', () => {
+    const s = project();
+    s.get().patterns.forEach((_, i) => s.setPhrase(i, 1, [{ track: 3, hits: hit }]));
+    expect(newClipScene(s.get(), [3], 0)).toBe(-1);
+  });
+  it('a beat takes its three drum tracks, any other part its own', () => {
+    const p = project().get();
+    expect(genTracks(p, 2)).toEqual([0, 1, 2]);
+    expect(genTracks(p, 3)).toEqual([3]);
   });
 });

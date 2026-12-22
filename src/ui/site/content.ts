@@ -44,7 +44,7 @@ export function features(): Feature[] {
       lead: tl('Pick a mood — anxious, nostalgic, obscure, melancholy or hypnotic — and Groove writes a part in it and plays it to you before anything changes. Keep it, roll again, or lock the lines you like.'),
       items: [
         { t: tl('Five moods, not genres'), d: tl('Each mood has its own harmony, melodic language and groove: the flat second and rushed hats of Anxious, the major sevenths and lazy snare of Nostalgic.') },
-        { t: tl('Hear it first'), d: tl('The part loops through the track’s own sound and effects. Your clip is untouched until you press Use.') },
+        { t: tl('Hear it first'), d: tl('The part loops alone, through the track’s own sound and effects. Use puts it in a new clip; your clips are never written over.') },
         { t: tl('Generate all'), d: tl('Chords, bass, melody and drums in one go, from one progression. 🔒 keeps a line while 🎲 re-rolls the others around it.') },
         { t: tl('Part by part, on a phone'), d: tl('The take is drawn on the roll as dashed notes. Beat, bass, chords, lead, bells, in order: each part fits the ones already in the scene.') },
         { t: tl('Start from a style'), d: tl('Techno, Dub techno, Acid, Hard techno, Industrial, Breaks, Minimal, House, Hip-hop, Lo-fi, Trap or Dark ambient: a new project with a seeded beat in the genre’s tempo and key.') },

@@ -166,3 +166,17 @@ export function shiftVols(vols: number[], from: number, to: number, min = -60, m
 /** A column is muted (soloed) when all its tracks are. */
 export const columnMuted = (p: Project, c: Column) => c.tracks.every((t) => p.tracks[t].muted);
 export const columnSolo = (p: Project, c: Column) => c.tracks.every((t) => p.tracks[t].solo);
+
+/**
+ * Where to scroll a roll so that a take is seen: stays put when all its rows are in view, centres them when they
+ * fit, else shows the stretch that holds the most notes (a stray high note must not hide the rest).
+ */
+export function frameRows(rows: number[], rowH: number, view: number, now: number): number {
+  if (!rows.length) return now;
+  const lo = Math.min(...rows) * rowH;
+  const hi = (Math.max(...rows) + 1) * rowH;
+  if (lo >= now && hi <= now + view) return now;
+  if (hi - lo <= view) return Math.max(0, (lo + hi - view) / 2);
+  const inView = (top: number) => rows.filter((r) => r * rowH >= top && (r + 1) * rowH <= top + view).length;
+  return [...new Set(rows)].map((r) => r * rowH).reduce((a, b) => (inView(b) > inView(a) ? b : a));
+}

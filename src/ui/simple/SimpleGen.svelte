@@ -2,10 +2,13 @@
   import { onDestroy, onMount, untrack } from 'svelte';
   import { tl } from '../../i18n.svelte';
   import type { Engine } from '../../engine/engine';
-  import { barsFor, buildPart, hitsOf, nextRole, ORDER, ROLE_KIND, ROLE_LABEL, roleOf, sceneContext, tiled, type Role } from '../../lab/build';
+  import { barsFor, buildPart, nextRole, ORDER, ROLE_KIND, ROLE_LABEL, roleOf, sceneContext, type Role } from '../../lab/build';
   import { MOOD_DEFS, MOODS, newSeed, STYLES, type DrumHits, type GenHit, type MoodId, type PartKind } from '../../lab/generate';
   import type { Project } from '../../model';
-  import { clipLen, hasClip, type Column } from '../../simple';
+  import { holdsNotes, newClipScene } from '../../engine/sequencer';
+  import type { Column } from '../../simple';
+  import DevelopTools from '../DevelopTools.svelte';
+  import { notify } from '../toast.svelte';
   import type { Store } from '../../store/store';
   import Icon from '../Icon.svelte';
   import KindIcon from './KindIcon.svelte';
@@ -15,7 +18,6 @@
     project: Project;
     store: Store;
     engine: Engine;
-    playing: boolean;
     cols: Column[];
     col: Column;
     scene: number;
@@ -23,9 +25,11 @@
     ghost: Ghost | null;
     /** move to the part of a role (adding its instrument when the project has none) */
     onGoto: (role: Role) => void;
+    /** move to this instrument in another scene */
+    onScene: (scene: number) => void;
     canAdd: boolean;
   }
-  let { project, store, engine, playing, cols, col, scene, ghost = $bindable(), onGoto, canAdd }: Props = $props();
+  let { project, store, engine, cols, col, scene, ghost = $bindable(), onGoto, onScene, canAdd }: Props = $props();
 
   interface Cand { id: number; seed: number; bars: number; mood: MoodId; parts: Ghost['parts']; from: Role[] }
 
@@ -33,19 +37,29 @@
   const shapeKind: Record<Role, PartKind> = { beat: 'drums', bass: 'bass', chords: 'chords', lead: 'melody', bells: 'melody' };
   const shapes = $derived(role ? STYLES[shapeKind[role]] : []);
   const colOf = (r: Role) => cols.find((c) => roleOf(c.kind) === r && (r !== 'beat' || c.kind === 'beat')) ?? null;
-  const filled = $derived(Object.fromEntries(ORDER.map((r) => { const c = colOf(r); return [r, !!c && hasClip(project, c, scene)]; })) as Record<Role, boolean>);
-
   let cand = $state<Cand | null>(null);
+  const has = (c: Column) => c.tracks.some((t) => holdsNotes(project.patterns[scene], t));
+  // Generate makes new clips: notes that are there already get Develop, unless a take is still on screen
+  const written = $derived(has(col));
+  const developing = $derived(written && !cand);
+  let devTrack = $state(-1);
+  const devOn = $derived(col.tracks.includes(devTrack) ? devTrack : (col.tracks.find((t) => holdsNotes(project.patterns[scene], t)) ?? col.tracks[0]));
+  function newClip() {
+    const to = newClipScene(project, col.tracks, scene);
+    if (to < 0) notify(tl('No scene has an empty slot for it: delete a clip first.'));
+    else onScene(to);
+  }
+  const filled = $derived(Object.fromEntries(ORDER.map((r) => { const c = colOf(r); return [r, !!c && has(c)]; })) as Record<Role, boolean>);
+
   let history = $state<Cand[]>([]);
   let listening = $state(false);
-  let kept = $state(false);
   let counter = 0;
   const at = $derived(cand ? history.findIndex((h) => h.id === cand!.id) : -1);
 
   /** A new candidate for this part, fitted to the rest of the scene, heard straight away. */
   function make() {
     if (!role) return;
-    const bars = gen.want ?? (hasClip(project, col, scene) ? barsFor(clipLen(project, col, scene)) : sceneBars());
+    const bars = gen.want ?? sceneBars();
     const ctx = sceneContext(project, scene, bars, col.tracks);
     const seed = newSeed();
     const res = buildPart(role, { key: $state.snapshot(project.key), mood: gen.mood, bars, density: gen.density, seed, style: gen.shape[role] }, ctx);
@@ -54,7 +68,6 @@
       : [{ track: col.tracks[0], hits: res as GenHit[] }];
     const c: Cand = { id: ++counter, seed, bars, mood: gen.mood, parts, from: ctx.from };
     history = [c, ...history].slice(0, 12);
-    kept = false;
     show(c);
   }
 
@@ -64,32 +77,31 @@
     void listen();
   }
 
-  /** Plays the candidate in its track's sound; stopped, the rest of the scene plays along with it. */
+  /** Plays the candidate alone, in its track's sound: the clips are silent meanwhile. */
   async function listen() {
     if (!cand) return;
     const bars = cand.bars;
-    const mine = new Set(col.tracks);
-    const along = playing ? [] : project.tracks.flatMap((_, t) => {
-      if (mine.has(t)) return [];
-      const row = tiled(project, scene, t, bars);
-      return row ? [{ track: t, hits: hitsOf(row) }] : [];
-    });
     listening = true;
-    await engine.previewPhrase([...cand.parts, ...along], bars, true, { replace: playing ? col.tracks : [] });
+    engine.onPreviewEnd = () => (listening = false);
+    await engine.previewPhrase(cand.parts, bars, true);
   }
   function hush() {
     engine.stopPreview();
     listening = false;
   }
 
-  /** Writes the candidate into the clip: one undo step. */
+  /** Writes the candidate into a new clip, never over notes (some may have been tapped in under the take): one undo step. */
   function keep() {
     if (!cand) return;
+    const tracks = cand.parts.map((x) => x.track);
+    const to = newClipScene(project, tracks, scene);
+    if (to < 0) { notify(tl('No scene has an empty slot for it: delete a clip first.')); return; }
     hush();
-    store.setPhrase(scene, cand.bars, $state.snapshot(cand.parts));
+    store.setPhrase(to, cand.bars, $state.snapshot(cand.parts));
+    engine.joinScene(tracks, to);
     cand = null;
     ghost = null;
-    kept = true;
+    if (to !== scene) onScene(to);
   }
   function discard() {
     hush();
@@ -148,7 +160,7 @@
   onMount(() => {
     stepsEl?.querySelector<HTMLElement>('.cur')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
     gen.want = null;
-    if (role && !hasClip(project, col, scene)) make();
+    if (role && !written) make();
   });
   onDestroy(() => {
     gen.want = null;
@@ -157,7 +169,9 @@
   });
 </script>
 
-<div class="gen" aria-label={tl('Generate')}>
+<div class="gen" aria-label={developing ? tl('Develop') : tl('Generate')}>
+  <!-- Develop needs the room for its tools; "Next" and the tabs above still lead to the other parts -->
+  {#if !developing}
   <div class="steps" bind:this={stepsEl} role="group" aria-label={tl('Parts of the track')}>
     {#each ORDER as r, i}
       {@const c = colOf(r)}
@@ -169,8 +183,24 @@
       </button>
     {/each}
   </div>
+  {/if}
 
-  {#if role}
+  {#if developing}
+    <div class="act">
+      <button class="roll" onclick={newClip}><Icon name="spark" size={18} /> {tl('New clip')}</button>
+      {#if role && next}
+        <button class="keep" onclick={() => onGoto(next)} disabled={!colOf(next) && !canAdd}>{tl('Next: {part}', { part: tl(ROLE_LABEL[next]) })} ›</button>
+      {/if}
+    </div>
+    {#if col.tracks.length > 1}
+      <div class="chips" role="group" aria-label={tl('Drum')}>
+        {#each col.tracks as t (t)}
+          <button class:sel={t === devOn} aria-pressed={t === devOn} onclick={() => (devTrack = t)}>{project.tracks[t].name}</button>
+        {/each}
+      </div>
+    {/if}
+    <div class="develop"><DevelopTools {project} {store} track={devOn} bare /></div>
+  {:else if role}
     <div class="act">
       {#if cand}
         <button class="ic" onclick={() => browse(-1)} disabled={at >= history.length - 1} aria-label={tl('Previous take')}><Icon name="left" size={18} /></button>
@@ -182,10 +212,7 @@
         <button class="ic" onclick={discard} aria-label={tl('Discard')}><Icon name="close" size={18} /></button>
         <button class="keep" onclick={keep}>{tl('Use')}</button>
       {:else}
-        <button class="roll wide" onclick={make}><Icon name="spark" size={18} /> {hasClip(project, col, scene) ? tl('Roll again') : tl('Generate {part}', { part: tl(ROLE_LABEL[role]).toLowerCase() })}</button>
-        {#if next && (kept || filled[role])}
-          <button class="keep" onclick={() => onGoto(next)} disabled={!colOf(next) && !canAdd}>{tl('Next: {part}', { part: tl(ROLE_LABEL[next]) })} ›</button>
-        {/if}
+        <button class="roll wide" onclick={make}><Icon name="spark" size={18} /> {tl('Generate {part}', { part: tl(ROLE_LABEL[role]).toLowerCase() })}</button>
       {/if}
     </div>
     <button class="sum" aria-expanded={gen.tune} aria-controls="gen-tune" onclick={() => (gen.tune = !gen.tune)}>
@@ -212,8 +239,6 @@
     {/if}
     <p class="cap">
       {#if cand}{fits(cand)} · {cand.bars === 1 ? tl('1 bar') : tl('{n} bars', { n: cand.bars })}
-      {:else if kept && !next}{tl('Every part of the scene is in. Press ▶ to hear it.')}
-      {:else if kept}{tl('Written. Go on to the next part, or roll this one again.')}
       {:else}{tl('A dashed line on the roll is a take: listen, roll again, use it.')}{/if}
     </p>
   {:else}
@@ -248,5 +273,7 @@
   .roll { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 12px; background: var(--surface-2); border-color: transparent; }
   .roll.wide { flex: 1; color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface-1)); }
   .keep { margin-left: auto; min-height: 44px; padding: 0 16px; background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; white-space: nowrap; }
+  /* two rows of tools and the top of the next; the rest scrolls, so the roll above keeps its place */
+  .develop { max-height: max(108px, 17dvh); overflow-y: auto; overscroll-behavior: contain; }
   .cap { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
 </style>

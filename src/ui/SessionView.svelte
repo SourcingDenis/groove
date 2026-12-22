@@ -2,6 +2,7 @@
   import { notifyUndo } from './toast.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import { GEN_KINDS } from './GenerateSheet.svelte';
+  import { holdsNotes } from '../engine/sequencer';
   import { tl } from '../i18n.svelte';
   import { onMount } from 'svelte';
   import type { Engine, PlayPosition } from '../engine/engine';
@@ -24,8 +25,10 @@
     selTrack?: number;
     /** open the generator on a track; the scene to write to is already selected */
     onGenerate?: (track: number) => void;
+    /** the clip menu on a clip that has notes offers this instead of Generate */
+    onDevelop?: (track: number) => void;
   }
-  let { project, store, engine, pos, playing, onEdit, onSelect, selTrack = -1, onGenerate }: Props = $props();
+  let { project, store, engine, pos, playing, onEdit, onSelect, selTrack = -1, onGenerate, onDevelop }: Props = $props();
 
   let addKind = $state<NewTrack>('lead');
   const LONG_PRESS_MS = 400;
@@ -259,7 +262,7 @@
         <button onclick={() => { store.createClip(m.track, m.scene); menuEdit(); }}>{tl('Create')}</button>
       {/if}
       {#if onGenerate && GEN_KINDS.includes(project.tracks[m.track].kind)}
-        <button class="gen" onclick={() => { menu = null; store.selectPattern(m.scene); onGenerate(m.track); }}><Icon name="spark" /> {tl('Generate')}</button>
+        <button class="gen" onclick={() => { menu = null; store.selectPattern(m.scene); (onDevelop && holdsNotes(project.patterns[m.scene], m.track) ? onDevelop : onGenerate)(m.track); }}><Icon name="spark" /> {onDevelop && holdsNotes(project.patterns[m.scene], m.track) ? tl('Develop') : tl('Generate')}</button>
       {/if}
     </div>
     {#if project.patterns[m.scene].has[m.track]}

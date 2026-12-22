@@ -14,8 +14,8 @@
    * each make one change (mutation of clones / over generations), kick and bass as one line, linear
    * drumming, and a melody split between two instruments (hocket / sound-colour melody).
    */
-  interface Props { project: Project; store: Store; track: number }
-  let { project, store, track }: Props = $props();
+  interface Props { project: Project; store: Store; track: number; open?: boolean; /** the phone's bar: always open, buttons only */ bare?: boolean }
+  let { project, store, track, open = $bindable(false), bare = false }: Props = $props();
 
   const scene = $derived(project.current);
   const pt = $derived(project.patterns[scene]);
@@ -79,8 +79,7 @@
   ];
 </script>
 
-<details class="dev" data-tour="develop">
-  <summary>{tl('Develop')} · {project.tracks[track]?.name}</summary>
+{#snippet tools()}
   {#if !has}
     <p class="hint">{tl('This slot is empty: add some notes first.')}</p>
   {:else}
@@ -129,7 +128,16 @@
       <button disabled={target < 0} onclick={() => { store.splitLine(scene, track, target, split); notifyUndo(tl('Melody split with {name}', { name: project.tracks[target].name }), store); }}>{tl('Split')}</button>
     </div>
   {/if}
-</details>
+{/snippet}
+
+{#if bare}
+  <div class="dev bare">{@render tools()}</div>
+{:else}
+  <details class="dev" data-tour="develop" bind:open>
+    <summary>{tl('Develop')} · {project.tracks[track]?.name}</summary>
+    {@render tools()}
+  </details>
+{/if}
 
 <style>
   .dev { margin: 4px 0; font-size: var(--fs-label); }
@@ -138,6 +146,12 @@
   .trow button, .trow select { min-height: var(--ctl, 36px); min-width: 40px; }
   .cap { align-self: center; color: var(--text-2); padding: 0 4px; min-width: 7em; }
   .hint { margin: 2px 4px 8px; color: var(--text-3, var(--text-2)); font-size: var(--fs-small, 0.8em); max-width: 60ch; }
+  /* the bar under the phone's roll: no paragraphs, each group of tools under its own name */
+  .bare { margin: 0; }
+  .bare .hint { display: none; }
+  .bare .cap { flex: 1 0 100%; padding: 0; }
+  .bare .trow { margin: 0 0 8px; }
+  .bare .trow > button { flex: 1 1 auto; background: var(--surface-2); border-color: transparent; }
   .seg { display: inline-flex; }
   .seg button.sel { background: var(--accent-bg, var(--accent)); color: var(--accent-fg, inherit); }
 </style>

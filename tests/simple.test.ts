@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultProject, track } from '../src/model';
-import { clipLen, clipTap, columnOf, columns, fitRows, followPage, hasClip, nextZoom, padNotes, rollRows, stepWidth, thumb, usedScenes } from '../src/simple';
+import { clipLen, clipTap, columnOf, columns, fitRows, followPage, hasClip, nextZoom, padNotes, rollRows, stepWidth, thumb, usedScenes, frameRows } from '../src/simple';
 import { Store } from '../src/store/store';
 import { plainProject } from './fixtures';
 
@@ -158,5 +158,14 @@ describe('simple interface: zoom and following the playhead', () => {
     expect(followPage(15, 16.4)).toBe(0);
     expect(followPage(16, 16.4)).toBe(16);
     expect(followPage(13, 8.2)).toBe(8);
+  });
+});
+
+describe('framing a take on the roll', () => {
+  it('stays when the take is in view, centres one that fits, and prefers the crowd to a stray note', () => {
+    expect(frameRows([2, 3], 44, 220, 44)).toBe(44);
+    expect(frameRows([10, 11], 44, 220, 0)).toBe(374);
+    expect(frameRows([1, 20, 21, 22, 22], 44, 220, 0)).toBe(880);
+    expect(frameRows([], 44, 220, 7)).toBe(7);
   });
 });

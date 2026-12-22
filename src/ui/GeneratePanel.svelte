@@ -9,6 +9,9 @@
   import type { Project } from '../model';
   import type { Engine } from '../engine/engine';
   import type { Store } from '../store/store';
+  import { holdsNotes, newClipScene } from '../engine/sequencer';
+  import { genTracks } from '../lab/build';
+  import { notify } from './toast.svelte';
   import Slider from './Slider.svelte';
   import AcidPanel from './AcidPanel.svelte';
 
@@ -19,8 +22,10 @@
     selected: number;
     /** show the acid critic; the Generate sheet has it, the Sound page does not */
     acid?: boolean;
+    /** the slot holds notes already: take the person to Develop on this track */
+    onDevelop?: (track: number) => void;
   }
-  let { project, store, engine, selected, acid = true }: Props = $props();
+  let { project, store, engine, selected, acid = true, onDevelop }: Props = $props();
 
   interface Part { kind: PartKind; track: number; hits: GenHit[] }
   interface Cand {
@@ -143,6 +148,7 @@
   async function play() {
     if (!cand) return;
     previewing = true;
+    engine.onPreviewEnd = () => (previewing = false);
     await engine.previewPhrase(writes, cand.bars, true);
   }
 
@@ -151,12 +157,24 @@
     previewing = false;
   }
 
-  /** Writes the candidate into the clip: one undo step. */
+  // Generate makes new clips. A slot that holds notes is for Develop, unless a take is already on screen.
+  const mine = $derived(genTracks(project, selected));
+  const taken = $derived(mine.some((t) => holdsNotes(project.patterns[project.current], t)));
+  const freeScene = $derived(newClipScene(project, mine, project.current));
+  /** where Use puts the take: this scene when its slots are empty, else the next with room */
+  const target = $derived(cand ? newClipScene(project, cand.parts.map((p) => p.track), project.current) : -1);
+
+  /** Writes the candidate into new clips, never over notes: one undo step. */
   function use() {
     if (!cand) return;
+    const scene = target;
+    if (scene < 0) { notify(tl('No scene has an empty slot for it: delete a clip first.')); return; }
     stop();
-    store.setPhrase(project.current, cand.bars, writes);
-    note = tl('Written to the clip: {n} tracks. Undo brings back what was there.', { n: writes.length });
+    const tracks = writes.map((w) => w.track);
+    store.setPhrase(scene, cand.bars, writes);
+    if (scene !== project.current) store.selectPattern(scene);
+    engine.joinScene(tracks, scene);
+    note = tl('Written to a new clip in scene {n}. Undo removes it.', { n: scene + 1 });
     cand = null;
   }
 
@@ -169,8 +187,16 @@
 </script>
 
 <div class="gen">
-  <Hint id="generate" text="Roll a line, press ▶ to hear it in your sound, and Use to keep it. Undo takes it back." />
-  <Help text={tl('Try a line first: it plays through the track without touching the clip. Press Use to write it.')} />
+  {#if taken && !cand}
+    <p class="taken">{tl('This clip already has notes. Develop it, or generate into a new clip.')}</p>
+    <div class="seg">
+      {#if onDevelop}<button class="go" onclick={() => onDevelop(selected)}>{tl('Develop')}</button>{/if}
+      <button disabled={freeScene < 0} onclick={() => { note = ''; store.selectPattern(freeScene); }}>{freeScene < 0 ? tl('No empty slots') : tl('New clip in scene {n}', { n: freeScene + 1 })}</button>
+    </div>
+    {#if note}<p class="note" role="status">{note}</p>{/if}
+  {:else}
+  <Hint id="generate" text="Roll a line, press ▶ to hear it alone in your sound, and Use to put it in a new clip. Undo takes it back." />
+  <Help text={tl('Try a line first: it plays alone, the clips go silent meanwhile. Use puts it in a new clip, never over your notes.')} />
 
   <div class="seg moods" role="group" aria-label={tl('Mood')}>
     {#each MOODS as md (md.id)}
@@ -223,7 +249,7 @@
       {/if}
       <div class="seg">
         <button onclick={() => (previewing ? stop() : void play())}>{#if previewing}<Icon name="stop" /> {tl('Stop')}{:else}<Icon name="play" /> {tl('Preview')}{/if}</button>
-        <button class="go" onclick={use}>{tl('Use')}</button>
+        <button class="go" onclick={use}>{target >= 0 && target !== project.current ? tl('Use in scene {n}', { n: target + 1 }) : tl('Use')}</button>
       </div>
     </div>
   {/if}
@@ -247,12 +273,14 @@
       <AcidPanel {project} {store} {engine} {selected} />
     </details>
   {/if}
+  {/if}
 </div>
 
 <style>
   .acid-box { border-top: 1px solid var(--border); padding-top: 6px; }
   .acid-box summary { min-height: var(--ctl); display: flex; align-items: center; cursor: pointer; color: var(--text-1); }
   .gen { display: flex; flex-direction: column; gap: 8px; padding: 6px 0; }
+  .taken { margin: 0; font-size: var(--fs-body); }
   .note { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
   .note { color: var(--on); }
   .seg { display: flex; gap: 4px; flex-wrap: wrap; }

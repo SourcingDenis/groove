@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { newClipScene } from '../engine/sequencer';
+  import { notifyUndo } from './toast.svelte';
   import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import Slider from './Slider.svelte';
@@ -94,6 +96,7 @@
   async function play() {
     if (!cur) return;
     previewing = true;
+    engine.onPreviewEnd = () => (previewing = false);
     const tiled = tileLine(hitsNow, cur.line.loop, span);
     await engine.previewPhrase([{ track: selected, hits: tiled }], span / 16, true);
   }
@@ -128,16 +131,21 @@
   /** Writes the chosen line into the clip. The line is not judged now: the ledger watches what happens to it. */
   function use() {
     if (!cur) return;
+    const scene = newClipScene(project, [selected], project.current);
+    if (scene < 0) { note = tl('No scene has an empty slot for it: delete a clip first.'); return; }
     stop();
     const ctx = context();
     // the two lines passed over teach at once; the written one waits for its verdict
     remember(picks.reduce((t, p, i) => (i === active ? t : learn(t, p.features, false, 0.35)), taste));
     const f = acidFeatures({ ...cur.line, hits: hitsNow }, ctx);
-    ledger = record(ledger, project.current, selected, { hits: hitsNow }, f, Date.now());
+    ledger = record(ledger, scene, selected, { hits: hitsNow }, f, Date.now());
     saveLedger($state.snapshot(ledger));
-    store.setPhrase(project.current, cur.line.loop === 16 ? cur.line.total / 16 : 1, [{ track: selected, loop: cur.line.loop === 16 ? undefined : cur.line.loop, hits: hitsNow }]);
+    store.setPhrase(scene, cur.line.loop === 16 ? cur.line.total / 16 : 1, [{ track: selected, loop: cur.line.loop === 16 ? undefined : cur.line.loop, hits: hitsNow }]);
     if (setSwing) store.setSwing(cur.line.swing);
-    note = tl('Written to the clip. The critic watches whether it stays. Undo brings back what was there.');
+    if (scene !== project.current) store.selectPattern(scene);
+    engine.joinScene([selected], scene);
+    notifyUndo(tl('Written to a new clip in scene {n}. Undo removes it.', { n: scene + 1 }), store);
+    note = tl('Written to a new clip. The critic watches whether it stays. Undo removes it.');
     picks = [];
     shown = [];
   }

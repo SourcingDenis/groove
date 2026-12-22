@@ -190,6 +190,24 @@ export function clipsOf(pattern: Project['patterns'][number] | undefined): boole
   return pattern.steps.map((row, t) => !!pattern.has?.[t] || row.some((s) => s.on));
 }
 
+/** A clip with at least one note in it. Generate writes only where there is none; what is there already is for Develop. */
+export function holdsNotes(pattern: Project['patterns'][number] | undefined, track: number): boolean {
+  if (!pattern?.steps[track]) return false;
+  return pattern.steps[track].slice(0, trackLength(pattern, track)).some((s) => s.on);
+}
+
+/** The scene where these tracks can all get a new clip: `from` when nothing is written there, else the next with free slots (around the end). -1: none. */
+export function newClipScene(project: Project, tracks: number[], from: number): number {
+  const { patterns } = project;
+  if (tracks.every((t) => !holdsNotes(patterns[from], t))) return from;
+  for (let k = 1; k < patterns.length; k++) {
+    const i = (from + k) % patterns.length;
+    const has = clipsOf(patterns[i]);
+    if (tracks.every((t) => !has[t])) return i;
+  }
+  return -1;
+}
+
 /** What one Session track is doing: playing scene `clip` (null = stopped) since global step `started`. */
 export interface TrackLaunch {
   clip: number | null;

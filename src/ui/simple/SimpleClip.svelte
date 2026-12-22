@@ -3,7 +3,7 @@
   import type { Engine, PlayPosition } from '../../engine/engine';
   import { isPoly, LENGTHS, type Project } from '../../model';
   import { addNote, clampLen, gridLevel, noteAt, rects, removePitch, rulerLabel } from '../../pianoroll';
-  import { canStretch, clipLen, fitRows, followPage, hasClip, nextZoom, rollRows, stepWidth, type Column, type RollRow, type RollZoom } from '../../simple';
+  import { frameRows, canStretch, clipLen, fitRows, followPage, hasClip, nextZoom, rollRows, stepWidth, type Column, type RollRow, type RollZoom } from '../../simple';
   import type { Store } from '../../store/store';
   import { onMount, tick, untrack } from 'svelte';
   import Icon from '../Icon.svelte';
@@ -107,13 +107,14 @@
   $effect(() => {
     const g = ghostBars;
     if (!g.length || !scroller) return;
-    const top = Math.min(...g.map((b) => b.row)) * ROW_H;
-    const bottom = (Math.max(...g.map((b) => b.row)) + 1) * ROW_H;
     const view = scroller.clientHeight - RULER_H;
+    const at = scroller.scrollLeft;
+    const seen = scroller.clientWidth - 44;
     void tick().then(() => {
       if (!scroller) return;
-      const st = scroller.scrollTop;
-      if (top < st || bottom > st + view) scroller.scrollTop = Math.max(0, bottom - top > view ? top - ROW_H : (top + bottom) / 2 - view / 2);
+      // the bars in sight count; a take that starts later is framed by all of its notes
+      const near = g.filter((b) => (b.step + b.len) * cellW > at && b.step * cellW < at + seen);
+      scroller.scrollTop = frameRows((near.length ? near : g).map((b) => b.row), ROW_H, view, scroller.scrollTop);
     });
   });
   // when a take is written (or dropped) the roll goes back to the clip's notes
