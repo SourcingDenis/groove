@@ -46,7 +46,7 @@
       {#if open === d.id}
         <div class="body">
           {#if PADS[d.kind]}
-            {@const [kx, ky] = PADS[d.kind]}
+            {@const [kx, ky] = PADS[d.kind]!}
             {@const px = def.params.find((q) => q.key === kx)!}
             {@const py = def.params.find((q) => q.key === ky)!}
             <SpectralPad
