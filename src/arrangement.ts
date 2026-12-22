@@ -264,7 +264,7 @@ export function stopHit(bar: Step[], melodic: boolean): Step[] {
   const out = Array.from({ length: BAR_STEPS }, emptyStep);
   if (first < 0) return out;
   const s = bar[first];
-  out[0] = { ...s, notes: [...s.notes], nudge: 0, prob: 1, cond: undefined, every: undefined, ratchet: 1, slide: undefined, accent: true, len: melodic ? BAR_STEPS : s.len };
+  out[0] = { ...s, notes: [...s.notes], nudge: 0, played: undefined, prob: 1, cond: undefined, every: undefined, ratchet: 1, slide: undefined, accent: true, len: melodic ? BAR_STEPS : s.len };
   return out;
 }
 

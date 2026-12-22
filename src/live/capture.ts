@@ -22,6 +22,7 @@ export interface Played {
   stepSec: number;
 }
 
+/** `nudge`: how far off its step it was played */
 export interface CapturedNote { step: number; notes: number[]; vel: number; nudge: number; len: number }
 export interface Captured {
   /** 1, 2 or 4 */
@@ -53,9 +54,10 @@ function lastPhrase(all: Played[]): Played[] {
 /**
  * The last phrase as a loop of 1, 2 or 4 bars. With the beat running, notes stay where they were heard against it;
  * without it, the first note is beat one and the project's tempo is the ruler. `poly` says whether notes of a
- * track may sound together. Null when nothing was played.
+ * track may sound together; `snap` measures lengths
+ * from the grid rather than from where the key went down. Every note keeps how far off its step it was. Null when nothing was played.
  */
-export function capturePhrase(all: Played[], poly: (track: number) => boolean, keepTiming: boolean): Captured | null {
+export function capturePhrase(all: Played[], poly: (track: number) => boolean, snap: boolean): Captured | null {
   const phrase = lastPhrase(all);
   if (!phrase.length) return null;
   const t0 = phrase[0].t;
@@ -89,8 +91,8 @@ export function capturePhrase(all: Played[], poly: (track: number) => boolean, k
     const step = (((p.step - start) % loop) + loop) % loop;
     const row = parts.get(track) ?? new Map<number, CapturedNote>();
     parts.set(track, row);
-    const len = p.e.held === null ? 1 : Math.min(loop - step, heldSteps(p.e.held, p.e.stepSec, p.nudge, keepTiming));
-    const nudge = keepTiming ? Math.max(-0.5, Math.min(0.5, p.nudge)) : 0;
+    const len = p.e.held === null ? 1 : Math.min(loop - step, heldSteps(p.e.held, p.e.stepSec, p.nudge, !snap));
+    const nudge = Math.max(-0.5, Math.min(0.5, p.nudge));
     const there = row.get(step);
     if (there && poly(track)) {
       there.notes = [...new Set([...there.notes, ...p.e.notes])].sort((a, b) => a - b);

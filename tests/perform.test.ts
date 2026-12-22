@@ -134,7 +134,7 @@ describe('Performer: capture', () => {
     play(s, 100, [40], 3);
     play(s, 108, [43], 2);
     const before = JSON.stringify(s.store.get().patterns[0]);
-    const scene = s.store.addCapture(s.performer.capture()!);
+    const scene = s.store.addCapture(s.performer.capture()!, 1);
     expect(scene).toBe(1); // the bass has a clip in the first scene
     expect(JSON.stringify(s.store.get().patterns[0])).toBe(before);
     const pt = s.store.get().patterns[1];
@@ -149,11 +149,11 @@ describe('Performer: capture', () => {
     const s = setup();
     for (const at of [0, 12, 24]) play(s, at, [40]);
     const c = s.performer.capture()!;
-    expect(s.store.addCapture(c)).toBe(1);
+    expect(s.store.addCapture(c, 1)).toBe(1);
     expect(s.store.get().patterns[1]).toMatchObject({ length: 32 });
     expect(s.store.get().patterns[1].trackLen[3]).toBe(32);
-    for (let i = 2; i < 16; i++) expect(s.store.addCapture(c)).toBe(i);
-    expect(s.store.addCapture(c)).toBe(-1);
+    for (let i = 2; i < 16; i++) expect(s.store.addCapture(c, 1)).toBe(i);
+    expect(s.store.addCapture(c, 1)).toBe(-1);
   });
 
   it('a key still down lasts until now; what REC wrote is not captured again; another track list is not mixed in', () => {
@@ -170,5 +170,60 @@ describe('Performer: capture', () => {
     expect(s.performer.capture()!.parts[0].notes).toEqual([{ step: 0, notes: [41], vel: 0.9, nudge: 0, len: 4 }]);
     s.store.addTrack('lead');
     expect(s.performer.capture()).toBeNull();
+  });
+});
+
+describe('Performer: quantize', () => {
+  const at = (s: ReturnType<typeof setup>) => s.store.get().patterns[0].steps[3][s.engine.pos];
+
+  it('records on the grid but keeps the timing, which comes back when the strength is turned down', () => {
+    const s = setup(0.3);
+    s.performer.setRec(true);
+    s.performer.down('k', 3, [40]);
+    s.performer.up('k');
+    expect(at(s)).toMatchObject({ nudge: 0, played: 0.3 });
+    s.performer.setRec(false);
+    s.performer.quantize(0.5);
+    expect(at(s).nudge).toBeCloseTo(0.15);
+    s.performer.quantize(0);
+    expect(at(s).nudge).toBeCloseTo(0.3);
+    s.store.undo(); // the whole drag
+    expect(at(s)).toMatchObject({ on: true, nudge: 0, played: 0.3 });
+  });
+
+  it('shapes the last take only', () => {
+    const s = setup(0.3);
+    s.performer.setRec(true);
+    s.performer.down('k', 3, [40]);
+    s.performer.up('k');
+    s.performer.setRec(false);
+    s.performer.setRec(true);
+    s.performer.quantize(0);
+    expect(at(s).nudge).toBe(0);
+  });
+
+  it('a captured phrase can be loosened too', () => {
+    const s = setup();
+    s.performer.down('k', 3, [40]);
+    s.engine.clock += 4.2 * STEP;
+    s.performer.down('k2', 3, [41]);
+    const c = s.performer.capture()!;
+    const pattern = s.store.addCapture(c, 1);
+    s.performer.forget();
+    s.performer.took([{ pattern, track: 3 }]);
+    const note = () => s.store.get().patterns[pattern].steps[3][4];
+    expect(note()).toMatchObject({ on: true, nudge: 0, played: 0.2 });
+    s.performer.quantize(0);
+    expect(note().nudge).toBeCloseTo(0.2);
+  });
+
+  it('the moment is when the key went down, however long the instrument takes to start', () => {
+    const s = setup();
+    const { noteOn } = s.engine;
+    s.engine.noteOn = ((...a: Parameters<typeof noteOn>) => { s.engine.pos += 2; s.engine.clock += 2 * STEP; return noteOn.apply(s.engine, a); }) as typeof noteOn;
+    const pos = s.engine.pos;
+    s.performer.setRec(true);
+    s.performer.down('k', 3, [40]);
+    expect(s.store.get().patterns[0].steps[3][pos]).toMatchObject({ on: true, notes: [40] });
   });
 });

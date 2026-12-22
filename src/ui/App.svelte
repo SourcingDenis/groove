@@ -19,6 +19,7 @@
   import AutomationLane from './AutomationLane.svelte';
   import DevelopTools from './DevelopTools.svelte';
   import SketchTimer from './SketchTimer.svelte';
+  import QuantizeSlider from './QuantizeSlider.svelte';
   import PianoRoll from './PianoRoll.svelte';
   import SessionView from './SessionView.svelte';
   import ArrangementView from './ArrangementView.svelte';
@@ -152,7 +153,7 @@
     return () => clearTimeout(t);
   });
   let rec = $state(false);
-  let keepTiming = $state(false);
+  let quant = $state(performer.strength);
   let playTarget = $state(-1);
   let playOctave = $state(3);
   // each instrument opens the keyboard in its own register
@@ -204,9 +205,10 @@
   function capture() {
     const c = performer.capture();
     if (!c) { notify(tl('Nothing to capture yet: play something first.')); return; }
-    const scene = store.addCapture(c);
+    const scene = store.addCapture(c, performer.strength);
     if (scene < 0) { notify(tl('No scene has an empty slot for it: delete a clip first.')); return; }
     performer.forget();
+    performer.took(c.parts.map((x) => ({ pattern: scene, track: x.track })));
     // the editor shows the new clip
     store.selectPattern(scene);
     const track = c.parts[0].track;
@@ -553,6 +555,7 @@
       <span><Icon name="spark" /> {tl('Generate')}</span>
       <small>{project.tracks[gridTrack]?.name} · {tl('bass, melody, chords, drums')}</small>
     </button>
+    <QuantizeSlider {project} {store} scene={project.current} tracks={[gridTrack]} />
     {#if rollOn}
       <PianoRoll
         {project}
@@ -632,7 +635,7 @@
       <button class="back" onclick={() => (visuals = true)}><Icon name="spark" /> {tl('Open visuals')}</button>
       <LivePage {project} {store} {engine} {playingPattern} {queued} onPick={pickPattern} pos={pos.pos}
         {performer} {rec} onRec={() => void toggleRec()} {canCapture} onCapture={phone ? undefined : capture} {playTarget} onPlayTarget={pickPlayTarget} {playOctave} onPlayOctave={(o) => (playOctave = o)}
-        {keepTiming} onKeepTiming={(on) => { keepTiming = on; performer.keepTiming = on; }} />
+        {quant} onQuant={(v) => { quant = v; performer.quantize(v); }} />
     {/if}
 {/snippet}
 

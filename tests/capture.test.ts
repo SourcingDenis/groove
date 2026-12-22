@@ -8,33 +8,33 @@ const on = (step: number, note = 40, o: Partial<Played> = {}): Played => ({ trac
 const free = (at: number, note = 40, o: Partial<Played> = {}): Played => on(0, note, { t: at * S, step: null, ...o });
 const mono = () => false;
 const poly = () => true;
-const steps = (list: Played[], p = mono, keep = false) => capturePhrase(list, p, keep)!.parts[0].notes.map((n) => n.step);
+const steps = (list: Played[], p = mono, snap = true) => capturePhrase(list, p, snap)!.parts[0].notes.map((n) => n.step);
 
 describe('capturePhrase', () => {
-  it('nothing played, nothing captured', () => expect(capturePhrase([], mono, false)).toBeNull());
+  it('nothing played, nothing captured', () => expect(capturePhrase([], mono, true)).toBeNull());
 
   it('against the beat: notes stay in their bar and the loop starts where the phrase did', () => {
-    const c = capturePhrase([on(50), on(56), on(66), on(78)], mono, false)!;
+    const c = capturePhrase([on(50), on(56), on(66), on(78)], mono, true)!;
     expect(c).toMatchObject({ bars: 2, start: 48 });
     expect(c.parts[0].notes.map((n) => n.step)).toEqual([2, 8, 18, 30]);
   });
 
   it('three bars make a loop of four; more than four keep the last four', () => {
-    expect(capturePhrase([on(0), on(18), on(40)], mono, false)).toMatchObject({ bars: 4, start: 0 });
+    expect(capturePhrase([on(0), on(18), on(40)], mono, true)).toMatchObject({ bars: 4, start: 0 });
     const long = Array.from({ length: 24 }, (_, i) => on(i * 4 + 1));
-    const c = capturePhrase(long, mono, false)!;
+    const c = capturePhrase(long, mono, true)!;
     expect(c).toMatchObject({ bars: 4, start: 32 });
     expect(c.parts[0].notes).toHaveLength(16);
   });
 
   it('an upbeat goes to the end of the loop', () => {
-    const c = capturePhrase([on(14, 38), on(16), on(24)], mono, false)!;
+    const c = capturePhrase([on(14, 38), on(16), on(24)], mono, true)!;
     expect(c).toMatchObject({ bars: 1, start: 16 });
     expect(c.parts[0].notes.map((n) => [n.step, n.notes[0]])).toEqual([[0, 40], [8, 40], [14, 38]]);
   });
 
   it('a closing note on the next downbeat does not double the loop, nor replace the first note', () => {
-    const c = capturePhrase([on(0, 40), on(20, 41), on(32, 47)], mono, false)!;
+    const c = capturePhrase([on(0, 40), on(20, 41), on(32, 47)], mono, true)!;
     expect(c.bars).toBe(2);
     expect(c.parts[0].notes[0]).toMatchObject({ step: 0, notes: [40] });
   });
@@ -50,25 +50,24 @@ describe('capturePhrase', () => {
   });
 
   it('without a beat the first note is beat one', () => {
-    const c = capturePhrase([free(103.2), free(107.3), free(111.1)], mono, false)!;
+    const c = capturePhrase([free(103.2), free(107.3), free(111.1)], mono, true)!;
     expect(c).toMatchObject({ bars: 1, start: 0 });
     expect(c.parts[0].notes.map((n) => n.step)).toEqual([0, 4, 8]);
   });
 
-  it('keeps the played timing when asked, else snaps', () => {
-    const list = [free(0), free(4.3)];
-    expect(capturePhrase(list, mono, true)!.parts[0].notes[1].nudge).toBeCloseTo(0.3);
-    expect(capturePhrase(list, mono, false)!.parts[0].notes[1].nudge).toBe(0);
+  it('every note keeps how far off its step it was', () => {
+    expect(capturePhrase([free(0), free(4.3)], mono, true)!.parts[0].notes[1]).toMatchObject({ step: 4 });
+    expect(capturePhrase([free(0), free(4.3)], mono, true)!.parts[0].notes[1].nudge).toBeCloseTo(0.3);
   });
 
   it('notes together: a chord on a poly track, the last one on a mono track; the length ends with the loop', () => {
     const list = [on(8, 64, { held: 2 * S }), on(8, 60, { held: 30 * S })];
-    expect(capturePhrase(list, poly, false)!.parts[0].notes).toEqual([{ step: 8, notes: [60, 64], vel: 0.8, nudge: 0, len: 8 }]);
-    expect(capturePhrase(list, mono, false)!.parts[0].notes[0].notes).toEqual([60]);
+    expect(capturePhrase(list, poly, true)!.parts[0].notes).toEqual([{ step: 8, notes: [60, 64], vel: 0.8, nudge: 0, len: 8 }]);
+    expect(capturePhrase(list, mono, true)!.parts[0].notes[0].notes).toEqual([60]);
   });
 
   it('every track that was played gets its part, in one loop', () => {
-    const c = capturePhrase([on(0, 40), on(4, 0, { track: 0, notes: [], held: null }), on(20, 41)], mono, false)!;
+    const c = capturePhrase([on(0, 40), on(4, 0, { track: 0, notes: [], held: null }), on(20, 41)], mono, true)!;
     expect(c.bars).toBe(2);
     expect(c.parts.map((p) => p.track)).toEqual([0, 3]);
     expect(c.parts[0].notes[0]).toMatchObject({ step: 4, notes: [], len: 1 });

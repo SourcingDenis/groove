@@ -38,6 +38,8 @@ export interface Step {
   ratchet: number;
   /** -0.5..0.5 of a step: negative rushes, positive drags */
   nudge: number;
+  /** how far off the grid it was played, before quantizing scaled it down to `nudge` (see quantize.ts); unset when it was not played by hand */
+  played?: number;
   /** bass/lead: glide into this note from the one before instead of a new attack */
   slide?: boolean;
   /** how many steps the note lasts (melodic tracks); 1 or unset = one step */

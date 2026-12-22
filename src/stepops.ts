@@ -33,6 +33,7 @@ export function humanize(row: Step[], n: number, amount: number, rng: () => numb
     if (i >= n || !s.on || a === 0) return c;
     c.vel = clamp(s.vel + (rng() * 2 - 1) * 0.3 * a, 0.1, 1);
     c.nudge = clamp(s.nudge + (rng() * 2 - 1) * 0.2 * a, -0.5, 0.5);
+    c.played = undefined;
     return c;
   });
 }
@@ -45,7 +46,7 @@ export function euclidFill(row: Step[], n: number, k: number, rot: number, templ
     if (i >= len) return clone(s);
     if (!pat[i]) return { ...clone(s), on: false };
     if (s.on) return clone(s);
-    return { ...clone(template), on: true, notes: [...template.notes], nudge: 0, locks: undefined };
+    return { ...clone(template), on: true, notes: [...template.notes], nudge: 0, played: undefined, locks: undefined };
   });
 }
 
@@ -57,7 +58,7 @@ export function randomize(row: Step[], n: number, density: number, rng: () => nu
     const on = rng() < d * (i % 4 === 0 ? 1.4 : 0.8);
     if (!on) return { ...clone(s), on: false };
     if (s.on) return clone(s);
-    return { ...clone(template), on: true, notes: [...template.notes], vel: clamp(template.vel * (0.7 + rng() * 0.3), 0.2, 1), nudge: 0, locks: undefined };
+    return { ...clone(template), on: true, notes: [...template.notes], vel: clamp(template.vel * (0.7 + rng() * 0.3), 0.2, 1), nudge: 0, played: undefined, locks: undefined };
   });
 }
 
