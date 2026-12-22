@@ -7,6 +7,7 @@
   import { isPoly, MACROS, type Key, type Step, type StepCond, type StepLocks, type Track } from '../model';
   import { canSlide } from '../engine/sequencer';
   import Slider from './Slider.svelte';
+  import { sheetOpened } from './sheets';
 
   interface Props {
     track: Track;
@@ -30,13 +31,13 @@
   onMount(() => {
     const first = step.notes[0];
     octave = first !== undefined ? Math.floor(first / 12) - 1 : track.kind === 'bass' ? 2 : 4;
+    dialog.showModal();
     dialog.querySelector<HTMLElement>('button')?.focus();
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
+    const forget = sheetOpened(() => onClose());
+    return () => { forget(); dialog?.close(); };
   });
 
-  let dialog: HTMLDivElement;
+  let dialog: HTMLDialogElement;
   const base = $derived((octave + 1) * 12);
   const has = (midi: number) => step.notes.includes(midi);
 
@@ -98,8 +99,10 @@
   const nudgeFmt = (v: number) => `${v > 0 ? '+' : ''}${Math.round(v * 100)}%`;
 </script>
 
-<div class="backdrop" role="presentation" onclick={onClose}></div>
-<div class="sheet" role="dialog" aria-modal="true" aria-label={tl('Step {n}, {name}', { n: stepIndex + 1, name: track.name })} bind:this={dialog}>
+<!-- the native dialog gives a focus trap, Escape, Android's Back and a backdrop -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+<dialog class="sheet" onclose={onClose} onclick={(e) => { if (e.target === dialog) onClose(); }} aria-label={tl('Step {n}, {name}', { n: stepIndex + 1, name: track.name })} bind:this={dialog}>
+  <div class="in">
   <div class="top">
     <strong>{track.name} · {tl('step {n}', { n: stepIndex + 1 })}</strong>
     <button class:sel={step.on} onclick={() => onPatch({ on: !step.on })} aria-pressed={step.on}>{step.on ? tl('On') : tl('Off')}</button>
@@ -186,17 +189,18 @@
   </details>
 
   <button class="clear danger" onclick={() => { onClear(); onClose(); }}>{tl('Clear step')}</button>
-</div>
+  </div>
+</dialog>
 
 <style>
-  .backdrop { position: fixed; inset: 0; z-index: 20; background: var(--scrim); }
+  .sheet::backdrop { background: var(--scrim); }
   .sheet {
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 21;
-    max-width: 960px; margin: 0 auto; max-height: 85vh; overflow: auto;
+    position: fixed; inset: auto 0 0; width: 100%; color: var(--text-1);
+    max-width: 960px; margin: 0 auto; max-height: 85dvh; overflow: auto; padding: 0;
     background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel) var(--r-panel) 0 0;
-    padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
-    display: flex; flex-direction: column; gap: 6px;
   }
+  /* the padding is inside, so a tap on the sheet's own edge is not taken for one on the backdrop */
+  .in { padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px; }
   .top { display: flex; align-items: center; gap: 6px; }
   .top strong { flex: 1; font-size: var(--fs-body); }
   .oct { display: flex; align-items: center; gap: 8px; }

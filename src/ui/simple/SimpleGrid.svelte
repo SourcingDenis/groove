@@ -3,7 +3,7 @@
   import type { Engine, PlayPosition } from '../../engine/engine';
   import type { Project, TrackKind } from '../../model';
   import { STOP } from '../../engine/sequencer';
-  import { clipLen, hasClip, thumb, type Column } from '../../simple';
+  import { clipLen, clipTap, hasClip, thumb, type Column } from '../../simple';
   import Icon from '../Icon.svelte';
   import KindIcon from './KindIcon.svelte';
   import { colLabel } from './names';
@@ -52,7 +52,7 @@
   const chosen = (c: Column, s: number) =>
     touched?.id === c.id && touched.s === s && hasClip(project, c, s) && (live(c, s) || queued(c, s) || picked(c, s));
 
-  // tap launches (or, on the clip that already plays, opens it); hold opens the clip menu
+  // the first tap launches a clip (or picks the one already playing), the second opens it; hold opens the clip menu
   const HOLD_MS = 420;
   let press: { c: Column; s: number; x: number; y: number; timer: ReturnType<typeof setTimeout>; long: boolean } | null = null;
   function down(e: PointerEvent, c: Column, s: number) {
@@ -79,8 +79,10 @@
     if (!p.long) tap(p.c, p.s);
   }
   function tap(c: Column, s: number) {
-    if (!hasClip(project, c, s) || live(c, s) || picked(c, s)) { onOpen(c, s); return; }
+    const what = clipTap({ has: hasClip(project, c, s), chosen: chosen(c, s), on: live(c, s) || picked(c, s) });
+    if (what === 'open') { onOpen(c, s); return; }
     touched = { id: c.id, s };
+    if (what === 'pick') return;
     if (playing) for (const t of c.tracks) engine.launchClip(t, s);
     else engine.launchScene(s);
   }

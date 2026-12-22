@@ -39,7 +39,7 @@
   const fill = $derived(arc(angle(norm(origin)), angle(norm(value))));
 
   const snap = (v: number) => Math.min(max, Math.max(min, Math.round(v / step) * step));
-  let drag: { y: number; x: number; v: number } | null = null;
+  let drag = $state<{ y: number; x: number; v: number } | null>(null);
   const isDouble = doublePress();
   function down(e: PointerEvent) {
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -87,6 +87,8 @@
     </svg>
     <span class="val">{text}</span>
   </div>
+  <!-- the finger covers the dial: the value rides above it -->
+  {#if drag}<span class="bubble" aria-hidden="true" style:left={`${drag.x}px`} style:top={`${Math.max(44, drag.y - 56)}px`}>{text}</span>{/if}
 </div>
 
 <style>
@@ -97,5 +99,6 @@
   svg { width: 100%; height: 100%; fill: none; stroke-linecap: round; }
   .t { stroke: var(--surface-3); stroke-width: 6; }
   .f { stroke: var(--k); stroke-width: 6; }
+  .bubble { position: fixed; z-index: 30; transform: translate(-50%, -100%); padding: 4px 12px; border-radius: 999px; background: var(--on); color: var(--on-text); font-size: var(--fs-value); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
   .val { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; pointer-events: none; }
 </style>

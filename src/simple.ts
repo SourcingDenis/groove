@@ -39,6 +39,13 @@ export const columnOf = (cols: Column[], track: number) => cols.find((c) => c.tr
 /** A column holds a clip in a scene when any of its tracks does. */
 export const hasClip = (p: Project, c: Column, scene: number) => c.tracks.some((t) => !!p.patterns[scene]?.has[t]);
 
+/**
+ * What a tap on a grid cell does. An empty slot opens; a clip takes two taps, whoever started it (a tap or its row):
+ * the first launches it, or only picks it when it is on already, the second opens it. A stray tap never leaves the grid.
+ */
+export const clipTap = (c: { has: boolean; /** tapped last, and says "Edit ›" */ chosen: boolean; /** playing, or picked for ▶ */ on: boolean }): 'open' | 'pick' | 'launch' =>
+  !c.has || c.chosen ? 'open' : c.on ? 'pick' : 'launch';
+
 /** The scenes that hold at least one clip, in order: the rows of the grid that make a song. */
 export const usedScenes = (p: Project): number[] => p.patterns.flatMap((pt, s) => (p.tracks.some((_, t) => pt.has[t]) ? [s] : []));
 
