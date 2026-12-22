@@ -66,7 +66,7 @@
 </script>
 
 <div class="mixer">
-  <div class="cols">
+  <div class="cols" class:many={cols.length > 4}>
     {#each cols as c (c.id)}
       {@const vol = columnVol(project, c)}
       {@const muted = columnMuted(project, c)}
@@ -104,18 +104,20 @@
   .mixer { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
   .cols { flex: 1 1 auto; display: flex; overflow-x: auto; min-height: 0; }
   .col { flex: 1 0 max(88px, 25vw); display: flex; flex-direction: column; border-right: 1px solid var(--surface-0); min-width: 0; }
+  /* more than fit: the next one peeks in, like on the clip grid */
+  .many .col { flex-basis: clamp(88px, calc(100vw / 3.6), 128px); }
   .head { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 6px; background: var(--surface-1); }
   .head small { font-size: var(--fs-caption); color: var(--text-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ms { flex: 0 0 auto; min-height: 64px; border: 0; border-radius: 0; border-top: 1px solid var(--surface-0); background: var(--surface-1); color: var(--text-2); font-size: var(--fs-title); font-weight: 700; }
   .ms.on { background: var(--mute); color: var(--on-mute); }
   .ms.solo.on { background: var(--solo); color: var(--on-solo); }
-  .fader { position: relative; flex: 1 1 auto; min-height: 160px; background: var(--surface-2); border-top: 1px solid var(--surface-0); touch-action: none; overflow: hidden; cursor: ns-resize; }
+  .fader { position: relative; flex: 1 1 auto; min-height: 160px; background: var(--surface-2); border-top: 1px solid var(--surface-0); touch-action: pan-x; overflow: hidden; cursor: ns-resize; }
   .fader:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .fill { position: absolute; left: 0; right: 0; bottom: 0; background: color-mix(in srgb, var(--c) 75%, var(--surface-1)); }
   .muted .fill { background: color-mix(in srgb, var(--c) 25%, var(--surface-2)); }
   .zero { position: absolute; left: 0; right: 0; height: 1px; background: rgba(255, 255, 255, .35); }
   .meter { position: absolute; left: 50%; bottom: 0; width: 6px; margin-left: -3px; background: rgba(255, 255, 255, .55); border-radius: 3px 3px 0 0; transition: height 60ms linear; }
-  .db { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font-size: var(--fs-title); color: var(--on-track); font-variant-numeric: tabular-nums; pointer-events: none; }
-  .muted .db { color: var(--text-2); }
+  /* white on a dark pill: legible over the fill, over the empty track and in both themes */
+  .db { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 2px 8px; border-radius: 999px; background: rgba(0, 0, 0, .72); color: #fff; white-space: nowrap; font-size: var(--fs-body); font-variant-numeric: tabular-nums; pointer-events: none; }
   .more { flex: 0 0 auto; min-height: 48px; border: 0; border-radius: 0; border-top: 1px solid var(--surface-0); background: var(--surface-1); color: var(--text-2); }
 </style>

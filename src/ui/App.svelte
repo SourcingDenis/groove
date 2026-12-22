@@ -501,6 +501,8 @@
   // below 600 px the steps pane leaves out the visualizer so the grid starts higher
   // a phone, in either orientation (src/ui/layout.ts): turning it must not swap the whole interface
   const phone = $derived(layout.phone);
+  /** the simple interface is what is showing (the desktop layout can be forced on a phone) */
+  const phoneUi = $derived(phone && !desktop);
   // the phone's screen stack lives inside the shell: ask it to go home (an idea was just put into the project)
   let shell = $state<ReturnType<typeof SimpleShell> | undefined>();
 
@@ -683,10 +685,11 @@
       <button class="back" onclick={() => (visuals = false)}><Icon name="arrow-left" /> {tl('Back to Perform')}</button>
       <Visuals {engine} {tracker} bpm={project.bpm} {playing} />
     {:else}
-      <button class="back" onclick={() => (visuals = true)}><Icon name="spark" /> {tl('Open visuals')}</button>
+      {#if !phoneUi}<button class="back" onclick={() => (visuals = true)}><Icon name="spark" /> {tl('Open visuals')}</button>{/if}
       <LivePage {project} {store} {engine} {playingPattern} {queued} onPick={pickPattern} pos={pos.pos}
         {performer} {rec} onRec={() => void toggleRec()} {canCapture} onCapture={phone ? undefined : capture} {playTarget} onPlayTarget={pickPlayTarget} {playOctave} onPlayOctave={(o) => (playOctave = o)}
-        {quant} onQuant={(v) => { quant = v; performer.quantize(v); }} />
+        {quant} onQuant={(v) => { quant = v; performer.quantize(v); }}
+        phone={phoneUi} onVisuals={() => (visuals = true)} />
     {/if}
 {/snippet}
 

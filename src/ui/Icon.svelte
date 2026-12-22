@@ -4,7 +4,7 @@
     | 'play' | 'stop' | 'record' | 'close' | 'left' | 'right' | 'up' | 'down' | 'caret-down' | 'caret-right'
     | 'undo' | 'redo' | 'reset' | 'settings' | 'metronome' | 'heart' | 'spark' | 'dice' | 'pencil' | 'loop'
     | 'fullscreen' | 'mic' | 'scissors' | 'arrow-right' | 'arrow-left' | 'arrow-down' | 'dot' | 'help' | 'arrow-up' | 'to-top' | 'not-equal' | 'lock' | 'unlock' | 'diamond' | 'diamond-open' | 'wave'
-    | 'nav-ideas' | 'nav-create' | 'nav-arrange' | 'nav-mix' | 'nav-perform';
+    | 'folder' | 'nav-ideas' | 'nav-create' | 'nav-arrange' | 'nav-mix' | 'nav-perform';
   const FILLED = new Set<IconName>(['play', 'stop', 'record', 'dot', 'diamond', 'caret-down', 'caret-right']);
   const PATHS: Record<IconName, string> = {
     play: 'M8 5v14l11-7z',
@@ -43,6 +43,7 @@
     'arrow-right': 'M4 12h16M14 6l6 6-6 6',
     'arrow-left': 'M20 12H4M10 6l-6 6 6 6',
     'arrow-down': 'M12 4v16M6 14l6 6 6-6',
+    folder: 'M3 6h6l2 3h10v10H3z',
     'nav-ideas': 'M12 3a6 6 0 0 0-3.5 10.9V17h7v-3.1A6 6 0 0 0 12 3zM9.5 20.5h5',
     'nav-create': 'M4 5h16v14H4zM4 10h16M4 14.5h16M9.3 5v14M14.6 5v14',
     'nav-arrange': 'M3 6h9v4H3zM12 14h9v4h-9zM8 10v4h4',

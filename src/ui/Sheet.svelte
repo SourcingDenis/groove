@@ -4,6 +4,7 @@
   import { onMount } from 'svelte';
   import { tl } from '../i18n.svelte';
   import { layout } from './layout.svelte';
+  import { sheetOpened } from './sheets';
 
   interface Props { title: string; onClose: () => void; children: Snippet }
   let { title, onClose, children }: Props = $props();
@@ -31,7 +32,8 @@
 
   onMount(() => {
     dlg?.showModal();
-    return () => dlg?.close();
+    const forget = sheetOpened(() => onClose());
+    return () => { forget(); dlg?.close(); };
   });
   function backdrop(e: MouseEvent) {
     if (e.target === dlg) onClose();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultProject, track } from '../src/model';
-import { clipLen, columnOf, columns, fitRows, hasClip, padNotes, rollRows, thumb, usedScenes } from '../src/simple';
+import { clipLen, clipTap, columnOf, columns, fitRows, followPage, hasClip, nextZoom, padNotes, rollRows, stepWidth, thumb, usedScenes } from '../src/simple';
 import { Store } from '../src/store/store';
 import { plainProject } from './fixtures';
 
@@ -128,5 +128,35 @@ describe('simple interface: the rows of a song', () => {
     const p = plainProject();
     p.patterns.forEach((pt) => pt.has.fill(false));
     expect(usedScenes(p)).toEqual([]);
+  });
+});
+
+describe('simple interface: taps on the grid', () => {
+  it('a clip opens on the second tap, whoever started it', () => {
+    expect(clipTap({ has: true, chosen: false, on: false })).toBe('launch');
+    expect(clipTap({ has: true, chosen: false, on: true })).toBe('pick');
+    expect(clipTap({ has: true, chosen: true, on: true })).toBe('open');
+  });
+  it('an empty slot opens at once', () => {
+    expect(clipTap({ has: false, chosen: false, on: false })).toBe('open');
+  });
+});
+
+describe('simple interface: zoom and following the playhead', () => {
+  it('goes from a bar to half a bar to the whole clip and back', () => {
+    expect(nextZoom('bar')).toBe('half');
+    expect(nextZoom('half')).toBe('fit');
+    expect(nextZoom('fit')).toBe('bar');
+  });
+  it('steps are wide enough for a thumb at half a bar', () => {
+    expect(stepWidth('bar', 346, 64)).toBe(21);
+    expect(stepWidth('half', 346, 64)).toBe(43);
+    expect(stepWidth('fit', 346, 32)).toBe(10);
+    expect(stepWidth('bar', 276, 16)).toBe(20);
+  });
+  it('turns whole bars, or half bars when a bar does not fit', () => {
+    expect(followPage(15, 16.4)).toBe(0);
+    expect(followPage(16, 16.4)).toBe(16);
+    expect(followPage(13, 8.2)).toBe(8);
   });
 });

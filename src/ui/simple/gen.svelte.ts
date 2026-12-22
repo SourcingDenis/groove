@@ -5,6 +5,8 @@ import type { Role } from '../../lab/build';
 export const gen = $state({
   /** the generator bar is open under the roll */
   open: false,
+  /** mood, shape and density are folded out */
+  tune: false,
   mood: DEFAULT_MOOD as MoodId,
   density: 0.6,
   /** bars asked for on the roll's length buttons while a take is shown */

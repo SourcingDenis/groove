@@ -3,7 +3,7 @@
   import type { Engine, PlayPosition } from '../../engine/engine';
   import { isPoly, LENGTHS, type Project } from '../../model';
   import { addNote, clampLen, gridLevel, noteAt, rects, removePitch, rulerLabel } from '../../pianoroll';
-  import { canStretch, clipLen, fitRows, hasClip, rollRows, type Column, type RollRow } from '../../simple';
+  import { canStretch, clipLen, fitRows, followPage, hasClip, nextZoom, rollRows, stepWidth, type Column, type RollRow, type RollZoom } from '../../simple';
   import type { Store } from '../../store/store';
   import { onMount, tick, untrack } from 'svelte';
   import Icon from '../Icon.svelte';
@@ -32,7 +32,8 @@
   const pt = $derived(project.patterns[scene]);
   // a take longer than the clip shows at its own length until it is written
   const total = $derived(Math.max(clipLen(project, col, scene), (ghost?.bars ?? 0) * 16));
-  let fit = $state(false);
+  let zoom = $state<RollZoom>('bar');
+  const fit = $derived(zoom === 'fit');
   // the pitch window moves by octaves; it starts around the notes already there
   let shift = $state(0);
   // pitches of the generated take: the window stretches to show them, off-key ones get a row of their own
@@ -62,7 +63,11 @@
   let width = $state(360);
   // ⤢ the whole clip on screen: the loop fits the width, the rows share the height
   let height = $state(400);
-  const cellW = $derived(fit ? Math.max(10, Math.floor((width - LABEL_W) / total)) : Math.max(20, Math.floor((width - LABEL_W) / 16)));
+  const viewW = $derived(width - LABEL_W);
+  const cellW = $derived(stepWidth(zoom, viewW, total));
+  /** wider than the screen: a swipe scrolls the notes sideways, and only a drag on a note stretches it */
+  const wide = $derived(total * cellW > viewW + 1);
+  const stretch = $derived(canStretch(project.tracks[col.tracks[0]].kind));
   const ROW_H = $derived(fit ? Math.min(200, Math.max(28, Math.floor((height - RULER_H) / Math.max(1, rows.length)))) : ROW);
 
   /** every edit goes to this scene: the store edits the current one */
@@ -130,9 +135,36 @@
     return st && st.pos >= 0 ? st.pos % total : -1;
   });
 
+  // --- where the roll is: it turns the page with the playhead until the person scrolls away ---
+  let left = $state(0);
+  let follow = $state(true);
+  /** the last sideways position set from here: a scroll event anywhere else is the person's */
+  let placed = 0;
+  function place(step: number) {
+    if (!scroller) return;
+    scroller.scrollLeft = step * cellW;
+    placed = left = scroller.scrollLeft;
+  }
+  function onScroll() {
+    if (!scroller) return;
+    left = scroller.scrollLeft;
+    if (Math.abs(left - placed) > 2) follow = false;
+  }
+  const barCount = $derived(Math.ceil(total / 16));
+  const headBar = $derived(head < 0 ? -1 : Math.floor(head / 16));
+  /** the bar in sight: the one under the middle of the screen */
+  const barHere = $derived(Math.min(barCount - 1, Math.max(0, Math.floor((left + viewW / 2) / cellW / 16))));
+  function goBar(b: number) {
+    follow = b === headBar;
+    place(b * 16);
+  }
+  $effect(() => { if (!playing) follow = true; });
+  const page = $derived(head < 0 || !wide ? -1 : followPage(head, viewW / cellW));
+  $effect(() => { if (page >= 0 && follow && !untrack(() => drag)) untrack(() => place(page)); });
+
   // --- touching the roll: tap adds or removes, drag right stretches, hold opens the step ---
   const HOLD_MS = 450;
-  let drag: { row: RollRow; step: number; x: number; y: number; moved: boolean; created: boolean; hit: boolean; timer: ReturnType<typeof setTimeout> | null; held: boolean } | null = null;
+  let drag = $state.raw<{ row: RollRow; step: number; x: number; y: number; moved: boolean; created: boolean; hit: boolean; timer: ReturnType<typeof setTimeout> | null; held: boolean } | null>(null);
   let surface: HTMLDivElement | undefined = $state();
 
   function cell(e: PointerEvent) {
@@ -189,6 +221,8 @@
       if (Math.abs(dx) < 10) return;
       drag.moved = true;
       if (drag.timer) clearTimeout(drag.timer);
+      // the notes go on past the edge: a swipe that starts beside a note scrolls (the browser does it), it writes nothing
+      if (wide && !drag.hit && e.pointerType !== 'mouse') { release(); return; }
       // only notes stretch: a sideways drag on a drum row does nothing
       if (drag.row.note === null || !canStretch(project.tracks[drag.row.track].kind)) { release(); return; }
       surface?.setPointerCapture(e.pointerId);
@@ -218,11 +252,13 @@
     if (scroller && first > 0) scroller.scrollTop = Math.max(0, (first - 1) * ROW_H);
   });
 
-  function toggleFit() {
-    fit = !fit;
+  function turnZoom() {
+    // keep the same bar in sight
+    const at = barHere * 16;
+    zoom = nextZoom(zoom);
     void tick().then(() => {
       if (!scroller) return;
-      scroller.scrollLeft = 0;
+      place(fit ? 0 : page >= 0 && follow ? page : at);
       if (fit) scroller.scrollTop = 0;
       else {
         const first = bars.length ? Math.min(...bars.map((b) => b.row)) : -1;
@@ -231,6 +267,8 @@
     });
   }
 
+  const barsLabel = (n: number) => (n === 16 ? tl('1 bar') : n === 32 ? tl('2 bars') : tl('4 bars'));
+  const zoomLabel = $derived(zoom === 'bar' ? tl('Zoom in: half a bar') : zoom === 'half' ? tl('Whole clip on screen') : tl('Back to the full range'));
   function setLen(n: number) {
     // while a take is shown the buttons choose its length; it is written with Use
     if (ghost) { gen.want = n / 16; return; }
@@ -242,15 +280,15 @@
   <div class="tools">
     <div class="seg" role="group" aria-label={tl('Clip length')}>
       {#each LENGTHS as n}
-        <button class:sel={total === n} aria-pressed={total === n} onclick={() => setLen(n)}>{n === 16 ? tl('1 bar') : n === 32 ? tl('2 bars') : tl('4 bars')}</button>
+        <button class:sel={total === n} aria-pressed={total === n} aria-label={barsLabel(n)} onclick={() => setLen(n)}>{total === n ? barsLabel(n) : n / 16}</button>
       {/each}
     </div>
     {#if melodic && !fit}
       <button class="ic" onclick={() => (shift -= 1)} aria-label={tl('Octave down')}>▼</button>
       <button class="ic" onclick={() => (shift += 1)} aria-label={tl('Octave up')}>▲</button>
     {/if}
-    <button class="ic" class:sel={fit} aria-pressed={fit} onclick={toggleFit} aria-label={fit ? tl('Back to the full range') : tl('Whole clip on screen')} title={fit ? tl('Back to the full range') : tl('Whole clip on screen')}>
-      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">{#if fit}<path d="M10 4v6H4M14 20v-6h6M4 4l6 6M20 20l-6-6" />{:else}<path d="M4 10V4h6M20 14v6h-6M4 4l6 6M20 20l-6-6" />{/if}</svg>
+    <button class="ic" class:sel={zoom !== 'bar'} onclick={turnZoom} aria-label={zoomLabel} title={zoomLabel}>
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">{#if zoom === 'bar'}<path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20M10.5 7.5v6M7.5 10.5h6" />{:else if fit}<path d="M10 4v6H4M14 20v-6h6M4 4l6 6M20 20l-6-6" />{:else}<path d="M4 10V4h6M20 14v6h-6M4 4l6 6M20 20l-6-6" />{/if}</svg>
     </button>
   </div>
 
@@ -266,7 +304,16 @@
     </div>
   {/if}
 
-  <div class="scroll" bind:this={scroller} bind:clientHeight={height} style:--cw={`${cellW}px`} style:--rh={`${ROW_H}px`}>
+  <!-- a clip longer than the screen: which bar is in sight, which one plays, and a way to each; the generator needs the room -->
+  {#if wide && barCount > 1 && !gen.open}
+    <div class="bars" role="group" aria-label={tl('Bars of the clip')}>
+      {#each Array.from({ length: barCount }, (_, b) => b) as b}
+        <button class:here={b === barHere} class:live={b === headBar} aria-pressed={b === barHere} aria-label={tl('Go to bar {n}', { n: b + 1 })} onclick={() => goBar(b)}>{b + 1}</button>
+      {/each}
+    </div>
+  {/if}
+
+  <div class="scroll" onscroll={onScroll} bind:this={scroller} bind:clientHeight={height} style:--cw={`${cellW}px`} style:--rh={`${ROW_H}px`}>
     <div class="inner" style:width={`${LABEL_W + total * cellW}px`}>
       <div class="ruler" style:height={`${RULER_H}px`}>
         <span class="corner" aria-hidden="true"></span>
@@ -283,6 +330,8 @@
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div
           class="surface"
+          class:wide
+          class:stretch
           bind:this={surface}
           style:height={`${rows.length * ROW_H}px`}
           style:width={`${total * cellW}px`}
@@ -312,17 +361,21 @@
       </div>
     </div>
   </div>
-  {#if !ghost}<p class="hint">{melodic ? tl('Tap: add or remove. Drag right: longer. Hold: more.') : tl('Tap: add or remove. Hold: more.')}</p>{/if}
+  {#if !ghost}<p class="hint">{wide && stretch ? tl('Tap: add or remove. Drag a note: longer. Swipe: scroll. Hold: more.') : melodic ? tl('Tap: add or remove. Drag right: longer. Hold: more.') : tl('Tap: add or remove. Hold: more.')}</p>{/if}
 </div>
 
 <style>
   .clip { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
-  .tools { display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: var(--surface-1); border-bottom: 1px solid var(--surface-0); }
+  .tools { display: flex; align-items: center; gap: 4px; padding: 6px 8px; background: var(--surface-1); border-bottom: 1px solid var(--surface-0); }
   .seg { display: flex; gap: 2px; margin-right: auto; }
-  .seg button { min-height: 36px; padding: 0 10px; font-size: var(--fs-label); background: var(--surface-2); border-color: transparent; }
+  .seg button { min-height: 44px; padding: 0 8px; white-space: nowrap; font-size: var(--fs-label); background: var(--surface-2); border-color: transparent; }
   .sel { background: var(--selected) !important; color: var(--on-selected); }
-  .ic { min-width: 40px; min-height: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-2); border-color: transparent; }
+  .ic { min-width: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-2); border-color: transparent; }
   .ic svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .bars { flex: 0 0 auto; display: flex; gap: 2px; padding: 0 8px 4px 44px; background: var(--surface-1); }
+  .bars button { flex: 1; padding: 0; background: var(--surface-2); border-color: transparent; color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .bars .here { background: var(--surface-3); color: var(--text-1); font-weight: 700; }
+  .bars .live { box-shadow: inset 0 -3px 0 var(--accent); }
   .quant { padding: 0 12px; background: var(--surface-1); }
   .empty { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; font-size: var(--fs-label); color: var(--text-2); background: var(--surface-1); }
   .make { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; min-height: var(--ctl); padding: 0 16px; border-radius: 999px; font-size: var(--fs-body); font-weight: 600;
@@ -338,6 +391,9 @@
   .lab { display: flex; align-items: center; justify-content: center; height: var(--rh); font-size: 12px; color: var(--text-2); border-bottom: 1px solid var(--surface-0); overflow: hidden; white-space: nowrap; }
   .lab.root { color: var(--text-1); font-weight: 700; }
   .surface { position: relative; flex: 0 0 auto; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .surface.wide { touch-action: pan-x pan-y; }
+  /* touch-action is read from what lies under the finger: a note keeps the sideways drag for its length */
+  .surface.wide.stretch .note { pointer-events: auto; touch-action: pan-y; }
   .lane { position: absolute; left: 0; right: 0; height: var(--rh); background: var(--surface-2); border-bottom: 1px solid var(--surface-0); }
   .lane:nth-child(even) { background: color-mix(in srgb, var(--surface-2) 80%, var(--surface-1)); }
   .off { position: absolute; top: 0; bottom: 0; right: 0; background: rgba(0, 0, 0, .45); }
@@ -351,4 +407,5 @@
   .head { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text-1); pointer-events: none; }
   /* the roll's only teaching line: --text-2 (AA on every surface), never the disabled grey */
   .hint { margin: 0; padding: 6px 12px; font-size: var(--fs-label); color: var(--text-2); background: var(--surface-1); }
+  @media (orientation: landscape) and (max-height: 500px) { .hint { display: none; } }
 </style>

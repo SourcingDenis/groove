@@ -113,9 +113,10 @@
       { id: 'duck', label: tl('Sidechain'), value: tr.duck, min: 0, max: 1, step: 0.01, reset: 0, format: pct, set: (v: number) => store.setDuck(t, v) },
     ];
   }
-  const groups = $derived(col.kind === 'beat'
-    ? col.tracks.map((t) => ({ title: project.tracks[t].name, knobs: knobsOf(t, false) }))
-    : [{ title: '', knobs: knobsOf(first, true) }]);
+  // on the beat one drum at a time: its four knobs fit the screen, so nothing has to be scrolled past a dial
+  let drum = $state(0);
+  const knobTrack = $derived(col.kind === 'beat' ? (col.tracks[drum] ?? first) : first);
+  const knobs = $derived(knobsOf(knobTrack, col.kind !== 'beat'));
 </script>
 
 <svelte:window onpointerup={lift} onpointercancel={lift} />
@@ -131,15 +132,21 @@
   </div>
 
   {#if tab === 'knobs'}
+    {#if col.kind === 'beat'}
+      <div class="drums" role="group" aria-label={tl('Drum')}>
+        {#each col.tracks as t, i (t)}
+          <button class:sel={t === knobTrack} aria-pressed={t === knobTrack} onclick={() => { drum = i; performer.hit(t); }}>{project.tracks[t].name}</button>
+        {/each}
+      </div>
+    {/if}
     <div class="knobs">
-      {#each groups as g}
-        {#if g.title}<h3>{g.title}</h3>{/if}
+      {#key knobTrack}
         <div class="kgrid">
-          {#each g.knobs as k (k.id)}
+          {#each knobs as k (k.id)}
             <Knob label={k.label} value={k.value} min={k.min} max={k.max} step={k.step} reset={k.reset} origin={k.origin} format={k.format} {color} onChange={k.set} />
           {/each}
         </div>
-      {/each}
+      {/key}
       <button class="more" onclick={onMore}>{tl('Effects, Evolve, sampler')} ›</button>
     </div>
   {:else}
@@ -164,7 +171,7 @@
   </ul>
   {/if}
 
-  <div class="pads" class:few={pads.length <= 4} style:--n={Math.min(4, pads.length)}>
+  <div class="pads" class:few={pads.length <= 4} class:low={tab === 'knobs' || kind !== 'sampler'} style:--n={Math.min(4, pads.length)}>
     {#each ordered as p, i}
       <button class="pad" class:lit={lit === i} onpointerdown={(e) => press(e, p, i)} onpointerleave={lift} oncontextmenu={(e) => e.preventDefault()} onclick={(e) => { if (e.detail === 0) hit(p, i); }} aria-label={p.label || tl('Pad {n}', { n: i + 1 })}>
         {#if p.label}<span>{p.label}</span>{/if}
@@ -181,7 +188,10 @@
   .tabs button.sel { color: var(--c); background: var(--surface-0); }
   .tabs svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
   .knobs { flex: 1 1 0; overflow: auto; min-height: 120px; background: #000; padding: 12px 6px; display: flex; flex-direction: column; gap: 10px; }
-  .knobs h3 { margin: 0 0 0 8px; font-size: var(--fs-label); color: var(--text-2); font-weight: 600; }
+  .drums { flex: 0 0 auto; display: flex; gap: 4px; padding: 6px 8px; overflow-x: auto; scrollbar-width: none; background: var(--surface-1); }
+  .drums::-webkit-scrollbar { display: none; }
+  .drums button { flex: 1 0 auto; border-radius: 999px; background: var(--surface-2); border-color: transparent; }
+  .drums button.sel { background: var(--c); color: var(--on-track); }
   .kgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 4px; }
   .knobs .more { margin-top: auto; min-height: 44px; background: transparent; border-color: transparent; color: var(--text-2); }
   .search { display: flex; align-items: center; gap: 8px; padding: 0 14px; min-height: 52px; background: var(--surface-1); border-bottom: 1px solid var(--surface-0); color: var(--text-2); }
@@ -198,6 +208,12 @@
   .pad { aspect-ratio: 1 / 0.7; border: 0; border-radius: 0; background: var(--surface-2); color: var(--text-2); font-size: var(--fs-label); touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
   .few .pad { aspect-ratio: auto; min-height: 120px; }
   .pad.lit, .pad:active { background: var(--c); color: var(--on-track); }
+  /* a short screen gives the room to the knobs and the list: the two lower rows of pads stay */
+  @media (max-height: 700px) {
+    .low .pad:nth-last-child(n + 9) { display: none; }
+    .knobs { padding: 8px 6px; gap: 4px; }
+    .kgrid { row-gap: 8px; }
+  }
   /* sideways there are ~350 px: slimmer bars and one row of pads (eight notes) leave room for the list */
   @media (orientation: landscape) and (max-height: 500px) {
     .tabs button, .search { min-height: 44px; }

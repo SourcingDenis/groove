@@ -39,6 +39,13 @@ export const columnOf = (cols: Column[], track: number) => cols.find((c) => c.tr
 /** A column holds a clip in a scene when any of its tracks does. */
 export const hasClip = (p: Project, c: Column, scene: number) => c.tracks.some((t) => !!p.patterns[scene]?.has[t]);
 
+/**
+ * What a tap on a grid cell does. An empty slot opens; a clip takes two taps, whoever started it (a tap or its row):
+ * the first launches it, or only picks it when it is on already, the second opens it. A stray tap never leaves the grid.
+ */
+export const clipTap = (c: { has: boolean; /** tapped last, and says "Edit ›" */ chosen: boolean; /** playing, or picked for ▶ */ on: boolean }): 'open' | 'pick' | 'launch' =>
+  !c.has || c.chosen ? 'open' : c.on ? 'pick' : 'launch';
+
 /** The scenes that hold at least one clip, in order: the rows of the grid that make a song. */
 export const usedScenes = (p: Project): number[] => p.patterns.flatMap((pt, s) => (p.tracks.some((_, t) => pt.has[t]) ? [s] : []));
 
@@ -85,6 +92,22 @@ export function fitRows(p: Project, rows: RollRow[], scene: number): RollRow[] {
     return row.slice(0, len).some((s) => s.on && (r.note === null || s.notes.includes(r.note)));
   });
   return used.length ? used : rows.slice(0, 1);
+}
+
+/** The phone roll's zoom: the whole clip, a bar across the screen, or half a bar with steps wide enough for a thumb. */
+export type RollZoom = 'fit' | 'bar' | 'half';
+export const nextZoom = (z: RollZoom): RollZoom => (z === 'bar' ? 'half' : z === 'half' ? 'fit' : 'bar');
+
+/** Width of one step in px for `view` px of notes. */
+export function stepWidth(z: RollZoom, view: number, total: number): number {
+  if (z === 'fit') return Math.max(10, Math.floor(view / total));
+  return Math.max(20, Math.floor(view / (z === 'half' ? 8 : 16)));
+}
+
+/** The step at the left edge while the roll follows the playhead: it turns whole bars, or half bars when a bar does not fit. */
+export function followPage(head: number, visible: number): number {
+  const page = visible >= 16 ? 16 : 8;
+  return Math.floor(head / page) * page;
 }
 
 /** Thumbnail of a clip: bars in 0..1 coordinates (x along the loop, y top = high), for the grid cells. */

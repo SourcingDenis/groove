@@ -7,7 +7,8 @@
   import { tl } from '../../i18n.svelte';
   import Icon from '../Icon.svelte';
   import Sheet from '../Sheet.svelte';
-  import { notifyUndo } from '../toast.svelte';
+  import { notify, notifyUndo } from '../toast.svelte';
+  import { closeTopSheet } from '../sheets';
   import { newSeed } from '../../lab/generate';
   import type { Engine, PlayPosition } from '../../engine/engine';
   import type { Performer } from '../../live/perform';
@@ -89,11 +90,31 @@
   type Screen = { kind: 'grid' } | { kind: 'clip'; col: string; scene: number } | { kind: 'sound'; col: string } | { kind: 'page'; page: MorePage };
   let stack = $state<Screen[]>([{ kind: 'grid' }]);
   const top = $derived(stack[stack.length - 1]);
+  const mark = (simple: number) => ({ ...(history.state ?? {}), simple });
+  // below the grid lies one more entry (0), so that Back on the grid can be asked about while music plays
+  const LEAVE_MS = 3000;
+  let leaveAsked = 0;
   onMount(() => {
-    history.replaceState({ ...(history.state ?? {}), simple: 1 }, '');
+    if (typeof history.state?.simple === 'number') history.replaceState(mark(1), '');
+    else {
+      history.replaceState(mark(0), '');
+      history.pushState(mark(1), '');
+    }
     const pop = (e: PopStateEvent) => {
-      const depth = Math.max(1, Number(e.state?.simple) || 1);
-      if (depth < stack.length) stack = stack.slice(0, depth);
+      const depth = typeof e.state?.simple === 'number' ? e.state.simple : 1;
+      if (depth >= stack.length) return;
+      // Back closes what lies on top of the screen before it leaves the screen
+      if (closeTopSheet()) { history.pushState(mark(stack.length), ''); return; }
+      if (depth > 0) { stack = stack.slice(0, depth); return; }
+      if (p.playing && Date.now() - leaveAsked > LEAVE_MS) {
+        leaveAsked = Date.now();
+        history.pushState(mark(1), '');
+        notify(tl('Press Back again to leave'), LEAVE_MS);
+        return;
+      }
+      history.back();
+      // nothing to go back to (the installed app opens here): this entry is the grid's now, the next Back closes the app
+      setTimeout(() => { if (history.state?.simple === 0) history.replaceState(mark(1), ''); }, 400);
     };
     addEventListener('popstate', pop);
     return () => removeEventListener('popstate', pop);
@@ -146,6 +167,7 @@
   }
   function openPage(page: MorePage) {
     more = false;
+    if (top.kind === 'page' && top.page === page) return;
     push({ kind: 'page', page });
   }
   /** Open a page of the ⋯ menu from outside (the start screen sends a newcomer to Ideas). */
@@ -187,6 +209,13 @@
     menu = null;
     notifyUndo(tl('Clip deleted'), p.store);
   }
+  /** the track plays this clip: it can be stopped alone, at the end of the bar */
+  const menuLive = $derived(!!menu && !!menuCol && p.playing && menuCol.tracks.some((t) => p.pos.tracks[t]?.clip === menu!.scene));
+  function stopTrack() {
+    if (!menuCol) return;
+    for (const t of menuCol.tracks) p.engine.stopTrack(t);
+    menu = null;
+  }
   function recolor(color: number) {
     if (!menuCol) return;
     for (const t of menuCol.tracks) p.store.setTrackColor(t, color);
@@ -227,7 +256,7 @@
     { id: 'ideas', label: 'Ideas', hint: 'Record a hum, catch a spark' },
     { id: 'song', label: 'Song', hint: 'Lay scenes out on a timeline' },
     { id: 'share', label: 'Share and export', hint: 'Link, audio, stems, recording' },
-    { id: 'live', label: 'Play live', hint: 'Pads, keyboard, XY effects, motion' },
+    { id: 'live', label: 'Play live', hint: 'Record notes, pads, effects, motion' },
     { id: 'tempo', label: 'Tempo and key', hint: 'BPM, swing, key, metronome' },
     { id: 'mixer', label: 'Mixer', hint: 'Levels, pan, sends' },
     { id: 'tracks', label: 'Tracks', hint: 'Rename, reorder, remove' },
@@ -255,7 +284,7 @@
   <!-- header: changes with the screen -->
   <header>
     {#if top.kind === 'grid'}
-      <button class="ic" onclick={p.onProjects} aria-label={tl('Projects')}><Icon name="left" size={20} /></button>
+      <button class="ic" onclick={p.onProjects} aria-label={tl('Projects')}><Icon name="folder" size={22} /></button>
       <button class="title" onclick={p.onProjects} aria-haspopup="dialog">{p.projectName}</button>
       <button class="ic" data-tour="simple-more" onclick={() => (more = true)} aria-haspopup="dialog" aria-label={tl('More')}>⋯</button>
     {:else if top.kind === 'clip'}
@@ -328,7 +357,7 @@
             <span class="lbl">{tl('Tempo')}</span>
             <div class="bpm">
               <button onclick={() => p.store.setBpm(p.project.bpm - 1)} aria-label={tl('Slower')}>−</button>
-              <input type="number" inputmode="decimal" min="30" max="300" value={p.project.bpm} aria-label="BPM"
+              <input class="big-in" type="number" inputmode="decimal" min="30" max="300" value={p.project.bpm} aria-label="BPM"
                 onchange={(e) => { const n = parseFloat(e.currentTarget.value); if (Number.isFinite(n)) p.store.setBpm(n); }} />
               <button onclick={() => p.store.setBpm(p.project.bpm + 1)} aria-label={tl('Faster')}>+</button>
             </div>
@@ -366,9 +395,6 @@
           {/if}
           <button class="card item" disabled={p.busy || p.recSet} onclick={p.onStems}><b>{tl('Export stems (ZIP)')}</b><small>{p.stemsHint}</small></button>
           <span class="lbl sect">{tl('Record')}</span>
-          <button class="card item" class:on={p.recNotes} aria-pressed={p.recNotes} onclick={p.onRecNotes}>
-            <b>{p.recNotes ? tl('Stop recording notes') : tl('Record notes')}</b><small>{tl('Writes what you play and every knob you move into the pattern. If nothing is playing, one bar is counted in first.')}</small>
-          </button>
           <button class="card item" class:on={p.recSet} aria-pressed={p.recSet} disabled={p.busy && !p.recSet} onclick={p.onRecSet}>
             <b>{p.recSet ? tl('Stop and save') : tl('Record set')}</b><small>{tl('Records everything you hear: mutes, XY pad effects, repeats.')}</small>
           </button>
@@ -416,7 +442,7 @@
         {@const cur = colById(top.col)}
         {#if cur}<button class="gen" class:on={gen.open} aria-pressed={gen.open} onclick={() => (gen.open ? (gen.open = false) : generate(cur, top.scene))}><Icon name="spark" size={18} /> {tl('Generate')}</button>{/if}
       {:else if recording}
-        <button class="rec" onclick={() => openPage('share')}><i aria-hidden="true"></i>{p.count === null ? tl('Recording') : tl('Count-in {n}', { n: p.count })}</button>
+        <button class="rec" onclick={() => openPage(p.recNotes ? 'live' : 'share')}><i aria-hidden="true"></i>{p.count === null ? tl('Recording') : tl('Count-in {n}', { n: p.count })}</button>
       {:else}
         {#if p.canCapture && (top.kind === 'sound' || (top.kind === 'page' && top.page === 'live'))}
           <button class="gen" onclick={p.onCapture}>{tl('Capture')}</button>
@@ -438,6 +464,7 @@
   {@const m = menu}
   {@const c = menuCol}
   <Sheet title={`${colName(c)} · ${p.project.patterns[m.scene].name}`} onClose={() => (menu = null)}>
+    {#if menuLive}<button class="mi" onclick={stopTrack}><Icon name="stop" /> {tl('Stop this track')}</button>{/if}
     <button class="mi" onclick={() => { menu = null; openClip(c, m.scene); }}><Icon name="pencil" /> {tl('Edit notes')}</button>
     <button class="mi" onclick={() => { menu = null; generate(c, m.scene); }}><Icon name="spark" /> {tl('Generate')}</button>
     <button class="mi" onclick={duplicate} disabled={!p.project.patterns.some((pt, i) => i > m.scene && c.tracks.every((t) => !pt.has[t]))}><Icon name="arrow-down" /> {tl('Duplicate below')}</button>
