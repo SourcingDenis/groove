@@ -72,6 +72,7 @@
     onRecSet: () => void;
     onRender: () => void;
     onStems: () => void;
+    onLive: () => void;
     onShareLink: () => void;
     onShareAudio: () => void;
     onSaveAudio: () => void;
@@ -428,6 +429,7 @@
             </button>
           {/if}
           <button class="card item" disabled={p.busy || p.recSet} onclick={p.onStems}><b>{tl('Export stems (ZIP)')}</b><small>{p.stemsHint}</small></button>
+          <button class="card item" disabled={p.busy || p.recSet} onclick={p.onLive}><b>{tl('Export to Ableton Live')}</b><small>{tl('Clips, scenes and the arrangement as notes and as sound, in a ZIP. For Live 11.3 and later.')}</small></button>
           <span class="lbl sect">{tl('Record')}</span>
           <button class="card item" class:on={p.recSet} aria-pressed={p.recSet} disabled={p.busy && !p.recSet} onclick={p.onRecSet}>
             <b>{p.recSet ? tl('Stop and save') : tl('Record set')}</b><small>{tl('Records everything you hear: mutes, XY pad effects, repeats.')}</small>

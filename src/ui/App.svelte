@@ -362,6 +362,25 @@
       busy = false;
     }
   }
+  async function exportToLive() {
+    busy = true;
+    failure = '';
+    notice = tl('Rendering…');
+    try {
+      const { exportLive } = await import('../export/als/export');
+      const data = await exportLive(project, fileBase(), (done, total) => {
+        notice = tl('Making the Live project: {done} of {total}', { done: Math.min(done + 1, total), total });
+      });
+      const name = `${fileBase()}-ableton.zip`;
+      download(new Blob([data as BlobPart], { type: 'application/zip' }), name);
+      notice = tl('Done: {name}. Unzip it, then open the .als file in Live.', { name });
+    } catch (e) {
+      failure = e instanceof Error ? e.message : tl('Could not render');
+      notice = '';
+    } finally {
+      busy = false;
+    }
+  }
   // --- the phone's Share page: a link, or audio that is made first and sent with a second tap ---
   let rendered = $state<{ blob: Blob; name: string } | null>(null);
   // audio belongs to the project it was made from
@@ -779,6 +798,7 @@
     onRecSet={() => void toggleSet()}
     onRender={() => void renderSong()}
     onStems={() => void renderStemsZip()}
+    onLive={() => void exportToLive()}
     onUndo={() => store.undo()}
     onRedo={() => store.redo()}
     onSettings={() => (sheet = 'settings')}
@@ -830,6 +850,7 @@
       onRecSet={() => void toggleSet()}
       onRender={() => void makeAudio()}
       onStems={() => void renderStemsZip()}
+      onLive={() => void exportToLive()}
       onShareLink={() => void shareBeatLink()}
       onShareAudio={() => void shareAudio()}
       onSaveAudio={saveAudio}

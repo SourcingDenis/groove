@@ -4,6 +4,7 @@ import { stemName, stemTracks } from './stems';
 import { arrBars, BAR_STEPS } from '../arrangement';
 import type { Project } from '../model';
 import { Store } from '../store/store';
+import { removeTrack } from '../tracks';
 import { audioBufferToWav } from './wav';
 
 const TAIL_SECONDS = 2.5;
@@ -42,28 +43,40 @@ export async function renderStems(project: Project, onProgress?: (done: number, 
   const out: { name: string; data: Uint8Array }[] = [];
   for (const [k, i] of list.entries()) {
     onProgress?.(k, list.length);
-    const p = plain(base);
-    // solo alone: the mutes stay, so a kick muted in the mix does not duck the stems either
-    p.tracks.forEach((t, j) => { t.solo = j === i; });
-    const wav = audioBufferToWav(await renderBuffer(p));
-    out.push({ name: stemName(i, p.tracks[i].name), data: new Uint8Array(await wav.arrayBuffer()) });
+    const wav = await renderTrack(base, i);
+    out.push({ name: stemName(i, base.tracks[i].name), data: new Uint8Array(await wav.arrayBuffer()) });
   }
   onProgress?.(list.length, list.length);
   return out;
 }
 
+/** One track of the arrangement (or, with an empty one, of the current pattern x4), through the same mix. */
+export async function renderTrack(project: Project, track: number): Promise<Blob> {
+  const p = plain(project);
+  // solo alone: the mutes stay, so a kick muted in the mix does not duck the stems either
+  p.tracks.forEach((t, j) => { t.solo = j === track; });
+  return audioBufferToWav(await renderBuffer(p));
+}
+
 /**
  * One clip as a seamless loop, for freezing it into audio: `track` alone in `scene`, rendered through its
  * sound, devices, fader and sends. Two passes are rendered and the second is kept, so what rings over the
- * loop point (a delay, a reverb) is already in its start. Returns the WAV and its length in bars.
+ * loop point (a delay, a reverb) is already in its start. `loopSteps` is how much of the clip makes one pass: the
+ * scene's length unless given (a shorter track or an a:b cycle takes its own time to come round).
+ * Returns the WAV and its length in bars.
  */
-export async function renderClipLoop(project: Project, track: number, scene: number): Promise<{ wav: Blob; bars: number }> {
+export async function renderClipLoop(project: Project, track: number, scene: number, loopSteps?: number): Promise<{ wav: Blob; bars: number }> {
   const p = plain(project);
   p.arr = [];
   p.current = scene;
   p.tracks.forEach((t, j) => { t.solo = j === track; });
-  const steps = p.patterns[scene]?.length ?? BAR_STEPS;
-  const buf = await renderBuffer(p, 2);
+  // only this track is heard, and only kicks can duck it: without the rest, the graph is built and rendered faster
+  for (let j = p.tracks.length - 1; j >= 0; j--) if (j !== track && p.tracks[j].kind !== 'kick') removeTrack(p, j);
+  // a follow action would move on to another clip in the middle of the render
+  p.patterns.forEach((pt) => { pt.follow = undefined; });
+  const length = p.patterns[scene]?.length ?? BAR_STEPS;
+  const steps = loopSteps ?? length;
+  const buf = await renderBuffer(p, (2 * steps) / length);
   const sr = buf.sampleRate;
   const len = Math.round(steps * (60 / p.bpm / 4) * sr);
   const out = new AudioBuffer({ length: len, numberOfChannels: buf.numberOfChannels, sampleRate: sr });

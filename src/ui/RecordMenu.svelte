@@ -14,6 +14,7 @@
     onRender: () => void;
     stemsHint?: string;
     onStems?: () => void;
+    onLive?: () => void;
     /** `round`: the phone dock's round button, its menu opening upwards */
     round?: boolean;
   }
@@ -62,6 +63,12 @@
         <button role="menuitem" disabled={p.busy || p.recSet} onclick={pick(p.onStems)}>
           <b>{tl('Export stems (ZIP)')}</b>
           <small>{p.stemsHint}</small>
+        </button>
+      {/if}
+      {#if p.onLive}
+        <button role="menuitem" disabled={p.busy || p.recSet} onclick={pick(p.onLive)}>
+          <b>{tl('Export to Ableton Live')}</b>
+          <small>{tl('Clips, scenes and the arrangement as notes and as sound, in a ZIP. For Live 11.3 and later.')}</small>
         </button>
       {/if}
     </div>
