@@ -1,7 +1,7 @@
 import { clamp01 } from '../clock.svelte';
 
 /**
- * How far the story has been scrolled, in chapters: 0 when its top reaches the reading line, `n` when its bottom does.
+ * How far the story has been scrolled, in chapters: 0 when its top reaches the line, `n` after `height` more px.
  * The whole part is the chapter being read, the fraction is the place inside it.
  */
 export function storyProgress(top: number, height: number, line: number, n: number): number {
@@ -25,50 +25,21 @@ export function sceneOpacity(p: number, chapter: number, n: number): number {
   return Math.min(enter, leave);
 }
 
-interface Scrub {
-  n: number;
-  /** the reading line, in px from the top of the viewport */
-  line: () => number;
-  onProgress: (p: number) => void;
-}
+/** Where a chapter comes to rest: its scene has played out and the blocks have not taken off yet. */
+export const REST = 0.77;
+/** chapters per second while a scene plays, and the least while the blocks travel */
+const PLAY = 0.2;
+const FLY = 0.4;
 
-/** Svelte action: reports storyProgress of the element while it is near the screen, eased a little so a mouse wheel does not jerk. */
-export function scrub(node: HTMLElement, opts: Scrub) {
-  let raf = 0;
-  let shown = -1;
-  let last = 0;
-  const target = () => {
-    const r = node.getBoundingClientRect();
-    return storyProgress(r.top, r.height, opts.line(), opts.n);
-  };
-  const frame = (now: number) => {
-    const to = target();
-    // the same easing at any frame rate; the first reading and a jump of over a chapter land at once
-    const k = shown < 0 || Math.abs(to - shown) > 1.2 ? 1 : 1 - Math.exp(-(now - last) / 70);
-    last = now;
-    shown += (to - shown) * k;
-    if (Math.abs(to - shown) < 0.0008) shown = to;
-    opts.onProgress(shown);
-    raf = shown === to ? 0 : requestAnimationFrame(frame);
-  };
-  const wake = () => {
-    if (raf) return;
-    last = performance.now() - 16;
-    raf = requestAnimationFrame(frame);
-  };
-  const io = new IntersectionObserver(([e]) => {
-    if (e.isIntersecting) addEventListener('scroll', wake, { passive: true });
-    else removeEventListener('scroll', wake);
-    wake();
-  }, { rootMargin: '20% 0px' });
-  io.observe(node);
-  addEventListener('resize', wake);
-  return {
-    destroy() {
-      io.disconnect();
-      cancelAnimationFrame(raf);
-      removeEventListener('scroll', wake);
-      removeEventListener('resize', wake);
-    },
-  };
+/**
+ * One frame of the story's own time. The scroll only picks the chapter: from there the picture runs by itself, so it is
+ * never left half way between two scenes. `rush` is how fast it hurries to the chapter that was picked.
+ */
+export function advance(p: number, chapter: number, rush: number, dt: number): number {
+  const rest = chapter + REST;
+  if (p > rest) return Math.max(rest, p - rush * dt);
+  if (p < chapter) return Math.min(chapter, p + rush * dt);
+  return Math.min(rest, p + PLAY * dt);
 }
+/** Any distance is covered in about 0.6 s, so the picture lands with its text. */
+export const rushTo = (p: number, chapter: number) => Math.max(FLY, (p > chapter ? p - chapter - REST : chapter - p) / 0.6);

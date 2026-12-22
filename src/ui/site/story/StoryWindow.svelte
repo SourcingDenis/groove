@@ -99,6 +99,7 @@
   svg { flex: 1; min-width: 0; width: 100%; height: auto; display: block; padding: 10px; background: var(--surface-0); }
   /* a small window has no room for the views: the drawing gets it all */
   @container (max-width: 460px) { .rail { display: none; } .top { height: 34px; } svg { padding: 8px; } }
+  @container (max-width: 320px) { .name { display: none; } }
 
   .blk { fill: var(--c); transition: fill .35s ease; }
   .dash { fill: none; stroke: var(--c); stroke-width: 2; stroke-dasharray: 4 3; }

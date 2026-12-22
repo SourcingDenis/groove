@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { features, story } from '../src/ui/site/content';
 import { BLOCKS, MELODY, plays, SCENES, SECTIONS, SONG_BARS, TRACKS } from '../src/ui/site/story/beat';
 import { CHAPTERS, H, placeAt, W } from '../src/ui/site/story/place';
-import { chapterAt, sceneOpacity, sceneTime, storyProgress } from '../src/ui/site/story/progress';
+import { advance, chapterAt, REST, rushTo, sceneOpacity, sceneTime, storyProgress } from '../src/ui/site/story/progress';
 
 const N = CHAPTERS.length;
 
@@ -28,6 +28,30 @@ describe('story progress', () => {
     }
     expect(sceneOpacity(0, 0, N)).toBe(1);
     expect(sceneOpacity(N, N - 1, N)).toBe(1);
+  });
+});
+
+describe('story time', () => {
+  /** seconds until it stands still, and where */
+  const run = (p: number, chapter: number) => {
+    const rush = rushTo(p, chapter);
+    let s = 0;
+    for (let next = advance(p, chapter, rush, 1 / 60); next !== p; next = advance(p, chapter, rush, 1 / 60)) { p = next; s += 1 / 60; }
+    return { p, s };
+  };
+  it('comes to rest on a finished scene, whichever way the chapter was reached', () => {
+    for (const from of [0, 1.3, 2.9, 3, 3.5, 3.77, 3.95, 6.77, 7.77]) expect(run(from, 3).p, `from ${from}`).toBe(3 + REST);
+    for (let c = 0; c < N; c++) {
+      expect(sceneTime(c + REST, c)).toBe(1);
+      expect(sceneOpacity(c + REST, c, N)).toBe(1);
+    }
+  });
+  it('hurries to the chapter, then lets its scene play', () => {
+    expect(run(7 + REST, 0).s).toBeLessThan(1);
+    const whole = run(2 + REST, 3).s;
+    expect(whole).toBeGreaterThan(3);
+    expect(whole).toBeLessThan(7);
+    expect(advance(0, 5, rushTo(0, 5), 0.81)).toBe(5);
   });
 });
 
