@@ -11,7 +11,12 @@ describe('starter projects', () => {
     expect(p.key).toEqual(g.key);
     const has = (kind: string) => p.patterns[0].has[p.tracks.findIndex((t) => t.kind === kind)];
     for (const k of ['kick', 'snare', 'hat', 'chord', 'bass', 'lead']) expect(has(k), k).toBe(true);
-    expect(p.patterns[0].length).toBe(32);
+    expect(p.patterns[0].length).toBe(128);
+    // eight bars that differ, not one bar eight times over
+    const row = (kind: string) => p.patterns[0].steps[p.tracks.findIndex((t) => t.kind === kind)];
+    const kinds = (rows: string[]) => new Set(Array.from({ length: 8 }, (_, b) => JSON.stringify(rows.map((k) => row(k).slice(b * 16, b * 16 + 16))))).size;
+    expect(kinds(['kick', 'snare', 'hat'])).toBeGreaterThanOrEqual(4);
+    expect(kinds(['bass', 'chord', 'lead'])).toBeGreaterThanOrEqual(6);
     expect(p.patterns[1].has.some(Boolean)).toBe(false); // only the first scene is filled
     expect(migrate(JSON.parse(JSON.stringify(p)))).not.toBeNull(); // saves and loads
   });

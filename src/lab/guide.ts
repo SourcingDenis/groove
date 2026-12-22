@@ -1,9 +1,9 @@
 import { emptyScene, placeBlock, MAX_BARS } from '../arrangement';
 import { holdsNotes } from '../engine/sequencer';
-import { defaultProject, emptyPattern, isMelodic, type ArrBlock, type Mark, type Project, type Step, type TrackKind } from '../model';
+import { defaultProject, emptyPattern, isMelodic, NEW_BARS, type ArrBlock, type Mark, type Project, type Step, type TrackKind } from '../model';
 import { Store } from '../store/store';
 import { generations } from '../variation';
-import { barsFor, genTracks, ORDER, orderFor, ROLE_KIND, sceneContext, type PartOptions, type Role, type SceneContext } from './build';
+import { barsFor, genTracks, type Bars, ORDER, orderFor, ROLE_KIND, sceneContext, type PartOptions, type Role, type SceneContext } from './build';
 import { rankPart, type Part, type PartTaste, type RankedPart } from './critic';
 import { mulberry32, newSeed, type DrumHits, type GenHit } from './generate';
 import { applyGenre, type Genre } from './starter';
@@ -49,7 +49,7 @@ export function nextStage(filled: Record<Role, boolean>, skipped: Role[], role?:
 }
 
 /** The length a new part gets: the longest clip of the scene, or `fallback`. */
-export function sceneBars(p: Project, scene: number, fallback: 1 | 2 | 4 = 2): 1 | 2 | 4 {
+export function sceneBars(p: Project, scene: number, fallback: Bars = NEW_BARS): Bars {
   const pt = p.patterns[scene];
   const lens = p.tracks.flatMap((_, t) => (holdsNotes(pt, t) ? [Math.min(pt.trackLen[t] ?? pt.length, pt.length)] : []));
   return lens.length ? barsFor(Math.max(...lens)) : fallback;

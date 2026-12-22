@@ -5,10 +5,10 @@
    * to the project at once, so leaving half way loses nothing. The rules are in lab/guide.ts.
    */
   import { onDestroy, onMount, tick, untrack } from 'svelte';
-  import { tl } from '../i18n.svelte';
+  import { barsText, tl } from '../i18n.svelte';
   import type { Engine, PlayPosition } from '../engine/engine';
   import { arrBars } from '../arrangement';
-  import { loopOf, ORDER, repeatHits, ROLE_KIND, ROLE_LABEL, type Role } from '../lab/build';
+  import { BARS, type Bars, loopOf, ORDER, repeatHits, ROLE_KIND, ROLE_LABEL, type Role } from '../lab/build';
   import { TERM_LABELS, type RankedPart } from '../lab/critic';
   import { MOOD_DEFS, MOODS, newSeed, STYLES, type GenHit, type MoodId, type PartKind } from '../lab/generate';
   import {
@@ -16,7 +16,7 @@
     writeTake, type SongForm, type Stage,
   } from '../lab/guide';
   import { GENRES, type Genre } from '../lab/starter';
-  import type { Project } from '../model';
+  import { NEW_BARS, type Project } from '../model';
   import { pitchClassName, SCALES } from '../notes';
   import { KITS, PRESETS } from '../presets';
   import type { Store } from '../store/store';
@@ -76,7 +76,7 @@
   let starting = $state<string | null>(null);
   let stage = $state<Stage>('style');
   let skipped = $state<Role[]>([]);
-  let wantBars = $state<1 | 2 | 4>(2);
+  let wantBars = $state<Bars>(NEW_BARS);
 
   const role = $derived(isRole(stage) ? stage : null);
   const filled = $derived(filledRoles(project, scene));
@@ -232,7 +232,7 @@
   function setMood(m: MoodId) { gen.mood = m; make(); }
   function setDensity(d: number) { gen.density = d; make(); }
   function setShape(s: string) { if (role) { gen.shape[role] = s; make(); } }
-  function setBars(n: 1 | 2 | 4) { wantBars = n; make(); }
+  function setBars(n: Bars) { wantBars = n; make(); }
   function setBpm(d: number) {
     store.setBpm(project.bpm + d);
     if (listening) void listen();
@@ -461,7 +461,7 @@
             {#if !anyFilled}
               <div class="opt"><span id="g-len">{tl('Length')}</span>
                 <div class="chips" role="group" aria-labelledby="g-len">
-                  {#each [1, 2, 4] as const as n}<button class:sel={wantBars === n} aria-pressed={wantBars === n} onclick={() => setBars(n)}>{n === 1 ? tl('1 bar') : tl('{n} bars', { n })}</button>{/each}
+                  {#each BARS as n}<button class:sel={wantBars === n} aria-pressed={wantBars === n} onclick={() => setBars(n)}>{barsText(n)}</button>{/each}
                 </div>
               </div>
             {/if}

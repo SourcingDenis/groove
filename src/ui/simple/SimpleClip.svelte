@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tl } from '../../i18n.svelte';
+  import { barsText, tl } from '../../i18n.svelte';
   import type { Engine, PlayPosition } from '../../engine/engine';
   import { isPoly, LENGTHS, type Project } from '../../model';
   import { addNote, clampLen, gridLevel, noteAt, rects, removePitch, rulerLabel } from '../../pianoroll';
@@ -296,7 +296,7 @@
     });
   }
 
-  const barsLabel = (n: number) => (n === 16 ? tl('1 bar') : n === 32 ? tl('2 bars') : tl('4 bars'));
+  const barsLabel = (n: number) => barsText(n / 16);
   const zoomLabel = $derived(zoom === 'bar' ? tl('Zoom in: half a bar') : zoom === 'half' ? tl('Whole clip on screen') : tl('Back to the full range'));
   /** Erase all: every note of this clip goes; the toast brings them back */
   function eraseAll() {
@@ -417,12 +417,12 @@
   /* no room on the narrowest phones: there the clip's hold menu deletes it */
   @media (max-width: 380px) { .erase { display: none !important; } }
   .seg { display: flex; gap: 2px; margin-right: auto; }
-  .seg button { min-height: 44px; padding: 0 8px; white-space: nowrap; font-size: var(--fs-label); background: var(--surface-2); border-color: transparent; }
+  .seg button { min-width: 36px; min-height: 44px; padding: 0 8px; white-space: nowrap; font-size: var(--fs-label); background: var(--surface-2); border-color: transparent; }
   .sel { background: var(--selected) !important; color: var(--on-selected); }
   .ic { min-width: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-2); border-color: transparent; }
   .ic svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
   .bars { flex: 0 0 auto; display: flex; gap: 2px; padding: 0 8px 4px 44px; background: var(--surface-1); }
-  .bars button { flex: 1; padding: 0; background: var(--surface-2); border-color: transparent; color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .bars button { flex: 1; min-width: 0; padding: 0; background: var(--surface-2); border-color: transparent; color: var(--text-2); font-variant-numeric: tabular-nums; }
   .bars .here { background: var(--surface-3); color: var(--text-1); font-weight: 700; }
   .bars .live { box-shadow: inset 0 -3px 0 var(--accent); }
   .quant { padding: 0 12px; background: var(--surface-1); }

@@ -1,3 +1,4 @@
+import { oneBarProject } from './fixtures';
 import { describe, expect, it } from 'vitest';
 import { classifyByPitch, classifyHits, hitFeatures, hzToMidi, onsets, pitchTrack, segmentNotes, snapToGrid, yin } from '../src/lab/analysis';
 import { mulberry32 } from '../src/lab/genome';
@@ -173,7 +174,7 @@ import { Store } from '../src/store/store';
 
 describe('Store.setPhrase', () => {
   it('writes tracks, grows the scene and is one undo step', () => {
-    const s = new Store();
+    const s = new Store(oneBarProject());
     s.setPhrase(0, 2, [
       { track: 0, hits: [{ step: 0, notes: [], vel: 1 }, { step: 16, notes: [], vel: 0.8 }] },
       { track: 3, hits: [{ step: 4, notes: [40], vel: 0.9, len: 3 }] },

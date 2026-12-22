@@ -2,7 +2,7 @@
   import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import { onDestroy, tick } from 'svelte';
-  import { tl } from '../i18n.svelte';
+  import { barsText, tl } from '../i18n.svelte';
   import { generateScene, MOOD_DEFS, MOODS, newSeed, STYLES, stepsOn, type DrumHits, type GenHit, type GenKind, type MoodId, type PartKind } from '../lab/generate';
   import { RANGE } from '../lab/phrase';
   import { pitchClassName, SCALES } from '../notes';
@@ -10,7 +10,7 @@
   import type { Engine } from '../engine/engine';
   import type { Store } from '../store/store';
   import { holdsNotes, newClipScene } from '../engine/sequencer';
-  import { genTracks, loopOf, nextRole, repeatHits, ROLE_LABEL, roleOf } from '../lab/build';
+  import { BARS, genTracks, loopOf, nextRole, repeatHits, ROLE_LABEL, roleOf } from '../lab/build';
   import { filledRoles, roleTracks, sceneBars } from '../lab/guide';
   import { gen } from './simple/gen.svelte';
   import { notify } from './toast.svelte';
@@ -87,7 +87,6 @@
     { id: 'melody', label: 'Melody' },
   ];
 
-  const barsText = (n: number) => (n === 1 ? tl('1 bar') : tl('{n} bars', { n }));
 
   function keyText() {
     const k = project.key.scale === 'chromatic' ? { root: project.key.root, scale: 'minor' } : project.key;
@@ -257,7 +256,7 @@
   </div>
   {#if styleHint}<Help text={tl(styleHint)} />{/if}
   <div class="seg" role="group" aria-label={tl('Length')}>
-    {#each [1, 2, 4] as n}
+    {#each BARS as n}
       <button class:sel={bars === n} aria-pressed={bars === n} onclick={() => (bars = n)}>{barsText(n)}</button>
     {/each}
   </div>

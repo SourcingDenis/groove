@@ -318,7 +318,7 @@ export const STYLES: Record<PartKind, GenStyle[]> = { bass: BASS_STYLES, melody:
 
 export interface GenOptions {
   key: Key;
-  bars: 1 | 2 | 4 | number;
+  bars: 1 | 2 | 4 | 8 | number;
   /** a shape id of the kind's STYLES, or 'auto' */
   style: string;
   mood?: MoodId | string;
@@ -390,19 +390,26 @@ export function moodPalette(mood: string, key: Key): number[] {
   return [...set].sort((a, b) => a - b);
 }
 
+/** From this many bars on a part is a phrase of two halves: a statement, and an answer that goes further. */
+const PHRASE = 8;
+
 // ---------------------------------------------------------------- harmony
 
 /** The chord of one bar: its root and its pitch classes (absolute). */
 export interface BarChord { root: number; pcs: number[]; q?: number[] }
 
-/** The chord of each bar for a mood: one progression from the seed, each chord held for one or two bars. */
+/** The chord of each bar for a mood: one progression from the seed, each chord held for one or two bars.
+ * In a phrase of eight bars or more a progression that has come round does not end the same way twice: the last two
+ * bars go to the end of another one. */
 export function harmony(key: Key, mood: string, bars: number, seed: number): BarChord[] {
   const m = moodOf(mood);
   const rng = mulberry32(seed ^ 0x9e3779b9);
   const prog = pick(rng, m.progs(isMajor(key)));
   const per = bars >= 2 ? pick(rng, m.chordBars) : 1;
+  const others = m.progs(isMajor(key)).filter((x) => x.slice(-2).some((ch, i) => ch.root !== prog.at(i - 2)!.root));
+  const turn = bars >= PHRASE && prog.length * per < bars && others.length ? pick(rng, others).slice(-2) : null;
   return Array.from({ length: bars }, (_, b) => {
-    const ch = prog[Math.floor(b / per) % prog.length];
+    const ch = (turn && b >= bars - 2 && turn[b - bars + 2]) || prog[Math.floor(b / per) % prog.length];
     const root = pc(key.root + ch.root);
     return { root, pcs: [...new Set(ch.q.map((t) => pc(root + t)))], q: ch.q };
   });
@@ -761,6 +768,11 @@ const FORMS: Record<number, string[][]> = {
   1: [['A']],
   2: [['A', 'B'], ['A', "A'"]],
   4: [['A', "A'", 'A', 'B'], ['A', 'B', "A'", 'C'], ['A', "A'", "A''", 'B']],
+  8: [
+    ['A', "A'", 'A', 'B', 'A', "A''", 'C', 'B'],
+    ['A', 'B', "A'", 'C', 'A', 'B', "A''", "B'"],
+    ['A', "A'", "A''", 'B', 'C', "A'", 'C', "B'"],
+  ],
 };
 
 export function generateMelody(o: GenOptions): GenHit[] {
@@ -944,7 +956,7 @@ export function generateMelody(o: GenOptions): GenHit[] {
     const start0 = opening();
     for (let bar = 0; bar < o.bars; bar++) {
       const fig = figure(8);
-      const from = nearest(chordPool(bar), stepIn(pool, start0, drift * bar));
+      const from = nearest(chordPool(bar), stepIn(pool, start0, drift * (bar % 4)));
       const said = lay(fig, fig.moves, bar * 16, from, bar);
       const tail = said.slice(-Math.min(3, said.length));
       const e0 = bar * 16 + 16 - 2 * tail.length;
@@ -1090,7 +1102,7 @@ export function generateMelody(o: GenOptions): GenHit[] {
   const near = chordPool(0).filter((n) => Math.abs(n - centre) <= 6);
   let start = near.length ? pick(rng, near) : nearest(chordPool(0), centre);
   form.forEach((tag, bar) => {
-    const src = tag === 'B' || tag === 'C' ? answer : motif;
+    const src = tag[0] !== 'A' ? answer : motif;
     const primes = (tag.match(/'/g) ?? []).length;
     // sequence: each repeat starts a step higher (anxiety) or lower (melancholy, nostalgia)
     const shift = primes * m.seq + (tag === 'C' ? -m.seq : 0);
@@ -1100,7 +1112,7 @@ export function generateMelody(o: GenOptions): GenHit[] {
     // later repeats may drop the tail: fragmentation
     const cut = primes >= 2 ? Math.max(2, src.rhythm.length - 2) : src.rhythm.length;
     src.rhythm.slice(0, cut).forEach(([s, len], i) => {
-      cur = i === 0 ? base : stepIn(pool, cur, tag === 'B' && m.id !== 'anxious' ? -src.moves[i] : src.moves[i]);
+      cur = i === 0 ? base : stepIn(pool, cur, tag[0] === 'B' && m.id !== 'anxious' ? -src.moves[i] : src.moves[i]);
       const strong = s % 4 === 0;
       let note = cur;
       const resolving = resolveTo !== null;
@@ -1278,6 +1290,24 @@ export function generateDrums(o: Pick<GenOptions, 'bars' | 'style' | 'density' |
   const hatK = pick(rng, [5, 7, 9]);
   const rhythm = RHYTHMS[shape];
   const rhythmKick = rhythm ? pick(rng, rhythm.kick) : [];
+  // a phrase of two halves: a small turn at the end of the first, then an extra kick and busier hats in the second
+  const more = mulberry32(o.seed ^ 0x6b8b4567);
+  const onTheFloor = shape === 'straight' || rhythmKick === BEATS;
+  const lift = pick(more, onTheFloor ? [14, 15] : [6, 7, 11, 14]);
+  const lightHats = pick(more, [[3, 11], [7, 15], [1, 9], [3, 7, 11, 15]]);
+  const develop = (bar: number) => {
+    if (o.bars < PHRASE) return;
+    const at = (s: number) => bar * 16 + s;
+    const half = o.bars / 2;
+    const quiet = !!rhythm && !rhythm.snare; // a kick on its own stays on its own
+    if (bar === half - 1) {
+      kick.push({ step: at(lift), w: 1, vel: 0.75 });
+      if (!quiet) snare.push({ step: at(15), w: 1, vel: 0.5 }, { step: at(13), w: 0.5, vel: 0.35 });
+    }
+    if (bar < half) return;
+    if (bar % 2) kick.push({ step: at(lift), w: 1, vel: 0.72 });
+    if (!quiet) for (const s of lightHats) hat.push({ step: at(s), w: 1, vel: 0.36, nudge: m.feel || undefined });
+  };
 
   for (let bar = 0; bar < o.bars; bar++) {
     const at = (s: number) => bar * 16 + s;
@@ -1287,6 +1317,7 @@ export function generateDrums(o: Pick<GenOptions, 'bars' | 'style' | 'density' |
       kick.push(...b.kick);
       snare.push(...b.snare);
       hat.push(...b.hat);
+      develop(bar);
       continue;
     }
     // ---- kick and snare skeleton
@@ -1334,6 +1365,8 @@ export function generateDrums(o: Pick<GenOptions, 'bars' | 'style' | 'density' |
       [2, 6, 10, 14].forEach((s) => hat.push({ step: at(s), w: 1, vel: 0.65 }));
       for (let s = 0; s < 16; s++) if ((at(s) % cycle) === cycle - 1) hat.push({ step: at(s), w: 0.7, vel: 0.32 });
     }
+
+    develop(bar);
 
     // ---- the turn in the last bar of a longer phrase
     if (fill) {

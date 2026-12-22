@@ -241,7 +241,7 @@ export class Store {
 
   /**
    * Write a whole phrase (a beatbox or hummed take) into a scene as one undo step. The tracks in
-   * `writes` are cleared first and get the phrase's length (1, 2 or 4 bars); the scene grows to fit.
+   * `writes` are cleared first and get the phrase's length (1, 2, 4 or 8 bars); the scene grows to fit.
    * A write's `loop` makes the track repeat after that many steps (a polymeter against the bar).
    * `clear`: tracks the phrase replaces with nothing (the snare of a beat that is now only a kick).
    */
@@ -542,7 +542,7 @@ export class Store {
     return to;
   }
 
-  /** Loop length of the clips of `tracks` in `scene` (16 / 32 / 64); the scene grows to fit, other tracks keep theirs. */
+  /** Loop length of the clips of `tracks` in `scene` (16 / 32 / 64 / 128); the scene grows to fit, other tracks keep theirs. */
   setClipLen(tracks: number[], scene: number, length: number) {
     if (!LENGTHS.includes(length)) return;
     this.edit((p) => {
@@ -729,7 +729,7 @@ export class Store {
     });
   }
 
-  /** Bar length of the current pattern (16/32/64). Tracks that filled the old bar follow it; shorter ones stay. */
+  /** Bar length of the current pattern (16/32/64/128). Tracks that filled the old bar follow it; shorter ones stay. */
   setLength(length: number) {
     if (!LENGTHS.includes(length)) return;
     this.edit((p) => {

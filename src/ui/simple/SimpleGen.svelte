@@ -7,7 +7,7 @@
   import { passedOver, tasteOf, wrote } from '../critic.svelte';
   import { barsFor, hitsOf, loopOf, nextRole, repeatHits, ORDER, orderFor, tiled, ROLE_KIND, ROLE_LABEL, roleOf, sceneContext, type Role } from '../../lab/build';
   import { MOOD_DEFS, MOODS, newSeed, STYLES, type DrumHits, type GenHit, type MoodId, type PartKind } from '../../lab/generate';
-  import type { Project } from '../../model';
+  import { NEW_BARS, type Project } from '../../model';
   import { holdsNotes, newClipScene } from '../../engine/sequencer';
   import { clipLen, type Column } from '../../simple';
   import DevelopTools from '../DevelopTools.svelte';
@@ -96,7 +96,7 @@
     // a similar take or a piece keeps the length of what it starts from
     const own = cand?.bars ?? (written ? barsFor(clipLen(project, col, scene)) : null);
     const mode: Mode = want === 'similar' ? 'similar' : piece && (cand || own) ? 'piece' : 'fresh';
-    const bars = mode === 'fresh' ? gen.want ?? own ?? sceneBars() : own ?? 2;
+    const bars = mode === 'fresh' ? gen.want ?? own ?? sceneBars() : own ?? NEW_BARS;
     const ctx = sceneContext(project, scene, bars, col.tracks);
     const key = $state.snapshot(project.key);
     const settings = JSON.stringify([role, gen.mood, gen.density, gen.shape[role], bars, key, ctx, mode, piece]);
@@ -243,11 +243,11 @@
     return names.length ? tl('Fits the {parts}', { parts: names.join(' · ') }) : tl('Sets the groove of the scene');
   }
 
-  /** An empty clip gets the length of the longest part already in the scene, or two bars. */
+  /** An empty clip gets the length of the longest part already in the scene, or eight bars. */
   function sceneBars(): number {
     const pt = project.patterns[scene];
     const lens = project.tracks.flatMap((_, t) => (pt.has[t] && !col.tracks.includes(t) ? [Math.min(pt.trackLen[t] ?? pt.length, pt.length)] : []));
-    return lens.length ? barsFor(Math.max(...lens)) : 2;
+    return lens.length ? barsFor(Math.max(...lens)) : NEW_BARS;
   }
   // a length picked on the roll while a take is shown: a new take of that length
   $effect(() => {

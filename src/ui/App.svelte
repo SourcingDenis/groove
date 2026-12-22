@@ -2,7 +2,7 @@
   import Toast from './Toast.svelte';
   import { notify, notifyUndo, revalidateToast, showToast } from './toast.svelte';
   import Icon from './Icon.svelte';
-  import { tl } from '../i18n.svelte';
+  import { barsText, tl } from '../i18n.svelte';
   import { onMount, tick, untrack } from 'svelte';
   import { holdsNotes } from '../engine/sequencer';
   import { genTracks } from '../lab/build';
@@ -693,7 +693,7 @@
       <button class:sel={rollOn} aria-pressed={rollOn} disabled={!melodic(gridTrack)} onclick={() => (view = 'roll')}>{tl('Roll')}</button>
     </div>
     <select aria-label={tl('Clip length')} title={tl('Clip length')} value={project.patterns[project.current].length} onchange={(e) => store.setLength(+e.currentTarget.value)}>
-      {#each LENGTHS as n}<option value={n}>{n === 16 ? tl('1 bar') : n === 32 ? tl('2 bars') : tl('4 bars')}</option>{/each}
+      {#each LENGTHS as n}<option value={n}>{barsText(n / 16)}</option>{/each}
     </select>
 {/snippet}
 {#snippet clipTail()}

@@ -47,3 +47,6 @@ export function tl(en: string, vars?: Record<string, string | number>): string {
   if (vars) s = s.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''));
   return s;
 }
+
+/** A length in bars, in words. */
+export const barsText = (n: number): string => (n === 1 ? tl('1 bar') : n === 2 ? tl('2 bars') : n === 4 ? tl('4 bars') : tl('{n} bars', { n }));

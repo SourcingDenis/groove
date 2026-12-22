@@ -21,7 +21,7 @@ describe('building a track part by part', () => {
     expect(['beat', 'kick', 'hat', 'bass', 'chord', 'lead', 'bell', 'sampler'].map((k) => roleOf(k as never))).toEqual(
       ['beat', 'beat', 'beat', 'bass', 'chords', 'lead', 'bells', null],
     );
-    expect([16, 32, 64].map(barsFor)).toEqual([1, 2, 4]);
+    expect([16, 32, 64, 128].map(barsFor)).toEqual([1, 2, 4, 8]);
   });
 
   it('an empty scene gives no context', () => {

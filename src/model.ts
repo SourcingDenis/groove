@@ -103,7 +103,7 @@ export interface Track {
 
 export interface Pattern {
   name: string;
-  /** the bar: 16, 32 or 64 steps. Pattern switches and the song advance on it. */
+  /** the clip: 16, 32, 64 or 128 steps. Pattern switches and the song advance on it. */
   length: number;
   /** steps per track, 1..length; a shorter track loops on its own (polymeter) */
   trackLen: number[];
@@ -203,8 +203,11 @@ export interface MuteScene {
 export const PROJECT_VERSION = 5;
 export const QUANTS = [1, 4, 8, 16, 32, 64];
 export const CLIP_COLORS = 14;
-export const LENGTHS = [16, 32, 64];
-export const MAX_STEPS = 64;
+/** clip lengths in steps: 1, 2, 4 and 8 bars */
+export const LENGTHS = [16, 32, 64, 128];
+export const MAX_STEPS = 128;
+/** what a new part is long, when nothing in the scene says otherwise */
+export const NEW_BARS = 8;
 export const MUTE_SCENES = 4;
 export const DUCK_RELEASE_DEFAULT = 0.18;
 export const PATTERN_COUNT = 16;
@@ -281,6 +284,34 @@ export function track(name: string, kind: TrackKind, vol: number, sendA = 0, sen
   };
 }
 
+/** The beat a plain new project opens with: eight bars, the second four an answer to the first. */
+function firstBeat(trackCount: number): Pattern {
+  const p = emptyPattern(PATTERN_NAMES[0], trackCount, NEW_BARS * STEPS);
+  const [kick, snare, , hat, bass, , chord] = p.steps;
+  // Am F C G · Am F Dm E: the bass note and the chord of each bar
+  const bars: [number, number[]][] = [
+    [33, [57, 60, 64]], [29, [57, 60, 65]], [36, [55, 60, 64]], [31, [55, 59, 62]],
+    [33, [57, 60, 64]], [29, [57, 60, 65]], [38, [57, 62, 65]], [28, [56, 59, 64]],
+  ];
+  bars.forEach(([root, notes], bar) => {
+    const at = (s: number) => bar * STEPS + s;
+    const later = bar >= 4;
+    const turn = bar % 4 === 3;
+    for (const s of [0, 4, 8, 12]) kick[at(s)] = hit([], 1);
+    if (bar % 2) kick[at(later ? 10 : 14)] = hit([], 0.7);
+    for (const s of [4, 12]) snare[at(s)] = hit([], 0.9);
+    if (later && !turn) snare[at(7)] = hit([], 0.3);
+    if (turn) for (const s of later ? [13, 14, 15] : [15]) snare[at(s)] = hit([], 0.45 + (s - 13) * 0.1);
+    for (let s = 0; s < STEPS; s += 2) hat[at(s)] = hit([], s % 4 === 2 ? 0.8 : 0.5);
+    if (later) for (const s of [3, 11]) hat[at(s)] = hit([], 0.35);
+    for (const s of bar % 2 ? [0, 3, 6, 10] : [0, 6, 10]) bass[at(s)] = hit([root], 0.9);
+    if (turn) bass[at(14)] = hit([root + 12], 0.8);
+    chord[at(0)] = { ...hit(notes, 0.8), len: later ? 6 : 8 };
+    if (later) chord[at(10)] = { ...hit(notes, 0.6), len: 4 };
+  });
+  return p;
+}
+
 export function defaultProject(): Project {
   const tracks: Track[] = [
     track('Kick', 'kick', -4, 0, 0, 0, 0),
@@ -295,13 +326,7 @@ export function defaultProject(): Project {
   ];
   const patterns = PATTERN_NAMES.map((n) => emptyPattern(n, tracks.length));
   // seed the first pattern with a basic beat so Play makes sound immediately
-  const p = patterns[0];
-  for (const i of [0, 4, 8, 12]) p.steps[0][i] = hit([], 1);
-  for (const i of [4, 12]) p.steps[1][i] = hit([], 0.9);
-  for (let i = 0; i < STEPS; i += 2) p.steps[3][i] = hit([], i % 4 === 2 ? 0.8 : 0.5);
-  for (const i of [0, 6, 10]) p.steps[4][i] = hit([BASS_DEFAULT_NOTE], 0.9);
-  p.steps[6][0] = hit([57, 60, 64], 0.8); // Am
-  p.steps[6][8] = hit([53, 57, 60], 0.8); // F
+  const p = (patterns[0] = firstBeat(tracks.length));
   for (const t of [0, 1, 3, 4, 6]) p.has[t] = true;
   return {
     version: PROJECT_VERSION, bpm: 123, swing: 0, tracks, patterns, current: 0, arr: [], mode: 'session', duckRelease: DUCK_RELEASE_DEFAULT,

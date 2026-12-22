@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BASS_STYLES, CHORD_STYLES, DRUM_STYLES, MELODY_STYLES, MOOD_DEFS, MOODS, chordsFromHits, chordsFromSteps, euclid, generate, generateBass, generateChords,
-  generateDrums, generateMelody, generateScene, harmony, kickStepsOf, moodPalette, mulberry32, previewTimes, stepsOn,
+  generateDrums, generateMelody, generateScene, harmony, kickStepsOf, moodPalette, mulberry32, previewTimes, stepsOn, STYLES,
   type GenHit, type GenOptions, type MoodId,
 } from '../src/lab/generate';
 import { RANGE } from '../src/lab/phrase';
@@ -42,7 +42,7 @@ describe('every mood, kind and shape', () => {
   it.each(cases)('%s / %s / %s is deterministic, in the mood palette, in range and inside the phrase', (mood, kind, style) => {
     for (const key of [Am, C]) {
       const palette = moodPalette(mood, key);
-      for (const bars of [1, 2, 4]) {
+      for (const bars of [1, 2, 4, 8]) {
         for (const seed of [1, 2, 3, 4]) {
           const o = base({ key, mood, bars, style, seed, density: 0.8 });
           const a = generate(kind, o);
@@ -234,7 +234,7 @@ describe('drums', () => {
   it('is deterministic and stays inside the phrase with sane values', () => {
     for (const mood of moods) {
       for (const style of DRUM_STYLES.map((s) => s.id)) {
-        for (const bars of [1, 2, 4]) {
+        for (const bars of [1, 2, 4, 8]) {
           for (const seed of [1, 2, 3]) {
             const a = d({ mood, style, bars, seed, density: 1 });
             expect(d({ mood, style, bars, seed, density: 1 })).toEqual(a);
@@ -545,5 +545,28 @@ describe('melody techniques', () => {
       expect(MELODY_STYLES.some((x) => x.id === id), id).toBe(true);
       expect(moods.some((mood) => MOOD_DEFS[mood].shapes.melody.includes(id)), id).toBe(true);
     }
+  });
+});
+
+describe('a phrase of eight bars', () => {
+  const bar = (hits: GenHit[], b: number) => hits.filter((h) => h.step >= b * 16 && h.step < b * 16 + 16).map((h) => h.step - b * 16);
+
+  it('turns in the middle and plays more in its second half, in every rhythm', () => {
+    for (const { id } of STYLES.drums) for (const mood of MOODS) for (const seed of [1, 2, 3]) {
+      const d = generateDrums({ bars: 8, style: id, density: 0.6, seed, mood: mood.id });
+      const at = `${id} ${mood.id} ${seed}`;
+      expect(new Set(Array.from({ length: 8 }, (_, b) => JSON.stringify([bar(d.kick, b), bar(d.snare, b), bar(d.hat, b)]))).size, at).toBeGreaterThanOrEqual(3);
+      // a kick on its own stays on its own
+      if (id === 'kick') expect(d.snare.length + d.hat.length, at).toBe(0);
+    }
+  });
+  it('does not end its harmony the way it began when the progression comes round', () => {
+    let turned = 0;
+    for (const mood of MOODS) for (let seed = 1; seed <= 20; seed++) {
+      const roots = harmony(Am, mood.id, 8, seed).map((c) => c.root);
+      expect(roots).toHaveLength(8);
+      if (roots.slice(0, 4).join() !== roots.slice(4).join()) turned++;
+    }
+    expect(turned).toBeGreaterThan(80);
   });
 });
