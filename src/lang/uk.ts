@@ -1157,6 +1157,8 @@ export const UK: Record<string, string> = {
   "Rise, peak, resolve": "Підйом, вершина, розв’язка",
   "Sections": "Розділи",
   "Erase": "Стерти",
+  "Erase all": "Стерти все",
+  "Clip erased": "Кліп стерто",
   "Erase: drag across a lane to cut those bars out of it. Arrange by taking away.": "Стирання: проведіть по доріжці, щоб вирізати ці такти. Аранжуйте, прибираючи.",
   "Section {label} at bar {bar}": "Розділ {label} у такті {bar}",
   "Name a section at bar {bar}": "Назвати розділ у такті {bar}",

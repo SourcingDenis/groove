@@ -8,6 +8,7 @@
   import { onMount, tick, untrack } from 'svelte';
   import { gen, type Ghost } from './gen.svelte';
   import { pieceOf } from '../../lab/similar';
+  import { notifyUndo } from '../toast.svelte';
 
   interface Props {
     project: Project;
@@ -259,6 +260,13 @@
     });
   }
 
+  /** Erase all: every note of this clip goes; the toast brings them back */
+  function eraseAll() {
+    focus();
+    store.deleteClips(col.tracks, scene);
+    notifyUndo(tl('Clip erased'), store);
+  }
+
   function setLen(n: number) {
     // while a take is shown the buttons choose its length; it is written with Use
     if (ghost) { gen.piece = null; gen.want = n / 16; return; }
@@ -270,8 +278,9 @@
   <div class="tools">
     <div class="seg" role="group" aria-label={tl('Clip length')}>
       {#each LENGTHS as n}
-        <button class:sel={total === n} aria-pressed={total === n} onclick={() => setLen(n)}>{n === 16 ? tl('1 bar') : n === 32 ? tl('2 bars') : tl('4 bars')}</button>
+        <button class:sel={total === n} aria-pressed={total === n} aria-label={n === 16 ? tl('1 bar') : n === 32 ? tl('2 bars') : tl('4 bars')} onclick={() => setLen(n)}>{n / 16}</button>
       {/each}
+      <span class="unit" aria-hidden="true">{tl('bars')}</span>
     </div>
     {#if melodic && !fit}
       <button class="ic" onclick={() => (shift -= 1)} aria-label={tl('Octave down')}>▼</button>
@@ -279,6 +288,9 @@
     {/if}
     <button class="ic" class:sel={fit} aria-pressed={fit} onclick={toggleFit} aria-label={fit ? tl('Back to the full range') : tl('Whole clip on screen')} title={fit ? tl('Back to the full range') : tl('Whole clip on screen')}>
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">{#if fit}<path d="M10 4v6H4M14 20v-6h6M4 4l6 6M20 20l-6-6" />{:else}<path d="M4 10V4h6M20 14v6h-6M4 4l6 6M20 20l-6-6" />{/if}</svg>
+    </button>
+    <button class="ic danger erase" onclick={eraseAll} disabled={!hasClip(project, col, scene) || !!ghost} aria-label={tl('Erase all')} title={tl('Erase all')}>
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v6M14 11v6" /></svg>
     </button>
   </div>
 
@@ -346,8 +358,10 @@
 <style>
   .clip { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
   .tools { display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: var(--surface-1); border-bottom: 1px solid var(--surface-0); }
-  .seg { display: flex; gap: 2px; margin-right: auto; }
-  .seg button { min-height: 36px; padding: 0 10px; font-size: var(--fs-label); background: var(--surface-2); border-color: transparent; }
+  .seg { display: flex; align-items: center; gap: 2px; margin-right: auto; min-width: 0; }
+  .unit { font-size: var(--fs-label); color: var(--text-2); padding-left: 6px; }
+  .erase { margin-left: 4px; }
+  .seg button { min-height: 36px; min-width: 40px; padding: 0 10px; font-size: var(--fs-label); background: var(--surface-2); border-color: transparent; }
   .sel { background: var(--selected) !important; color: var(--on-selected); }
   .ic { min-width: 40px; min-height: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-2); border-color: transparent; }
   .ic svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
