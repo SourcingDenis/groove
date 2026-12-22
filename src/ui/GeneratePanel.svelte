@@ -189,7 +189,7 @@
       <button class:sel={bars === n} aria-pressed={bars === n} onclick={() => (bars = n)}>{barsText(n)}</button>
     {/each}
   </div>
-  <Slider label={tl('Density')} value={density} min={0} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => (density = v)} />
+  <Slider label={tl('Density')} value={density} reset={0.6} min={0} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => (density = v)} />
 
   <div class="seg">
     <button class="go" onclick={() => make(false, false)}>{tl('Generate')}</button>

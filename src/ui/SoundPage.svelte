@@ -3,7 +3,7 @@
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import { ARP_MODES, hasArp, isMelodic, MACROS, type Project } from '../model';
-  import { KITS, PRESETS, type UserPreset, type VoiceConfig } from '../presets';
+  import { KITS, macroDefaults, PRESETS, type UserPreset, type VoiceConfig } from '../presets';
   import type { Engine } from '../engine/engine';
   import type { Store } from '../store/store';
   import Slider from './Slider.svelte';
@@ -108,6 +108,7 @@
       min={m.min}
       max={m.max}
       step={m.step}
+      reset={macroDefaults(track)[m.key]}
       format={fmt(m.key)}
       onChange={(v) => store.setParam(selected, m.key, v)}
     />

@@ -116,15 +116,47 @@ export function arrangementAt(arr: ArrBlock[], trackCount: number, g: number, lo
   const total = lp ? lp.bars : Math.max(1, arrBars(arr));
   const loopSteps = total * BAR_STEPS;
   const inLoop = g % loopSteps;
-  const base = g - inLoop - from * BAR_STEPS;
-  const bar = from + Math.floor(inLoop / BAR_STEPS);
+  return songAt(arr, trackCount, g, from * BAR_STEPS + inLoop);
+}
+
+/** What the timeline plays when its step `pos` falls on global step `g`. */
+export function songAt(arr: ArrBlock[], trackCount: number, g: number, pos: number): ArrangementState {
+  const bar = Math.floor(pos / BAR_STEPS);
   return {
     bar,
     tracks: Array.from({ length: trackCount }, (_, track) => {
       const b = blockAt(arr, track, bar);
-      return b ? { scene: b.scene, started: base + b.start * BAR_STEPS } : { scene: null, started: 0 };
+      return b ? { scene: b.scene, started: g - pos + b.start * BAR_STEPS } : { scene: null, started: 0 };
     }),
   };
+}
+
+/** Whether the song can be at step `pos`: before its end, or anywhere up to the end of the loop. */
+const inSong = (arr: ArrBlock[], loop: ArrLoop | null, pos: number) =>
+  pos >= 0 && (pos < Math.max(1, arrBars(arr)) * BAR_STEPS || (!!loop && pos < (loop.start + loop.bars) * BAR_STEPS));
+
+/** The step Play starts the song from: bar `from` when one is chosen and is still there, else the loop's start, else the beginning. */
+export function songStart(arr: ArrBlock[], loop: ArrLoop | null | undefined, from: number | null): number {
+  const lp = validLoop(loop);
+  if (from !== null && inSong(arr, lp, from * BAR_STEPS)) return from * BAR_STEPS;
+  return lp ? lp.start * BAR_STEPS : 0;
+}
+
+/**
+ * The step after `pos`. Reaching the loop's end goes back to its start, so a song started before the loop runs into it and
+ * one started after it plays on; the end of the song goes back to the beginning.
+ */
+export function songNext(arr: ArrBlock[], loop: ArrLoop | null | undefined, pos: number): number {
+  const lp = validLoop(loop);
+  if (lp && pos + 1 === (lp.start + lp.bars) * BAR_STEPS) return lp.start * BAR_STEPS;
+  return inSong(arr, lp, pos + 1) ? pos + 1 : 0;
+}
+
+/** The loop was changed, or bars were taken away, while the song was at `pos`: past the loop's end it goes in, on the same beat. */
+export function songMoved(arr: ArrBlock[], loop: ArrLoop | null | undefined, pos: number): number {
+  const lp = validLoop(loop);
+  if (lp && pos >= (lp.start + lp.bars) * BAR_STEPS) return lp.start * BAR_STEPS + (pos % BAR_STEPS);
+  return inSong(arr, lp, pos) ? pos : pos % BAR_STEPS;
 }
 
 /**

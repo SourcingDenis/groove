@@ -114,7 +114,7 @@
       <button class="recbtn" class:on={rec} aria-pressed={rec} onclick={onRec}><Icon name="record" /> {rec ? tl('Stop recording notes') : tl('Record notes')}</button>
       {#if onCapture}<button class="timing" disabled={!canCapture} onclick={onCapture} title={tl('Makes a clip of what you just played, though nothing was recording.')}>{tl('Capture')}</button>{/if}
     </div>
-    <Slider label={tl('Quantize')} value={Math.round(quant * 100)} min={0} max={100} step={1} format={(v) => `${v}%`} onChange={(v) => onQuant(v / 100)} />
+    <Slider label={tl('Quantize')} value={Math.round(quant * 100)} reset={100} min={0} max={100} step={1} format={(v) => `${v}%`} onChange={(v) => onQuant(v / 100)} />
     <PlaySurface {project} {performer} target={playTarget} onTarget={onPlayTarget} octave={playOctave} onOctave={onPlayOctave} />
     <Help text={tl('● REC writes what you play into the pattern, each note as long as you hold it. If nothing is playing, one bar is counted in first. Quantize pulls the notes to the grid: 100% puts them on it, 0% leaves them as you played. Your own timing is kept, so you can change it after recording too, here or in the clip.')} />
   </div>

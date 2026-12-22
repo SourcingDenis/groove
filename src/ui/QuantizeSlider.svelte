@@ -18,6 +18,6 @@
 </script>
 
 {#if strength !== null}
-  <Slider label={tl('Quantize')} value={Math.round(strength * 100)} min={0} max={100} step={1} format={(v) => `${v}%`}
+  <Slider label={tl('Quantize')} value={Math.round(strength * 100)} reset={100} min={0} max={100} step={1} format={(v) => `${v}%`}
     onChange={(v) => store.quantize(tracks.map((track) => ({ pattern: scene, track })), v / 100)} />
 {/if}

@@ -2,7 +2,8 @@
   import Help from './Help.svelte';
   import { tl } from '../i18n.svelte';
   import { onMount } from 'svelte';
-  import { CLIP_COLORS, type Project } from '../model';
+  import { CLIP_COLORS, DUCK_RELEASE_DEFAULT, type Project } from '../model';
+  import { START } from '../tracks';
   import type { Engine } from '../engine/engine';
   import { formatDb } from '../mixer';
   import type { Store } from '../store/store';
@@ -62,11 +63,11 @@
           <button class="m" class:active={t.muted} onclick={() => store.toggleMute(i)} aria-pressed={t.muted} aria-label={`Mute ${t.name}`}>M</button>
           <button class="s" class:active={t.solo} onclick={() => store.toggleSolo(i)} aria-pressed={t.solo} aria-label={`Solo ${t.name}`}>S</button>
         </div>
-        <label class="knob"><span>{tl('Pan')} {pan(t.pan)}</span><input type="range" min="-1" max="1" step="0.05" value={t.pan} aria-label={tl('Pan {name}', { name: t.name })} oninput={(e) => store.setMix(i, 'pan', +e.currentTarget.value)} /></label>
-        <label class="knob"><span>A {pct(t.sendA)}</span><input type="range" min="0" max="1" step="0.01" value={t.sendA} aria-label={tl('Delay {name}', { name: t.name })} oninput={(e) => store.setMix(i, 'sendA', +e.currentTarget.value)} /></label>
-        <label class="knob"><span>B {pct(t.sendB)}</span><input type="range" min="0" max="1" step="0.01" value={t.sendB} aria-label={tl('Reverb {name}', { name: t.name })} oninput={(e) => store.setMix(i, 'sendB', +e.currentTarget.value)} /></label>
+        <label class="knob"><span>{tl('Pan')} {pan(t.pan)}</span><input type="range" min="-1" max="1" step="0.05" value={t.pan} data-reset="0" aria-label={tl('Pan {name}', { name: t.name })} oninput={(e) => store.setMix(i, 'pan', +e.currentTarget.value)} /></label>
+        <label class="knob"><span>A {pct(t.sendA)}</span><input type="range" min="0" max="1" step="0.01" value={t.sendA} data-reset={START[t.kind].a} aria-label={tl('Delay {name}', { name: t.name })} oninput={(e) => store.setMix(i, 'sendA', +e.currentTarget.value)} /></label>
+        <label class="knob"><span>B {pct(t.sendB)}</span><input type="range" min="0" max="1" step="0.01" value={t.sendB} data-reset={START[t.kind].b} aria-label={tl('Reverb {name}', { name: t.name })} oninput={(e) => store.setMix(i, 'sendB', +e.currentTarget.value)} /></label>
         {#if t.kind !== 'kick'}
-          <label class="knob"><span>Duck {pct(t.duck)}</span><input type="range" min="0" max="1" step="0.01" value={t.duck} aria-label={tl('Sidechain {name}', { name: t.name })} oninput={(e) => store.setDuck(i, +e.currentTarget.value)} /></label>
+          <label class="knob"><span>Duck {pct(t.duck)}</span><input type="range" min="0" max="1" step="0.01" value={t.duck} data-reset={START[t.kind].duck} aria-label={tl('Sidechain {name}', { name: t.name })} oninput={(e) => store.setDuck(i, +e.currentTarget.value)} /></label>
         {:else}
           <div class="knob"></div>
         {/if}
@@ -82,9 +83,9 @@
   </div>
 
   <div class="global">
-    <Slider label={tl('Sidechain: release')} value={project.duckRelease} min={0.05} max={0.5} step={0.01} format={ms} onChange={(v) => store.setDuckRelease(v)} />
+    <Slider label={tl('Sidechain: release')} value={project.duckRelease} reset={DUCK_RELEASE_DEFAULT} min={0.05} max={0.5} step={0.01} format={ms} onChange={(v) => store.setDuckRelease(v)} />
   </div>
-  <Help text={tl('A — delay, B — reverb. Tap the number under a fader to return it to 0 dB.')} />
+  <Help text={tl('A — delay, B — reverb. Double-click a fader, or tap the number under it, to return it to 0 dB. Double-click a slider for its default; hold Shift for fine moves.')} />
 </section>
 
 <style>

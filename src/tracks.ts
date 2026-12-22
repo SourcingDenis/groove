@@ -11,7 +11,8 @@ export const KIND_LABEL: Record<TrackKind, string> = {
   kick: 'Kick', snare: 'Snare', hat: 'Hat', bass: 'Bass', lead: 'Lead', chord: 'Chord', bell: 'Bell', sampler: 'Sampler',
 };
 /** starting level and sends for a new track of each kind */
-const START: Record<TrackKind, { vol: number; a: number; b: number; duck: number }> = {
+/** the level, sends and sidechain a new track of each kind starts with */
+export const START: Record<TrackKind, { vol: number; a: number; b: number; duck: number }> = {
   kick: { vol: -4, a: 0, b: 0, duck: 0 }, snare: { vol: -8, a: 0.1, b: 0.15, duck: 0 }, hat: { vol: -18, a: 0.15, b: 0, duck: 0 },
   bass: { vol: -8, a: 0, b: 0, duck: 0.5 }, lead: { vol: -12, a: 0.15, b: 0.1, duck: 0 }, chord: { vol: -14, a: 0, b: 0.3, duck: 0.6 },
   bell: { vol: -16, a: 0.2, b: 0.3, duck: 0 }, sampler: { vol: -10, a: 0, b: 0, duck: 0 },

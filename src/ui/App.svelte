@@ -19,6 +19,7 @@
   import AutomationLane from './AutomationLane.svelte';
   import DevelopTools from './DevelopTools.svelte';
   import SketchTimer from './SketchTimer.svelte';
+  import { installRanges } from './range';
   import QuantizeSlider from './QuantizeSlider.svelte';
   import PianoRoll from './PianoRoll.svelte';
   import SessionView from './SessionView.svelte';
@@ -66,7 +67,7 @@
   const library = new Library(store);
   let libVersion = $state(0);
   library.onChange = () => libVersion++;
-  library.beforeSwitch = () => { performer.forget(); if (engine.isPlaying) engine.stop(); playing = false; editing = null; };
+  library.beforeSwitch = () => { performer.forget(); setSongFrom(null); if (engine.isPlaying) engine.stop(); playing = false; editing = null; };
   library.onSamples = () => sampleVersion++;
   // a beat link (#beat=…) offers to open the beat as a new project
   let shared = $state<Project | null>(null);
@@ -403,6 +404,7 @@
     if (rec && !playing) setRec(false);
   };
   $effect(() => keepAwake(playing));
+  onMount(() => installRanges(document));
 
   onMount(() => {
     void listUserPresets().then((l) => (userPresets = l));
@@ -425,6 +427,24 @@
       playing = true;
     }
   }
+
+  // --- the bar the song starts from, chosen on the timeline ---
+  let songFrom = $state<number | null>(null);
+  function setSongFrom(bar: number | null) {
+    songFrom = engine.songFrom = bar;
+    if (bar !== null && project.mode === 'arrangement') engine.jump();
+  }
+  async function playFrom(bar: number) {
+    setSongFrom(bar);
+    if (project.mode !== 'arrangement') store.setMode('arrangement');
+    if (engine.isPlaying) engine.jump();
+    else {
+      await engine.play();
+      playing = true;
+    }
+  }
+  /** What the counter shows: the place in the song when the song plays, else the time since Play. */
+  const counter = $derived(playing ? (pos.bar >= 0 ? pos.bar * 16 + pos.step : pos.g) : project.mode === 'arrangement' && songFrom !== null ? songFrom * 16 : -1);
 
   function editClip(track: number, scene: number) {
     store.selectPattern(scene);
@@ -534,7 +554,7 @@
 {/snippet}
 
 {#snippet arrangePane()}
-    <div class="arr" data-tour="arr-switch"><ArrangementView {project} {store} {engine} {pos} {playing} /></div>
+    <div class="arr" data-tour="arr-switch"><ArrangementView {project} {store} {engine} {pos} {playing} {songFrom} onSongFrom={setSongFrom} onPlayFrom={(b) => void playFrom(b)} /></div>
 {/snippet}
 
 {#snippet stepsPane()}
@@ -646,7 +666,7 @@
     docked={false}
     {projectName}
     {playing}
-    g={playing ? pos.g : -1}
+    g={counter}
     bpm={project.bpm}
     swing={project.swing}
     musicKey={project.key}

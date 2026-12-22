@@ -6,7 +6,7 @@
   import { MACROS, type Project, type SoundParams } from '../../model';
   import { dbToFader, faderToDb, formatDb, snapDb } from '../../mixer';
   import Knob from './Knob.svelte';
-  import { KITS, PRESETS, type UserPreset } from '../../presets';
+  import { KITS, macroDefaults, PRESETS, type UserPreset } from '../../presets';
   import { noteLabel, padNotes, type Column } from '../../simple';
   import type { Store } from '../../store/store';
   import KindIcon from './KindIcon.svelte';
@@ -95,7 +95,7 @@
     const tr = project.tracks[t];
     const macro: K[] = MACROS[tr.kind].map((m) => ({
       id: m.key, label: tl(m.label), value: tr.params[m.key], min: m.min, max: m.max, step: m.step,
-      reset: m.key === 'tune' ? 0 : 0.5, origin: m.key === 'tune' ? 0 : undefined,
+      reset: macroDefaults(tr)[m.key], origin: m.key === 'tune' ? 0 : undefined,
       format: m.key === 'tune' ? (v: number) => `${v > 0 ? '+' : ''}${Math.round(v)}` : pct,
       set: (v: number) => store.setParam(t, m.key as keyof SoundParams, v),
     }));

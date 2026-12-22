@@ -120,7 +120,7 @@
     {/if}
     <button class="x" onclick={tap}>{tl('Tap')}</button>
     <label class="swing x"><span>{tl('Swing')}</span>
-      <input type="range" min="0" max="0.6" step="0.01" value={p.swing} oninput={(e) => p.onSwing(+e.currentTarget.value)} aria-valuetext={`${Math.round(p.swing * 100)}%`} />
+      <input type="range" min="0" max="0.6" step="0.01" value={p.swing} data-reset="0" oninput={(e) => p.onSwing(+e.currentTarget.value)} aria-valuetext={`${Math.round(p.swing * 100)}%`} />
     </label>
     <div class="key x" role="group" aria-label={tl('Key')}>
       <select aria-label={tl('Root')} value={p.musicKey.root} onchange={(e) => p.onKey({ ...p.musicKey, root: +e.currentTarget.value })}>

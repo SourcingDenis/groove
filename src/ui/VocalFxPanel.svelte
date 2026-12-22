@@ -22,6 +22,7 @@
 
   const MAX_SECONDS = 30;
   let source = $state<{ samples: Float32Array; sr: number; name: string } | null>(null);
+  const VOCAL_DEFAULTS = defaultChain();
   let chain = $state<FxChain>(defaultChain());
   let preset = $state('dry');
   let recording = $state(false);
@@ -221,7 +222,7 @@
         {#if chain[s.id].on}
           <Help text={tl(s.hint)} />
           {#each s.params as p (p.key)}
-            <Slider label={tl(p.label)} value={chain[s.id].params[p.key]} min={p.min} max={p.max} step={p.step} format={fmt(s.id, p.key, p.unit)} onChange={(v) => set(s.id, p.key, v)} />
+            <Slider label={tl(p.label)} value={chain[s.id].params[p.key]} reset={VOCAL_DEFAULTS[s.id].params[p.key]} min={p.min} max={p.max} step={p.step} format={fmt(s.id, p.key, p.unit)} onChange={(v) => set(s.id, p.key, v)} />
           {/each}
         {/if}
       </div>

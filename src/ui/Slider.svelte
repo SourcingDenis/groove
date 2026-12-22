@@ -1,19 +1,23 @@
 <script lang="ts">
+  import { tl } from '../i18n.svelte';
+
   interface Props {
     label: string;
     value: number;
     min: number;
     max: number;
     step?: number;
+    /** where a double click puts it */
+    reset?: number;
     format?: (v: number) => string;
     onChange: (v: number) => void;
   }
-  let { label, value, min, max, step = 0.01, format = (v) => String(Math.round(v * 100) / 100), onChange }: Props = $props();
+  let { label, value, min, max, step = 0.01, reset, format = (v) => String(Math.round(v * 100) / 100), onChange }: Props = $props();
 </script>
 
 <label>
   <span class="name">{label}</span>
-  <input type="range" {min} {max} {step} {value} oninput={(e) => onChange(+e.currentTarget.value)} />
+  <input type="range" {min} {max} {step} {value} data-reset={reset} title={reset === undefined ? undefined : tl('Double-click: back to default. Shift: fine.')} oninput={(e) => onChange(+e.currentTarget.value)} />
   <output>{format(value)}</output>
 </label>
 

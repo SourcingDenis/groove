@@ -485,7 +485,7 @@
       <button disabled={!selBar} class="danger" onclick={removeSelected}>{tl('Delete')}</button>
     </div>
     <div class="props">
-      <Slider label={tl('Volume')} value={topVel} min={0.05} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => selBar && store.setRow(track, scaleVel(raw(), stepsOf(selBars), v), 'rollvel')} />
+      <Slider label={tl('Volume')} value={topVel} reset={0.9} min={0.05} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => selBar && store.setRow(track, scaleVel(raw(), stepsOf(selBars), v), 'rollvel')} />
       {#if mono}
         <div class="toggles">
           <button disabled={!selBar} class:sel={!!selStep?.slide} aria-pressed={!!selStep?.slide} onclick={() => patch({ slide: !selStep?.slide })}>{tl('Slide')}</button>

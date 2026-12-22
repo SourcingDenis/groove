@@ -83,7 +83,7 @@
         <button class:sel={look.palette === i} aria-pressed={look.palette === i} onclick={() => { look.palette = i; save(); }}>{tl(p)}</button>
       {/each}
     </div>
-    <Slider label={tl('Intensity')} value={look.intensity} min={0} max={1.5} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => { look.intensity = v; save(); }} />
+    <Slider label={tl('Intensity')} value={look.intensity} reset={1} min={0} max={1.5} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => { look.intensity = v; save(); }} />
     <p class="hint">{mode === 'webgl' ? tl('Rendering with WebGL') : tl('Simple mode (no WebGL on this device)')}{scale < 1 ? ` · ${tl('resolution lowered to keep it smooth')}` : ''}</p>
     <Help text={tl('Flashes are kept slow and soft on purpose. Pausing the tab pauses the picture.')} />
   </div>

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tl } from '../i18n.svelte';
+  import { clamp, doublePress, travel } from './range';
   import { formatParam, fromSlider, toSlider, type ParamDef } from '../devices';
 
   /** A two-parameter pad that stays where you leave it: x = frequency (left low, right high), y = amount (up = more). */
@@ -17,19 +18,26 @@
   const px = $derived(toSlider(x, xv));
   const py = $derived(toSlider(y, yv));
 
-  function read(e: PointerEvent) {
-    const r = el.getBoundingClientRect();
-    const sx = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
-    const sy = Math.min(1, Math.max(0, 1 - (e.clientY - r.top) / r.height));
-    onChange(fromSlider(x, sx), fromSlider(y, sy));
-  }
+  const isDouble = doublePress();
+  let last = { x: 0, y: 0, sx: 0, sy: 0 };
   function down(e: PointerEvent) {
     el.setPointerCapture(e.pointerId);
+    if (isDouble(0, e.timeStamp, e.clientX, e.clientY)) { drag = false; onChange(x.def, y.def); return; }
     drag = true;
-    read(e);
+    const r = el.getBoundingClientRect();
+    // with Shift it goes on from where the point is
+    last = { x: e.clientX, y: e.clientY, sx: e.shiftKey ? px : clamp((e.clientX - r.left) / r.width, 0, 1), sy: e.shiftKey ? py : clamp(1 - (e.clientY - r.top) / r.height, 0, 1) };
+    if (!e.shiftKey) onChange(fromSlider(x, last.sx), fromSlider(y, last.sy));
   }
   function move(e: PointerEvent) {
-    if (drag) read(e);
+    if (!drag) return;
+    const r = el.getBoundingClientRect();
+    last = {
+      x: e.clientX, y: e.clientY,
+      sx: clamp(last.sx + travel(e.clientX - last.x, r.width, 1, e.shiftKey), 0, 1),
+      sy: clamp(last.sy + travel(last.y - e.clientY, r.height, 1, e.shiftKey), 0, 1),
+    };
+    onChange(fromSlider(x, last.sx), fromSlider(y, last.sy));
   }
   function up() { drag = false; }
   function key(e: KeyboardEvent) {

@@ -118,6 +118,11 @@ export function getPreset(kind: TrackKind, id: string): Preset {
 }
 
 /** Macro values a preset starts with. */
+/** What the knobs of a track go back to: the settings of its preset. */
+export const macroDefaults = (t: { kind: TrackKind; preset: string }): SoundParams => {
+  const p = PRESETS[t.kind]?.find((x) => x.id === t.preset);
+  return p ? presetParams(p) : defaultParams();
+};
 export const presetParams = (p: Preset): SoundParams => ({ ...defaultParams(), ...p.params });
 
 /** The slowest-decaying setting of the decay macro stretches a sound this much (`decayFactor` in engine/instruments.ts at 1). */

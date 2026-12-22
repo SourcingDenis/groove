@@ -281,7 +281,7 @@
             {/each}
             <span class="lbl2">{tl('bars')}</span>
           </div>
-          <Slider label={tl('Chance')} value={f.chance} min={0} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => setFollow(m.track, m.scene, { chance: v })} />
+          <Slider label={tl('Chance')} value={f.chance} reset={1} min={0} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => setFollow(m.track, m.scene, { chance: v })} />
         {/if}
       </div>
     {/if}

@@ -337,7 +337,7 @@
           </div>
           <label class="card">
             <span class="lbl">{tl('Swing')} · {Math.round(p.project.swing * 100)}%</span>
-            <input type="range" min="0" max="0.6" step="0.01" value={p.project.swing} oninput={(e) => p.store.setSwing(+e.currentTarget.value)} />
+            <input type="range" min="0" max="0.6" step="0.01" value={p.project.swing} data-reset="0" oninput={(e) => p.store.setSwing(+e.currentTarget.value)} />
           </label>
           <div class="card">
             <span class="lbl">{tl('Key')}</span>

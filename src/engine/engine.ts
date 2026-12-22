@@ -4,7 +4,7 @@ import type { Store } from '../store/store';
 import { setupContext, unlock } from './context';
 import { buildDevice, type BuiltDevice } from './devices';
 import { chainSignature, chainTailSeconds, delaySeconds, SEND_DELAY_TIME } from '../devices';
-import { arrangementAt } from '../arrangement';
+import { arrangementAt, arrBars, songAt, songMoved, songNext, songStart } from '../arrangement';
 import { previewTimes, type GenHit } from '../lab/generate';
 import { activeValues, storedValue, withAutomation } from '../automation';
 import { createVoice, type Voice } from './instruments';
@@ -174,6 +174,19 @@ export class Engine {
   /** per-track queue, for the Session grid */
   get queuedTracks() { return this.launch.map((t) => t.queued); }
 
+  /** The bar the song starts from (counted from 0); null = its beginning, or the loop's. */
+  songFrom: number | null = null;
+  /** step of the song that plays next; null while the timeline is not what plays */
+  private songPos: number | null = null;
+  /** the loop and length `songPos` was worked out for */
+  private songShape = '';
+  private jumping = false;
+
+  /** The song goes on from `songFrom` at once, at the start of that bar. Only while playing. */
+  jump() { if (this.running) this.jumping = true; }
+
+  private shapeOf(p: Project) { return `${arrBars(p.arr)}:${p.arrLoop?.start}:${p.arrLoop?.bars}`; }
+
   /** Call from a user gesture. Builds the audio graph on first use. */
   async ensureBuilt() {
     if (!this.offline) await unlock();
@@ -218,6 +231,8 @@ export class Engine {
     this.onCount(null);
     this.g = 0;
     this.launch = [];
+    this.songPos = null;
+    this.jumping = false;
     this.follow = null;
     this.sceneQueued = null;
     this.fill = false;
@@ -318,6 +333,16 @@ export class Engine {
     this.repeatAnchor = -1;
     this.repeatCount = 0;
     const arrOn = project.mode === 'arrangement' && project.arr.length > 0;
+    this.jumping = false;
+    this.songPos = null;
+    if (arrOn && !this.offline) {
+      this.songPos = songStart(project.arr, project.arrLoop, this.songFrom);
+      this.songShape = this.shapeOf(project);
+      this.launch = songAt(project.arr, project.tracks.length, 0, this.songPos).tracks.map((t) => ({ clip: t.scene, started: t.started, queued: null }));
+      this.lastScene = this.launch.find((l) => l.clip !== null)?.clip ?? project.arr[0].scene;
+      this.pending = null;
+      return;
+    }
     const scene = arrOn ? project.arr[0].scene : project.current;
     this.lastScene = scene;
     const has = clipsOf(project.patterns[scene]);
@@ -583,7 +608,7 @@ export class Engine {
       // still counting in: only a hit that leans into the first beat belongs to it
       const step = 60 / this.store.get().bpm / 4;
       if (this.startsAt - heard > step / 2) return null;
-      return quantizeHit(heard, [{ time: this.startsAt - step, pattern: this.launch[track]?.clip ?? cur, pos: -1 }], step);
+      return quantizeHit(heard, [{ time: this.startsAt - step, pattern: this.launch[track]?.clip ?? cur, pos: -1 - (this.launch[track]?.started ?? 0) }], step);
     }
     const marks: TickMark[] = this.marks.map((m) => {
       const scene = m.scenes[track];
@@ -990,8 +1015,23 @@ export class Engine {
 
   private tick(time: number) {
     let project = this.store.get();
-    const g = this.g;
     if (this.countLeft > 0) { this.countStep(time); return; }
+    const arrOn = project.mode === 'arrangement' && project.arr.length > 0;
+    if (this.jumping) {
+      this.jumping = false;
+      if (arrOn) {
+        // counted from zero again, like a new Play: bars, the metronome and whatever follows the MIDI clock start with the bar
+        this.g = 0;
+        this.run++;
+        this.marks = [];
+        this.skip.clear();
+        this.repeatAnchor = -1;
+        this.holdUntil = [];
+        this.songPos = songStart(project.arr, project.arrLoop, this.songFrom);
+        this.songShape = this.shapeOf(project);
+      }
+    }
+    const g = this.g;
     if (this.startsAt !== null) {
       this.startsAt = null;
       Tone.getDraw().schedule(() => this.onCount(null), time);
@@ -1013,20 +1053,29 @@ export class Engine {
       const sc = this.sceneActive;
       project = { ...project, tracks: project.tracks.map((t, k) => ({ ...t, muted: !!sc.muted[k], solo: !!sc.solo[k] })) };
     }
-    const arrOn = project.mode === 'arrangement' && project.arr.length > 0;
     let launch = this.ensureLaunch();
     let bar = -1;
 
     if (arrOn) {
       // the timeline drives every track: each lane plays the block under the playhead, and the whole thing loops
-      // a loop range is for playing; a render goes through the whole arrangement
-      const at = arrangementAt(project.arr, project.tracks.length, g, this.offline ? null : project.arrLoop);
+      // a loop range and a starting bar are for playing; a render goes through the whole arrangement
+      let at = arrangementAt(project.arr, project.tracks.length, g, this.offline ? null : project.arrLoop);
+      if (!this.offline) {
+        const shape = this.shapeOf(project);
+        // switched on while playing: from the chosen bar, else where the song would be by now
+        let pos = this.songPos ?? (this.songFrom === null ? at.bar * 16 : songStart(project.arr, project.arrLoop, this.songFrom)) + (g % 16);
+        if (shape !== this.songShape) pos = songMoved(project.arr, project.arrLoop, pos);
+        this.songShape = shape;
+        at = songAt(project.arr, project.tracks.length, g, pos);
+        this.songPos = songNext(project.arr, project.arrLoop, pos);
+      }
       bar = at.bar;
       launch = at.tracks.map((tr, i) => {
         const has = tr.scene !== null && clipsOf(project.patterns[tr.scene])[i];
         return has ? { clip: tr.scene, started: tr.started, queued: null } : { clip: null, started: 0, queued: null };
       });
     } else {
+      this.songPos = null;
       launch = applyLaunches(launch, g, project.quant);
       // clips with a follow action move on by themselves (a launch queued by hand wins)
       launch = applyFollow(launch, project, g);

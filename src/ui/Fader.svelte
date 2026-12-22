@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clamp, doublePress, travel } from './range';
   import { dbToFader, faderToDb, FADER_MAX, FADER_MIN, formatDb, snapDb } from '../mixer';
 
   interface Props {
@@ -14,19 +15,29 @@
   let { label, value, level = 0, color = 'var(--accent)', height = 200, onChange }: Props = $props();
 
   let track: HTMLDivElement;
-  let dragging = false;
+  /** where the cap is on its way, 0..1; between whole steps while moving finely */
+  let drag: { y: number; f: number } | null = null;
+  const isDouble = doublePress();
 
-  function at(e: PointerEvent) {
-    const r = track.getBoundingClientRect();
-    onChange(snapDb(faderToDb(1 - (e.clientY - r.top) / r.height)));
-  }
   function down(e: PointerEvent) {
-    dragging = true;
+    if (e.button > 0) return;
     track.setPointerCapture(e.pointerId);
-    at(e);
+    if (isDouble(0, e.timeStamp, e.clientX, e.clientY)) { drag = null; onChange(0); return; }
+    const r = track.getBoundingClientRect();
+    const f = clamp(1 - (e.clientY - r.top) / r.height, 0, 1);
+    // taking the cap does not move it; Shift starts from where it is, wherever the press was
+    const held = e.shiftKey || Math.abs(f - pos) * r.height < 10;
+    drag = { y: e.clientY, f: held ? pos : f };
+    if (!held) onChange(snapDb(faderToDb(f)));
   }
-  function move(e: PointerEvent) { if (dragging) at(e); }
-  function up() { dragging = false; }
+  function move(e: PointerEvent) {
+    if (!drag) return;
+    const f = clamp(drag.f + travel(drag.y - e.clientY, track.getBoundingClientRect().height, 1, e.shiftKey), 0, 1);
+    if (e.clientY === drag.y) return;
+    drag = { y: e.clientY, f };
+    onChange(snapDb(faderToDb(f)));
+  }
+  function up() { drag = null; }
   function key(e: KeyboardEvent) {
     const step = e.shiftKey ? 0.5 : e.key.startsWith('Page') ? 6 : 1;
     const dir = e.key === 'ArrowUp' || e.key === 'PageUp' ? 1 : e.key === 'ArrowDown' || e.key === 'PageDown' ? -1 : 0;
