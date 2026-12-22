@@ -167,6 +167,7 @@
   }
   function openPage(page: MorePage) {
     more = false;
+    if (top.kind === 'page' && top.page === page) return;
     push({ kind: 'page', page });
   }
   /** Open a page of the ⋯ menu from outside (the start screen sends a newcomer to Ideas). */
@@ -255,7 +256,7 @@
     { id: 'ideas', label: 'Ideas', hint: 'Record a hum, catch a spark' },
     { id: 'song', label: 'Song', hint: 'Lay scenes out on a timeline' },
     { id: 'share', label: 'Share and export', hint: 'Link, audio, stems, recording' },
-    { id: 'live', label: 'Play live', hint: 'Pads, keyboard, XY effects, motion' },
+    { id: 'live', label: 'Play live', hint: 'Record notes, pads, effects, motion' },
     { id: 'tempo', label: 'Tempo and key', hint: 'BPM, swing, key, metronome' },
     { id: 'mixer', label: 'Mixer', hint: 'Levels, pan, sends' },
     { id: 'tracks', label: 'Tracks', hint: 'Rename, reorder, remove' },
@@ -283,7 +284,7 @@
   <!-- header: changes with the screen -->
   <header>
     {#if top.kind === 'grid'}
-      <button class="ic" onclick={p.onProjects} aria-label={tl('Projects')}><Icon name="left" size={20} /></button>
+      <button class="ic" onclick={p.onProjects} aria-label={tl('Projects')}><Icon name="folder" size={22} /></button>
       <button class="title" onclick={p.onProjects} aria-haspopup="dialog">{p.projectName}</button>
       <button class="ic" data-tour="simple-more" onclick={() => (more = true)} aria-haspopup="dialog" aria-label={tl('More')}>⋯</button>
     {:else if top.kind === 'clip'}
@@ -394,9 +395,6 @@
           {/if}
           <button class="card item" disabled={p.busy || p.recSet} onclick={p.onStems}><b>{tl('Export stems (ZIP)')}</b><small>{p.stemsHint}</small></button>
           <span class="lbl sect">{tl('Record')}</span>
-          <button class="card item" class:on={p.recNotes} aria-pressed={p.recNotes} onclick={p.onRecNotes}>
-            <b>{p.recNotes ? tl('Stop recording notes') : tl('Record notes')}</b><small>{tl('Writes what you play and every knob you move into the pattern. If nothing is playing, one bar is counted in first.')}</small>
-          </button>
           <button class="card item" class:on={p.recSet} aria-pressed={p.recSet} disabled={p.busy && !p.recSet} onclick={p.onRecSet}>
             <b>{p.recSet ? tl('Stop and save') : tl('Record set')}</b><small>{tl('Records everything you hear: mutes, XY pad effects, repeats.')}</small>
           </button>
@@ -444,7 +442,7 @@
         {@const cur = colById(top.col)}
         {#if cur}<button class="gen" class:on={gen.open} aria-pressed={gen.open} onclick={() => (gen.open ? (gen.open = false) : generate(cur, top.scene))}><Icon name="spark" size={18} /> {tl('Generate')}</button>{/if}
       {:else if recording}
-        <button class="rec" onclick={() => openPage('share')}><i aria-hidden="true"></i>{p.count === null ? tl('Recording') : tl('Count-in {n}', { n: p.count })}</button>
+        <button class="rec" onclick={() => openPage(p.recNotes ? 'live' : 'share')}><i aria-hidden="true"></i>{p.count === null ? tl('Recording') : tl('Count-in {n}', { n: p.count })}</button>
       {:else}
         {#if p.canCapture && (top.kind === 'sound' || (top.kind === 'page' && top.page === 'live'))}
           <button class="gen" onclick={p.onCapture}>{tl('Capture')}</button>

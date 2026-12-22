@@ -36,8 +36,21 @@
     /** how strongly playing is pulled to the grid, 0..1 */
     quant: number;
     onQuant: (v: number) => void;
+    /** a phone plays one thing at a time: tabs instead of one long page, FILL and repeats always at the thumb */
+    phone?: boolean;
+    /** phone: opens the visuals (elsewhere the button is above the page) */
+    onVisuals?: () => void;
   }
-  let { project, store, engine, playingPattern, queued, onPick, pos, performer, rec, onRec, canCapture, onCapture, playTarget, onPlayTarget, playOctave, onPlayOctave, quant, onQuant }: Props = $props();
+  let { project, store, engine, playingPattern, queued, onPick, pos, performer, rec, onRec, canCapture, onCapture, playTarget, onPlayTarget, playOctave, onPlayOctave, quant, onQuant, phone = false, onVisuals }: Props = $props();
+
+  type LiveTab = 'pads' | 'effects' | 'scenes' | 'motion';
+  let tab = $state<LiveTab>('pads');
+  const hasMotion = typeof window !== 'undefined' && 'DeviceMotionEvent' in window;
+  const TABS: { id: LiveTab; label: string }[] = [
+    { id: 'pads', label: 'Pads' }, { id: 'effects', label: 'Effects' }, { id: 'scenes', label: 'Scenes' },
+    ...(hasMotion ? [{ id: 'motion' as const, label: 'Motion' }] : []),
+  ];
+  const shows = (t: LiveTab) => !phone || tab === t;
 
   let fill = $state(false);
   function setFill(on: boolean) {
@@ -96,9 +109,20 @@
   }
 </script>
 
-<section class="page">
-  <Visualizer bins={() => engine.bins()} height={110} />
+{#snippet quantize()}
+    <Slider label={tl('Quantize')} value={Math.round(quant * 100)} reset={100} min={0} max={100} step={1} format={(v) => `${v}%`} onChange={(v) => onQuant(v / 100)} />
+{/snippet}
 
+<section class="page" class:phone class:docked={phone && (tab === 'pads' || tab === 'effects')}>
+  {#if phone}
+    <div class="tabs" role="tablist" aria-label={tl('Play live')}>
+      {#each TABS as t}<button role="tab" class:sel={tab === t.id} aria-selected={tab === t.id} onclick={() => (tab = t.id)}>{tl(t.label)}</button>{/each}
+    </div>
+  {:else}
+  <Visualizer bins={() => engine.bins()} height={110} />
+  {/if}
+
+  {#if shows('scenes')}
   <PatternPads
     patterns={project.patterns}
     current={project.current}
@@ -106,19 +130,25 @@
     {queued}
     {onPick}
     tools={false}
+    strip={phone}
   />
+  {/if}
 
+  {#if shows('pads')}
   <div class="panel" data-tour="play-surface">
     <div class="playhead">
       <span class="lbl">{tl('Play')}</span>
       <button class="recbtn" class:on={rec} aria-pressed={rec} onclick={onRec}><Icon name="record" /> {rec ? tl('Stop recording notes') : tl('Record notes')}</button>
       {#if onCapture}<button class="timing" disabled={!canCapture} onclick={onCapture} title={tl('Makes a clip of what you just played, though nothing was recording.')}>{tl('Capture')}</button>{/if}
     </div>
-    <Slider label={tl('Quantize')} value={Math.round(quant * 100)} reset={100} min={0} max={100} step={1} format={(v) => `${v}%`} onChange={(v) => onQuant(v / 100)} />
-    <PlaySurface {project} {performer} target={playTarget} onTarget={onPlayTarget} octave={playOctave} onOctave={onPlayOctave} />
+    {#if !phone}{@render quantize()}{/if}
+    <PlaySurface compact={phone} {project} {performer} target={playTarget} onTarget={onPlayTarget} octave={playOctave} onOctave={onPlayOctave} />
+    {#if phone}{@render quantize()}{/if}
     <Help text={tl('● REC writes what you play into the pattern, each note as long as you hold it. If nothing is playing, one bar is counted in first. Quantize pulls the notes to the grid: 100% puts them on it, 0% leaves them as you played. Your own timing is kept, so you can change it after recording too, here or in the clip.')} />
   </div>
+  {/if}
 
+  {#if shows('effects')}
   <div class="panel" data-tour="xy">
     <div class="modes">
       {#each MODES as m}
@@ -128,11 +158,16 @@
     <XYPad onChange={perf} />
     <Help text={tl(MODES.find((m) => m.id === mode)?.hint ?? '')} />
   </div>
+  {/if}
 
+  <!-- stays alive under the other tabs: the tilt goes on playing while the pads are on screen -->
+  <div class="motion" class:away={!shows('motion')}>
   <MotionPanel {project} {store} {performer} target={noteTarget(project, playTarget)} {perf} />
+  </div>
 
-  <div class="panel">
-    <span class="lbl">{tl('Hold: FILL and repeat')}</span>
+  {#if !phone || tab === 'pads' || tab === 'effects'}
+  <div class="panel" class:dock={phone}>
+    {#if !phone}<span class="lbl">{tl('Hold: FILL and repeat')}</span>{/if}
     <div class="reps">
       <button
         class="fill"
@@ -156,7 +191,9 @@
       {/each}
     </div>
   </div>
+  {/if}
 
+  {#if shows('scenes')}
   <div class="panel">
     <span class="lbl">{tl('Mute scenes')}</span>
     <div class="scenes">
@@ -189,10 +226,30 @@
       {/each}
     </div>
   </div>
+  {#if phone && onVisuals}<button onclick={onVisuals}><Icon name="spark" /> {tl('Open visuals')}</button>{/if}
+  {/if}
 </section>
 
 <style>
   .page { display: flex; flex-direction: column; gap: 6px; }
+  .motion { display: contents; }
+  .motion.away { display: none; }
+  .page.phone { flex: 1 0 auto; }
+  .tabs { display: flex; gap: 4px; }
+  .tabs button { flex: 1 1 auto; min-width: 0; padding: 0 4px; background: var(--surface-1); border-color: transparent; color: var(--text-2); }
+  .tabs button.sel { background: var(--selected); color: var(--on-selected); }
+  /* under the thumb whatever the page above does */
+  .dock { position: sticky; bottom: 0; z-index: 3; margin-top: auto; }
+  .phone .panel { border-color: var(--divider); }
+  /* sideways: FILL and repeats stand in a column beside the pads, and the XY pad takes the height that is left */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .page.docked { display: grid; grid-template-columns: minmax(0, 1fr) 88px; align-content: start; }
+    .docked .tabs { grid-column: 1 / -1; }
+    .docked .dock { grid-column: 2; grid-row: 2; align-self: start; top: 0; bottom: auto; margin: 0; }
+    .docked .reps { grid-template-columns: 1fr; }
+    .docked .reps button { min-height: 48px; }
+    .docked :global([role='application']) { aspect-ratio: auto; height: max(110px, calc(100dvh - 190px)); }
+  }
   .panel { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 8px; display: flex; flex-direction: column; gap: 8px; }
   .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .reps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }

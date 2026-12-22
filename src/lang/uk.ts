@@ -1302,6 +1302,4 @@ export const UK: Record<string, string> = {
   "Go to bar {n}": "До такту {n}",
   "Tap: add or remove. Drag a note: longer. Swipe: scroll. Hold: more.": "Торкання: додати чи прибрати. Тягни ноту: довша. Змахни: прокрутити. Утримуй: більше.",
   "Record notes, pads, effects, motion": "Запис нот, педи, ефекти, рух",
-  "Pads, keyboard, XY effects, motion": "Педи, клавіатура, XY-ефекти, рух",
-  "Use writes it, Undo takes it back": "«Взяти» записує, «Скасувати» повертає",
 };
