@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import { tl } from '../../i18n.svelte';
   import type { Engine } from '../../engine/engine';
   import type { Performer } from '../../live/perform';
@@ -67,8 +68,19 @@
     return rows.reverse().flat();
   });
   let lit = $state(-1);
+  function press(e: PointerEvent, p: Pad, i: number) {
+    e.preventDefault();
+    performer.down(`ptr:${e.pointerId}`, p.track, p.notes.length ? p.notes : undefined);
+    flash(i);
+  }
+  const lift = (e: PointerEvent) => performer.up(`ptr:${e.pointerId}`);
+  onDestroy(() => performer.upAll('ptr:'));
+  // keyboard / switch access: a click with no pointer
   function hit(p: Pad, i: number) {
     performer.hit(p.track, p.notes.length ? p.notes : undefined);
+    flash(i);
+  }
+  function flash(i: number) {
     lit = i;
     setTimeout(() => { if (lit === i) lit = -1; }, 140);
   }
@@ -104,6 +116,8 @@
     ? col.tracks.map((t) => ({ title: project.tracks[t].name, knobs: knobsOf(t, false) }))
     : [{ title: '', knobs: knobsOf(first, true) }]);
 </script>
+
+<svelte:window onpointerup={lift} onpointercancel={lift} />
 
 <div class="sound" style:--c={color}>
   <div class="tabs" role="tablist" aria-label={tl('Sound')}>
@@ -151,7 +165,7 @@
 
   <div class="pads" class:few={pads.length <= 4} style:--n={Math.min(4, pads.length)}>
     {#each ordered as p, i}
-      <button class="pad" class:lit={lit === i} onpointerdown={(e) => { e.preventDefault(); hit(p, i); }} onclick={(e) => { if (e.detail === 0) hit(p, i); }} aria-label={p.label || tl('Pad {n}', { n: i + 1 })}>
+      <button class="pad" class:lit={lit === i} onpointerdown={(e) => press(e, p, i)} onpointerleave={lift} oncontextmenu={(e) => e.preventDefault()} onclick={(e) => { if (e.detail === 0) hit(p, i); }} aria-label={p.label || tl('Pad {n}', { n: i + 1 })}>
         {#if p.label}<span>{p.label}</span>{/if}
       </button>
     {/each}

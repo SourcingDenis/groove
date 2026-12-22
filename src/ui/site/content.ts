@@ -169,7 +169,7 @@ export function features(): Feature[] {
       ],
       where: [tl('Perform')],
       phone: ['⋯', tl('Play live')],
-      steps: [tl('Press ● REC while playing'), tl('Play pads or keys: the notes land on the grid'), tl('Hold the XY pad for a build-up')],
+      steps: [tl('Press ● REC: one bar is counted in'), tl('Play pads or keys: the notes land on the grid'), tl('Hold the XY pad for a build-up')],
     },
     {
       id: 'keep',

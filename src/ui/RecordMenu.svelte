@@ -42,7 +42,7 @@
     <div class="pop" role="menu" aria-label={tl('Record')}>
       <button role="menuitemcheckbox" aria-checked={p.recNotes} onclick={pick(p.onRecNotes)}>
         <b>{p.recNotes ? tl('Stop recording notes') : tl('Record notes')}</b>
-        <small>{tl('Writes what you play and every knob you move into the pattern.')}</small>
+        <small>{tl('Writes what you play and every knob you move into the pattern. If nothing is playing, one bar is counted in first.')}</small>
       </button>
       <button role="menuitemcheckbox" aria-checked={p.recSet} disabled={p.busy && !p.recSet} onclick={pick(p.onRecSet)}>
         <b>{p.recSet ? tl('Stop and save') : tl('Record set')}</b>

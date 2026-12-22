@@ -41,6 +41,12 @@ export interface PlayPosition {
 const NO_POSITION: PlayPosition = { step: -1, pos: -1, pattern: 0, bar: -1, g: -1, tracks: [] };
 export { NO_POSITION };
 
+/** A note under a finger, from `noteOn` to `noteOff`. */
+export interface LiveNote { notes: number[]; voice: Voice | null; up: boolean }
+
+/** steps of count-in before a recording that starts from a stop */
+export const COUNT_IN = 16;
+
 export type PerfMode = 'filter' | 'delay' | 'reverb';
 
 const DELAY_FEEDBACK = 0.4;
@@ -143,6 +149,12 @@ export class Engine {
   metronome = false;
 
   onPosition: (pos: PlayPosition) => void = () => {};
+  /** count-in: the beat (1-4) being counted, null once it is over */
+  onCount: (beat: number | null) => void = () => {};
+  /** steps of the count-in still to go */
+  private countLeft = 0;
+  /** audio time step 0 will play at, known while counting in */
+  private startsAt: number | null = null;
   /** a hit is about to sound (for visuals); called on the draw clock, never from the audio callback */
   onHit: (track: number, vel: number) => void = () => {};
   /** every 16th while playing (not offline): its audio time, its length in seconds and the step since Play (for MIDI clock out) */
@@ -170,10 +182,12 @@ export class Engine {
     await Promise.all(this.chains.flatMap((c) => c.devices.map((d) => d.ready ?? null)));
   }
 
-  async play(from: 'current' | 'none' = 'current') {
+  /** `countIn`: one bar of clicks first, then the music from its start. */
+  async play(from: 'current' | 'none' = 'current', countIn = false) {
     await this.ensureBuilt();
     const project = this.store.get();
     this.resetPosition(project, from);
+    this.countLeft = countIn ? COUNT_IN : 0;
     this.transport.cancel(0);
     this.transport.scheduleRepeat((time) => this.tick(time), '16n');
     this.transport.start('+0.05');
@@ -197,6 +211,9 @@ export class Engine {
     this.transport.stop();
     this.transport.cancel(0);
     this.running = false;
+    this.countLeft = 0;
+    this.startsAt = null;
+    this.onCount(null);
     this.g = 0;
     this.launch = [];
     this.follow = null;
@@ -377,6 +394,45 @@ export class Engine {
     }, 40);
   }
 
+  /** A key or pad goes down: a synth sounds until `noteOff`, drums and slices play their hit. */
+  noteOn(track: number, notes: number[], vel = 1): LiveNote {
+    const note: LiveNote = { notes, voice: null, up: false };
+    const start = () => {
+      try {
+        const voice = this.liveVoice(track);
+        const at = Tone.immediate() + LIVE_MARGIN;
+        // lifted before the audio was ready: a plain short note, or it would never end
+        if (voice?.press && !note.up) {
+          voice.press(at, vel, notes);
+          note.voice = voice;
+        } else voice?.trigger(at, vel, notes);
+        this.onHit(track, vel);
+      } catch (e) {
+        this.droppedHits++;
+        console.warn('dropped hit', e);
+      }
+    };
+    if (this.built && Tone.getContext().state === 'running') start();
+    else void this.ensureBuilt().then(start);
+    return note;
+  }
+
+  noteOff(note: LiveNote) {
+    if (note.up) return;
+    note.up = true;
+    note.voice?.lift?.(Tone.immediate() + LIVE_MARGIN, note.notes);
+  }
+
+  /** The audio clock, for measuring how long a key is held. */
+  get clock(): number { return this.built ? Tone.getContext().rawContext.currentTime : 0; }
+
+  /** A part was just recorded on a track that plays nothing: its clip joins in, on the clock it was recorded against. */
+  joinClip(track: number, scene: number) {
+    const p = this.store.get();
+    if (!this.running || (p.mode === 'arrangement' && p.arr.length > 0)) return;
+    this.launch = this.ensureLaunch().map((l, i) => (i === track && l.clip === null && l.queued === null ? { clip: scene, started: 0, queued: null } : l));
+  }
+
   private liveVoice(i: number): Voice | null {
     const track = this.store.get().tracks[i];
     const chain = this.chains[i];
@@ -496,6 +552,12 @@ export class Engine {
     const raw = Tone.getContext().rawContext as AudioContext;
     const heard = raw.currentTime - (raw.outputLatency || raw.baseLatency || 0);
     const cur = this.store.get().current;
+    if (!this.marks.length && this.startsAt !== null) {
+      // still counting in: only a hit that leans into the first beat belongs to it
+      const step = 60 / this.store.get().bpm / 4;
+      if (this.startsAt - heard > step / 2) return null;
+      return quantizeHit(heard, [{ time: this.startsAt - step, pattern: this.launch[track]?.clip ?? cur, pos: -1 }], step);
+    }
     const marks: TickMark[] = this.marks.map((m) => {
       const scene = m.scenes[track];
       return scene === null || scene === undefined ? { time: m.time, pattern: cur, pos: m.g } : { time: m.time, pattern: scene, pos: m.pos[track] };
@@ -680,6 +742,7 @@ export class Engine {
     this.voicePreset[i] = voiceSig(track);
     // a held legato note would otherwise sound until the old voice is freed, then be cut
     old.releaseHeld?.(Tone.now());
+    oldLive?.releaseHeld?.(Tone.immediate());
     // let the old voice's tail ring out before freeing it: as long as its slowest envelope, not a fixed 1.5 s
     const ring = Math.max(1.5, (this.voiceRing[i] ?? 0) + 0.5);
     this.voiceRing[i] = ringOf(track);
@@ -885,9 +948,27 @@ export class Engine {
     Tone.getDraw().schedule(() => this.store.arrRecord(playing, bar, pass), time);
   }
 
+  /** One step of the count-in: a click on the beats, nothing else plays and the song clock stands still. */
+  private countStep(time: number) {
+    const at = COUNT_IN - this.countLeft;
+    // even steps only: swing delays the odd ones
+    if (at % 2 === 0) this.startsAt = time + (this.countLeft * 60) / this.store.get().bpm / 4;
+    if (at % 4 === 0) {
+      this.click?.triggerAttackRelease(at === 0 ? 1600 : 1000, 0.02, time, 0.6);
+      // a stop in between must not bring the number back
+      Tone.getDraw().schedule(() => { if (this.running) this.onCount(at / 4 + 1); }, time);
+    }
+    this.countLeft--;
+  }
+
   private tick(time: number) {
     let project = this.store.get();
     const g = this.g;
+    if (this.countLeft > 0) { this.countStep(time); return; }
+    if (this.startsAt !== null) {
+      this.startsAt = null;
+      Tone.getDraw().schedule(() => this.onCount(null), time);
+    }
     if (!this.offline) this.onStep?.(time, 60 / project.bpm / 4, g);
     if (g % 16 === 0 && this.sceneQueued !== null) {
       const idx = this.sceneQueued;

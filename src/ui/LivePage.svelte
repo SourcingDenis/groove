@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import Help from './Help.svelte';
   import { tl } from '../i18n.svelte';
   import type { Project } from '../model';
@@ -27,10 +28,11 @@
     onPlayTarget: (t: number) => void;
     playOctave: number;
     onPlayOctave: (o: number) => void;
+    onRec: () => void;
     keepTiming: boolean;
     onKeepTiming: (on: boolean) => void;
   }
-  let { project, store, engine, playingPattern, queued, onPick, pos, performer, rec, playTarget, onPlayTarget, playOctave, onPlayOctave, keepTiming, onKeepTiming }: Props = $props();
+  let { project, store, engine, playingPattern, queued, onPick, pos, performer, rec, onRec, playTarget, onPlayTarget, playOctave, onPlayOctave, keepTiming, onKeepTiming }: Props = $props();
 
   let fill = $state(false);
   function setFill(on: boolean) {
@@ -103,11 +105,12 @@
 
   <div class="panel" data-tour="play-surface">
     <div class="playhead">
-      <span class="lbl">{tl('Play')}{rec ? ` · ${tl('recording')}` : ''}</span>
+      <span class="lbl">{tl('Play')}</span>
+      <button class="recbtn" class:on={rec} aria-pressed={rec} onclick={onRec}><Icon name="record" /> {rec ? tl('Stop recording notes') : tl('Record notes')}</button>
       <button class="timing" class:sel={keepTiming} aria-pressed={keepTiming} onclick={() => onKeepTiming(!keepTiming)}>{keepTiming ? tl('As played') : tl('On the grid')}</button>
     </div>
     <PlaySurface {project} {performer} target={playTarget} onTarget={onPlayTarget} octave={playOctave} onOctave={onPlayOctave} />
-    <Help text={tl('● REC at the top: what you play during playback is written into the pattern. “On the grid” snaps to the nearest step, “As played” keeps your timing.')} />
+    <Help text={tl('● REC writes what you play into the pattern, each note as long as you hold it. If nothing is playing, one bar is counted in first. “On the grid” snaps to the nearest step, “As played” keeps your timing.')} />
   </div>
 
   <div class="panel" data-tour="xy">
@@ -197,7 +200,9 @@
   .reps button { min-height: 56px; touch-action: none; user-select: none; }
   .lbl { font-size: var(--fs-body); color: var(--text-2); }
   .playhead { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-  .timing { font-size: var(--fs-body); padding: 0 12px; }
+  .timing, .recbtn { font-size: var(--fs-body); padding: 0 12px; }
+  .recbtn { margin-left: auto; color: var(--record); display: inline-flex; align-items: center; gap: 6px; }
+  .recbtn.on { border-color: var(--record); }
   .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
   .mutes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
   .mute { display: grid; grid-template-columns: 1fr var(--ctl); gap: 4px; }

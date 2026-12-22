@@ -18,7 +18,11 @@ export interface Voice {
   node: Tone.ToneAudioNode;
   /** `time` is the audio-clock time from the transport callback. */
   trigger(time: number, vel: number, notes: number[], opts?: HitOpts): void;
-  /** end a held (legato) note, if any */
+  /** a key goes down: the note sounds until `lift`. Voices without it (drums, sampler) play their hit whole. */
+  press?(time: number, vel: number, notes: number[]): void;
+  /** the key that played `notes` comes up */
+  lift?(time: number, notes: number[]): void;
+  /** end a held (legato) note, and everything still pressed */
   releaseHeld?(time: number): void;
   setParams(p: SoundParams): void;
   dispose(): void;
@@ -65,11 +69,13 @@ function pooled(make: () => Single, size: number): Voice {
   let next = 0;
   let base = defaultParams();
   let held: Single | null = null;
+  let pressed: number | null = null;
   const releaseHeld = (time: number) => {
     held?.release?.(time);
     held = null;
+    pressed = null;
   };
-  return {
+  const voice: Voice = {
     node: filter,
     trigger(time, vel, notes, o = {}) {
       const p = o.params ?? base;
@@ -100,10 +106,20 @@ function pooled(make: () => Single, size: number): Voice {
       voices.forEach((v) => v.setParams(p));
     },
     dispose() {
+      held = null;
       voices.forEach((v) => v.dispose());
       filter.dispose();
     },
   };
+  if (voices[0].attack) {
+    voice.press = (time, vel, notes) => {
+      voice.trigger(time, vel, notes, { hold: true });
+      pressed = notes[0] ?? null;
+    };
+    // one note at a time: a key lifted after the next one was pressed has nothing left to end
+    voice.lift = (time, notes) => { if (pressed === (notes[0] ?? null)) releaseHeld(time); };
+  }
+  return voice;
 }
 
 /**
@@ -119,6 +135,15 @@ function poly(make: () => Tone.PolySynth, apply: (s: Tone.PolySynth, p: SoundPar
   synth.connect(filter);
   let base = defaultParams();
   let applied = base;
+  /** pressed note -> the pitch it was started at (tune may move while it is held) */
+  const down = new Map<number, number>();
+  const lift = (time: number, notes: number[]) => {
+    for (const n of notes) {
+      const f = down.get(n);
+      if (f !== undefined) synth.triggerRelease(f, time);
+      down.delete(n);
+    }
+  };
   return {
     node: filter,
     trigger(time, vel, notes, o = {}) {
@@ -128,6 +153,14 @@ function poly(make: () => Tone.PolySynth, apply: (s: Tone.PolySynth, p: SoundPar
       if (p.decay !== applied.decay) { apply(synth, p); applied = p; }
       synth.triggerAttackRelease(notes.map((n) => hz(n + p.tune)), o.gate ?? gate, time, vel);
     },
+    press(time, vel, notes) {
+      lift(time, notes);
+      filter.frequency.setValueAtTime(toneHz(base.tone), time);
+      notes.forEach((n) => down.set(n, hz(n + base.tune)));
+      synth.triggerAttack(notes.map((n) => down.get(n)!), time, vel);
+    },
+    lift,
+    releaseHeld: (time) => lift(time, [...down.keys()]),
     setParams(p) {
       base = p;
       applied = p;
@@ -135,6 +168,7 @@ function poly(make: () => Tone.PolySynth, apply: (s: Tone.PolySynth, p: SoundPar
       apply(synth, p);
     },
     dispose() {
+      down.clear();
       synth.dispose();
       filter.dispose();
     },

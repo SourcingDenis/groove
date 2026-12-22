@@ -48,6 +48,8 @@
     install: Omit<InstallEnv, 'playing' | 'dismissed'>;
     onInstall: () => void;
     recNotes: boolean;
+    /** the count-in's beat, null when not counting */
+    count: number | null;
     recSet: boolean;
     busy: boolean;
     renderHint: string;
@@ -365,7 +367,7 @@
           <button class="card item" disabled={p.busy || p.recSet} onclick={p.onStems}><b>{tl('Export stems (ZIP)')}</b><small>{p.stemsHint}</small></button>
           <span class="lbl sect">{tl('Record')}</span>
           <button class="card item" class:on={p.recNotes} aria-pressed={p.recNotes} onclick={p.onRecNotes}>
-            <b>{p.recNotes ? tl('Stop recording notes') : tl('Record notes')}</b><small>{tl('Writes what you play and every knob you move into the pattern.')}</small>
+            <b>{p.recNotes ? tl('Stop recording notes') : tl('Record notes')}</b><small>{tl('Writes what you play and every knob you move into the pattern. If nothing is playing, one bar is counted in first.')}</small>
           </button>
           <button class="card item" class:on={p.recSet} aria-pressed={p.recSet} disabled={p.busy && !p.recSet} onclick={p.onRecSet}>
             <b>{p.recSet ? tl('Stop and save') : tl('Record set')}</b><small>{tl('Records everything you hear: mutes, XY pad effects, repeats.')}</small>
@@ -414,7 +416,7 @@
         {@const cur = colById(top.col)}
         {#if cur}<button class="gen" class:on={gen.open} aria-pressed={gen.open} onclick={() => (gen.open ? (gen.open = false) : generate(cur, top.scene))}><Icon name="spark" size={18} /> {tl('Generate')}</button>{/if}
       {:else if recording}
-        <button class="rec" onclick={() => openPage('share')}><i aria-hidden="true"></i>{tl('Recording')}</button>
+        <button class="rec" onclick={() => openPage('share')}><i aria-hidden="true"></i>{p.count === null ? tl('Recording') : tl('Count-in {n}', { n: p.count })}</button>
       {:else}
         <button class="bpm-ro" onclick={() => openPage('tempo')} aria-label={tl('Tempo and key')}>{p.project.bpm} BPM</button>
         <button class="ic" class:cur={onMixer} aria-pressed={onMixer} onclick={() => (onMixer ? back() : openPage('mixer'))} aria-label={tl('Mixer')}>

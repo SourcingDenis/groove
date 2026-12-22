@@ -2,7 +2,8 @@ import { getPreset, KITS, presetParams, type UserPreset, type VoiceConfig } from
 import { clampPatch } from '../lab/genome';
 import { addTrack, moveTrack, removeTrack, renameTrack } from '../tracks';
 import { transposeInScale } from '../notes';
-import { MAX_EVERY } from '../engine/sequencer';
+import { MAX_EVERY, trackLength } from '../engine/sequencer';
+import { clampLen } from '../pianoroll';
 import { arrBars, BAR_STEPS, barOfClip, blocksAt, cleanMarks, emptyScene, eraseRange, fillAll, layering, stopHit, stripDown, MAX_BARS, moveBlock, placeBlock, recordBar, removeBlock, resizeBlock, skeleton, validLoop, type FormId } from '../arrangement';
 import { findParam, movePoint, removePoint, setPoint, snapT } from '../automation';
 import { canAddDevice, clampParams, defaultDevice, moveDevice } from '../devices';
@@ -285,6 +286,7 @@ export class Store {
         const add = merge && s.on && isPoly(kind);
         s.notes = add ? [...new Set([...s.notes, ...notes])].sort((a, b) => a - b) : [...notes];
         s.on = true;
+        if (!add) delete s.len; // the length comes when the key is lifted
         s.vel = Math.min(1, Math.max(0.05, vel));
         s.nudge = Math.min(0.5, Math.max(-0.5, nudge));
         s.prob = 1;
@@ -296,6 +298,17 @@ export class Store {
       `rec:${pass}`,
     );
     if (notes.length && isMelodic(this.project.tracks[track].kind)) this.lastNotes[track] = [...notes];
+  }
+
+  /** The key of a recorded note was lifted: the note gets the length it was held for. A chord lasts as long as its longest key. */
+  recordLen(pattern: number, track: number, step: number, notes: number[], len: number, pass: number) {
+    const pt0 = this.project.patterns[pattern];
+    const s0 = pt0?.steps[track]?.[step];
+    // the step was replaced, erased or undone meanwhile
+    if (!s0?.on || !notes.every((n) => s0.notes.includes(n))) return;
+    const to = clampLen(len, step, trackLength(pt0, track));
+    if (to <= (s0.len ?? 1)) return;
+    this.edit((p) => { p.patterns[pattern].steps[track][step].len = to; }, true, `rec:${pass}`);
   }
 
   /** Moves a step (notes, length, locks and all) to another position; whatever was there is replaced. */

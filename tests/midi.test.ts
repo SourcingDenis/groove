@@ -97,7 +97,7 @@ describe('Midi', () => {
     store.paramHook = (t, p, v) => moves.push([t, p, v]);
     const engine = fakeEngine();
     const storage = memoryStorage();
-    const midi = new Midi({ store, engine, performer: { hit: vi.fn() }, playTarget: () => 3, selTrack: () => 1, storage });
+    const midi = new Midi({ store, engine, performer: { down: vi.fn(), up: vi.fn() }, playTarget: () => 3, selTrack: () => 1, storage });
     midi.startLearn('sel.sendB');
     midi.handle([0xb0, 74, 10]); // the learning move itself changes nothing
     expect(store.get().tracks[1].sendB).toBe(0.15);
@@ -112,21 +112,24 @@ describe('Midi', () => {
     await Promise.resolve();
     expect(engine.setPerf).toHaveBeenLastCalledWith('delay', 1, 0);
     // a new Midi on the same storage keeps the mapping
-    const again = new Midi({ store, engine, performer: { hit: vi.fn() }, playTarget: () => 3, selTrack: () => 1, storage });
+    const again = new Midi({ store, engine, performer: { down: vi.fn(), up: vi.fn() }, playTarget: () => 3, selTrack: () => 1, storage });
     expect(again.map.length).toBe(2);
   });
 
   it('notes still play the chosen track', () => {
     const hit = vi.fn();
-    const midi = new Midi({ store: new Store(), engine: fakeEngine(), performer: { hit }, playTarget: () => 3, selTrack: () => 0, storage: null });
+    const up = vi.fn();
+    const midi = new Midi({ store: new Store(), engine: fakeEngine(), performer: { down: hit, up }, playTarget: () => 3, selTrack: () => 0, storage: null });
     midi.handle([0x90, 40, 127]);
-    expect(hit).toHaveBeenCalledWith(3, [40], 1);
+    expect(hit).toHaveBeenCalledWith('midi:1:40', 3, [40], 1);
+    midi.handle([0x80, 40, 0]);
+    expect(up).toHaveBeenCalledWith('midi:1:40');
   });
 
   it('follows an external clock only when asked', () => {
     const store = new Store();
     const engine = fakeEngine();
-    const midi = new Midi({ store, engine, performer: { hit: vi.fn() }, playTarget: () => 0, selTrack: () => 0, storage: null });
+    const midi = new Midi({ store, engine, performer: { down: vi.fn(), up: vi.fn() }, playTarget: () => 0, selTrack: () => 0, storage: null });
     midi.handle([0xfa]);
     expect(engine.play).not.toHaveBeenCalled();
     midi.setSync('follow');
@@ -145,7 +148,7 @@ describe('Midi', () => {
     const access = { inputs: new Map(), outputs: new Map([['o1', out]]), onstatechange: null };
     vi.stubGlobal('navigator', { requestMIDIAccess: async () => access });
     const engine = fakeEngine();
-    const midi = new Midi({ store: new Store(), engine, performer: { hit: vi.fn() }, playTarget: () => 0, selTrack: () => 0, storage: null });
+    const midi = new Midi({ store: new Store(), engine, performer: { down: vi.fn(), up: vi.fn() }, playTarget: () => 0, selTrack: () => 0, storage: null });
     await midi.connect();
     expect(midi.outputs).toEqual([{ id: 'o1', name: 'Synth' }]);
     engine.onStep!(1, 0.12, 0);

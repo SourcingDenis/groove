@@ -175,14 +175,14 @@
       case 'play': void toggle(); break;
       case 'undo': store.undo(); break;
       case 'redo': store.redo(); break;
-      case 'rec': setRec(!rec); break;
+      case 'rec': void toggleRec(); break;
       case 'octave': playOctave = Math.min(7, Math.max(0, playOctave + a.delta)); break;
-      case 'pad': if (project.tracks[a.track]) performer.hit(a.track); break;
+      case 'pad': if (project.tracks[a.track]) performer.down(`key:${e.code}`, a.track); break;
       case 'note': {
         const track = noteTarget(project, playTarget);
         const t = project.tracks[track];
         const notes = t.kind === 'sampler' ? [a.semitone % Math.max(1, t.slices)] : notesFor(project, track, (playOctave + 1) * 12 + a.semitone);
-        performer.hit(track, notes);
+        performer.down(`key:${e.code}`, track, notes);
         break;
       }
     }
@@ -196,6 +196,22 @@
   function setRec(on: boolean) {
     rec = on;
     performer.setRec(on);
+  }
+  // one bar of clicks before a take that starts from a stop
+  let count = $state<number | null>(null);
+  engine.onCount = (n) => (count = n);
+  /** ● REC: joins in when something plays; from a stop it counts in a bar and starts. Pressed during the count-in, it calls it off. */
+  async function toggleRec() {
+    if (rec) {
+      const counting = count !== null;
+      setRec(false);
+      if (counting) { engine.stop(); playing = false; }
+      return;
+    }
+    setRec(true);
+    if (engine.isPlaying) return;
+    await engine.play('current', true);
+    playing = engine.isPlaying;
   }
 
   // --- recording a live set, rendering the song, and how long a recording has run ---
@@ -360,6 +376,8 @@
     queued = engine.queuedPattern;
     // a clip launched while stopped starts the transport from inside the engine
     playing = engine.isPlaying;
+    // stopping ends the take, so the next ● REC starts one
+    if (rec && !playing) setRec(false);
   };
   $effect(() => keepAwake(playing));
 
@@ -486,7 +504,7 @@
   const playingPattern = $derived(playing ? pos.pattern : -1);
 </script>
 
-<svelte:window onkeydown={onKey} />
+<svelte:window onkeydown={onKey} onkeyup={(e) => performer.up(`key:${e.code}`)} onblur={() => performer.upAll()} />
 
 {#snippet clipsPane()}
     <SessionView {project} {store} {engine} {pos} {playing} onEdit={editClip} onGenerate={(t) => (genFor = t)} onSelect={desktop ? editClip : undefined} selTrack={gridTrack} />
@@ -592,7 +610,7 @@
     {:else}
       <button class="back" onclick={() => (visuals = true)}><Icon name="spark" /> {tl('Open visuals')}</button>
       <LivePage {project} {store} {engine} {playingPattern} {queued} onPick={pickPattern} pos={pos.pos}
-        {performer} {rec} {playTarget} onPlayTarget={pickPlayTarget} {playOctave} onPlayOctave={(o) => (playOctave = o)}
+        {performer} {rec} onRec={() => void toggleRec()} {playTarget} onPlayTarget={pickPlayTarget} {playOctave} onPlayOctave={(o) => (playOctave = o)}
         {keepTiming} onKeepTiming={(on) => { keepTiming = on; performer.keepTiming = on; }} />
     {/if}
 {/snippet}
@@ -613,6 +631,7 @@
     {canUndo}
     {canRedo}
     recNotes={rec}
+    {count}
     {recSet}
     {recElapsed}
     {busy}
@@ -625,7 +644,7 @@
     onBpm={(b) => store.setBpm(b)}
     onSwing={(v) => store.setSwing(v)}
     onKey={(k) => store.setKey(k)}
-    onRecNotes={() => setRec(!rec)}
+    onRecNotes={() => void toggleRec()}
     onRecSet={() => void toggleSet()}
     onRender={() => void renderSong()}
     onStems={() => void renderStemsZip()}
@@ -660,6 +679,7 @@
       install={{ launches, installed, canInstall, ios: isIos() }}
       onInstall={() => void install()}
       recNotes={rec}
+    {count}
       {recSet}
       {busy}
       {renderHint}
@@ -670,7 +690,7 @@
       onProjects={() => (sheet = 'project')}
       onSettings={() => (sheet = 'settings')}
       onMetro={toggleMetro}
-      onRecNotes={() => setRec(!rec)}
+      onRecNotes={() => void toggleRec()}
       onRecSet={() => void toggleSet()}
       onRender={() => void makeAudio()}
       onStems={() => void renderStemsZip()}
