@@ -80,11 +80,11 @@
     return `${pitchClassName(k.root)} ${tl(SCALES[k.scale as keyof typeof SCALES].label)}`;
   }
 
-  /** The kick, snare and hat tracks of the project that a drum set can be written to. */
+  /** The kick, snare and hat tracks of the project that a drum set writes to; a drum it leaves out gets no clip. */
   function drumParts(d: DrumHits): Part[] {
     return (['kick', 'snare', 'hat'] as const).flatMap((k) => {
       const t = firstOf([k]);
-      return t >= 0 ? [{ kind: 'drums' as const, track: t, hits: d[k] }] : [];
+      return t >= 0 && d[k].length ? [{ kind: 'drums' as const, track: t, hits: d[k] }] : [];
     });
   }
 
@@ -113,7 +113,7 @@
         }
       }
       const useDrums = withDrums && firstOf(['kick', 'snare', 'hat']) >= 0;
-      const r = generateScene({ key, bars, density, seed, kickSteps, mood }, { bass: RANGE.bass, melody: RANGE.lead, chords: RANGE.chord }, keep, useDrums);
+      const r = generateScene({ key, bars, density, seed, kickSteps, mood }, { bass: RANGE.bass, melody: RANGE.lead, chords: RANGE.chord }, keep, useDrums, $state.snapshot(styleOf));
       const parts: Part[] = [];
       if (r.drums) parts.push(...drumParts(r.drums));
       const add = (k: GenKind, kinds: string[], hits: GenHit[]) => { const t = firstOf(kinds); if (t >= 0) parts.push({ kind: k, track: t, hits }); };
@@ -132,7 +132,9 @@
       const why = best.scored.good.length ? ` · ${tl('Picked for: {why}', { why: best.scored.good.map((g) => tl(TERM_LABELS[g])).join(', ') })}` : '';
       const critic = { role, tracks, part: best.part, features: best.features };
       if (role === 'beat') {
-        c = { id: ++counter, scene: false, bars, seed, parts: drumParts(best.part as DrumHits), critic, note: tl('Drums · {mood} · {bars} · seed {seed}', { mood: moodLabel, bars: barsText(bars), seed }) + why };
+        const parts = drumParts(best.part as DrumHits);
+        critic.tracks = parts.map((p) => p.track);
+        c = { id: ++counter, scene: false, bars, seed, parts, critic, note: tl('Drums · {mood} · {bars} · seed {seed}', { mood: moodLabel, bars: barsText(bars), seed }) + why };
       } else {
         const hits = best.part as GenHit[];
         c = { id: ++counter, scene: false, bars, seed, parts: [{ kind, track: selected, hits }], critic, note: tl('{mood} · {key} · {bars} · {n} notes · seed {seed}', { mood: moodLabel, key: keyText(), bars: barsText(bars), n: hits.length, seed }) + why };
@@ -208,7 +210,7 @@
     {/each}
   </div>
   <Help text={tl(MOOD_DEFS[mood].hint)} />
-  <div class="seg" role="group" aria-label={tl('Shape')}>
+  <div class="seg" class:rhythms={isDrum} role="group" aria-label={isDrum ? tl('Rhythm') : tl('Shape')}>
     {#each styles as s (s.id)}
       <button class:sel={style === s.id} aria-pressed={style === s.id} onclick={() => (styleOf[kind] = s.id)}>{tl(s.label)}</button>
     {/each}
@@ -230,6 +232,13 @@
     <button onclick={() => make(true, true)}><Icon name="dice" /> {tl('Roll all')}</button>
   </div>
   <label class="inc"><input type="checkbox" bind:checked={withDrums} /> {tl('Include drums in Generate all')}</label>
+  {#if withDrums && !isDrum}
+    <label class="inc">{tl('Rhythm')}
+      <select bind:value={styleOf.drums}>
+        {#each STYLES.drums as s (s.id)}<option value={s.id}>{tl(s.label)}</option>{/each}
+      </select>
+    </label>
+  {/if}
   <Help text={tl('Everything fits together in one mood: one progression, the bass plays its roots or holds a pedal, the melody leans on its notes. Shapes set to Auto are picked by the mood and the seed.')} />
 
   {#if cand}
@@ -290,6 +299,8 @@
   .seg { display: flex; gap: 4px; flex-wrap: wrap; }
   .seg button { flex: 1; min-width: 0; min-height: var(--ctl); }
   .seg .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
+  .rhythms button { flex: 1 1 auto; }
+  .inc select { flex: 1; min-width: 0; min-height: var(--ctl); }
   .moods button { flex: 1 1 30%; }
   .go { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
   .seed { display: flex; gap: 8px; align-items: center; font-size: var(--fs-body); color: var(--text-2); }

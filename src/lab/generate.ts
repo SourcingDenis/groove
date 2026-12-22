@@ -300,6 +300,15 @@ export const CHORD_STYLES: GenStyle[] = [
 ];
 export const DRUM_STYLES: GenStyle[] = [
   AUTO,
+  { id: 'four', label: 'Four on the floor', hint: 'Kick on every beat without a break, snare on 2 and 4, hats between the beats.' },
+  { id: 'kick', label: 'Kick only', hint: 'The kick alone: on every beat, with a few extra hits. Snare and hats stay out.' },
+  { id: 'breaks', label: 'Breaks', hint: 'A funk break: doubled kicks, a loud backbeat and quiet snare hits around it.' },
+  { id: 'dnb', label: 'Drum & bass', hint: 'Kick on one and just before the last beat, snare on 2 and 4. Made for a fast tempo.' },
+  { id: 'twostep', label: '2-step', hint: 'UK garage: the kick skips a beat, the hats shuffle.' },
+  { id: 'boombap', label: 'Boom bap', hint: 'Hip-hop: a heavy kick with pickups, a snare on 2 and 4, swung hats.' },
+  { id: 'trap', label: 'Trap', hint: 'Snare on three, a syncopated kick, hats that roll from a medium density up.' },
+  { id: 'electro', label: 'Electro', hint: 'A machine-like syncopated kick, snare on 2 and 4, running hats.' },
+  { id: 'dembow', label: 'Dembow', hint: 'Reggaeton: kick on every beat, the snare in threes against it.' },
   { id: 'straight', label: 'Straight', hint: 'Kick on the beats, backbeat snare, the mood decides the hats.' },
   { id: 'broken', label: 'Broken', hint: 'A displaced kick and snare with ghost notes.' },
   { id: 'half', label: 'Half-time', hint: 'Snare on three, a slow heavy kick.' },
@@ -1199,10 +1208,61 @@ export interface DrumHits { kick: GenHit[]; snare: GenHit[]; hat: GenHit[] }
 /** A candidate drum hit: step in the phrase, weight (1 = always), loudness and the extras. */
 interface DSlot { step: number; w: number; vel: number; prob?: number; ratchet?: number; nudge?: number; every?: [number, number] }
 
+/** A named rhythm: its hits are fixed enough to be recognised in any mood; the mood only shifts the feel. */
+interface Rhythm {
+  /** kick patterns to choose from, one per phrase; every hit always plays */
+  kick: number[][];
+  /** kicks that come with density */
+  extra?: number[];
+  snare?: number[];
+  /** quiet snare hits that come with density */
+  ghosts?: number[];
+  /** hats that always play, and the softer ones that come with density */
+  hat?: number[];
+  soft?: number[];
+  /** how late the off-beat hats are, in steps */
+  swing?: number;
+  /** hats may roll */
+  rolls?: boolean;
+}
+const BEATS = [0, 4, 8, 12];
+const OFFBEATS = [2, 6, 10, 14];
+const EIGHTHS = [0, 2, 4, 6, 8, 10, 12, 14];
+const ODD = [1, 3, 5, 7, 9, 11, 13, 15];
+const RHYTHMS: Record<string, Rhythm> = {
+  four: { kick: [BEATS], snare: [4, 12], ghosts: [7, 15], hat: OFFBEATS, soft: [...BEATS, ...ODD] },
+  kick: { kick: [BEATS], extra: [3, 6, 7, 10, 11, 14, 15] },
+  breaks: { kick: [[0, 2, 10], [0, 2, 10, 11], [0, 2, 6, 10], [0, 6, 10]], extra: [13], snare: [4, 12], ghosts: [7, 9, 15], hat: EIGHTHS, soft: [11, 15] },
+  dnb: { kick: [[0, 10], [0, 2, 10]], extra: [11], snare: [4, 12], ghosts: [7, 9, 15], hat: EIGHTHS, soft: ODD },
+  twostep: { kick: [[0, 10], [0, 7, 10], [0, 10, 15]], snare: [4, 12], ghosts: [7, 9, 15], hat: OFFBEATS, soft: [3, 7, 11, 15], swing: 0.2 },
+  boombap: { kick: [[0, 7, 10], [0, 8, 11], [0, 2, 10]], extra: [15], snare: [4, 12], ghosts: [6, 9], hat: EIGHTHS, soft: [7, 15], swing: 0.2 },
+  trap: { kick: [[0, 6, 10], [0, 7, 10], [0, 3, 10]], extra: [14], snare: [8], hat: EIGHTHS, soft: ODD, rolls: true },
+  electro: { kick: [[0, 6, 10], [0, 3, 6, 10], [0, 6, 7, 10]], extra: [14], snare: [4, 12], hat: EIGHTHS, soft: ODD },
+  dembow: { kick: [BEATS], snare: [3, 6, 11, 14], hat: EIGHTHS, soft: [3, 11] },
+};
+
+/** One bar of a named rhythm. The last bar of a longer phrase adds hits to turn, and never takes the kick away. */
+function rhythmBar(r: Rhythm, kicks: number[], m: MoodDef, bar: number, fill: boolean, rng: Rng): { kick: DSlot[]; snare: DSlot[]; hat: DSlot[] } {
+  const at = (s: number) => bar * 16 + s;
+  const late = m.feel > 0 ? m.feel : undefined;
+  const swing = r.swing ?? 0;
+  const kick: DSlot[] = kicks.map((s) => ({ step: at(s), w: 1, vel: s === 0 ? 1 : 0.92 }));
+  for (const s of r.extra ?? []) kick.push({ step: at(s), w: fill && s > 12 ? 0.6 : 0.2, vel: 0.72 });
+  const snare: DSlot[] = (r.snare ?? []).map((s) => ({ step: at(s), w: 1, vel: 0.92, nudge: late }));
+  if (r.snare && fill) snare.push({ step: at(14), w: 0.6, vel: 0.5 }, { step: at(15), w: 0.7, vel: 0.65 });
+  for (const s of r.ghosts ?? []) snare.push({ step: at(s), w: 0.4, vel: 0.32 });
+  const hat: DSlot[] = [];
+  if (r.rolls) hat.push({ step: at(pick(rng, [6, 10, 14, 15])), w: 0.8, vel: 0.6, ratchet: pick(rng, [2, 3, 4]) });
+  for (const s of r.hat ?? []) hat.push({ step: at(s), w: 1, vel: s % 4 ? 0.62 : 0.5 });
+  for (const s of r.soft ?? []) hat.push({ step: at(s), w: 0.35, vel: 0.32, nudge: s % 2 && (swing || m.feel) ? swing || m.feel : undefined });
+  return { kick, snare, hat };
+}
+
 /**
  * A drum set (kick, snare, hat) for `bars` bars. The shape gives the skeleton; the mood gives the feel: rushed
  * sixteenths and rolls for anxiety, a lazy snare and swung hats for nostalgia, sparse euclidean cycles and
  * pass-dependent hits for the obscure, cross-bar cycles for hypnosis. The last bar of a longer phrase turns.
+ * A named rhythm (RHYTHMS) brings its own kick, snare and hats instead.
  */
 export function generateDrums(o: Pick<GenOptions, 'bars' | 'style' | 'density' | 'seed' | 'mood'>): DrumHits {
   const rng = mulberry32(o.seed ^ 0x2f6e2b1);
@@ -1216,10 +1276,19 @@ export function generateDrums(o: Pick<GenOptions, 'bars' | 'style' | 'density' |
   const cycle = pick(rng, [3, 5, 7]);
   const kickRot = Math.floor(rng() * 3);
   const hatK = pick(rng, [5, 7, 9]);
+  const rhythm = RHYTHMS[shape];
+  const rhythmKick = rhythm ? pick(rng, rhythm.kick) : [];
 
   for (let bar = 0; bar < o.bars; bar++) {
     const at = (s: number) => bar * 16 + s;
     const fill = o.bars > 1 && bar === o.bars - 1;
+    if (rhythm) {
+      const b = rhythmBar(rhythm, rhythmKick, m, bar, fill, rng);
+      kick.push(...b.kick);
+      snare.push(...b.snare);
+      hat.push(...b.hat);
+      continue;
+    }
     // ---- kick and snare skeleton
     if (shape === 'straight') {
       [0, 4, 8, 12].forEach((s) => kick.push({ step: at(s), w: 1, vel: 1 }));

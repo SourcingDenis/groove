@@ -116,7 +116,7 @@
     if (!best) return;
     const { seed, part: res } = best;
     const parts: Ghost['parts'] = role === 'beat'
-      ? col.tracks.flatMap((t) => { const k = project.tracks[t].kind as keyof DrumHits; return (res as DrumHits)[k] ? [{ track: t, hits: (res as DrumHits)[k] }] : []; })
+      ? col.tracks.flatMap((t) => { const k = project.tracks[t].kind as keyof DrumHits; return (res as DrumHits)[k]?.length ? [{ track: t, hits: (res as DrumHits)[k] }] : []; })
       : [{ track: col.tracks[0], hits: res as GenHit[] }];
     const c: Cand = { id: ++counter, seed, bars, mood: gen.mood, parts, from: ctx.from, part: res, features: best.features, good: best.scored.good, taught: false, qid: queue!.id, mode };
     history = [c, ...history].slice(0, 12);
@@ -165,7 +165,7 @@
     store.setPhrase(to, cand.bars, $state.snapshot(cand.parts));
     engine.joinScene(tracks, to);
     // the critic waits to see what happens to it: kept, edited, cleared or written over
-    wrote(role!, to, col.tracks, $state.snapshot(cand.part) as Part, $state.snapshot(cand.features));
+    wrote(role!, to, tracks, $state.snapshot(cand.part) as Part, $state.snapshot(cand.features));
     link(tracks, to);
     cand = null;
     ghost = null;
@@ -356,6 +356,13 @@
         <button class="ic" onclick={discard} aria-label={tl('Discard')}><Icon name="close" size={18} /></button>
       {/if}
     </div>
+    {#if role === 'beat'}
+      <div class="chips" role="group" aria-label={tl('Rhythm')}>
+        {#each shapes as s (s.id)}
+          <button class:sel={gen.shape.beat === s.id} aria-pressed={gen.shape.beat === s.id} title={s.hint ? tl(s.hint) : undefined} onclick={() => setShape(s.id)}>{tl(s.label)}</button>
+        {/each}
+      </div>
+    {/if}
     {#if gen.tune}
     <div class="tune" id="gen-tune">
     <div class="chips" role="group" aria-label={tl('Mood')}>
@@ -364,9 +371,11 @@
       {/each}
     </div>
     <div class="opts">
-      <select aria-label={tl('Shape')} value={gen.shape[role]} onchange={(e) => setShape(e.currentTarget.value)}>
-        {#each shapes as s (s.id)}<option value={s.id}>{tl(s.label)}</option>{/each}
-      </select>
+      {#if role !== 'beat'}
+        <select aria-label={tl('Shape')} value={gen.shape[role]} onchange={(e) => setShape(e.currentTarget.value)}>
+          {#each shapes as s (s.id)}<option value={s.id}>{tl(s.label)}</option>{/each}
+        </select>
+      {/if}
       <div class="seg" role="group" aria-label={tl('Density')}>
         {#each DENSITY as d}
           <button class:sel={gen.density === d.v} aria-pressed={gen.density === d.v} onclick={() => setDensity(d.v)}>{tl(d.label)}</button>
@@ -382,7 +391,8 @@
     </p>
     {#if gen.piece}
       <button class="piece" onclick={() => (gen.piece = null)} aria-label={tl('Whole clip again')}>{tl('Piece {at}', { at: pieceName(gen.piece) })} ✕</button>
-    {:else if cand}
+    {:else if cand && role !== 'beat'}
+      <!-- the beat has the rhythms in this room, so the kick row stays in sight -->
       <p class="cap tip">↔ {tl('Drag the ruler to change a piece')}</p>
     {/if}
   {:else}

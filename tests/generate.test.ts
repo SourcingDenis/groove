@@ -264,6 +264,35 @@ describe('drums', () => {
     expect(a.snare.map((h) => h.step)).toEqual([4, 12]);
   });
 
+  it('named rhythms keep their kick and snare in every mood, density and bar', () => {
+    const on = (row: { step: number; prob?: number; every?: unknown }[], bar: number) =>
+      row.filter((h) => h.step >> 4 === bar && h.prob === undefined && !h.every).map((h) => h.step % 16);
+    const must: Record<string, { kick: number[]; snare: number[] }> = {
+      four: { kick: [0, 4, 8, 12], snare: [4, 12] }, kick: { kick: [0, 4, 8, 12], snare: [] },
+      breaks: { kick: [0, 10], snare: [4, 12] }, dnb: { kick: [0, 10], snare: [4, 12] },
+      twostep: { kick: [0, 10], snare: [4, 12] }, boombap: { kick: [0], snare: [4, 12] },
+      trap: { kick: [0, 10], snare: [8] }, electro: { kick: [0, 6, 10], snare: [4, 12] },
+      dembow: { kick: [0, 4, 8, 12], snare: [3, 6, 11, 14] },
+    };
+    for (const [style, m] of Object.entries(must)) {
+      expect(DRUM_STYLES.some((s) => s.id === style), style).toBe(true);
+      for (const mood of moods) for (const density of [0, 0.6, 1]) for (const seed of [1, 2, 3]) {
+        const a = d({ style, mood, density, seed });
+        for (const bar of [0, 1]) {
+          expect(on(a.kick, bar), style).toEqual(expect.arrayContaining(m.kick));
+          expect(on(a.snare, bar), style).toEqual(expect.arrayContaining(m.snare));
+        }
+        if (style === 'four') expect(a.kick).toHaveLength(8);
+      }
+    }
+  });
+
+  it('kick only leaves the snare and hats out, and takes still differ', () => {
+    const takes = [1, 2, 3, 4, 5, 6].map((seed) => d({ style: 'kick', seed, density: 0.6 }));
+    for (const t of takes) expect([...t.snare, ...t.hat]).toEqual([]);
+    expect(new Set(takes.map((t) => t.kick.map((h) => h.step).join())).size).toBeGreaterThan(2);
+  });
+
   it('half-time puts the snare on three, late in a nostalgic mood', () => {
     const s = d({ bars: 1, style: 'half', mood: 'nostalgic' }).snare.find((h) => h.step === 8)!;
     expect(s).toBeDefined();

@@ -70,7 +70,10 @@ export function nudgePart(part: Part, len: number, key: Key, rng: () => number, 
   if (isDrums(part)) {
     // one drum changes (two changes may touch two)
     const out = { kick: part.kick, snare: part.snare, hat: part.hat };
-    const k = DRUMS[Math.floor(rng() * 3) % 3];
+    // a drum the take leaves out stays out
+    const used = DRUMS.filter((d) => part[d].length);
+    const from = used.length ? used : DRUMS;
+    const k = from[Math.floor(rng() * from.length) % from.length];
     out[k] = one(part[k], false);
     return out;
   }
