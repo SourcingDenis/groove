@@ -5,6 +5,7 @@ import { transposeInScale } from '../notes';
 import { clipsOf, MAX_EVERY, trackLength } from '../engine/sequencer';
 import { clampLen } from '../pianoroll';
 import type { Captured } from '../live/capture';
+import type { SongPlan } from '../lab/guide';
 import { requantize, timing } from '../quantize';
 import { arrBars, BAR_STEPS, barOfClip, blocksAt, cleanMarks, emptyScene, eraseRange, fillAll, layering, stopHit, stripDown, MAX_BARS, moveBlock, placeBlock, recordBar, removeBlock, resizeBlock, skeleton, validLoop, type FormId } from '../arrangement';
 import { findParam, movePoint, removePoint, setPoint, snapT } from '../automation';
@@ -242,8 +243,9 @@ export class Store {
    * Write a whole phrase (a beatbox or hummed take) into a scene as one undo step. The tracks in
    * `writes` are cleared first and get the phrase's length (1, 2 or 4 bars); the scene grows to fit.
    * A write's `loop` makes the track repeat after that many steps (a polymeter against the bar).
+   * `clear`: tracks the phrase replaces with nothing (the snare of a beat that is now only a kick).
    */
-  setPhrase(scene: number, bars: number, writes: { track: number; loop?: number; hits: { step: number; notes: number[]; vel: number; len?: number; slide?: boolean; accent?: boolean; prob?: number; ratchet?: number; nudge?: number; every?: [number, number]; locks?: { tone?: number; decay?: number } }[] }[]) {
+  setPhrase(scene: number, bars: number, writes: { track: number; loop?: number; hits: { step: number; notes: number[]; vel: number; len?: number; slide?: boolean; accent?: boolean; prob?: number; ratchet?: number; nudge?: number; every?: [number, number]; locks?: { tone?: number; decay?: number } }[] }[], clear: number[] = []) {
     const length = bars * 16;
     if (!LENGTHS.includes(length) || !this.project.patterns[scene]) return;
     this.edit((p) => {
@@ -283,6 +285,12 @@ export class Store {
           }
         }
         pt.has[w.track] = true;
+      }
+      for (const t of clear) {
+        if (!p.tracks[t]) continue;
+        pt.has[t] = false;
+        pt.steps[t] = Array.from({ length: pt.length }, emptyStep);
+        pt.trackLen[t] = pt.length;
       }
     });
   }
@@ -1025,6 +1033,27 @@ export class Store {
       p.arrLoop = null;
     });
     return n;
+  }
+
+  /** A planned song (`planSong`): the varied copy of the loop in its scene, the timeline and its sections. One undo step; the timeline plays. */
+  arrSong(plan: SongPlan) {
+    this.edit((p) => {
+      const src = p.patterns[plan.scene];
+      if (plan.alt >= 0) {
+        const pt = emptyPattern(p.patterns[plan.alt].name, p.tracks.length, src.length);
+        for (const { track, row, n } of plan.rows) {
+          pt.steps[track] = structuredClone(fitRow(row, src.length));
+          pt.trackLen[track] = n;
+          pt.has[track] = true;
+        }
+        if (src.auto) pt.auto = structuredClone(src.auto);
+        p.patterns[plan.alt] = pt;
+      }
+      p.arr = plan.arr.map((b) => ({ ...b }));
+      p.marks = cleanMarks(plan.marks);
+      p.arrLoop = null;
+      p.mode = 'arrangement';
+    });
   }
 
   arrClear() {

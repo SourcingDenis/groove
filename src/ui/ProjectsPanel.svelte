@@ -15,8 +15,10 @@
     project: Project;
     /** bumped by the app whenever the list or the open project changes */
     version: number;
+    /** a new beat, step by step */
+    onNew: () => void;
   }
-  let { library, project, version }: Props = $props();
+  let { library, project, version, onNew }: Props = $props();
 
   let list = $state<ProjectMeta[]>([]);
   let renaming = $state<string | null>(null);
@@ -33,7 +35,6 @@
 
   const currentId = $derived.by(() => { void version; return library.current?.id ?? null; });
   const date = (ms: number) => new Date(ms).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' });
-  const nextName = () => tl('Beat {n}', { n: list.length + 1 });
 
   function startRename(m: ProjectMeta) {
     renaming = m.id;
@@ -111,7 +112,7 @@
     {/each}
   </ul>
   <div class="row">
-    <button onclick={() => void library.create(nextName())}>{tl('+ New')}</button>
+    <button onclick={onNew}>{tl('+ New beat')}</button>
     <button onclick={() => void library.duplicate(tl('{name} copy', { name: library.current?.name ?? '' }))}>{tl('Duplicate')}</button>
   </div>
   <div class="row" role="group" aria-label={tl('Start from a style')}>

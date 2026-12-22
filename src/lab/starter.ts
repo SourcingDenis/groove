@@ -66,6 +66,26 @@ export const GENRES: Genre[] = [
   },
 ];
 
+/** The style's tempo, swing, key and sounds on the project in `store`; notes are not touched. */
+export function applyGenre(store: Store, genre: Genre) {
+  store.setBpm(genre.bpm);
+  store.setSwing(genre.swing);
+  store.setKey({ ...genre.key });
+  const sound = genre.sound;
+  if (!sound) return;
+  const at = (kind: TrackKind) => store.get().tracks.findIndex((t) => t.kind === kind);
+  if (sound.kit) store.applyKit(sound.kit);
+  for (const [kind, preset] of Object.entries(sound.presets ?? {}) as [TrackKind, string][]) {
+    const i = at(kind);
+    if (i >= 0) store.setPreset(i, preset);
+  }
+  for (const fx of sound.fx ?? []) {
+    const i = at(fx.kind);
+    const id = i >= 0 ? store.addDevice(i, fx.device) : null;
+    if (id) for (const [key, v] of Object.entries(fx.params)) store.setDeviceParam(i, id, key, v);
+  }
+}
+
 /**
  * A new project whose first scene is a ready beat in the genre's style: drums, chords, bass and melody that fit
  * together, over a clean set of scenes. The seed makes it reproducible; each call without one is different.
@@ -73,10 +93,8 @@ export const GENRES: Genre[] = [
 export function starterProject(genre: Genre, seed = newSeed(), bars = 2): Project {
   const base = defaultProject();
   base.patterns = base.patterns.map((p, i) => (i === 0 ? emptyPattern(p.name, base.tracks.length) : p));
-  base.bpm = genre.bpm;
-  base.swing = genre.swing;
-  base.key = { ...genre.key };
   const store = new Store(base);
+  applyGenre(store, genre);
   const idx = (kinds: string[]) => base.tracks.findIndex((t) => kinds.includes(t.kind));
   const r = generateScene(
     { key: genre.key, bars, density: genre.density, seed, mood: genre.mood },
@@ -92,19 +110,5 @@ export function starterProject(genre: Genre, seed = newSeed(), bars = 2): Projec
     { track: idx(['lead']), hits: r.melody },
   ].filter((w) => w.track >= 0);
   if (LENGTHS.includes(bars * 16)) store.setPhrase(0, bars, writes);
-  const sound = genre.sound;
-  if (sound) {
-    const at = (kind: TrackKind) => store.get().tracks.findIndex((t) => t.kind === kind);
-    if (sound.kit) store.applyKit(sound.kit);
-    for (const [kind, preset] of Object.entries(sound.presets ?? {}) as [TrackKind, string][]) {
-      const i = at(kind);
-      if (i >= 0) store.setPreset(i, preset);
-    }
-    for (const fx of sound.fx ?? []) {
-      const i = at(fx.kind);
-      const id = i >= 0 ? store.addDevice(i, fx.device) : null;
-      if (id) for (const [key, v] of Object.entries(fx.params)) store.setDeviceParam(i, id, key, v);
-    }
-  }
   return store.get();
 }

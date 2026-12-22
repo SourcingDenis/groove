@@ -1,12 +1,13 @@
 <script lang="ts">
   // The first screen: the saved projects, and the ways to start a new one. Nothing opens until one is picked.
   import Icon from './Icon.svelte';
+  import { genFromStyle } from './simple/gen.svelte';
   import { showToast } from './toast.svelte';
   import { tl } from '../i18n.svelte';
   import type { Library } from '../store/library';
   import type { ProjectMeta } from '../store/persist';
   import { pitchClassName, SCALES } from '../notes';
-  import { GENRES, starterProject } from '../lab/starter';
+  import { GENRES, starterProject, type Genre } from '../lab/starter';
 
   interface Props {
     library: Library;
@@ -14,9 +15,11 @@
     version: number;
     /** a project was chosen or made: show it */
     onOpen: () => void;
+    /** a new beat, step by step */
+    onGuide: () => void;
     onSettings: () => void;
   }
-  let { library, version, onOpen, onSettings }: Props = $props();
+  let { library, version, onOpen, onGuide, onSettings }: Props = $props();
 
   let list = $state<ProjectMeta[] | null>(null);
   let renaming = $state<string | null>(null);
@@ -48,6 +51,10 @@
     await library.create(name, project);
     onOpen();
   }
+  function startStyle(g: Genre) {
+    genFromStyle(g);
+    void make(`${tl(g.label)} ${(list?.length ?? 0) + 1}`, starterProject(g));
+  }
   async function commitRename() {
     if (renaming && newName.trim()) await library.rename(renaming, newName);
     renaming = null;
@@ -78,7 +85,7 @@
     <button class="ic" onclick={onSettings} aria-label={tl('Settings')}><Icon name="settings" size={20} /></button>
   </header>
 
-  <button class="new" onclick={() => void make(nextName())}>{tl('+ New')}</button>
+  <button class="new" onclick={onGuide}><b>{tl('+ New beat')}</b><small>{tl('Step by step: style, drums, bass, chords, melody, song')}</small></button>
   {#if error}<p class="err" role="alert">{error}</p>{/if}
 
   <ul>
@@ -106,11 +113,14 @@
   <h2 id="styles">{tl('Start from a style')}</h2>
   <div class="styles" role="group" aria-labelledby="styles">
     {#each GENRES as g (g.id)}
-      <button onclick={() => void make(`${tl(g.label)} ${(list?.length ?? 0) + 1}`, starterProject(g))}>{tl(g.label)}<small>{g.bpm}</small></button>
+      <button onclick={() => startStyle(g)}>{tl(g.label)}<small>{g.bpm}</small></button>
     {/each}
   </div>
 
-  <button onclick={() => fileInput?.click()}>{tl('Import file')}</button>
+  <div class="other">
+    <button onclick={() => void make(nextName())}>{tl('Without the guide')}</button>
+    <button onclick={() => fileInput?.click()}>{tl('Import file')}</button>
+  </div>
   <input bind:this={fileInput} type="file" accept=".groove,application/json" onchange={importFile} hidden />
 </main>
 
@@ -119,7 +129,10 @@
   header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   h1 { margin: 0; font-size: 24px; }
   h2 { margin: 8px 0 0; font-size: var(--fs-body); color: var(--text-2); }
-  .new { min-height: 52px; font-size: var(--fs-value); font-weight: 700; background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .other { display: flex; flex-wrap: wrap; gap: 6px; }
+  .other button { flex: 1; min-height: 44px; }
+  .new small { color: inherit; font-weight: 400; font-size: var(--fs-label); }
+  .new { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 8px 12px; min-height: 64px; font-size: var(--fs-value); font-weight: 700; background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
   li { display: flex; align-items: stretch; gap: 4px; padding: 4px; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); }
   li.last { border-color: var(--accent); }
