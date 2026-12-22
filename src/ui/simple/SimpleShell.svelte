@@ -47,6 +47,8 @@
     song: boolean;
     onToggle: () => void;
     onProjects: () => void;
+    /** back to the projects screen */
+    onHome: () => void;
     onSettings: () => void;
     onMetro: () => void;
     onRecNotes: () => void;
@@ -218,7 +220,7 @@
   <!-- header: changes with the screen -->
   <header>
     {#if top.kind === 'grid'}
-      <button class="ic" onclick={p.onProjects} aria-label={tl('Projects')}><Icon name="left" size={20} /></button>
+      <button class="ic" onclick={p.onHome} aria-label={tl('All projects')}><Icon name="left" size={20} /></button>
       <button class="title" onclick={p.onProjects} aria-haspopup="dialog">{p.projectName}</button>
       <button class="ic" data-tour="simple-more" onclick={() => (more = true)} aria-haspopup="dialog" aria-label={tl('More')}>⋯</button>
     {:else if top.kind === 'clip'}
