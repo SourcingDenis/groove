@@ -47,6 +47,7 @@ export function features(): Feature[] {
         { t: tl('Hear it first'), d: tl('The part loops alone, through the track’s own sound and effects. Use puts it in a new clip; your clips are never written over.') },
         { t: tl('Generate all'), d: tl('Chords, bass, melody and drums in one go, from one progression. 🔒 keeps a line while 🎲 re-rolls the others around it.') },
         { t: tl('Part by part, on a phone'), d: tl('The take is drawn on the roll as dashed notes. Beat, bass, chords, lead, bells, in order: each part fits the ones already in the scene.') },
+        { t: tl('Similar and Melody first'), d: tl('On a phone, ≈ Similar changes a note or two and keeps the rest. Melody first turns the order round: chords and bass are found under your tune.') },
         { t: tl('Start from a style'), d: tl('Techno, Dub techno, Acid, Hard techno, Industrial, Breaks, Minimal, House, Hip-hop, Lo-fi, Trap or Dark ambient: a new project with a seeded beat in the genre’s tempo and key.') },
       ],
       where: [tl('Create'), tl('Sound'), tl('Generate')],
@@ -79,7 +80,7 @@ export function features(): Feature[] {
         { t: tl('Launch on the beat'), d: tl('Clips start on the next beat, bar or 2–4 bars, so changes always land in time.') },
         { t: tl('Scenes'), d: tl('A row of clips is a scene: launch it in one tap, sixteen of them per project.') },
         { t: tl('Follow actions'), d: tl('After a few bars a track can move on by itself — to the next, a random or another clip — with a chance you set.') },
-        { t: tl('Up to 16 tracks'), d: tl('Kick, snare, hat, bass, lead, chord pad, FM bell and sampler, renamed and reordered as you like. On a phone the drums share one Beat column.') },
+        { t: tl('Up to 16 tracks'), d: tl('Kick, snare, clap, hat, bass, lead, chord pad, FM bell and sampler, renamed and reordered as you like. On a phone the drums share one Beat column.') },
       ],
       where: [tl('Create'), tl('Clips')],
       phone: [tl('Clips (the first screen)')],
@@ -96,6 +97,7 @@ export function features(): Feature[] {
         { t: tl('Conditions and cycles'), d: tl('Play a step only with FILL, only on the first pass, or on pass 3 of every 4.') },
         { t: tl('Polymeter'), d: tl('Patterns of 16, 32 or 64 steps, and every track can have its own length — a 12-step hat against a 16-step bar.') },
         { t: tl('Automation'), d: tl('Draw a curve for any fader, knob or effect under the clip, or record it by moving controls while playing.') },
+        { t: tl('Quantize, even later'), d: tl('Recorded notes remember how you played them: pull them to the grid by 0–100 %, before or after the take, and back again.') },
         { t: tl('Develop'), d: tl('Invert, play backwards, twice as slow or fast; four or eight variations that each change one thing; kick and bass as one line, one drum at a time, a melody split between two instruments.') },
         { t: tl('Freeze to audio'), d: tl('Render a clip onto a sampler track and mute the original: commit and move on.') },
       ],
@@ -163,13 +165,15 @@ export function features(): Feature[] {
       lead: tl('Groove is an instrument, not only an editor. Play pads and a keyboard in the current key, throw effects with the XY pad, switch mute scenes on the bar — and record all of it into the pattern.'),
       items: [
         { t: tl('Play surface'), d: tl('A pad per track, a keyboard in key for melodic tracks, sampler slices as pads. Multi-touch.') },
+        { t: tl('Capture'), d: tl('Played something good with nothing recording? Capture turns the last phrase into a clip.') },
         { t: tl('XY pad, FILL and repeat'), d: tl('Filter, delay throw and reverb wash under one finger; hold FILL, or repeat in 1/4, 1/8 and 1/16.') },
         { t: tl('Motion'), d: tl('Tilt the phone to move the effect, knock on it to hit a drum, shake it to mutate the sound.') },
+        { t: tl('Visuals'), d: tl('A full-screen scene that moves with the music: the kick zooms, the bass warps, the highs flicker.') },
         { t: tl('MIDI'), d: tl('Play notes from a controller, learn knobs, send or follow a tempo clock.') },
       ],
       where: [tl('Perform')],
       phone: ['⋯', tl('Play live')],
-      steps: [tl('Press ● REC: one bar is counted in'), tl('Play pads or keys: the notes land on the grid'), tl('Hold the XY pad for a build-up')],
+      steps: [tl('Press Record notes: one bar is counted in'), tl('Play pads or keys: the notes land on the grid'), tl('Hold the XY pad for a build-up')],
     },
     {
       id: 'keep',
@@ -190,15 +194,55 @@ export function features(): Feature[] {
   ];
 }
 
+export interface Chapter { kicker: string; title: string; text: string; /** feature pages that tell more */ links: string[] }
+
+/** The scroll story on the start page, one entry per chapter of `story/place.ts`. */
+export function story(): Chapter[] {
+  return [
+    {
+      kicker: tl('Idea'), title: tl('Hum it, beatbox it, or let Groove suggest'), links: ['voice', 'generate'],
+      text: tl('A take from the microphone becomes drum steps or notes in your key. Generate adds the parts around it in the mood you pick, and plays them to you before anything is written.'),
+    },
+    {
+      kicker: tl('Clips'), title: tl('Every part becomes a clip you can launch'), links: ['clips'],
+      text: tl('Columns are tracks, rows are scenes. Press a scene and its whole row waits for the bar line, then takes over in time.'),
+    },
+    {
+      kicker: tl('Notes'), title: tl('Go in as deep as a single step'), links: ['steps'],
+      text: tl('Steps for drums, a piano roll for melodies, with chance, ratchets and slides on any note. When the loop gets stale, Develop turns it upside down, backwards or into variations.'),
+    },
+    {
+      kicker: tl('Sound'), title: tl('Shape the sound, or breed a new one'), links: ['sound'],
+      text: tl('Presets, knobs and up to six effects on every track. In Evolve you mark the sounds you like, and the next generation grows from them.'),
+    },
+    {
+      kicker: tl('Song'), title: tl('Lay the scenes out and it is a song'), links: ['arrange'],
+      text: tl('Put scenes on a timeline of up to 64 bars, or record your launches straight onto it. Mark sections, cut what is not needed, add an ending.'),
+    },
+    {
+      kicker: tl('Mix'), title: tl('Make room for the kick'), links: ['mix'],
+      text: tl('Faders in dB, shared delay and reverb, and sidechain that dips the bass and chords on every kick.'),
+    },
+    {
+      kicker: tl('Perform'), title: tl('Play it like an instrument'), links: ['perform'],
+      text: tl('Pads and keys in the right scale, filter and delay under one finger, a MIDI controller if you have one. Forgot to press record? Capture keeps the phrase you just played.'),
+    },
+    {
+      kicker: tl('Keep'), title: tl('Take it with you'), links: ['keep'],
+      text: tl('Render the song to WAV, export a file per track, or send the whole beat as a link that opens as a project.'),
+    },
+  ];
+}
+
 export interface Concept { n: string; title: string; text: string; where: string }
 
 /** The mental model in four ideas, in the order you meet them. */
 export function concepts(): Concept[] {
   return [
     {
-      n: '1', where: tl('Session'),
+      n: '1', where: tl('Create'),
       title: tl('A clip is a loop on one track'),
-      text: tl('The Session grid has a column per track and a row per scene. Each cell is a clip: a short pattern for that track. Tap one and it starts on the next bar line, in time with everything already playing. A scene button launches a whole row.'),
+      text: tl('The grid in Create has a column per track and a row per scene. Each cell is a clip: a short pattern for that track. Tap one and it starts on the next bar line, in time with everything already playing. A scene button launches a whole row.'),
     },
     {
       n: '2', where: tl('Steps'),
@@ -211,7 +255,7 @@ export function concepts(): Concept[] {
       text: tl('Each track has a preset (kit, bass, pad, bell…), the macros Tune, Length and Brightness, and up to six effects: EQ, compressor, filter, saturator, dub delay, reverb, chorus. Let the kick duck the bass and chords for the pump of a club mix.'),
     },
     {
-      n: '4', where: tl('Arrangement'),
+      n: '4', where: tl('Arrange'),
       title: tl('Scenes become a song'),
       text: tl('Launch scenes live, or place their clips on the timeline (up to 64 bars) and play the song back. Record your moves as automation, then export a WAV, or one file per track.'),
     },
@@ -221,12 +265,12 @@ export function concepts(): Concept[] {
 /** A recipe a newcomer can follow without reading anything else. */
 export function firstBeat(): string[] {
   return [
-    tl('Open Groove and press ▶ (or Space): a simple beat is already playing.'),
-    tl('In Session, tap other clips to launch them, and tap an empty slot to make a new clip.'),
-    tl('Open Steps and tap cells to move the kick, snare and hats. Hold a step for velocity, chance and ratchet.'),
-    tl('Open Sound, then Generate: pick a mood, listen, and press Use to write bass, chords or a melody that fit.'),
-    tl('Open Live, press ● REC and play the pads or the keyboard on top; what you play is written into the clip.'),
-    tl('Open More and export a WAV, or share the beat as a link.'),
+    tl('Open Groove and pick a style: a new project opens with a beat in it. Press ▶ (or Space).'),
+    tl('In Create, tap clips to launch them, and tap an empty slot to make a new clip.'),
+    tl('The steps of the clip are under the grid (on a tablet, in Steps). Tap cells to move the kick, snare and hats; hold a step for velocity, chance and ratchet.'),
+    tl('On an empty clip press Generate: pick a mood, listen, and press Use to write bass, chords or a melody that fit.'),
+    tl('Open Perform, press Record notes and play the pads or the keyboard on top; what you play is written into the clip.'),
+    tl('Lay the scenes out in Arrange, then render a WAV from the Record menu, or share the beat as a link from the project menu.'),
   ];
 }
 

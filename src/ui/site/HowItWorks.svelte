@@ -40,7 +40,7 @@
   </ol>
 
   <div class="two">
-    <div class="quick" use:reveal>
+    <div class="quick" id="first-beat" use:reveal>
       <h3>{tl('Your first beat in five minutes')}</h3>
       <div class="seg" role="group" aria-label={tl('Device')}>
         <button class:sel={!onPhone} aria-pressed={!onPhone} onclick={() => (onPhone = false)}>{tl('Computer and tablet')}</button>
@@ -52,7 +52,7 @@
       </ol>
       {/key}
     </div>
-    <div class="keys" use:reveal={120}>
+    <div class="keys" id="keys" use:reveal={120}>
       <h3>{tl('Keys')}</h3>
       <dl>
         {#each keys as [k, d]}
@@ -80,6 +80,7 @@
   .where { margin-top: var(--s-1); font-size: 12px; color: var(--text-3); }
   .where b { color: var(--text-1); font-weight: 600; }
 
+  .quick, .keys { scroll-margin-top: 112px; }
   .two { display: grid; gap: var(--s-8); margin-top: var(--s-8); }
   h3 { margin: 0 0 var(--s-3); font: 700 16px var(--mono); }
   .seg { display: inline-flex; gap: 2px; margin-bottom: var(--s-3); padding: 2px; background: var(--surface-1); border: 1px solid var(--divider); border-radius: 6px; }

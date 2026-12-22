@@ -3,7 +3,7 @@
   import { features, stages } from './content';
   import { APP_HASH, featureHash, HOW_HASH } from './route';
   import Glyph from './Glyph.svelte';
-  import SeqDemo from './SeqDemo.svelte';
+  import Story from './story/Story.svelte';
   import PhoneScreens from './PhoneScreens.svelte';
   import { reveal, spotlight } from './fx';
   import SiteBar from './SiteBar.svelte';
@@ -12,7 +12,6 @@
   const list = $derived(stages().map((s) => ({ ...s, items: all.filter((f) => f.stage === s.id) })));
   // a node takes the colour of its place in the flow
   const colour = (id: string) => `var(--track-${all.findIndex((f) => f.id === id) % 8})`;
-  let map: HTMLElement | undefined = $state();
 </script>
 
 <SiteBar />
@@ -25,17 +24,15 @@
     <div class="cta">
       <a class="btn primary big" href={APP_HASH}>{tl('Open Groove')} →</a>
       <a class="btn big" href={HOW_HASH}>{tl('How it works')} →</a>
-      <button class="btn big" onclick={() => map?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{tl('See what it does')} ↓</button>
+      <button class="btn big" onclick={() => document.getElementById('story')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{tl('See what it does')} ↓</button>
     </div>
   </section>
 
-  <section class="demo-hero" aria-label={tl('A sequencer in motion')}>
-    <SeqDemo />
-  </section>
+  <Story />
 
   <PhoneScreens />
 
-  <section class="map" bind:this={map} aria-labelledby="map-title">
+  <section class="map" aria-labelledby="map-title">
     <div class="maphead">
       <h2 id="map-title">{tl('From an idea to a finished track')}</h2>
       <p>{tl('The whole tool on one diagram. Signal flows left to right; open any block to read what it does and how to try it.')}</p>
@@ -66,6 +63,10 @@
     <p class="loopback"><span aria-hidden="true">↺</span> {tl('And round again: a shared beat opens as a new project for the next jam.')}</p>
   </section>
 
+  <section class="close">
+    <h2>{tl('Ready when you are')}</h2>
+    <a class="btn primary big" href={APP_HASH}>{tl('Open Groove')} →</a>
+  </section>
 </main>
 
 <style>
@@ -79,7 +80,6 @@
   h1 { margin: 0; font: 700 clamp(30px, 5vw, 54px)/1.06 var(--mono); letter-spacing: -0.03em; text-wrap: balance; }
   .sub { margin: var(--s-4) 0 0; font-size: 17px; line-height: 1.6; color: var(--text-2); max-width: 640px; }
   .cta { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-6); }
-  .demo-hero { animation: up .4s ease-out .1s both; }
 
   .map { padding-top: 48px; scroll-margin-top: 72px; }
   .maphead { display: grid; gap: var(--s-2); margin-bottom: var(--s-8); max-width: 720px; }
@@ -124,6 +124,7 @@
   .loopback { margin: var(--s-6) 0 0; padding-left: 28px; color: var(--text-2); font-size: 13px; }
   .loopback span { color: var(--accent); font-weight: 700; }
 
+  .close { margin-top: 72px; padding: 32px var(--s-6); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-4); background: var(--surface-1); border: 1px solid var(--divider); border-radius: 6px; }
 
   @media (max-width: 520px) {
     .hero { padding-top: 24px; }
@@ -145,5 +146,5 @@
   @keyframes flowv { to { background-position: 0 100%; } }
   @keyframes flowh { to { background-position: 100% 0; } }
   @keyframes up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-  @media (prefers-reduced-motion: reduce) { .hero, .demo-hero, .stage::before, .home::before, .home::after { animation: none; } .node, .go { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .hero, .stage::before, .home::before, .home::after { animation: none; } .node, .go { transition: none; } }
 </style>
