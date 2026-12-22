@@ -437,6 +437,96 @@ export function harmonyOverBass(key: Key, mood: string, roots: (number | null)[]
   });
 }
 
+/**
+ * Chords under a melody that is already there: one chord per bar from the mood's vocabulary (the chords of its
+ * progressions and the triads of its scale), chosen so the melody's long notes and strong beats are chord tones,
+ * notes a semitone above a chord tone on a strong beat are avoided, the chords move the way the mood's
+ * progressions move, and the phrase starts and ends near home. A Viterbi pass over the bars finds the best line;
+ * the seed adds a little jitter, so another seed can give another good harmonisation. `roots` (a bass line
+ * already there) fixes the root of a bar. A bar the melody leaves silent is chosen by how the chords move.
+ */
+export function harmonizeMelody(key: Key, mood: string, melody: GenHit[], bars: number, seed: number, roots?: (number | null)[]): BarChord[] {
+  const own = harmony(key, mood, bars, seed);
+  const notes = melody.filter((h) => h.notes.length && (h.prob ?? 1) > 0.3);
+  if (!notes.length) return roots?.some((r) => r !== null) ? harmonyOverBass(key, mood, roots, seed) : own;
+  const m = moodOf(mood);
+  const major = isMajor(key);
+  const scale = m.scale(major).map((i) => pc(key.root + i));
+  const pal = new Set(moodPalette(m.id, key));
+  const triad = (r: number): number[] => {
+    const third = [3, 4].find((i) => scale.includes(pc(r + i))) ?? (major ? 4 : 3);
+    const fifth = [7, 6, 8].find((i) => scale.includes(pc(r + i))) ?? 7;
+    return [0, third, fifth];
+  };
+  // the vocabulary, as chords with absolute roots; the moves the progressions make between them
+  const vocab: BarChord[] = [];
+  const idOf = new Map<string, number>();
+  const add = (root: number, q: number[]) => {
+    const id = `${pc(root)}:${q.join(',')}`;
+    if (!idOf.has(id)) { idOf.set(id, vocab.length); vocab.push({ root: pc(root), pcs: [...new Set(q.map((t) => pc(root + t)))], q }); }
+    return idOf.get(id)!;
+  };
+  const moves = new Set<string>();
+  for (const prog of m.progs(major)) {
+    const ids = prog.map((ch) => add(key.root + ch.root, ch.q));
+    ids.forEach((id, i) => moves.add(`${id}>${ids[(i + 1) % ids.length]}`));
+  }
+  for (const i of m.scale(major)) add(key.root + i, triad(pc(key.root + i)));
+  if (roots) for (const r of roots) if (r !== null && !vocab.some((c) => c.root === pc(r))) add(r, triad(pc(r)));
+
+  const rng = mulberry32(seed ^ 0x6a09e667);
+  const tonic = pc(key.root);
+  // how well chord c sits under bar b of the melody
+  const fit = (c: BarChord, b: number): number => {
+    const r = roots?.[b];
+    if (r !== null && r !== undefined && c.root !== pc(r)) return -Infinity;
+    let sum = 0, w = 0;
+    for (const h of notes) {
+      const from = Math.max(h.step, b * 16), to = Math.min(h.step + Math.max(1, h.len), b * 16 + 16);
+      if (to <= from) continue;
+      const strongOn = h.step >= b * 16 && h.step % 4 === 0;
+      const wt = (to - from) * (strongOn ? 1.6 : 1) * (h.step === b * 16 ? 1.5 : 1);
+      for (const n of h.notes) {
+        const p = pc(n);
+        let v = c.pcs.includes(p) ? 1 : pal.has(p) ? -0.15 : -0.6;
+        // an avoid note: a semitone above a chord tone, on a strong beat
+        if (strongOn && !c.pcs.includes(p) && c.pcs.some((t) => pc(p - t) === 1)) v -= 0.4;
+        sum += v * wt;
+        w += wt;
+      }
+    }
+    return w ? sum / w : 0;
+  };
+  const hyp = m.id === 'hypnotic';
+  const step = (a: number, c: number): number => {
+    if (a === c) return hyp ? 0.05 : -0.12;
+    let v = moves.has(`${a}>${c}`) ? 0.2 : 0;
+    const d = pc(vocab[c].root - vocab[a].root);
+    if (d === 5 || d === 7) v += 0.08;
+    return v;
+  };
+  const score: number[][] = [];
+  const back: number[][] = [];
+  for (let b = 0; b < bars; b++) {
+    score.push([]); back.push([]);
+    vocab.forEach((c, ci) => {
+      let local = fit(c, b) + rng() * 0.18;
+      if (b === 0 && c.root === tonic) local += 0.25;
+      if (b === bars - 1 && bars > 1) local += c.root === tonic ? 0.2 : c.root === pc(tonic + 7) ? 0.08 : 0;
+      if (b === 0) { score[b][ci] = local; back[b][ci] = -1; return; }
+      let best = -Infinity, arg = 0;
+      score[b - 1].forEach((prev, pi) => { const v = prev + step(pi, ci); if (v > best) { best = v; arg = pi; } });
+      score[b][ci] = best + local;
+      back[b][ci] = arg;
+    });
+  }
+  let ci = score[bars - 1].reduce((bi, v, i, a) => (v > a[bi] ? i : bi), 0);
+  if (!Number.isFinite(score[bars - 1][ci])) return roots ? harmonyOverBass(key, mood, roots, seed) : own;
+  const out: BarChord[] = [];
+  for (let b = bars - 1; b >= 0; b--) { out.unshift(vocab[ci]); ci = back[b][ci]; }
+  return out.map((c) => ({ root: c.root, pcs: [...c.pcs], q: [...(c.q ?? [])] }));
+}
+
 /** Bar chords from given chord notes (a chord clip), falling back to the mood's own where a bar is silent. */
 function barChords(o: GenOptions): BarChord[] {
   const own = o.harmony?.length === o.bars ? o.harmony : harmony(o.key, o.mood ?? DEFAULT_MOOD, o.bars, o.seed);
@@ -527,7 +617,8 @@ export function generateBass(o: GenOptions): GenHit[] {
   const range = o.range ?? RANGE.bass;
   const total = o.bars * 16;
   const chords = barChords(o);
-  const pedal = !o.chords?.some((x) => x.length) && rng() < m.pedal * (shape === 'walk' ? 0.3 : 1);
+  // a bass under a melody's harmony follows it: no pedal
+  const pedal = !o.chords?.some((x) => x.length) && !o.harmony && rng() < m.pedal * (shape === 'walk' ? 0.3 : 1);
   const kick = o.kickSteps?.length ? [...new Set(o.kickSteps.map((s) => pc16(s)))].sort((a, b) => a - b) : [0, 4, 8, 12];
   const low = (p: number) => foldInto(p + 24, range[0], range[0] + 11);
   const pool = notesIn([...new Set([...m.scale(isMajor(o.key)).map((i) => pc(o.key.root + i)), ...chords.flatMap((c) => c.pcs)])], range);

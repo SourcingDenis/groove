@@ -5,7 +5,7 @@
   import { rankPart, TERM_LABELS, type Features, type Part, type RankedPart } from '../../lab/critic';
   import { rerollPiece, similarTakes } from '../../lab/similar';
   import { passedOver, tasteOf, wrote } from '../critic.svelte';
-  import { barsFor, hitsOf, nextRole, ORDER, ROLE_KIND, ROLE_LABEL, roleOf, sceneContext, tiled, type Role } from '../../lab/build';
+  import { barsFor, hitsOf, nextRole, ORDER, orderFor, ROLE_KIND, ROLE_LABEL, roleOf, sceneContext, tiled, type Role } from '../../lab/build';
   import { MOOD_DEFS, MOODS, newSeed, STYLES, type DrumHits, type GenHit, type MoodId, type PartKind } from '../../lab/generate';
   import type { Project } from '../../model';
   import { clipLen, hasClip, type Column } from '../../simple';
@@ -178,12 +178,23 @@
     make();
   }
 
-  const next = $derived(role ? nextRole(filled, role) : null);
+  const order = $derived(orderFor(filled, gen.melodyFirst));
+  const next = $derived(role ? nextRole(filled, role, gen.melodyFirst) : null);
+  /** the chords and bass of a scene with a melody and no beat are found under it */
+  const underMelody = $derived(order[0] === 'lead');
+  /** Melody first, or back: in an empty scene it opens the first part of the new order. */
+  function toggleOrder() {
+    gen.melodyFirst = !gen.melodyFirst;
+    if (!ORDER.some((r) => filled[r])) { const first = orderFor(filled, gen.melodyFirst)[0]; if (first !== role) onGoto(first); }
+  }
   const DENSITY: { v: number; label: string }[] = [{ v: 0.35, label: 'Sparse' }, { v: 0.6, label: 'Medium' }, { v: 0.85, label: 'Busy' }];
 
   /** What the candidate listens to, in words. */
   function fits(c: Cand): string {
+    if (role === 'lead' && underMelody && !c.from.length) return tl('The melody: chords and bass will be found under it');
     if (role === 'beat' || !c.from.length) return tl('Sets the groove of the scene');
+    if ((role === 'chords' || role === 'bass') && !c.from.includes('chords') && (c.from.includes('lead') || c.from.includes('bells')))
+      return tl('Found under the melody');
     const names = c.from.filter((r) => r !== role).map((r) => tl(ROLE_LABEL[r]).toLowerCase());
     return names.length ? tl('Fits the {parts}', { parts: names.join(' · ') }) : tl('Sets the groove of the scene');
   }
@@ -217,7 +228,7 @@
 
 <div class="gen" aria-label={tl('Generate')}>
   <div class="steps" bind:this={stepsEl} role="group" aria-label={tl('Parts of the track')}>
-    {#each ORDER as r, i}
+    {#each order as r, i (r)}
       {@const c = colOf(r)}
       <button class="step" class:cur={r === role} class:done={filled[r]} aria-current={r === role ? 'step' : undefined} disabled={!c && !canAdd}
         style:--c={c ? `var(--clip-${c.color % 14})` : 'var(--text-3)'} onclick={() => r !== role && onGoto(r)}>
@@ -226,6 +237,9 @@
         <span class="nm">{tl(ROLE_LABEL[r])}</span>
       </button>
     {/each}
+    <button class="order" class:sel={underMelody} aria-pressed={underMelody} disabled={underMelody && !gen.melodyFirst}
+      title={underMelody ? tl('Chords and bass are found under the melody') : tl('Start with the melody; chords and bass are found under it')}
+      onclick={toggleOrder}>♪ {tl('Melody first')}</button>
   </div>
 
   {#if role}
@@ -301,6 +315,9 @@
   .step .dot { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; font-size: 11px; border: 1px solid currentColor; }
   .step.done .dot { background: var(--c); border-color: var(--c); color: var(--surface-0); }
   .step :global(svg) { color: var(--c); }
+  .order { flex: 0 0 auto; min-height: 36px; padding: 0 10px; margin-left: 4px; font-size: var(--fs-caption); white-space: nowrap; background: var(--surface-2); border-color: transparent; color: var(--text-2); border-radius: 18px; }
+  .order.sel { background: var(--selected); color: var(--on-selected); }
+  .order:disabled { opacity: 1; }
   @media (max-width: 380px) { .step .nm { display: none; } }
   .chips { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
   .chips::-webkit-scrollbar { display: none; }

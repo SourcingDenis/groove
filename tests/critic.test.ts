@@ -74,6 +74,13 @@ describe('critic: the prior hears what usually works', () => {
     expect(score('bells', gaps)).toBeGreaterThan(score('bells', clash));
   });
 
+  it('under a melody: chords that hold its notes, a bass that sits with it', () => {
+    const melody = [0, 4, 8, 12, 16, 20, 24, 28].map((s, i) => n(s, [s < 16 ? [69, 72, 76, 81][i % 4] : [65, 69, 72, 77][i % 4]], 4));
+    const ctx: SceneContext = { melody, lead: melody, from: ['lead'] };
+    expect(score('chords', [n(0, [57, 60, 64], 16), n(16, [53, 57, 60], 16)], ctx)).toBeGreaterThan(score('chords', [n(0, [55, 59, 62], 16), n(16, [56, 59, 63], 16)], ctx));
+    expect(score('bass', [n(0, [33], 8), n(8, [33], 8), n(16, [29], 8), n(24, [29], 8)], ctx)).toBeGreaterThan(score('bass', [n(0, [34], 8), n(8, [34], 8), n(16, [30], 8), n(24, [30], 8)], ctx));
+  });
+
   it('a beat with a backbeat beats one without', () => {
     const kick = [0, 8, 16, 24].map((s) => n(s, []));
     const hat = Array.from({ length: 16 }, (_, i) => n(i * 2, [], 1, 0.5));

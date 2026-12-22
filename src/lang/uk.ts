@@ -1265,4 +1265,11 @@ export const UK: Record<string, string> = {
   "A small change to the take": "Невелика зміна варіанта",
   "Only {at} is new": "Нове лише {at}",
   "Drag the ruler to change a piece": "Проведіть по лінійці — зміниться кусок",
+  "under the melody": "під мелодію",
+  "consonant with the melody": "консонує з мелодією",
+  "Melody first": "Спершу мелодія",
+  "Chords and bass are found under the melody": "Акорди й бас підбираються під мелодію",
+  "Start with the melody; chords and bass are found under it": "Почати з мелодії; акорди й бас підберуться під неї",
+  "Found under the melody": "Підібрано під мелодію",
+  "The melody: chords and bass will be found under it": "Мелодія: акорди й бас підберуться під неї",
 };

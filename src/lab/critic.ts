@@ -40,6 +40,37 @@ function chordPcs(ctx: SceneContext, key: Key, bar: number): number[] | null {
   return [pc(r), pc(r + 3), pc(r + 4), pc(r + 7)];
 }
 
+/** The melody's notes that count for harmony (long ones and those on a beat), with a weight each. */
+function melodyWeights(melody: GenHit[]): { step: number; pc: number; w: number }[] {
+  return melody.filter((h) => h.notes.length && (h.prob ?? 1) > 0.3).flatMap((h) => {
+    const w = Math.max(1, h.len) * (strong(h.step) ? 1.6 : 1) * (h.step % 16 === 0 ? 1.5 : 1);
+    return h.len >= 2 || strong(h.step) ? h.notes.map((n) => ({ step: h.step, pc: pc(n), w })) : [];
+  });
+}
+
+/** The hit sounding at `step`: the last one that starts at or before it (the first, before any starts). */
+const soundingAt = (hits: GenHit[], step: number) => [...hits].reverse().find((h) => h.step <= step) ?? hits[0];
+
+/** Chords under a melody: the weighted share of its notes that are tones of the chord sounding under them. */
+function chordsUnderMelody(chords: GenHit[], melody: GenHit[] | undefined): number {
+  if (!melody?.length || !chords.length) return 0.5;
+  const ws = melodyWeights(melody);
+  const tot = ws.reduce((a, x) => a + x.w, 0);
+  if (!tot) return 0.5;
+  return ws.reduce((a, x) => a + (soundingAt(chords, x.step).notes.some((n) => pc(n) === x.pc) ? x.w : 0), 0) / tot;
+}
+
+/** A bass under a melody: how consonant the melody's notes are over the bass note sounding under them. */
+function bassUnderMelody(bass: GenHit[], melody: GenHit[] | undefined): number {
+  if (!melody?.length || !bass.length) return 0.5;
+  const ws = melodyWeights(melody);
+  const tot = ws.reduce((a, x) => a + x.w, 0);
+  if (!tot) return 0.5;
+  // thirds, fifths, sixths and the octave are at rest; ninths, sevenths and the fourth are colours; a minor second or a tritone grinds
+  const sound = (i: number) => ([0, 3, 4, 7, 8, 9].includes(i) ? 1 : [2, 5, 10, 11].includes(i) ? 0.6 : 0);
+  return ws.reduce((a, x) => a + sound(pc(x.pc - Math.min(...soundingAt(bass, x.step).notes))) * x.w, 0) / tot;
+}
+
 /** How much the bars of a line repeat each other: the share of onsets (with pitch class) that come back. */
 function selfSimilarity(hits: GenHit[], bars: number): number {
   const span = bars > 1 ? 16 : 8;
@@ -59,8 +90,8 @@ function selfSimilarity(hits: GenHit[], bars: number): number {
 
 export const FEATURES: Record<Role, readonly string[]> = {
   beat: ['kickDensity', 'fourFloor', 'backbeat', 'hatDensity', 'kickSync', 'ghosts', 'turn', 'bassLock', 'uncertain'],
-  bass: ['density', 'rests', 'sync', 'kickLock', 'downbeat', 'tonic', 'chordFit', 'movement', 'range', 'repeat', 'slides', 'uncertain'],
-  chords: ['hitsPerBar', 'rests', 'smooth', 'rootFit', 'spread', 'low', 'leadRoom', 'changes', 'repeat', 'uncertain'],
+  bass: ['density', 'rests', 'sync', 'kickLock', 'downbeat', 'tonic', 'chordFit', 'movement', 'range', 'repeat', 'slides', 'uncertain', 'melodyFit'],
+  chords: ['hitsPerBar', 'rests', 'smooth', 'rootFit', 'spread', 'low', 'leadRoom', 'changes', 'repeat', 'uncertain', 'melodyFit'],
   lead: ['density', 'rests', 'sync', 'chordFit', 'movement', 'leaps', 'range', 'repeat', 'motif', 'ending', 'bassRoom', 'lenVar', 'uncertain'],
   bells: ['density', 'rests', 'chordFit', 'leadClash', 'above', 'movement', 'range', 'motif', 'uncertain'],
 };
@@ -105,6 +136,7 @@ export function partFeatures(role: Role, part: Part, ctx: SceneContext, key: Key
       downbeat: Array.from({ length: bars }, (_, b) => hits.some((h) => h.step === b * 16) ? 1 : 0).reduce((a: number, x) => a + x, 0) / Math.max(1, bars),
       tonic,
       slides: hits.filter((h) => h.slide).length / cnt,
+      melodyFit: bassUnderMelody(hits, ctx.melody),
     };
   }
   if (role === 'chords') {
@@ -127,6 +159,7 @@ export function partFeatures(role: Role, part: Part, ctx: SceneContext, key: Key
       changes: clamp((distinct - 1) / Math.max(1, bars), 0, 1),
       repeat,
       uncertain,
+      melodyFit: chordsUnderMelody(hits, ctx.melody),
     };
   }
   const motif = selfSimilarity(hits, bars);
@@ -231,6 +264,8 @@ export const TERM_LABELS: Record<string, string> = {
   lengths: 'varied note lengths',
   answer: 'answers the lead',
   above: 'above the lead',
+  underMelody: 'under the melody',
+  withMelody: 'consonant with the melody',
 };
 
 type Terms = Record<string, [score: number, weight: number]>;
@@ -269,12 +304,14 @@ function priorTerms(role: Role, f: Features, ctx: SceneContext, mood: MoodId, de
         span: [sweet(f.range, -0.01, 0.2, 0.6, 0.9), 3],
         variety: [hyp ? 1 - clamp((f.repeat - 0.85) / 0.15, 0, 1) : sweet(f.repeat, -0.01, 0.1, 0.65, 0.95), 4],
         slides: [sweet(f.slides, -0.01, 0.05, 0.3, 0.5), 2],
+        withMelody: [f.melodyFit, ctx.melody ? 9 : 0],
         doubt: [sweet(f.uncertain, -0.01, 0.03, 0.25, 0.5), 2],
       };
     }
     case 'chords':
       return {
         smooth: [f.smooth, 10],
+        underMelody: [f.melodyFit, ctx.melody ? 14 : 0],
         bassRoot: [f.rootFit, ctx.bassRoots ? 12 : 0],
         open: [sweet(f.spread, 0.2, 0.35, 0.7, 0.95), 4],
         mud: [1 - f.low, 8],
