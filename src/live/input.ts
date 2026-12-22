@@ -44,6 +44,9 @@ export const SHORTCUTS: [string, string][] = [
   ['C', 'capture what you just played'],
   ['Ctrl/⌘ + Z', 'undo'],
   ['Ctrl/⌘ + Shift + Z', 'redo'],
+  ['Ctrl/⌘ + A C X V', 'piano roll: select all, copy, cut, paste notes'],
+  ['Ctrl/⌘ + D', 'piano roll: duplicate notes'],
+  ['← → ↑ ↓', 'piano roll: move notes (with Shift: length)'],
 ];
 
 /** Track that keyboard and MIDI notes play: the chosen melodic or sampler track, else the first melodic one. */

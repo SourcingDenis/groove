@@ -86,9 +86,9 @@ export class Store {
     fn(next);
     if (record) {
       const now = Date.now();
-      // a recording take (key `rec:` / `autorec:` / `arrrec:` + pass) stays one entry however long it runs;
+      // a recording take (key `rec:` / `autorec:` / `arrrec:` + pass) or a piano-roll gesture (`roll:` + its number) stays one entry however long it runs;
       // other keys (knob drags) only join edits that follow within COALESCE_MS
-      const take = /^(rec|autorec|arrrec):/.test(key);
+      const take = /^(rec|autorec|arrrec|roll):/.test(key);
       const coalesce = key !== '' && key === this.lastKey && (take || now - this.lastAt < COALESCE_MS) && this.past.length > 0;
       if (!coalesce) {
         this.past.push(this.project);
@@ -364,6 +364,15 @@ export class Store {
       true,
       `quant:${clips.map((c) => `${c.pattern}.${c.track}`).join()}`,
     );
+  }
+
+  /** A row of the current scene as the piano roll worked it out (see rolledit.ts). Edits with one `key` are one undo step. */
+  setRow(track: number, row: Step[], key: string) {
+    this.edit((p) => {
+      const pt = p.patterns[p.current];
+      pt.steps[track] = structuredClone(row);
+      if (row.some((s) => s.on)) pt.has[track] = true;
+    }, true, key);
   }
 
   /** Moves a step (notes, length, locks and all) to another position; whatever was there is replaced. */
