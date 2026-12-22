@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Component } from 'svelte';
+  import { onMount, tick, type Component } from 'svelte';
   import { tl } from '../i18n.svelte';
   import { FEATURE_IDS, features } from './site/content';
   import { parseRoute } from './site/route';
@@ -7,6 +7,7 @@
   import Home from './site/Home.svelte';
   import Feature from './site/Feature.svelte';
   import HowPage from './site/HowPage.svelte';
+  import SiteFooter from './site/SiteFooter.svelte';
 
   // an installed app opens straight into the groovebox; the web opens the feature map
   const standalone = (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches)
@@ -25,8 +26,17 @@
     // leaving the running app: reload, so its audio engine and timers stop cleanly
     if (route.name === 'app' && next.name !== 'app') { location.reload(); return; }
     route = next;
-    window.scrollTo(0, 0);
+    void toSection();
   }
+
+  /** To the part of the page the link names, or to its top. */
+  async function toSection() {
+    await tick();
+    const part = route.name === 'how' && route.section ? document.getElementById(route.section) : null;
+    if (part) part.scrollIntoView();
+    else window.scrollTo(0, 0);
+  }
+  onMount(() => { if (route.name === 'how' && route.section) void toSection(); });
 
   $effect(() => {
     const base = tl('Groove — groovebox for jamming');
@@ -46,6 +56,7 @@
 {:else}
   <div class="site">
     {#if route.name === 'feature'}<Feature id={route.id} />{:else if route.name === 'how'}<HowPage />{:else}<Home />{/if}
+    <SiteFooter onSame={() => void toSection()} />
   </div>
 {/if}
 
@@ -54,6 +65,7 @@
   .site {
     --pad: 20px;
     min-height: 100dvh;
+    overflow-x: clip; /* the blurred lights reach past the edges; clip, not hidden, keeps position: sticky working */
     user-select: text;
     -webkit-user-select: text;
     background:

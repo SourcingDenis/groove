@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseRoute } from '../src/ui/site/route';
+import { HOW_SECTIONS, howHash, parseRoute } from '../src/ui/site/route';
 import { FEATURE_IDS } from '../src/ui/site/content';
 
 describe('site routes', () => {
@@ -16,6 +16,11 @@ describe('site routes', () => {
   it('opens the how-it-works page', () => {
     expect(parseRoute('#/how')).toEqual({ name: 'how' });
     expect(parseRoute('#/how', true)).toEqual({ name: 'how' });
+  });
+  it('opens a part of the how-it-works page, and the page itself for an unknown part', () => {
+    for (const section of HOW_SECTIONS) expect(parseRoute(howHash(section))).toEqual({ name: 'how', section });
+    expect(parseRoute('#/how/nope')).toEqual({ name: 'how' });
+    expect(parseRoute('#/however')).toEqual({ name: 'home' });
   });
   it('opens known feature pages and sends unknown ones to the map', () => {
     for (const id of FEATURE_IDS) expect(parseRoute(`#/f/${id}`, false, FEATURE_IDS)).toEqual({ name: 'feature', id });
