@@ -7,6 +7,7 @@ export type KeyAction =
   | { type: 'undo' }
   | { type: 'redo' }
   | { type: 'rec' }
+  | { type: 'capture' }
   | { type: 'octave'; delta: number }
   | { type: 'pad'; track: number }
   | { type: 'note'; semitone: number };
@@ -25,9 +26,10 @@ export function keyAction(e: KeyLike): KeyAction | null {
   if (mod || e.altKey) return null;
   if (e.code === 'Space') return { type: 'play' };
   if (e.code === 'KeyR') return { type: 'rec' };
+  if (e.code === 'KeyC') return { type: 'capture' };
   if (e.code === 'KeyZ') return { type: 'octave', delta: -1 };
   if (e.code === 'KeyX') return { type: 'octave', delta: 1 };
-  const digit = /^Digit([1-8])$/.exec(e.code);
+  const digit = /^Digit([1-9])$/.exec(e.code);
   if (digit) return { type: 'pad', track: +digit[1] - 1 };
   if (e.code in PIANO) return { type: 'note', semitone: PIANO[e.code] };
   return null;
@@ -39,8 +41,14 @@ export const SHORTCUTS: [string, string][] = [
   ['Z / X', 'octave down / up'],
   ['1 – 8', 'track pads'],
   ['R', 'record notes (REC)'],
+  ['C', 'capture what you just played'],
   ['Ctrl/⌘ + Z', 'undo'],
   ['Ctrl/⌘ + Shift + Z', 'redo'],
+  ['Ctrl/⌘ + A C X V', 'piano roll: select all, copy, cut, paste notes'],
+  ['Ctrl/⌘ + D', 'piano roll: duplicate notes'],
+  ['2 × click', 'knob, slider, fader: back to default'],
+  ['Shift + drag', 'knob, slider, fader: fine moves'],
+  ['← → ↑ ↓', 'piano roll: move notes (with Shift: length)'],
 ];
 
 /** Track that keyboard and MIDI notes play: the chosen melodic or sampler track, else the first melodic one. */
@@ -103,7 +111,9 @@ export function routeMidi(project: Project, target: number, msg: MidiNote): { tr
   if (!msg.on) return null;
   if (msg.channel === 10) {
     const kind = GM_DRUMS[msg.note];
-    const track = kind ? project.tracks.findIndex((t) => t.kind === kind) : -1;
+    // note 39 is the hand clap: the clap track when there is one, else the snare
+    const clap = msg.note === 39 ? project.tracks.findIndex((t) => t.kind === 'snare' && t.preset === 'clap') : -1;
+    const track = clap >= 0 ? clap : kind ? project.tracks.findIndex((t) => t.kind === kind) : -1;
     return track >= 0 ? { track, notes: [] } : null;
   }
   const track = noteTarget(project, target);

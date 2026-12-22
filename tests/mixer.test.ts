@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLIP_KNEE, CLIP_RANGE, dbToFader, faderToDb, formatDb, snapDb, softClip, softClipCurve } from '../src/mixer';
+import { CLIP_KNEE, CLIP_RANGE, dbToFader, faderToDb, formatDb, holdPeak, noPeak, PEAK_HOLD_MS, snapDb, softClip, softClipCurve } from '../src/mixer';
 import { defaultProject, migrate } from '../src/model';
 import { Store } from '../src/store/store';
 
@@ -64,5 +64,27 @@ describe('soft clipper', () => {
     expect(c[c.length - 1]).toBeCloseTo(softClip(CLIP_RANGE), 6);
     expect(c[c.length - 1]).toBeGreaterThan(0.99);
     expect(c[0]).toBeLessThan(-0.99);
+  });
+});
+
+describe('peak hold', () => {
+  it('stays on a peak, then falls, and remembers the highest', () => {
+    let h = holdPeak(noPeak(), -6, 0, 0);
+    h = holdPeak(h, -20, PEAK_HOLD_MS - 1, 16);
+    expect(h).toMatchObject({ max: -6, line: -6 });
+    h = holdPeak(h, -20, PEAK_HOLD_MS + 100, 100);
+    expect(h.line).toBeCloseTo(-9);
+    expect(h.max).toBe(-6);
+    // a new peak takes the line back up at once
+    h = holdPeak(h, -3, PEAK_HOLD_MS + 116, 16);
+    expect(h).toMatchObject({ max: -3, line: -3, since: PEAK_HOLD_MS + 116 });
+  });
+  it('never falls below the signal, and is gone in silence', () => {
+    let h = holdPeak(noPeak(), -10, 0, 0);
+    h = holdPeak(h, -12, 5000, 5000);
+    expect(h.line).toBe(-12);
+    for (let t = 5000; t < 12000; t += 100) h = holdPeak(h, -Infinity, t, 100);
+    expect(h.line).toBe(-Infinity);
+    expect(h.max).toBe(-10);
   });
 });

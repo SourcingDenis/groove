@@ -73,7 +73,7 @@ export function transform(row: Step[], n: number, op: TransformOp, key: Key, mel
     if (!melodic) {
       const tpl = row[hits[0]];
       return {
-        row: row.map((s, i) => (i >= len ? clone(s) : s.on ? off(s) : { ...clone(tpl), on: true, nudge: 0, locks: undefined, len: undefined, every: undefined, cond: undefined })),
+        row: row.map((s, i) => (i >= len ? clone(s) : s.on ? off(s) : { ...clone(tpl), on: true, nudge: 0, played: undefined, locks: undefined, len: undefined, every: undefined, cond: undefined })),
         n,
       };
     }
@@ -173,7 +173,7 @@ function changeOne(row: Step[], len: number, kind: MutationKind, rng: () => numb
     if (!free.length || !hits.length) return late.length ? moveOne(row, len, rng, from) : null;
     const j = pick(rng, free);
     const prev = [...hits].reverse().find((i) => i < j) ?? hits[0];
-    out[j] = { ...clone(row[prev]), len: undefined, slide: undefined, nudge: 0 };
+    out[j] = { ...clone(row[prev]), len: undefined, slide: undefined, nudge: 0, played: undefined };
     return out;
   }
   if (!hits.length) return null;
@@ -218,7 +218,7 @@ function changeOne(row: Step[], len: number, kind: MutationKind, rng: () => numb
   if (!free.length) return null;
   const j = pick(rng, free);
   const prev = [...hits].reverse().find((i) => i < j) ?? hits[hits.length - 1];
-  out[j] = { ...clone(row[prev]), len: undefined, slide: undefined, nudge: 0, vel: Math.round(clamp(row[prev].vel * 0.8, 0.2, 1) * 100) / 100 };
+  out[j] = { ...clone(row[prev]), len: undefined, slide: undefined, nudge: 0, played: undefined, vel: Math.round(clamp(row[prev].vel * 0.8, 0.2, 1) * 100) / 100 };
   return out;
 }
 

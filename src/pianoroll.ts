@@ -38,7 +38,8 @@ export function noteAt(row: Step[], trackLen: number, step: number, pitch: numbe
 export function addNote(row: Step[], step: number, pitch: number, len: number, poly: boolean, vel = 0.9): Step {
   const cur = row[step];
   if (cur?.on && poly) return { ...cur, notes: [...new Set([...cur.notes, pitch])].sort((a, b) => a - b) };
-  return { ...(cur ?? emptyStep()), on: true, notes: [pitch], len: Math.max(1, len), vel: cur?.on ? cur.vel : vel };
+  // a drawn note does not inherit the timing of one that was played here and removed
+  return { ...(cur ?? emptyStep()), ...(cur?.on ? {} : { nudge: 0, played: undefined }), on: true, notes: [pitch], len: Math.max(1, len), vel: cur?.on ? cur.vel : vel };
 }
 
 export const clampLen = (len: number, step: number, trackLen: number) => Math.max(1, Math.min(Math.round(len), trackLen - step));

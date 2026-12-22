@@ -7,6 +7,7 @@
   import type { Store } from '../../store/store';
   import { onMount, tick, untrack } from 'svelte';
   import Icon from '../Icon.svelte';
+  import QuantizeSlider from '../QuantizeSlider.svelte';
   import { gen, type Ghost } from './gen.svelte';
 
   interface Props {
@@ -253,6 +254,8 @@
     </button>
   </div>
 
+  {#if !ghost}<div class="quant"><QuantizeSlider {project} {store} {scene} tracks={col.tracks} /></div>{/if}
+
   {#if !hasClip(project, col, scene)}
     <div class="empty">
       <span>{tl('Tap the grid to add notes.')}</span>
@@ -320,6 +323,7 @@
   .sel { background: var(--selected) !important; color: var(--on-selected); }
   .ic { min-width: 40px; min-height: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-2); border-color: transparent; }
   .ic svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .quant { padding: 0 12px; background: var(--surface-1); }
   .empty { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; font-size: var(--fs-label); color: var(--text-2); background: var(--surface-1); }
   .make { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; min-height: var(--ctl); padding: 0 16px; border-radius: 999px; font-size: var(--fs-body); font-weight: 600;
     color: var(--on-accent); background: var(--accent); border-color: var(--accent); }

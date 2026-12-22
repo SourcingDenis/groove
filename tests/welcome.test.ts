@@ -110,7 +110,7 @@ describe('the lean phone project', () => {
   it('drops the empty Bell and Sample and orders Beat, Bass, Chords, Lead', () => {
     const p = phoneProject(defaultProject());
     expect(kinds(p)).toEqual(['beat', 'bass', 'chord', 'lead']);
-    expect(p.tracks.map((t) => t.kind)).toEqual(['kick', 'snare', 'hat', 'bass', 'chord', 'lead']);
+    expect(p.tracks.map((t) => t.name)).toEqual(['Kick', 'Snare', 'Clap', 'Hat', 'Bass', 'Chord', 'Lead']);
   });
 
   it('keeps every clip that was there', () => {

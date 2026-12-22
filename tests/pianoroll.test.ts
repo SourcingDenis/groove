@@ -3,6 +3,7 @@ import { defaultProject, emptyStep, hit } from '../src/model';
 import { noteGate, triggerForTrack } from '../src/engine/sequencer';
 import { addNote, clampLen, clippedByLoop, gridLevel, noteAt, rects, removePitch, rowsFor, rulerLabel, shiftPitch, soundingLen } from '../src/pianoroll';
 import { Store } from '../src/store/store';
+import { plainProject } from './fixtures';
 
 const row = (n = 16) => Array.from({ length: n }, emptyStep);
 
@@ -24,7 +25,7 @@ describe('noteGate', () => {
 
 describe('triggers carry the length', () => {
   it('len and legato after a long note', () => {
-    const p = defaultProject();
+    const p = plainProject();
     const r = p.patterns[0].steps[3];
     r.fill(emptyStep());
     r[0] = { ...hit([36]), len: 4 };
@@ -35,12 +36,12 @@ describe('triggers carry the length', () => {
     expect(triggerForTrack(p, 0, 3, 1)).toBeNull();
   });
   it('a ratcheted step ignores the length', () => {
-    const p = defaultProject();
+    const p = plainProject();
     p.patterns[0].steps[3][0] = { ...hit([36]), len: 4, ratchet: 2 };
     expect(triggerForTrack(p, 0, 3, 0)!.len).toBe(1);
   });
   it('old steps without len are one step', () => {
-    expect(triggerForTrack(defaultProject(), 0, 0, 0)!.len).toBe(1);
+    expect(triggerForTrack(plainProject(), 0, 0, 0)!.len).toBe(1);
   });
 });
 
@@ -83,7 +84,7 @@ describe('roll time and sound markers', () => {
     expect([0, 4, 5, 16].map(gridLevel)).toEqual(['bar', 'beat', 'step', 'bar']);
   });
   it('sounding length follows the engine gate', () => {
-    const p = defaultProject();
+    const p = plainProject();
     const r = p.patterns[0].steps[3];
     r.fill(emptyStep());
     r[0] = { ...hit([36]), len: 6 };
@@ -106,7 +107,7 @@ describe('roll time and sound markers', () => {
 
 describe('store: length and move', () => {
   it('sets a length with one undo step per drag', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.setStepNotes(3, 4, [40]);
     s.setStep(3, 4, { len: 2 });
     s.setStep(3, 4, { len: 3 });
@@ -115,7 +116,7 @@ describe('store: length and move', () => {
     expect(s.get().patterns[0].steps[3][4].len).toBeUndefined();
   });
   it('moves a step with its properties', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.setStepNotes(3, 4, [40]);
     s.setStep(3, 4, { len: 3, accent: true });
     s.moveStep(3, 4, 8);

@@ -208,7 +208,7 @@
       <button class:sel={bars === n} aria-pressed={bars === n} disabled={loop !== 16 && loop !== 'auto'} onclick={() => (bars = n)}>{n === 1 ? tl('1 bar') : tl('{n} bars', { n })}</button>
     {/each}
   </div>
-  <Slider label={tl('Density')} value={density} min={0} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => (density = v)} />
+  <Slider label={tl('Density')} value={density} reset={0.6} min={0} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => (density = v)} />
   <label class="inc"><input type="checkbox" bind:checked={vocal} /> {tl('Leave room for a vocal or a stab')}</label>
   <label class="inc"><input type="checkbox" bind:checked={setSwing} /> {tl('Set a swing of 54–58% with it')}</label>
 

@@ -77,6 +77,15 @@ export function audibleTracks(project: Project): boolean[] {
   return project.tracks.map((t) => (anySolo ? t.solo : !t.muted));
 }
 
+/**
+ * Which tracks drive the sidechain: every kick that is audible or only silenced by someone else's solo.
+ * So a soloed track, a stem and a frozen clip keep the pumping they have in the mix; muting the kick removes it.
+ */
+export function duckSources(project: Project): boolean[] {
+  const audible = audibleTracks(project);
+  return project.tracks.map((t, i) => t.kind === 'kick' && (audible[i] || !t.muted));
+}
+
 /** Loop length of one track inside its pattern. */
 export const trackLength = (pattern: Project['patterns'][number], track: number) => Math.max(1, Math.min(pattern.trackLen?.[track] ?? pattern.length, pattern.length));
 
@@ -313,6 +322,14 @@ export function duckPoints(time: number, amount: number, release: number): [Duck
     { time: time + DUCK_ATTACK, gain: 1 - a },
     { time: time + DUCK_ATTACK + r, gain: 1 },
   ];
+}
+
+/**
+ * How many steps a key held for `seconds` lasts. `nudge` is how far off the grid it went down, in steps: a note
+ * snapped to the grid has its end snapped too, one that keeps its own timing keeps its own length.
+ */
+export function heldSteps(seconds: number, stepSeconds: number, nudge: number, keepTiming: boolean): number {
+  return Math.max(1, Math.round(seconds / stepSeconds + (keepTiming ? 0 : nudge)));
 }
 
 /** Where the sequencer was at a moment of the audio clock: kept for the last few steps. */

@@ -132,9 +132,9 @@
     </div>
   {/if}
 
-  <Slider label={tl('Volume')} value={step.vel} min={0.05} max={1} step={0.01} format={pct} onChange={(v) => onPatch({ vel: v })} />
-  <Slider label={tl('Probability')} value={step.prob} min={0} max={1} step={0.05} format={pct} onChange={(v) => onPatch({ prob: v })} />
-  <Slider label={tl('Nudge')} value={step.nudge} min={-0.5} max={0.5} step={0.05} format={nudgeFmt} onChange={(v) => onPatch({ nudge: v })} />
+  <Slider label={tl('Volume')} value={step.vel} reset={0.9} min={0.05} max={1} step={0.01} format={pct} onChange={(v) => onPatch({ vel: v })} />
+  <Slider label={tl('Probability')} value={step.prob} reset={1} min={0} max={1} step={0.05} format={pct} onChange={(v) => onPatch({ prob: v })} />
+  <Slider label={tl('Nudge')} value={step.nudge} reset={0} min={-0.5} max={0.5} step={0.05} format={nudgeFmt} onChange={(v) => onPatch({ nudge: v })} />
 
   <div class="rat">
     <span class="lbl">{tl('Ratchet')}</span>

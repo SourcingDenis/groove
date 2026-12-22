@@ -2,7 +2,7 @@
   import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
-  import { onMount } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
   import { noteName } from '../notes';
   import { LENGTHS, type Step, type Track } from '../model';
   import { copySteps, euclidFill, humanize, pasteSteps, randomize, rotate, clearSteps } from '../stepops';
@@ -32,8 +32,11 @@
     /** a page of steps was just cleared (offer Undo) */
     onCleared?: () => void;
     onRow: (track: number, op: (row: Step[], n: number, template: Step) => Step[]) => void;
+    /** what stands before and after the grid's own buttons on a wide screen; `lead` brings its own length switch */
+    lead?: Snippet;
+    tail?: Snippet;
   }
-  let { tracks, steps, length, trackLen, pos, sel, onSel, onLength, onTrackLen, onToggle, onEdit, onMute, onSolo, onRoll, onRow, onCleared }: Props = $props();
+  let { tracks, steps, length, trackLen, pos, sel, onSel, onLength, onTrackLen, onToggle, onEdit, onMute, onSolo, onRoll, onRow, onCleared, lead, tail }: Props = $props();
 
   const LONG_PRESS_MS = 350;
 
@@ -167,12 +170,15 @@
 <section class="grid" class:wide={!narrow} data-tour="grid">
   <div class="topline">
   <div class="bar">
-    <div class="seg" role="group" aria-label={tl('Pattern length')}>
-      <span class="cap">{tl('Length')}</span>
-      {#each LENGTHS as n}
-        <button class:sel={n === length} aria-pressed={n === length} onclick={() => onLength(n)}>{n}</button>
-      {/each}
-    </div>
+    {@render lead?.()}
+    {#if !lead}
+      <div class="seg" role="group" aria-label={tl('Pattern length')}>
+        <span class="cap">{tl('Length')}</span>
+        {#each LENGTHS as n}
+          <button class:sel={n === length} aria-pressed={n === length} onclick={() => onLength(n)}>{n}</button>
+        {/each}
+      </div>
+    {/if}
     {#if onRoll && narrow && MELODIC(tracks[sel]?.kind)}
       <div class="seg" role="group" aria-label={tl('View')}>
         <button class="sel" aria-pressed="true">{tl('Step')}</button>
@@ -219,6 +225,7 @@
       <button onclick={() => { const { from, count } = range(); onRow(tt, (r) => clearSteps(r, from, count)); onCleared?.(); }}>{tl('Clear')}</button>
     </div>
   </details>
+  {@render tail?.()}
   </div>
   {#if narrow}
     <div class="chips" role="tablist" aria-label={tl('Track')}>
@@ -233,7 +240,8 @@
     {@const track = tracks[t]}
     <div class="row">
       <div class="head">
-        <span class="label">{track.name}</span>
+        {#if narrow}<span class="label">{track.name}</span>
+        {:else}<button class="label pick" class:sel={t === tt} aria-pressed={t === tt} onclick={() => onSel(t)}>{track.name}</button>{/if}
         {#if onRoll && !narrow && MELODIC(track.kind)}<button class="rollbtn" onclick={() => onRoll(t)}>{tl('Roll')}</button>{/if}
         <button class="len" aria-label={tl('Shorter: {name}', { name: track.name })} disabled={trackLen[t] <= 1} onclick={() => onTrackLen(t, trackLen[t] - 1)}>−</button>
         <span class="lenv" aria-label={tl('Track length {name}', { name: track.name })}>{trackLen[t]}</span>
@@ -318,7 +326,9 @@
   :global(:root[data-density='pointer']) .grid.wide { --ctl: 24px; }
   .grid.wide .topline { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
   .grid.wide .tools { margin: 0; flex: 1; min-width: 0; }
-  .grid.wide .tools[open] { flex-basis: 100%; }
+  .grid.wide .tools[open] { flex-basis: 100%; order: 1; }
+  .label.pick { min-height: var(--ctl); padding: 0 4px; border-color: transparent; background: transparent; text-align: left; }
+  .label.pick.sel { color: var(--text-1); font-weight: 600; background: var(--surface-3); }
   .grid.wide .tools summary { padding: 2px; }
   .grid.wide { container-type: inline-size; }
   .grid.wide .head { gap: 3px; }

@@ -4,36 +4,36 @@ import { audibleTracks, resolvePattern, triggersAt } from '../src/engine/sequenc
 
 describe('triggersAt', () => {
   it('fires kick on the downbeat of the seeded pattern', () => {
-    const p = defaultProject();
+    const p = plainProject();
     const t = triggersAt(p, 0, 0);
     expect(t.map((x) => x.track)).toContain(0);
   });
 
   it('is silent on an empty pattern', () => {
-    const p = defaultProject();
+    const p = plainProject();
     for (let s = 0; s < 16; s++) expect(triggersAt(p, 5, s)).toEqual([]);
   });
 
   it('wraps the step index by pattern length', () => {
-    const p = defaultProject();
+    const p = plainProject();
     expect(triggersAt(p, 0, 16)).toEqual(triggersAt(p, 0, 0));
   });
 
   it('respects mute', () => {
-    const p = defaultProject();
+    const p = plainProject();
     p.tracks[0].muted = true;
     expect(triggersAt(p, 0, 0).map((x) => x.track)).not.toContain(0);
   });
 
   it('solo wins over mute state of other tracks', () => {
-    const p = defaultProject();
+    const p = plainProject();
     p.tracks[2].solo = true;
     expect(audibleTracks(p)).toEqual([false, false, true, false, false, false, false, false]);
     expect(triggersAt(p, 0, 0).every((x) => x.track === 2)).toBe(true);
   });
 
   it('returns nothing for a missing pattern', () => {
-    expect(triggersAt(defaultProject(), 99, 0)).toEqual([]);
+    expect(triggersAt(plainProject(), 99, 0)).toEqual([]);
   });
 });
 
@@ -88,7 +88,7 @@ describe('expandHits', () => {
 
 describe('triggersAt carries step properties', () => {
   it('passes prob / ratchet / nudge through', () => {
-    const p = defaultProject();
+    const p = plainProject();
     Object.assign(p.patterns[0].steps[0][0], { prob: 0.4, ratchet: 3, nudge: -0.1 });
     expect(triggersAt(p, 0, 0).find((t) => t.track === 0)).toMatchObject({ prob: 0.4, ratchet: 3, nudge: -0.1 });
   });
@@ -131,6 +131,7 @@ describe('expandHits with an arpeggiator', () => {
 });
 
 import { DUCK_ATTACK, duckPoints } from '../src/engine/sequencer';
+import { plainProject } from './fixtures';
 
 describe('duckPoints', () => {
   it('dips almost immediately, then returns to full gain after the release', () => {

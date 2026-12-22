@@ -1,11 +1,13 @@
 <script lang="ts">
+  import { kitTracks } from '../../tracks';
+  import { onDestroy } from 'svelte';
   import { tl } from '../../i18n.svelte';
   import type { Engine } from '../../engine/engine';
   import type { Performer } from '../../live/perform';
   import { MACROS, type Project, type SoundParams } from '../../model';
   import { dbToFader, faderToDb, formatDb, snapDb } from '../../mixer';
   import Knob from './Knob.svelte';
-  import { KITS, PRESETS, type UserPreset } from '../../presets';
+  import { KITS, macroDefaults, PRESETS, type UserPreset } from '../../presets';
   import { noteLabel, padNotes, type Column } from '../../simple';
   import type { Store } from '../../store/store';
   import KindIcon from './KindIcon.svelte';
@@ -36,7 +38,7 @@
   });
   const current = $derived(
     col.kind === 'beat'
-      ? (col.tracks.every((t) => project.tracks[t].preset === project.tracks[first].preset && !project.tracks[t].patch) ? project.tracks[first].preset : '')
+      ? (kitTracks(project.tracks).every((t) => project.tracks[t].preset === project.tracks[first].preset && !project.tracks[t].patch) ? project.tracks[first].preset : '')
       : project.tracks[first].preset,
   );
   const isSel = (i: Item) => !i.user && i.id === current && !project.tracks[first].patch;
@@ -67,8 +69,19 @@
     return rows.reverse().flat();
   });
   let lit = $state(-1);
+  function press(e: PointerEvent, p: Pad, i: number) {
+    e.preventDefault();
+    performer.down(`ptr:${e.pointerId}`, p.track, p.notes.length ? p.notes : undefined);
+    flash(i);
+  }
+  const lift = (e: PointerEvent) => performer.up(`ptr:${e.pointerId}`);
+  onDestroy(() => performer.upAll('ptr:'));
+  // keyboard / switch access: a click with no pointer
   function hit(p: Pad, i: number) {
     performer.hit(p.track, p.notes.length ? p.notes : undefined);
+    flash(i);
+  }
+  function flash(i: number) {
     lit = i;
     setTimeout(() => { if (lit === i) lit = -1; }, 140);
   }
@@ -83,7 +96,7 @@
     const tr = project.tracks[t];
     const macro: K[] = MACROS[tr.kind].map((m) => ({
       id: m.key, label: tl(m.label), value: tr.params[m.key], min: m.min, max: m.max, step: m.step,
-      reset: m.key === 'tune' ? 0 : 0.5, origin: m.key === 'tune' ? 0 : undefined,
+      reset: macroDefaults(tr)[m.key], origin: m.key === 'tune' ? 0 : undefined,
       format: m.key === 'tune' ? (v: number) => `${v > 0 ? '+' : ''}${Math.round(v)}` : pct,
       set: (v: number) => store.setParam(t, m.key as keyof SoundParams, v),
     }));
@@ -104,6 +117,8 @@
     ? col.tracks.map((t) => ({ title: project.tracks[t].name, knobs: knobsOf(t, false) }))
     : [{ title: '', knobs: knobsOf(first, true) }]);
 </script>
+
+<svelte:window onpointerup={lift} onpointercancel={lift} />
 
 <div class="sound" style:--c={color}>
   <div class="tabs" role="tablist" aria-label={tl('Sound')}>
@@ -151,7 +166,7 @@
 
   <div class="pads" class:few={pads.length <= 4} style:--n={Math.min(4, pads.length)}>
     {#each ordered as p, i}
-      <button class="pad" class:lit={lit === i} onpointerdown={(e) => { e.preventDefault(); hit(p, i); }} onclick={(e) => { if (e.detail === 0) hit(p, i); }} aria-label={p.label || tl('Pad {n}', { n: i + 1 })}>
+      <button class="pad" class:lit={lit === i} onpointerdown={(e) => press(e, p, i)} onpointerleave={lift} oncontextmenu={(e) => e.preventDefault()} onclick={(e) => { if (e.detail === 0) hit(p, i); }} aria-label={p.label || tl('Pad {n}', { n: i + 1 })}>
         {#if p.label}<span>{p.label}</span>{/if}
       </button>
     {/each}

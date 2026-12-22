@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { diatonicTriad, inScale, snapToScale, transposeInScale } from '../src/notes';
 import type { Key } from '../src/model';
 import { Store } from '../src/store/store';
+import { plainProject } from './fixtures';
 
 const aMinor: Key = { root: 9, scale: 'minor' };
 const chromatic: Key = { root: 0, scale: 'chromatic' };
@@ -33,7 +34,7 @@ describe('scales', () => {
 
 describe('transpose', () => {
   it('moves melodic tracks only, in key, as one undo step', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.setKey(aMinor);
     const before = structuredClone(s.get().patterns[0].steps);
     s.transpose(1, 'step');
@@ -46,7 +47,7 @@ describe('transpose', () => {
   });
 
   it('moves by octaves', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     const bass = s.get().patterns[0].steps[3][0].notes[0];
     s.transpose(-1, 'octave');
     expect(s.get().patterns[0].steps[3][0].notes[0]).toBe(bass - 12);

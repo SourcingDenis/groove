@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { clamp, doublePress, travel } from '../range';
+
   /** A round knob: drag up or down (or sideways) to turn it, double-tap to reset; arrow keys for the keyboard. */
   interface Props {
     label: string;
@@ -38,19 +40,18 @@
 
   const snap = (v: number) => Math.min(max, Math.max(min, Math.round(v / step) * step));
   let drag: { y: number; x: number; v: number } | null = null;
-  let lastTap = 0;
+  const isDouble = doublePress();
   function down(e: PointerEvent) {
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     drag = { y: e.clientY, x: e.clientX, v: value };
-    const now = performance.now();
-    if (now - lastTap < 300 && reset !== undefined) { onChange(reset); drag = null; }
-    lastTap = now;
+    if (isDouble(0, e.timeStamp, e.clientX, e.clientY) && reset !== undefined) { onChange(reset); drag = null; }
   }
   function move(e: PointerEvent) {
     if (!drag) return;
-    // 200 px of travel covers the whole range
-    const d = (drag.y - e.clientY + (e.clientX - drag.x)) / 200;
-    const v = snap(drag.v + d * (max - min));
+    // 200 px of travel covers the whole range; with Shift it takes ten times as much
+    const next = clamp(drag.v + travel(drag.y - e.clientY + (e.clientX - drag.x), 200, max - min, e.shiftKey), min, max);
+    drag = { y: e.clientY, x: e.clientX, v: next };
+    const v = snap(next);
     if (v !== value) onChange(v);
   }
   function up() { drag = null; }

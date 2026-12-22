@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { defaultProject, emptyPattern, hit, migrate, PROJECT_VERSION } from '../src/model';
 import { trackStep, triggersAt } from '../src/engine/sequencer';
 import { Store } from '../src/store/store';
+import { plainProject } from './fixtures';
 
 describe('polymeter', () => {
   it('loops a 12-step track against a 16-step bar', () => {
-    const p = defaultProject();
+    const p = plainProject();
     p.patterns[3] = emptyPattern('x', p.tracks.length);
     const pt = p.patterns[3];
     pt.trackLen[0] = 16;
@@ -21,7 +22,7 @@ describe('polymeter', () => {
   });
 
   it('caps a track length at the bar', () => {
-    const p = defaultProject().patterns[0];
+    const p = plainProject().patterns[0];
     p.trackLen[1] = 99;
     expect(trackStep(p, 1, 17)).toBe(1);
   });
@@ -29,7 +30,7 @@ describe('polymeter', () => {
 
 describe('pattern length', () => {
   it('grows rows to 64 and lets full-length tracks follow the bar', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.setTrackLen(2, 12);
     s.setLength(64);
     const pt = s.get().patterns[0];
@@ -40,7 +41,7 @@ describe('pattern length', () => {
   });
 
   it('shortening keeps the steps beyond the bar and clamps track lengths', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.setLength(32);
     s.toggleStep(0, 20);
     s.setLength(16);
@@ -52,7 +53,7 @@ describe('pattern length', () => {
   });
 
   it('ignores lengths other than 16/32/64 and clamps track length', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.setLength(20);
     expect(s.get().patterns[0].length).toBe(16);
     s.setTrackLen(0, 0);
@@ -64,7 +65,7 @@ describe('pattern length', () => {
 
 describe('migrate', () => {
   it('upgrades a v3 project', () => {
-    const p = defaultProject() as unknown as Record<string, unknown>;
+    const p = plainProject() as unknown as Record<string, unknown>;
     p.version = 3;
     delete p.key;
     delete p.muteScenes;
@@ -77,7 +78,7 @@ describe('migrate', () => {
   });
 
   it('rejects unknown versions and junk', () => {
-    expect(migrate({ ...defaultProject(), version: 2 })).toBeNull();
+    expect(migrate({ ...plainProject(), version: 2 })).toBeNull();
     expect(migrate(null)).toBeNull();
     expect(migrate({ version: 4 })).toBeNull();
   });

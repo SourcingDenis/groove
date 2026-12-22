@@ -27,6 +27,24 @@ export function dbToFader(db: number): number {
   return 1;
 }
 
+/** The marks beside a fader, in dB; its meter is drawn on the same scale. */
+export const FADER_MARKS = [6, 0, -6, -12, -18, -24, -36, -48];
+
+/** What a meter remembers: `max` since it was reset, and the `line` that stays on a peak for a while and then falls. */
+export interface PeakHold { max: number; line: number; since: number }
+export const PEAK_HOLD_MS = 1200;
+/** dB per second the line falls once it was held long enough */
+export const PEAK_FALL = 30;
+export const noPeak = (): PeakHold => ({ max: -Infinity, line: -Infinity, since: 0 });
+/** `h` after a reading of `db` at `now` ms, `dt` ms after the one before. */
+export function holdPeak(h: PeakHold, db: number, now: number, dt: number): PeakHold {
+  const max = Math.max(h.max, db);
+  if (db >= h.line) return { max, line: db, since: now };
+  if (now - h.since < PEAK_HOLD_MS) return { ...h, max };
+  const line = Math.max(db, h.line - (PEAK_FALL * dt) / 1000);
+  return { max, line: line <= FADER_MIN ? -Infinity : line, since: h.since };
+}
+
 /** Readout: "-∞" at the bottom, one decimal otherwise. */
 export function formatDb(db: number): string {
   if (db <= FADER_MIN) return '−∞';

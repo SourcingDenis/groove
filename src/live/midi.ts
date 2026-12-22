@@ -29,7 +29,7 @@ function load(storage: Storage | null): Saved {
 export interface MidiDeps {
   store: Store;
   engine: Pick<Engine, 'isPlaying' | 'play' | 'stop' | 'setPerf' | 'ensureBuilt' | 'perfMode' | 'audioToPerf' | 'onStep' | 'onStopped'>;
-  performer: Pick<Performer, 'hit'>;
+  performer: Pick<Performer, 'down' | 'up'>;
   /** track chosen on Live → Play (notes go there) */
   playTarget: () => number;
   /** track selected on the Sound page ("selected track" knobs) */
@@ -102,8 +102,10 @@ export class Midi {
     const { store, engine } = this.deps;
     switch (msg.type) {
       case 'note': {
+        const id = `midi:${msg.channel}:${msg.note}`;
+        if (!msg.on) { this.deps.performer.up(id); return; }
         const r = routeMidi(store.get(), this.deps.playTarget(), msg);
-        if (r) this.deps.performer.hit(r.track, r.notes, Math.max(0.05, msg.vel));
+        if (r) this.deps.performer.down(id, r.track, r.notes, Math.max(0.05, msg.vel));
         return;
       }
       case 'cc': {

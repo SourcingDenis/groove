@@ -1,14 +1,23 @@
+<script lang="ts" module>
+  import type { Fragment } from '../rolledit';
+  /** copied notes: they can be pasted into another clip or track */
+  let clipboard = $state.raw<Fragment | null>(null);
+  let gestures = 0;
+</script>
+
 <script lang="ts">
-  import { notifyUndo } from './toast.svelte';
+  import { notify, notifyUndo } from './toast.svelte';
   import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
-  import { onMount, untrack } from 'svelte';
+  import { onMount, type Snippet, tick, untrack } from 'svelte';
+  import { isDesktop } from './layout.svelte';
   import type { Engine } from '../engine/engine';
   import { canSlide } from '../engine/sequencer';
-  import { DEFAULT_NOTES, isPoly, type Project } from '../model';
+  import { DEFAULT_NOTES, isPoly, type Project, type Step } from '../model';
   import { isBlackKey, noteName } from '../notes';
-  import { addNote, clampLen, clippedByLoop, gridLevel, noteAt, type NoteRect, rects, removePitch, rowsFor, rulerLabel, shiftPitch, soundingLen, windowFor } from '../pianoroll';
+  import { addNote, clampLen, clippedByLoop, gridLevel, noteAt, type NoteRect, rects, rowsFor, rulerLabel, soundingLen, windowFor } from '../pianoroll';
+  import { clampVel, copyNotes, drawVel, has, inBox, moveNotes, type Note, pasteNotes, removeNotes, resizeNotes, scaleVel, stepsOf, toggle } from '../rolledit';
   import type { Store } from '../store/store';
   import Slider from './Slider.svelte';
 
@@ -21,10 +30,12 @@
     pos: number;
     onSel: (track: number) => void;
     onGrid: () => void;
+    /** on a wide screen: what stands before and after the roll's own buttons, in one bar with them instead of the track list */
+    lead?: Snippet;
+    tail?: Snippet;
   }
-  let { project, store, engine, track, pos, onSel, onGrid }: Props = $props();
+  let { project, store, engine, track, pos, onSel, onGrid, lead, tail }: Props = $props();
 
-  const CELL = 44;
   const KEYS_W = 48;
   const RULER_H = 28;
 
@@ -36,6 +47,12 @@
   const mono = $derived(canSlide(kind));
   const bars = $derived(rects(row, trackLen));
   const total = $derived(pattern.length);
+  /** a mouse needs less room than a finger: lower rows, and steps as wide as lets the clip fill the window */
+  const dense = $derived(isDesktop());
+  let viewW = $state(0);
+  const CELL = $derived(dense && viewW ? Math.max(28, Math.min(72, Math.floor((viewW - KEYS_W) / total))) : 44);
+  const ROW = $derived(dense ? 22 : 44);
+  const LANE_H = $derived(dense ? 48 : 60);
   const rulerSteps = $derived(Array.from({ length: total }, (_, i) => i));
   const tonic = (p: number) => (((p - project.key.root) % 12) + 12) % 12 === 0;
   const GRIP = 18;
@@ -58,134 +75,285 @@
   let lo = $state(48);
   let hi = $state(83);
   let lastLen = $state(1);
-  let sel = $state<{ step: number; pitch: number } | null>(null);
+  let sel = $state.raw<Note[]>([]);
+  /** taps and drags select instead of drawing (a mouse can also hold Shift) */
+  let selecting = $state(false);
+  let box = $state<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
+  /** while notes are dragged the rows stay as they were, or an off-key row would vanish from under the pointer */
+  let heldPitches = $state.raw<number[] | null>(null);
   let scroller: HTMLDivElement;
+  let surface: HTMLDivElement;
+  /** the row as the store has it: a plain object, which edits never change in place */
+  const raw = (): Step[] => store.get().patterns[store.get().current].steps[track];
 
   // the pitch window starts around the notes already there
   function resetWindow() {
     const [l, h] = windowFor(row, trackLen, DEFAULT_NOTES[kind]?.[0] ?? 60);
     lo = l;
     hi = h;
-    sel = null;
+    sel = [];
   }
   let shownTrack = -1;
   $effect(() => {
     if (shownTrack === track) return;
     shownTrack = track;
     untrack(resetWindow);
+    void tick().then(() => { if (scroller) reveal(); });
   });
-  onMount(() => {
+  // another scene: other notes (`project` is a new object after every edit, so the number itself is compared)
+  const scene = $derived(project.current);
+  $effect(() => {
+    void scene;
+    untrack(() => (sel = []));
+  });
+  /** Scrolls to the highest note. */
+  function reveal() {
     const top = bars.length ? Math.max(...bars.map((b) => b.pitch)) : hi - 12;
     const r = rows.indexOf(top);
-    if (r > 0) scroller.scrollTop = Math.max(0, (r - 1) * CELL);
-  });
+    if (r > 0) scroller.scrollTop = Math.max(0, (r - 1) * ROW);
+  }
+  onMount(reveal);
 
-  const rows = $derived(rowsFor(project.key, fold, lo, hi, bars.map((b) => b.pitch)));
+  const rows = $derived(rowsFor(project.key, fold, lo, hi, heldPitches ?? bars.map((b) => b.pitch)));
   const rowOf = (pitch: number) => rows.indexOf(pitch);
-  const selBar = $derived(sel ? noteAt(row, trackLen, sel.step, sel.pitch) : null);
+  const selBars = $derived(bars.filter((b) => has(sel, b)));
+  const selBar = $derived(selBars[0] ?? null);
   const selStep = $derived(selBar ? row[selBar.step] : null);
+  const many = $derived(selBars.length > 1);
+  /** every pitch there is, high to low: notes can be moved beyond the rows in view */
+  const ladder = () => rowsFor(project.key, fold, 0, 127, bars.map((b) => b.pitch));
 
   // --- gestures on the surface ---
-  type Drag = { step: number; pitch: number; startX: number; moved: boolean; wasSelected: boolean; created: boolean };
+  type Drag = {
+    kind: 'new' | 'move' | 'size' | 'box';
+    /** the row and the selection when it began: every move is worked out from them */
+    base: Step[];
+    baseSel: Note[];
+    note: Note;
+    x: number;
+    y: number;
+    moved: boolean;
+    wasSelected: boolean;
+    /** Shift, or the Select button: a tap adds a note to the selection or takes it out */
+    adding: boolean;
+    copy: boolean;
+    ladder: number[];
+    dx: number;
+    dy: number;
+    key: string;
+  };
   let drag: Drag | null = null;
 
-  function cellAt(e: PointerEvent, el: HTMLElement) {
+  /** Position on the surface, in cells. */
+  function at(e: PointerEvent, el: HTMLElement) {
     const r = el.getBoundingClientRect();
-    const step = Math.floor((e.clientX - r.left) / CELL);
-    const rowIdx = Math.floor((e.clientY - r.top) / CELL);
-    return { step, pitch: rows[rowIdx] };
+    return { x: (e.clientX - r.left) / CELL, y: (e.clientY - r.top) / ROW };
   }
+  const gripOf = (b: NoteRect) => Math.min(GRIP, (b.len * CELL) / 3) / CELL;
 
   function down(e: PointerEvent) {
-    const { step, pitch } = cellAt(e, e.currentTarget as HTMLElement);
-    const el = e.currentTarget as HTMLElement;
-    // the grip on the right edge of the selected note stretches it right away
-    if (selBar && pitch === selBar.pitch) {
-      const x = e.clientX - el.getBoundingClientRect().left;
-      const end = (selBar.step + selBar.len) * CELL;
-      if (x >= end - GRIP && x <= end + 4) {
-        el.setPointerCapture(e.pointerId);
-        drag = { step: selBar.step, pitch, startX: e.clientX, moved: true, wasSelected: true, created: false };
-        return;
-      }
-    }
+    if (drag || e.button > 0) return;
+    const { x, y } = at(e, surface);
+    const step = Math.floor(x);
+    const pitch = rows[Math.floor(y)];
     if (pitch === undefined || step < 0 || step >= trackLen) return;
-    el.setPointerCapture(e.pointerId);
-    const hit = noteAt(row, trackLen, step, pitch);
+    surface.setPointerCapture(e.pointerId);
+    const adding = selecting || e.shiftKey || e.ctrlKey || e.metaKey;
+    const base = raw();
+    const begun = { base, baseSel: sel, x, y, moved: false, wasSelected: false, adding, copy: false, ladder: ladder(), dx: 0, dy: 0, key: `roll:${++gestures}` };
+    const hit = noteAt(base, trackLen, step, pitch);
     if (hit) {
-      const was = !!sel && sel.step === hit.step && sel.pitch === hit.pitch;
-      sel = { step: hit.step, pitch: hit.pitch };
-      drag = { step: hit.step, pitch, startX: e.clientX, moved: false, wasSelected: was, created: false };
+      const note = { step: hit.step, pitch: hit.pitch };
+      const was = has(sel, note);
+      if (!was) sel = adding ? [...sel, note] : [note];
+      const size = x > hit.step + hit.len - gripOf(hit);
+      drag = { ...begun, kind: size ? 'size' : 'move', baseSel: sel, note, wasSelected: was, copy: e.altKey && !size };
+      heldPitches = bars.map((b) => b.pitch);
       void engine.audition(track, [hit.pitch]);
+    } else if (adding) {
+      drag = { ...begun, kind: 'box', note: { step, pitch } };
     } else {
       const len = clampLen(lastLen, step, trackLen);
-      store.setStep(track, step, addNote(row, step, pitch, len, poly));
-      sel = { step, pitch };
-      drag = { step, pitch, startX: e.clientX, moved: false, wasSelected: false, created: true };
+      store.setRow(track, base.map((s, i) => (i === step ? addNote(base, step, pitch, len, poly) : s)), begun.key);
+      sel = [{ step, pitch }];
+      drag = { ...begun, kind: 'new', note: { step, pitch } };
       void engine.audition(track, [pitch]);
     }
   }
 
   function move(e: PointerEvent) {
     if (!drag) return;
-    if (Math.abs(e.clientX - drag.startX) > 8) drag.moved = true;
-    if (!drag.moved) return;
-    const { step } = cellAt(e, e.currentTarget as HTMLElement);
-    const len = clampLen(step - drag.step + 1, drag.step, trackLen);
-    if (row[drag.step]?.len !== len && !(len === 1 && row[drag.step]?.len === undefined)) {
-      store.setStep(track, drag.step, { len });
+    const d = drag;
+    const { x, y } = at(e, surface);
+    // a finger going up or down from an empty place means to scroll, not to draw
+    if (d.kind === 'new' && !d.moved && e.pointerType === 'touch' && Math.abs(y - d.y) * ROW > 10 && Math.abs(y - d.y) * ROW > Math.abs(x - d.x) * CELL) { cancel(); return; }
+    if (Math.hypot((x - d.x) * CELL, d.kind === 'new' || d.kind === 'size' ? 0 : (y - d.y) * ROW) > 8) d.moved = true;
+    if (!d.moved) return;
+    if (d.kind === 'box') {
+      box = { x0: d.x, y0: d.y, x1: x, y1: y };
+      const inside = inBox(bars, rowOf, d.x, d.y, x, y);
+      sel = [...d.baseSel, ...inside.filter((n) => !has(d.baseSel, n))];
+      return;
+    }
+    if (d.kind === 'move') {
+      const dx = Math.round(x - d.x);
+      const dy = Math.round(d.y - y);
+      if (dx === d.dx && dy === d.dy) return;
+      const up = dy !== d.dy;
+      d.dx = dx;
+      d.dy = dy;
+      const to = moveNotes(d.base, d.baseSel, dx, dy, { ladder: d.ladder, poly, trackLen, copy: d.copy });
+      store.setRow(track, to.row, d.key);
+      sel = to.sel;
+      if (up && to.sel.length === 1) void engine.audition(track, [to.sel[0].pitch]);
+      return;
+    }
+    const { step, pitch } = d.note;
+    const was = d.kind === 'size' ? clampLen(d.base[step].len ?? 1, step, trackLen) : 0;
+    const len = clampLen(Math.floor(x) - step + 1, step, trackLen);
+    if (len !== (raw()[step].len ?? 1)) {
+      // a new note is measured from nothing; the edge of a selected one takes the others along
+      if (d.kind === 'new') store.setRow(track, raw().map((s, i) => (i === step ? { ...s, len } : s)), d.key);
+      else store.setRow(track, resizeNotes(d.base, d.baseSel, len - was, trackLen), d.key);
       lastLen = len;
     }
-    tip = { step: drag.step, pitch: drag.pitch, len };
+    tip = { step, pitch, len };
   }
 
+  function finish() {
+    drag = null;
+    tip = null;
+    box = null;
+    heldPitches = null;
+  }
   function up() {
     if (!drag) return;
     const d = drag;
-    drag = null;
-    tip = null;
-    // a plain tap on the note that was already selected removes it
-    if (!d.moved && d.wasSelected && !d.created) removeSelected();
+    finish();
+    if (d.moved || d.kind === 'new') return;
+    if (d.kind === 'box') { if (!d.baseSel.length || selecting) sel = []; return; }
+    if (d.adding) { if (d.wasSelected) sel = toggle(sel, d.note); return; }
+    if (!d.wasSelected) return;
+    // a plain tap on the only selected note removes it; on one of several it picks that one
+    if (d.baseSel.length > 1) sel = [d.note];
+    else removeSelected();
+  }
+  /** The browser took the touch over (it scrolls): whatever the gesture had begun is taken back. */
+  function cancel() {
+    if (!drag) return;
+    const d = drag;
+    finish();
+    if (d.kind === 'box') sel = d.baseSel;
+    else if (raw() !== d.base) { store.setRow(track, d.base, d.key); sel = d.kind === 'new' ? [] : d.baseSel; }
+  }
+  // a finger on a note drags it, on an empty place it may still scroll the rows; Svelte's own touch handlers can't hold the scroll back
+  $effect(() => {
+    const hold = (e: TouchEvent) => {
+      const r = surface.getBoundingClientRect();
+      const t = e.touches[0];
+      const pitch = rows[Math.floor((t.clientY - r.top) / ROW)];
+      if (selecting || (pitch !== undefined && noteAt(row, trackLen, Math.floor((t.clientX - r.left) / CELL), pitch))) e.preventDefault();
+    };
+    surface.addEventListener('touchstart', hold, { passive: false });
+    return () => surface.removeEventListener('touchstart', hold);
+  });
+
+  // --- velocity lane: a bar per step; draw over it, or pull a selected one to move all that are selected ---
+  let vdrag: { base: Step[]; from: { step: number; vel: number }; last: { step: number; vel: number }; group: number[] | null; key: string } | null = null;
+  function velAt(e: PointerEvent) {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    return { step: Math.max(0, Math.min(trackLen - 1, Math.floor((e.clientX - r.left) / CELL))), vel: clampVel(1 - (e.clientY - r.top - 4) / (LANE_H - 8)) };
+  }
+  function velDown(e: PointerEvent) {
+    if (e.button > 0) return;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    const p = velAt(e);
+    const steps = stepsOf(selBars);
+    vdrag = { base: raw(), from: p, last: p, group: steps.length > 1 && steps.includes(p.step) ? steps : null, key: `roll:${++gestures}` };
+    velMove(e);
+  }
+  function velMove(e: PointerEvent) {
+    if (!vdrag) return;
+    const p = velAt(e);
+    const v = vdrag;
+    const now = raw();
+    const next = v.group ? scaleVel(v.base, v.group, p.vel, v.from.step) : drawVel(now, v.last, p);
+    v.last = p;
+    if (next.some((s, i) => s.vel !== now[i].vel)) store.setRow(track, next, v.key);
   }
 
   function removeSelected() {
-    if (!selBar) return;
-    store.setStep(track, selBar.step, removePitch(row[selBar.step], selBar.pitch));
-    sel = null;
-    notifyUndo(tl('Note deleted'), store);
+    const n = selBars.length;
+    if (!n) return;
+    store.setRow(track, removeNotes(raw(), sel), `roll:${++gestures}`);
+    sel = [];
+    notifyUndo(n > 1 ? tl('Notes deleted: {n}', { n }) : tl('Note deleted'), store);
   }
+  function copySelected() {
+    const f = copyNotes(raw(), selBars, trackLen);
+    if (f) clipboard = f;
+    return f;
+  }
+  function insert(f: Fragment, to: number) {
+    const e = pasteNotes(raw(), f, to, { poly, trackLen });
+    if (e.sel.length) {
+      store.setRow(track, e.row, `roll:${++gestures}`);
+      sel = e.sel;
+      // pasted notes may be outside the rows in view
+      const pitches = e.sel.map((n) => n.pitch);
+      if (Math.min(...pitches) < lo || Math.max(...pitches) > hi) [lo, hi] = windowFor(e.row, trackLen, pitches[0]);
+      scroller.scrollLeft = Math.min(scroller.scrollLeft, to * CELL);
+      if ((to + 1) * CELL > scroller.scrollLeft + scroller.clientWidth - KEYS_W) scroller.scrollLeft = to * CELL;
+    }
+    if (e.lost) notify(tl('Did not fit into the clip: {n}. Make the clip longer.', { n: e.lost }));
+  }
+  /** After the selected notes, so pasting again goes on from there; with nothing selected, where they were copied from. */
+  function paste() {
+    if (!clipboard) return;
+    const here = copyNotes(raw(), selBars, trackLen);
+    insert(clipboard, here ? here.from + here.span : clipboard.from);
+  }
+  function duplicate() {
+    const f = copyNotes(raw(), selBars, trackLen);
+    if (f) insert(f, f.from + f.span);
+  }
+  const selectAll = () => (sel = bars.map(({ step, pitch }) => ({ step, pitch })));
 
-  // --- selected-note toolbar ---
+  // --- toolbar for the selected notes ---
   function setLen(delta: number) {
     if (!selBar) return;
-    const len = clampLen(selBar.len + delta, selBar.step, trackLen);
-    store.setStep(track, selBar.step, { len });
-    lastLen = len;
+    store.setRow(track, resizeNotes(raw(), selBars, delta, trackLen), 'rolllen');
+    lastLen = clampLen(selBar.len + delta, selBar.step, trackLen);
   }
-  function shiftTime(delta: number) {
+  function shift(dStep: number, dUp: number) {
     if (!selBar) return;
-    const to = selBar.step + delta;
-    if (to < 0 || to >= trackLen) return;
-    store.moveStep(track, selBar.step, to);
-    sel = { step: to, pitch: selBar.pitch };
+    const to = moveNotes(raw(), selBars, dStep, dUp, { ladder: ladder(), poly, trackLen });
+    if (to.sel.every((n) => has(sel, n))) return;
+    store.setRow(track, to.row, 'rollshift');
+    sel = to.sel;
+    if (dUp && to.sel.length === 1) void engine.audition(track, [to.sel[0].pitch]);
   }
-  function shiftRow(delta: number) {
-    if (!selBar || !selStep) return;
-    const next = shiftPitch(rows, selBar.pitch, delta);
-    if (next === selBar.pitch) return;
-    const notes = selStep.notes.map((n) => (n === selBar.pitch ? next : n));
-    store.setStepNotes(track, selBar.step, [...new Set(notes)]);
-    sel = { step: selBar.step, pitch: next };
-    void engine.audition(track, [next]);
-  }
+  /** Sets something on every selected step. */
+  const patch = (p: Partial<Step>, key = `roll:${++gestures}`) => {
+    const steps = stepsOf(selBars);
+    if (steps.length) store.setRow(track, raw().map((s, i) => (steps.includes(i) ? { ...s, ...p } : s)), key);
+  };
+  const topVel = $derived(selBars.length ? Math.max(...selBars.map((b) => row[b.step].vel ?? 0.9)) : 0.9);
   function key(e: KeyboardEvent) {
-    if (!selBar) return;
-    const map: Record<string, () => void> = {
-      ArrowUp: () => shiftRow(1), ArrowDown: () => shiftRow(-1),
-      ArrowLeft: () => (e.shiftKey ? setLen(-1) : shiftTime(-1)), ArrowRight: () => (e.shiftKey ? setLen(1) : shiftTime(1)),
-      Delete: removeSelected, Backspace: removeSelected,
-    };
-    const fn = map[e.key];
+    if ((e.target as HTMLElement).tagName === 'INPUT') return;
+    const mod = e.ctrlKey || e.metaKey;
+    // letters by position, so they work on any layout
+    const keys: Record<string, () => void> = mod
+      ? { KeyA: selectAll, KeyV: paste, ...(selBar ? { KeyC: () => void copySelected(), KeyX: () => { if (copySelected()) removeSelected(); }, KeyD: duplicate } : {}) }
+      : selBar
+        ? {
+            ArrowUp: () => shift(0, 1), ArrowDown: () => shift(0, -1),
+            ArrowLeft: () => (e.shiftKey ? setLen(-1) : shift(-1, 0)), ArrowRight: () => (e.shiftKey ? setLen(1) : shift(1, 0)),
+            Delete: removeSelected, Backspace: removeSelected, Escape: () => (sel = []),
+          }
+        : {};
+    if (e.altKey || (mod && e.shiftKey)) return;
+    const fn = keys[e.code];
     if (fn) { e.preventDefault(); e.stopPropagation(); fn(); }
   }
 
@@ -206,10 +374,13 @@
     scroller.scrollBy({ left: d * CELL * 4, behavior: 'smooth' });
   }
 
-  const barStyle = (b: NoteRect) => `left:${b.step * CELL + 1}px;top:${rowOf(b.pitch) * CELL + 1}px;width:${b.len * CELL - 2}px;height:${CELL - 2}px`;
+  const barStyle = (b: NoteRect) => `left:${b.step * CELL + 1}px;top:${rowOf(b.pitch) * ROW + 1}px;width:${b.len * CELL - 2}px;height:${ROW - 2}px`;
+  const colour = $derived(`var(--clip-${project.tracks[track].color})`);
 </script>
 
-<section class="roll" data-tour="grid">
+<!-- svelte-ignore a11y_no_static_element_interactions, a11y_no_noninteractive_element_interactions -->
+<section class="roll" class:dense data-tour="grid" onkeydown={key}>
+  {#if !lead}
   <div class="bar">
     <div class="chips" role="tablist" aria-label={tl('Track')}>
       {#each project.tracks as t, i}
@@ -221,13 +392,19 @@
       <button class="sel" aria-pressed="true">{tl('Roll')}</button>
     </div>
   </div>
+  {/if}
 
-  <div class="tools">
+  <div class="tools" class:one={!!lead}>
+    {@render lead?.()}
     <button onclick={() => octave(-1)} aria-label={tl('Octave down')}>−8va</button>
     <button onclick={() => octave(1)} aria-label={tl('Octave up')}>+8va</button>
     <button class:sel={fold} aria-pressed={fold} onclick={() => (fold = !fold)}>{tl('Scale')}</button>
-    <button onclick={() => page(-1)} aria-label={tl('Back through steps')}><Icon name="left" /></button>
-    <button onclick={() => page(1)} aria-label={tl('Forward through steps')}><Icon name="right" /></button>
+    <button class:sel={selecting} aria-pressed={selecting} onclick={() => (selecting = !selecting)} title={tl('Drag a box around notes to select them. With a mouse: hold Shift.')}>{tl('Select')}</button>
+    {#if !dense}
+      <button onclick={() => page(-1)} aria-label={tl('Back through steps')}><Icon name="left" /></button>
+      <button onclick={() => page(1)} aria-label={tl('Forward through steps')}><Icon name="right" /></button>
+    {/if}
+    {@render tail?.()}
   </div>
 
   <div class="map" aria-hidden="true" title={tl('Visible range')}>
@@ -235,45 +412,47 @@
     {#each bars as b}<i class="dot" style:left={`${(b.pitch / 128) * 100}%`}></i>{/each}
   </div>
 
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-  <div class="scroller" bind:this={scroller} tabindex="0" role="application" aria-label={tl('Piano roll')} onkeydown={key}>
-    <div class="inner" style:width={`${KEYS_W + total * CELL}px`} style:height={`${RULER_H + rows.length * CELL}px`}>
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+  <div class="scroller" bind:this={scroller} bind:clientWidth={viewW} tabindex="0" role="application" aria-label={tl('Piano roll')}>
+    <div class="inner" style:width={`${KEYS_W + total * CELL}px`} style:height={`${RULER_H + rows.length * ROW + LANE_H}px`}>
       <div class="ruler" style:height={`${RULER_H}px`}>
         {#each rulerSteps as i}
           <span class={gridLevel(i)} class:out={i >= trackLen} class:now={i === head} style:left={`${KEYS_W + i * CELL}px`} style:width={`${CELL}px`}>{rulerLabel(i)}</span>
         {/each}
       </div>
       {#if total > trackLen}
-        <i class="beyond" style:left={`${KEYS_W + trackLen * CELL}px`} style:top={`${RULER_H}px`} style:width={`${(total - trackLen) * CELL}px`} style:height={`${rows.length * CELL}px`}></i>
+        <i class="beyond" style:left={`${KEYS_W + trackLen * CELL}px`} style:top={`${RULER_H}px`} style:width={`${(total - trackLen) * CELL}px`} style:height={`${rows.length * ROW}px`}></i>
       {/if}
-      <i class="loopend" style:left={`${KEYS_W + trackLen * CELL - 2}px`} style:height={`${RULER_H + rows.length * CELL}px`}><b>{tl('Loop end')}</b></i>
+      <i class="loopend" style:left={`${KEYS_W + trackLen * CELL - 2}px`} style:height={`${RULER_H + rows.length * ROW}px`}><b>{tl('Loop end')}</b></i>
       <div class="keys">
         {#each rows as p}
-          <span class="key" class:black={isBlackKey(p)} class:c={p % 12 === 0} class:tonic={tonic(p)} style:height={`${CELL}px`}>{noteName(p)}</span>
+          <span class="key" class:black={isBlackKey(p)} class:c={p % 12 === 0} class:tonic={tonic(p)} style:height={`${ROW}px`}>{noteName(p)}</span>
         {/each}
       </div>
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div
         class="surface"
+        class:selecting
+        bind:this={surface}
         style:left={`${KEYS_W}px`}
         style:top={`${RULER_H}px`}
         style:width={`${trackLen * CELL}px`}
-        style:height={`${rows.length * CELL}px`}
+        style:height={`${rows.length * ROW}px`}
         style:--cell={`${CELL}px`}
         onpointerdown={down}
         onpointermove={move}
         onpointerup={up}
-        onpointercancel={() => { drag = null; tip = null; }}
+        onpointercancel={cancel}
         oncontextmenu={(e) => e.preventDefault()}
       >
         {#each rows as p, r}
-          <i class="lane" class:black={isBlackKey(p)} class:tonic={tonic(p)} class:c={p % 12 === 0} style:top={`${r * CELL}px`} style:height={`${CELL}px`}></i>
+          <i class="lane" class:black={isBlackKey(p)} class:tonic={tonic(p)} class:c={p % 12 === 0} style:top={`${r * ROW}px`} style:height={`${ROW}px`}></i>
         {/each}
         {#if head >= 0}<i class="play" style:left={`${head * CELL}px`} style:width={`${CELL}px`}></i>{/if}
         {#each bars as b (`${b.step}:${b.pitch}`)}
           {#if rowOf(b.pitch) >= 0}
             {@const n = info(b)}
-            {@const on = !!sel && sel.step === b.step && sel.pitch === b.pitch}
+            {@const on = has(sel, b)}
             <i
               class="note"
               class:sel={on}
@@ -285,39 +464,55 @@
               {#if n.cut}<u class="ghost" style:left={`${n.sounding * CELL - 2}px`}></u>{/if}
               <span class="txt">{noteName(b.pitch)}{#if n.badges.length} <em>{n.badges.join(' ')}</em>{/if}{#if n.cut || n.loopCut} <em><Icon name="scissors" size={12} /></em>{/if}</span>
               <u class="vel" style:width={`${whole(n.vel * 100)}%`}></u>
-              {#if on}<u class="grip" style:width={`${GRIP}px`}></u>{/if}
+              {#if on}<u class="grip" style:width={`${gripOf(b) * CELL}px`}></u>{/if}
             </i>
           {/if}
         {/each}
+        {#if box}<i class="box" style:left={`${Math.min(box.x0, box.x1) * CELL}px`} style:top={`${Math.min(box.y0, box.y1) * ROW}px`} style:width={`${Math.abs(box.x1 - box.x0) * CELL}px`} style:height={`${Math.abs(box.y1 - box.y0) * ROW}px`}></i>{/if}
         {#if tip && rowOf(tip.pitch) >= 0}
-          <i class="tip" style:left={`${(tip.step + tip.len) * CELL}px`} style:top={`${Math.max(0, rowOf(tip.pitch) * CELL - 24)}px`}>{tl('{n} steps · to {end}', { n: tip.len, end: tip.step + tip.len })}</i>
+          <i class="tip" style:left={`${(tip.step + tip.len) * CELL}px`} style:top={`${Math.max(0, rowOf(tip.pitch) * ROW - 24)}px`}>{tl('{n} steps · to {end}', { n: tip.len, end: tip.step + tip.len })}</i>
         {/if}
+      </div>
+      <div class="lanebar" style:height={`${LANE_H}px`}>
+        <span class="vname">{tl('Vol')}</span>
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div class="vlane" style:width={`${trackLen * CELL}px`} style:--cell={`${CELL}px`} title={tl('Volume of each step: drag across to draw')}
+          onpointerdown={velDown} onpointermove={velMove} onpointerup={() => (vdrag = null)} onpointercancel={() => (vdrag = null)}>
+          {#each row.slice(0, trackLen) as s, i}
+            {#if s.on}<i class="vbar" class:sel={selBars.some((b) => b.step === i)} style:left={`${i * CELL + 6}px`} style:width={`${CELL - 12}px`} style:height={`${(s.vel ?? 0.9) * (LANE_H - 8)}px`} style:--c={colour}></i>{/if}
+          {/each}
+        </div>
       </div>
     </div>
   </div>
 
   <div class="note-bar" aria-label={tl('Selected note')}>
-    <span class="what">{selBar ? `${noteName(selBar.pitch)} · ${tl('step {n}', { n: selBar.step + 1 })} · ${selBar.len}` : tl('Tap a cell to add a note')}</span>
+    <span class="what">{many ? tl('Notes selected: {n}', { n: selBars.length }) : selBar ? `${noteName(selBar.pitch)} · ${tl('step {n}', { n: selBar.step + 1 })} · ${selBar.len}` : tl('Tap a cell to add a note')}</span>
     <div class="btns">
       <button disabled={!selBar} onclick={() => setLen(-1)} aria-label={tl('Shorter note')}>{tl('Len −')}</button>
       <button disabled={!selBar} onclick={() => setLen(1)} aria-label={tl('Longer note')}>{tl('Len +')}</button>
-      <button disabled={!selBar} onclick={() => shiftRow(1)} aria-label={tl('Higher')}><Icon name="up" /></button>
-      <button disabled={!selBar} onclick={() => shiftRow(-1)} aria-label={tl('Lower')}><Icon name="down" /></button>
-      <button disabled={!selBar} onclick={() => shiftTime(-1)} aria-label={tl('Earlier')}><Icon name="left" /></button>
-      <button disabled={!selBar} onclick={() => shiftTime(1)} aria-label={tl('Later')}><Icon name="right" /></button>
+      <button disabled={!selBar} onclick={() => shift(0, 1)} aria-label={tl('Higher')}><Icon name="up" /></button>
+      <button disabled={!selBar} onclick={() => shift(0, -1)} aria-label={tl('Lower')}><Icon name="down" /></button>
+      <button disabled={!selBar} onclick={() => shift(-1, 0)} aria-label={tl('Earlier')}><Icon name="left" /></button>
+      <button disabled={!selBar} onclick={() => shift(1, 0)} aria-label={tl('Later')}><Icon name="right" /></button>
+      <button disabled={!selBar} onclick={copySelected}>{tl('Copy')}</button>
+      <button disabled={!clipboard} onclick={paste}>{tl('Paste')}</button>
+      <button disabled={!selBar} onclick={duplicate}>{tl('Duplicate')}</button>
+      <button disabled={!bars.length} onclick={selectAll}>{tl('Select all')}</button>
       <button disabled={!selBar} class="danger" onclick={removeSelected}>{tl('Delete')}</button>
     </div>
     <div class="props">
-      <Slider label={tl('Volume')} value={selStep?.vel ?? 0.9} min={0.05} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => selBar && store.setStep(track, selBar.step, { vel: v })} />
+      <!-- with a mouse the lane under the notes does this -->
+      {#if !dense}<Slider label={tl('Volume')} value={topVel} reset={0.9} min={0.05} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => selBar && store.setRow(track, scaleVel(raw(), stepsOf(selBars), v), 'rollvel')} />{/if}
       {#if mono}
         <div class="toggles">
-          <button disabled={!selBar} class:sel={!!selStep?.slide} aria-pressed={!!selStep?.slide} onclick={() => selBar && store.setStep(track, selBar.step, { slide: !selStep?.slide })}>{tl('Slide')}</button>
-          <button disabled={!selBar} class:sel={!!selStep?.accent} aria-pressed={!!selStep?.accent} onclick={() => selBar && store.setStep(track, selBar.step, { accent: !selStep?.accent })}>{tl('Accent')}</button>
+          <button disabled={!selBar} class:sel={!!selStep?.slide} aria-pressed={!!selStep?.slide} onclick={() => patch({ slide: !selStep?.slide })}>{tl('Slide')}</button>
+          <button disabled={!selBar} class:sel={!!selStep?.accent} aria-pressed={!!selStep?.accent} onclick={() => patch({ accent: !selStep?.accent })}>{tl('Accent')}</button>
         </div>
       {/if}
     </div>
+    <Help text={tl('Tap — note · drag a note — move it · drag its right edge — length · tap the selected note again — delete. Shift + drag or Select — several notes at once · Alt + drag — a copy. The bars below are volume: drag across them to draw.')} />
   </div>
-  <Help text={tl('Tap — note · drag right — length · tap the selected note again — delete')} />
 </section>
 
 <style>
@@ -326,7 +521,7 @@
   .chips { display: flex; flex-wrap: wrap; gap: 2px; }
   .chip { min-height: var(--ctl); padding: 0 8px; font-size: var(--fs-body); }
   .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
-  .tools { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; }
+  .tools { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; }
   .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
 
   .scroller { position: relative; overflow: auto; height: min(52vh, 420px); border: 1px solid var(--border); border-radius: var(--r-cell); background: var(--surface-0); overscroll-behavior: contain; }
@@ -366,15 +561,35 @@
   .note .grip { position: absolute; right: -1px; top: -1px; bottom: -1px; border-radius: 0 var(--r-cell) var(--r-cell) 0; background: var(--text-1); opacity: .9;
     background-image: linear-gradient(to right, transparent 5px, var(--surface-0) 5px 7px, transparent 7px 11px, var(--surface-0) 11px 13px, transparent 13px); }
   .tip { position: absolute; z-index: 5; transform: translateX(-100%); font-style: normal; font-size: var(--fs-caption); line-height: 1; padding: 4px 6px; border-radius: var(--r-cell); background: var(--text-1); color: var(--surface-0); pointer-events: none; white-space: nowrap; }
+  .surface.selecting { cursor: default; touch-action: none; }
+  .box { position: absolute; z-index: 5; pointer-events: none; box-sizing: border-box; border: 1px dashed var(--text-1); background: color-mix(in srgb, var(--selected) 25%, transparent); }
+  /* stays at the bottom of the window while the rows scroll */
+  .lanebar { position: sticky; bottom: 0; z-index: 3; display: flex; width: max-content; background: var(--surface-0); border-top: 1px solid var(--border); box-sizing: border-box; }
+  .vname { position: sticky; left: 0; z-index: 1; flex: 0 0 48px; box-sizing: border-box; padding: 4px; font-size: var(--fs-label); color: var(--text-2); background: var(--surface-1); border-right: 1px solid var(--border); }
+  .vlane { position: relative; flex: 0 0 auto; touch-action: none; user-select: none; cursor: ns-resize;
+    background-image: linear-gradient(to right, var(--border) 1px, transparent 1px); background-size: calc(var(--cell) * 4) 100%; }
+  .vbar { position: absolute; bottom: 0; background: var(--c); border-radius: 2px 2px 0 0; box-sizing: border-box; pointer-events: none; }
+  .vbar.sel { background: var(--c); border: 0; outline: 2px solid var(--text-1); }
   .map { position: relative; height: 10px; margin: 0 4px; background: var(--surface-0); border: 1px solid var(--divider); border-radius: var(--r-cell); }
   .map .win { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--selected) 45%, transparent); border: 1px solid var(--selected); box-sizing: border-box; }
   .map .dot { position: absolute; top: 3px; width: 3px; height: 3px; background: var(--text-1); }
 
   .note-bar { display: flex; flex-direction: column; gap: 4px; min-height: 196px; }
   .what { font-size: var(--fs-body); color: var(--text-2); height: 22px; line-height: 22px; }
-  .btns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
+  .btns { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; }
   .btns button { min-height: var(--ctl); padding: 0 2px; font-size: var(--fs-body); }
   .props { display: flex; flex-direction: column; gap: 2px; }
   .toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+  .tools.one { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+  .tools.one > button { padding: 0 8px; }
+  /* a wide screen: the notes take whatever height the editor has */
+  .roll.dense { border: 0; padding: 0; gap: 4px; }
+  .dense .scroller { flex: 1 1 0; height: auto; min-height: 160px; }
+  .dense .note { padding: 2px 4px 2px 7px; line-height: 14px; }
+  .dense .note .vel { height: 3px; }
+  .dense .note-bar { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 0; }
+  .dense .what { flex: 0 0 auto; min-width: 11em; }
+  .dense .btns { display: flex; flex-wrap: wrap; }
+  .dense .btns button, .dense .toggles button { padding: 0 8px; }
   .hint { margin: 0 4px; font-size: var(--fs-label); color: var(--text-2); }
 </style>

@@ -11,6 +11,7 @@
   import { Library } from '../store/library';
   import { decodeShare, SHARE_PREFIX } from '../projects';
   import type { Project } from '../model';
+  import { LENGTHS } from '../model';
   import type { UserPreset } from '../presets';
   import LivePage from './LivePage.svelte';
   import IdeasPage from './IdeasPage.svelte';
@@ -19,6 +20,8 @@
   import AutomationLane from './AutomationLane.svelte';
   import DevelopTools from './DevelopTools.svelte';
   import SketchTimer from './SketchTimer.svelte';
+  import { installRanges } from './range';
+  import QuantizeSlider from './QuantizeSlider.svelte';
   import PianoRoll from './PianoRoll.svelte';
   import SessionView from './SessionView.svelte';
   import ArrangementView from './ArrangementView.svelte';
@@ -65,7 +68,7 @@
   const library = new Library(store);
   let libVersion = $state(0);
   library.onChange = () => libVersion++;
-  library.beforeSwitch = () => { if (engine.isPlaying) engine.stop(); playing = false; editing = null; };
+  library.beforeSwitch = () => { performer.forget(); setSongFrom(null); if (engine.isPlaying) engine.stop(); playing = false; editing = null; };
   library.onSamples = () => sampleVersion++;
   // a beat link (#beat=…) offers to open the beat as a new project
   let shared = $state<Project | null>(null);
@@ -152,7 +155,7 @@
     return () => clearTimeout(t);
   });
   let rec = $state(false);
-  let keepTiming = $state(false);
+  let quant = $state(performer.strength);
   let playTarget = $state(-1);
   let playOctave = $state(3);
   // each instrument opens the keyboard in its own register
@@ -175,14 +178,15 @@
       case 'play': void toggle(); break;
       case 'undo': store.undo(); break;
       case 'redo': store.redo(); break;
-      case 'rec': setRec(!rec); break;
+      case 'rec': void toggleRec(); break;
+      case 'capture': capture(); break;
       case 'octave': playOctave = Math.min(7, Math.max(0, playOctave + a.delta)); break;
-      case 'pad': if (project.tracks[a.track]) performer.hit(a.track); break;
+      case 'pad': if (project.tracks[a.track]) performer.down(`key:${e.code}`, a.track); break;
       case 'note': {
         const track = noteTarget(project, playTarget);
         const t = project.tracks[track];
         const notes = t.kind === 'sampler' ? [a.semitone % Math.max(1, t.slices)] : notesFor(project, track, (playOctave + 1) * 12 + a.semitone);
-        performer.hit(track, notes);
+        performer.down(`key:${e.code}`, track, notes);
         break;
       }
     }
@@ -196,6 +200,43 @@
   function setRec(on: boolean) {
     rec = on;
     performer.setRec(on);
+  }
+  // --- Capture: what was just played, though nothing was recording, becomes a clip ---
+  let canCapture = $state(false);
+  performer.onPlayed = (any) => (canCapture = any);
+  function capture() {
+    const c = performer.capture();
+    if (!c) { notify(tl('Nothing to capture yet: play something first.')); return; }
+    const scene = store.addCapture(c, performer.strength);
+    if (scene < 0) { notify(tl('No scene has an empty slot for it: delete a clip first.')); return; }
+    performer.forget();
+    performer.took(c.parts.map((x) => ({ pattern: scene, track: x.track })));
+    // the editor shows the new clip
+    store.selectPattern(scene);
+    const track = c.parts[0].track;
+    gridTrack = track;
+    soundTrack = track;
+    view = melodic(track) ? 'roll' : 'grid';
+    // it is heard at once: in phase with what is playing, or from its start
+    if (engine.isPlaying) c.parts.forEach((x) => engine.continueClip(x.track, scene, c.start));
+    else engine.launchScene(scene, true);
+    notifyUndo(tl('Captured: {names} · {bars} bar(s) · scene {scene}', { names: c.parts.map((x) => project.tracks[x.track].name).join(', '), bars: c.bars, scene: scene + 1 }), store);
+  }
+  // one bar of clicks before a take that starts from a stop
+  let count = $state<number | null>(null);
+  engine.onCount = (n) => (count = n);
+  /** ● REC: joins in when something plays; from a stop it counts in a bar and starts. Pressed during the count-in, it calls it off. */
+  async function toggleRec() {
+    if (rec) {
+      const counting = count !== null;
+      setRec(false);
+      if (counting) { engine.stop(); playing = false; }
+      return;
+    }
+    setRec(true);
+    if (engine.isPlaying) return;
+    await engine.play('current', true);
+    playing = engine.isPlaying;
   }
 
   // --- recording a live set, rendering the song, and how long a recording has run ---
@@ -360,8 +401,11 @@
     queued = engine.queuedPattern;
     // a clip launched while stopped starts the transport from inside the engine
     playing = engine.isPlaying;
+    // stopping ends the take, so the next ● REC starts one
+    if (rec && !playing) setRec(false);
   };
   $effect(() => keepAwake(playing));
+  onMount(() => installRanges(document));
 
   onMount(() => {
     void listUserPresets().then((l) => (userPresets = l));
@@ -383,6 +427,30 @@
       await engine.play();
       playing = true;
     }
+  }
+
+  // --- the bar the song starts from, chosen on the timeline ---
+  let songFrom = $state<number | null>(null);
+  function setSongFrom(bar: number | null) {
+    songFrom = engine.songFrom = bar;
+    if (bar !== null && project.mode === 'arrangement') engine.jump();
+  }
+  async function playFrom(bar: number) {
+    setSongFrom(bar);
+    if (project.mode !== 'arrangement') store.setMode('arrangement');
+    if (engine.isPlaying) engine.jump();
+    else {
+      await engine.play();
+      playing = true;
+    }
+  }
+  /** What the counter shows: the place in the song when the song plays, else the time since Play. */
+  const counter = $derived(playing ? (pos.bar >= 0 ? pos.bar * 16 + pos.step : pos.g) : project.mode === 'arrangement' && songFrom !== null ? songFrom * 16 : -1);
+
+  /** On a wide screen the clip, its editor and the sound are side by side, so they are always about one track. */
+  function pickTrack(t: number) {
+    gridTrack = t;
+    soundTrack = t;
   }
 
   function editClip(track: number, scene: number) {
@@ -486,14 +554,32 @@
   const playingPattern = $derived(playing ? pos.pattern : -1);
 </script>
 
-<svelte:window onkeydown={onKey} />
+<svelte:window onkeydown={onKey} onkeyup={(e) => performer.up(`key:${e.code}`)} onblur={() => performer.upAll()} />
 
 {#snippet clipsPane()}
-    <SessionView {project} {store} {engine} {pos} {playing} onEdit={editClip} onGenerate={(t) => (genFor = t)} onSelect={desktop ? editClip : undefined} selTrack={gridTrack} />
+    <SessionView {project} {store} {engine} {pos} {playing} onEdit={editClip} onGenerate={desktop ? undefined : (t) => (genFor = t)} onSelect={desktop ? editClip : undefined} selTrack={gridTrack} />
 {/snippet}
 
 {#snippet arrangePane()}
-    <div class="arr" data-tour="arr-switch"><ArrangementView {project} {store} {engine} {pos} {playing} /></div>
+    <div class="arr" data-tour="arr-switch"><ArrangementView {project} {store} {engine} {pos} {playing} {songFrom} onSongFrom={setSongFrom} onPlayFrom={(b) => void playFrom(b)} /></div>
+{/snippet}
+
+<!-- the clip editor's bar on a wide screen: one row, shared by the steps and the roll -->
+{#snippet clipLead()}
+    <select class="ce-track" aria-label={tl('Track')} value={gridTrack} onchange={(e) => pickTrack(+e.currentTarget.value)}>
+      {#each project.tracks as t, i}<option value={i}>{t.name}</option>{/each}
+    </select>
+    <div class="ce-seg" role="group" aria-label={tl('View')}>
+      <button class:sel={!rollOn} aria-pressed={!rollOn} onclick={() => (view = 'grid')}>{tl('Step')}</button>
+      <button class:sel={rollOn} aria-pressed={rollOn} disabled={!melodic(gridTrack)} onclick={() => (view = 'roll')}>{tl('Roll')}</button>
+    </div>
+    <select aria-label={tl('Clip length')} title={tl('Clip length')} value={project.patterns[project.current].length} onchange={(e) => store.setLength(+e.currentTarget.value)}>
+      {#each LENGTHS as n}<option value={n}>{n === 16 ? tl('1 bar') : n === 32 ? tl('2 bars') : tl('4 bars')}</option>{/each}
+    </select>
+{/snippet}
+{#snippet clipTail()}
+    <div class="ce-quant"><QuantizeSlider {project} {store} scene={project.current} tracks={[gridTrack]} /></div>
+    <button class="ce-gen" data-tour="gen-steps" onclick={() => (genFor = gridTrack)}><Icon name="spark" /> {tl('Generate')}</button>
 {/snippet}
 
 {#snippet stepsPane()}
@@ -510,10 +596,13 @@
       onClear={() => { store.clearPattern(); notifyUndo(tl('Pattern cleared'), store); }}
     />
     {/if}
+    {#if !desktop}
     <button class="gen" data-tour="gen-steps" onclick={() => (genFor = gridTrack)}>
       <span><Icon name="spark" /> {tl('Generate')}</span>
       <small>{project.tracks[gridTrack]?.name} · {tl('bass, melody, chords, drums')}</small>
     </button>
+    <QuantizeSlider {project} {store} scene={project.current} tracks={[gridTrack]} />
+    {/if}
     {#if rollOn}
       <PianoRoll
         {project}
@@ -523,6 +612,8 @@
         pos={playing && pos.tracks[gridTrack]?.clip === project.current ? pos.tracks[gridTrack].pos : -1}
         onSel={(t) => { gridTrack = t; if (!melodic(t)) view = 'grid'; }}
         onGrid={() => (view = 'grid')}
+        lead={desktop ? clipLead : undefined}
+        tail={desktop ? clipTail : undefined}
       />
     {:else}
     <StepGrid
@@ -532,7 +623,7 @@
       trackLen={project.patterns[project.current].trackLen}
       pos={project.tracks.map((_, t) => (playing && pos.tracks[t]?.clip === project.current ? pos.tracks[t].pos : -1))}
       sel={gridTrack}
-      onSel={(t) => (gridTrack = t)}
+      onSel={(t) => (desktop ? pickTrack(t) : (gridTrack = t))}
       onLength={(n) => store.setLength(n)}
       onCleared={() => notifyUndo(tl('Page cleared'), store)}
       onTrackLen={(t, n) => store.setTrackLen(t, n)}
@@ -540,8 +631,10 @@
       onEdit={(t, s) => (editing = { track: t, step: s })}
       onMute={(t) => store.toggleMute(t)}
       onSolo={(t) => store.toggleSolo(t)}
-      onRoll={(t) => { if (melodic(t)) { gridTrack = t; view = 'roll'; } }}
+      onRoll={(t) => { if (melodic(t)) { if (desktop) pickTrack(t); gridTrack = t; view = 'roll'; } }}
       onRow={(t, op) => store.editRow(t, op)}
+      lead={desktop ? clipLead : undefined}
+      tail={desktop ? clipTail : undefined}
     />
     {/if}
     <DevelopTools {project} {store} track={gridTrack} />
@@ -559,7 +652,7 @@
       {store}
       {engine}
       selected={soundTrack}
-      onSelect={(i) => (soundTrack = i)}
+      onSelect={(i) => (desktop ? pickTrack(i) : (soundTrack = i))}
       {activeSlice}
       {sampleVersion}
       onSlice={(n) => (activeSlice = n)}
@@ -592,8 +685,8 @@
     {:else}
       <button class="back" onclick={() => (visuals = true)}><Icon name="spark" /> {tl('Open visuals')}</button>
       <LivePage {project} {store} {engine} {playingPattern} {queued} onPick={pickPattern} pos={pos.pos}
-        {performer} {rec} {playTarget} onPlayTarget={pickPlayTarget} {playOctave} onPlayOctave={(o) => (playOctave = o)}
-        {keepTiming} onKeepTiming={(on) => { keepTiming = on; performer.keepTiming = on; }} />
+        {performer} {rec} onRec={() => void toggleRec()} {canCapture} onCapture={phone ? undefined : capture} {playTarget} onPlayTarget={pickPlayTarget} {playOctave} onPlayOctave={(o) => (playOctave = o)}
+        {quant} onQuant={(v) => { quant = v; performer.quantize(v); }} />
     {/if}
 {/snippet}
 
@@ -604,7 +697,7 @@
     docked={false}
     {projectName}
     {playing}
-    g={playing ? pos.g : -1}
+    g={counter}
     bpm={project.bpm}
     swing={project.swing}
     musicKey={project.key}
@@ -613,6 +706,7 @@
     {canUndo}
     {canRedo}
     recNotes={rec}
+    {count}
     {recSet}
     {recElapsed}
     {busy}
@@ -625,7 +719,9 @@
     onBpm={(b) => store.setBpm(b)}
     onSwing={(v) => store.setSwing(v)}
     onKey={(k) => store.setKey(k)}
-    onRecNotes={() => setRec(!rec)}
+    onRecNotes={() => void toggleRec()}
+    {canCapture}
+    onCapture={capture}
     onRecSet={() => void toggleSet()}
     onRender={() => void renderSong()}
     onStems={() => void renderStemsZip()}
@@ -660,6 +756,7 @@
       install={{ launches, installed, canInstall, ios: isIos() }}
       onInstall={() => void install()}
       recNotes={rec}
+    {count}
       {recSet}
       {busy}
       {renderHint}
@@ -670,7 +767,9 @@
       onProjects={() => (sheet = 'project')}
       onSettings={() => (sheet = 'settings')}
       onMetro={toggleMetro}
-      onRecNotes={() => setRec(!rec)}
+      onRecNotes={() => void toggleRec()}
+    {canCapture}
+    onCapture={capture}
       onRecSet={() => void toggleSet()}
       onRender={() => void makeAudio()}
       onStems={() => void renderStemsZip()}
@@ -806,6 +905,16 @@
   .seg2 button { flex: 1; min-height: var(--ctl); font-size: var(--fs-body); }
   .seg2 .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
   .back { align-self: flex-start; }
+  .ce-track { font-weight: 600; max-width: 12em; }
+  .ce-track, .ce-track ~ select { min-height: var(--ctl); }
+  .ce-seg { display: flex; gap: 2px; }
+  .ce-seg button { padding: 0 10px; min-height: var(--ctl); }
+  .ce-seg .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
+  /* nothing recorded in this clip: no slider, and no room kept for it */
+  .ce-quant { flex: 0 1 260px; min-width: 0; margin-left: auto; }
+  .ce-quant:empty { display: none; }
+  .ce-quant:empty + .ce-gen { margin-left: auto; }
+  .ce-gen { min-height: var(--ctl); padding: 0 10px; color: var(--accent); border-color: var(--accent); font-weight: 600; white-space: nowrap; }
   .gen { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 0 14px; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface-1)); }
   .gen span { color: var(--accent); font-weight: 700; white-space: nowrap; }
   .gen small { color: var(--text-2); font-size: var(--fs-label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }

@@ -3,6 +3,7 @@ import { answer, barsFor, bassRoots, buildPart, nextRole, roleOf, sceneContext, 
 import { harmonyOverBass, type DrumHits, type GenHit } from '../src/lab/generate';
 import { defaultProject, type Key } from '../src/model';
 import { Store } from '../src/store/store';
+import { plainProject } from './fixtures';
 
 const key: Key = { root: 9, scale: 'minor' };
 const opts = (seed: number) => ({ key, mood: 'nostalgic' as const, bars: 2, density: 0.6, seed, style: 'auto' });
@@ -10,7 +11,7 @@ const T = { kick: 0, snare: 1, hat: 2, bass: 3, lead: 4, chord: 5, bell: 6 };
 
 /** A project whose scene 2 is empty, with the parts written into it one by one. */
 function scene() {
-  const s = new Store(defaultProject());
+  const s = new Store(plainProject());
   const write = (track: number, hits: GenHit[], bars = 2) => s.setPhrase(1, bars, [{ track, hits }]);
   return { s, write };
 }

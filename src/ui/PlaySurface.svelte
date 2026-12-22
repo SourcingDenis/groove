@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import { tl } from '../i18n.svelte';
   import { isMelodic, type Project } from '../model';
   import { isBlackKey, noteName, pitchClassName, SCALES } from '../notes';
@@ -36,21 +37,39 @@
     return notes.map((n) => ({ id: `k${n}`, label: noteName(n), notes: [n], track: target, tonic: (n - root) % 12 === 0 }));
   });
 
+  // the instruments on screen are made ready before the first touch
+  const onScreen = $derived((target < 0 ? project.tracks.map((_, i) => i) : [target]).join());
+  $effect(() => {
+    performer.expect(onScreen.split(',').map(Number));
+    return () => performer.expect([]);
+  });
+
   // pads light up while a finger is on them; several fingers at once are fine
   let down = $state<Record<string, number>>({});
   function press(e: PointerEvent, pad: Pad) {
     e.preventDefault();
+    lift(e.pointerId);
+    fingers.set(e.pointerId, pad.id);
     down[pad.id] = (down[pad.id] ?? 0) + 1;
-    performer.hit(pad.track, pad.notes);
+    performer.down(`ptr:${e.pointerId}`, pad.track, pad.notes);
   }
-  function lift(pad: Pad) {
-    if (down[pad.id]) down[pad.id]--;
+  // by finger, not by pad: the pad may be gone (another octave or instrument) before the finger lifts
+  const fingers = new Map<number, string>();
+  function lift(pointer: number) {
+    const id = fingers.get(pointer);
+    if (id === undefined) return;
+    fingers.delete(pointer);
+    if (down[id]) down[id]--;
+    performer.up(`ptr:${pointer}`);
   }
+  onDestroy(() => performer.upAll('ptr:'));
   // keyboard / switch access: a click with no pointer
   function click(e: MouseEvent, pad: Pad) {
     if (e.detail === 0) performer.hit(pad.track, pad.notes);
   }
 </script>
+
+<svelte:window onpointerup={(e) => lift(e.pointerId)} onpointercancel={(e) => lift(e.pointerId)} />
 
 <div class="surface">
   <div class="targets" role="tablist" aria-label={tl('What to play')}>
@@ -76,9 +95,7 @@
         class:tonic={pad.tonic}
         class:down={(down[pad.id] ?? 0) > 0}
         onpointerdown={(e) => press(e, pad)}
-        onpointerup={() => lift(pad)}
-        onpointercancel={() => lift(pad)}
-        onpointerleave={() => lift(pad)}
+        onpointerleave={(e) => lift(e.pointerId)}
         onclick={(e) => click(e, pad)}
         oncontextmenu={(e) => e.preventDefault()}
       >{pad.label}</button>

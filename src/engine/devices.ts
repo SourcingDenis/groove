@@ -1,5 +1,5 @@
 import * as Tone from 'tone';
-import { DELAY_TIMES, FILTER_TYPES } from '../devices';
+import { delaySeconds, FILTER_TYPES } from '../devices';
 import type { Device } from '../model';
 
 /** One effect in the audio graph. Bypass is a cross-fade, so switching it never clicks and the effect keeps running. */
@@ -101,7 +101,7 @@ function core(d: Device): Core {
       return {
         head, tail, nodes: [head, tail, dry, delay, lp, hp, peak, sweep, fb, wet],
         apply: (p, at) => {
-          delay.delayTime.value = Tone.Time(DELAY_TIMES[Math.round(p.time)] ?? '8n.').toSeconds();
+          delay.delayTime.value = delaySeconds(p.time, Tone.getTransport().bpm.value);
           fb.gain.rampTo(p.feedback, RAMP, at);
           // the loop gain at the colour is feedback × focus: keep it under 1 or the echoes would run away
           const room = p.feedback > 0 ? 20 * Math.log10(0.95 / p.feedback) : 12;

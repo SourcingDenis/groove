@@ -7,6 +7,7 @@ import {
 import { RANGE } from '../src/lab/phrase';
 import { defaultProject, type Key } from '../src/model';
 import { Store } from '../src/store/store';
+import { plainProject } from './fixtures';
 
 const Am: Key = { root: 9, scale: 'minor' };
 const C: Key = { root: 0, scale: 'major' };
@@ -355,7 +356,7 @@ describe('scene', () => {
 
 describe('helpers, preview and the store', () => {
   it('reads the chords of a clip and the kick steps', () => {
-    const p = defaultProject();
+    const p = plainProject();
     const chord = chordsFromSteps(p.patterns[0].steps[5], 2);
     expect(chord[0]).toEqual([57, 60, 64]);
     expect(chord[1]).toEqual([]);
@@ -376,7 +377,7 @@ describe('helpers, preview and the store', () => {
   });
 
   it('writing a generated line is one undo step and keeps its expression', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     const before = JSON.stringify(s.get().patterns[0].steps[3]);
     s.setPhrase(0, 2, [{ track: 3, hits: [
       { step: 0, notes: [33], vel: 0.9, len: 2, slide: true },
@@ -393,7 +394,7 @@ describe('helpers, preview and the store', () => {
   });
 
   it('setPhrase writes prob, ratchet and nudge within bounds', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.setPhrase(0, 1, [{ track: 2, hits: [{ step: 1, notes: [], vel: 0.4, len: 1, prob: 0.5, ratchet: 3, nudge: 0.9 }, { step: 2, notes: [], vel: 0.5, len: 1, prob: 7, ratchet: 9 }] }]);
     const row = s.get().patterns[0].steps[2];
     expect(row[1]).toMatchObject({ on: true, prob: 0.5, ratchet: 3, nudge: 0.5 });

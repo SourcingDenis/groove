@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyLaunches, isBoundary, queuedSceneOf, queueScene, STOP, triggerForTrack, type TrackLaunch } from '../src/engine/sequencer';
 import { defaultProject, hit, migrate } from '../src/model';
 import { Store } from '../src/store/store';
+import { plainProject } from './fixtures';
 
 const idle = (n: number): TrackLaunch[] => Array.from({ length: n }, () => ({ clip: null, started: 0, queued: null }));
 
@@ -45,7 +46,7 @@ describe('launch quantisation', () => {
 
 describe('per-track clips', () => {
   it('tracks run on their own clip position', () => {
-    const p = defaultProject();
+    const p = plainProject();
     p.patterns[1].steps[0][2] = hit([], 1);
     p.patterns[1].has[0] = true;
     // kick of scene 1 hits at step 2 of its own clip, whatever the global step is
@@ -57,14 +58,14 @@ describe('per-track clips', () => {
 
 describe('clip commands', () => {
   it('editing a step marks the slot as a clip', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     expect(s.get().patterns[3].has[4]).toBe(false);
     s.toggleStep(4, 0);
     expect(s.get().patterns[0].has[4]).toBe(true);
   });
 
   it('create, duplicate and delete', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.createClip(4, 2);
     expect(s.get().patterns[2].has[4]).toBe(true);
     s.selectPattern(2);
@@ -80,13 +81,13 @@ describe('clip commands', () => {
   });
 
   it('duplicate in a full column does nothing', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     for (let i = 0; i < 16; i++) s.createClip(6, i);
     expect(s.duplicateClip(6, 15)).toBe(-1);
   });
 
   it('quantisation is a setting, not an undo step', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.setQuant(4);
     expect(s.get().quant).toBe(4);
     expect(s.canUndo).toBe(false);
@@ -95,7 +96,7 @@ describe('clip commands', () => {
 
 describe('v4 → v5', () => {
   it('derives clip slots from the notes and gives tracks colours', () => {
-    const p = defaultProject() as unknown as Record<string, unknown>;
+    const p = plainProject() as unknown as Record<string, unknown>;
     const old = JSON.parse(JSON.stringify(p));
     old.version = 4;
     delete old.quant;

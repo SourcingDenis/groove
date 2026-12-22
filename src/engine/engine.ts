@@ -3,8 +3,8 @@ import type { MuteScene, Project } from '../model';
 import type { Store } from '../store/store';
 import { setupContext, unlock } from './context';
 import { buildDevice, type BuiltDevice } from './devices';
-import { chainSignature, chainTailSeconds } from '../devices';
-import { arrangementAt } from '../arrangement';
+import { chainSignature, chainTailSeconds, delaySeconds, SEND_DELAY_TIME } from '../devices';
+import { arrangementAt, arrBars, songAt, songMoved, songNext, songStart } from '../arrangement';
 import { previewTimes, type GenHit } from '../lab/generate';
 import { activeValues, storedValue, withAutomation } from '../automation';
 import { createVoice, type Voice } from './instruments';
@@ -12,7 +12,7 @@ import { clampPatch } from '../lab/genome';
 import { getPreset, ringSeconds, type VoiceConfig } from '../presets';
 import { getSample } from './samples';
 import { CLIP_RANGE, softClipCurve } from '../mixer';
-import { ACCENT_VEL, applyFollow, applyLaunches, duckPoints, effectiveParams, expandHits, type Placement, queuedSceneOf, queueScene, quantizeHit, STOP, type TickMark, type TrackLaunch, type Trigger, triggerForTrack, audibleTracks, clipsOf, trackLength } from './sequencer';
+import { ACCENT_VEL, applyFollow, applyLaunches, duckPoints, duckSources, effectiveParams, expandHits, type Placement, queuedSceneOf, queueScene, quantizeHit, STOP, type TickMark, type TrackLaunch, type Trigger, triggerForTrack, audibleTracks, clipsOf, trackLength } from './sequencer';
 
 /** One Session column as the screen shows it. */
 export interface TrackState {
@@ -41,10 +41,18 @@ export interface PlayPosition {
 const NO_POSITION: PlayPosition = { step: -1, pos: -1, pattern: 0, bar: -1, g: -1, tracks: [] };
 export { NO_POSITION };
 
+/** A note under a finger, from `noteOn` to `noteOff`. */
+export interface LiveNote { notes: number[]; voice: Voice | null; up: boolean }
+
+/** steps of count-in before a recording that starts from a stop */
+export const COUNT_IN = 16;
+
 export type PerfMode = 'filter' | 'delay' | 'reverb';
 
 const DELAY_FEEDBACK = 0.4;
 const REVERB_BRIGHT = 18000;
+/** seconds between a hit played by hand and its start: just enough to set the voice up before it sounds */
+const LIVE_MARGIN = 0.005;
 
 /**
  * Tone.js engine. One transport callback per 16th note reads the live project from the
@@ -70,6 +78,11 @@ const voiceSig = (t: Project['tracks'][number]) => {
 
 export class Engine {
   private voices: Voice[] = [];
+  /**
+   * per track: a second voice for hits played by hand, made on the first one. The sequencer schedules its voice
+   * a lookahead in advance; a hit played now would land before those notes, which Tone's mono synths refuse.
+   */
+  private liveVoices: (Voice | null)[] = [];
   private channels: Tone.Channel[] = [];
   /** per-track entry gain: voices feed this, it feeds the channel (sidechain ducking automates it) */
   private inputs: Tone.Gain[] = [];
@@ -81,10 +94,14 @@ export class Engine {
   /** per track: the voice plugs into `entry`, the devices follow, the last one feeds `inputs[i]` */
   private chains: { sig: string; entry: Tone.Gain; devices: BuiltDevice[]; ids: string[]; tail: number }[] = [];
   private meters: Tone.Meter[] = [];
+  /** peak readings, one per track and the master last; made when a mixer first asks */
+  private peakTaps: Tone.Analyser[] = [];
   private sendA: Tone.Gain[] = [];
   private sendB: Tone.Gain[] = [];
   private nodes: Tone.ToneAudioNode[] = [];
   private builtFor = '';
+  /** tempo the shared delay is set to */
+  private delayBpm = 0;
   private built = false;
 
   private transport!: ReturnType<typeof Tone.getTransport>;
@@ -134,6 +151,12 @@ export class Engine {
   metronome = false;
 
   onPosition: (pos: PlayPosition) => void = () => {};
+  /** count-in: the beat (1-4) being counted, null once it is over */
+  onCount: (beat: number | null) => void = () => {};
+  /** steps of the count-in still to go */
+  private countLeft = 0;
+  /** audio time step 0 will play at, known while counting in */
+  private startsAt: number | null = null;
   /** a hit is about to sound (for visuals); called on the draw clock, never from the audio callback */
   onHit: (track: number, vel: number) => void = () => {};
   /** every 16th while playing (not offline): its audio time, its length in seconds and the step since Play (for MIDI clock out) */
@@ -153,6 +176,19 @@ export class Engine {
   /** per-track queue, for the Session grid */
   get queuedTracks() { return this.launch.map((t) => t.queued); }
 
+  /** The bar the song starts from (counted from 0); null = its beginning, or the loop's. */
+  songFrom: number | null = null;
+  /** step of the song that plays next; null while the timeline is not what plays */
+  private songPos: number | null = null;
+  /** the loop and length `songPos` was worked out for */
+  private songShape = '';
+  private jumping = false;
+
+  /** The song goes on from `songFrom` at once, at the start of that bar. Only while playing. */
+  jump() { if (this.running) this.jumping = true; }
+
+  private shapeOf(p: Project) { return `${arrBars(p.arr)}:${p.arrLoop?.start}:${p.arrLoop?.bars}`; }
+
   /** Call from a user gesture. Builds the audio graph on first use. */
   async ensureBuilt() {
     if (!this.offline) await unlock();
@@ -161,14 +197,17 @@ export class Engine {
     await Promise.all(this.chains.flatMap((c) => c.devices.map((d) => d.ready ?? null)));
   }
 
-  async play(from: 'current' | 'none' = 'current') {
+  /** `countIn`: one bar of clicks first, then the music from its start. */
+  async play(from: 'current' | 'none' = 'current', countIn = false) {
     await this.ensureBuilt();
     const project = this.store.get();
     this.resetPosition(project, from);
+    this.countLeft = countIn ? COUNT_IN : 0;
     this.transport.cancel(0);
     this.transport.scheduleRepeat((time) => this.tick(time), '16n');
     this.transport.start('+0.05');
     this.running = true;
+    this.run++;
     if (this.arrRec) this.setArrangementRecord(true);
   }
 
@@ -188,8 +227,14 @@ export class Engine {
     this.transport.stop();
     this.transport.cancel(0);
     this.running = false;
+    this.run++;
+    this.countLeft = 0;
+    this.startsAt = null;
+    this.onCount(null);
     this.g = 0;
     this.launch = [];
+    this.songPos = null;
+    this.jumping = false;
     this.follow = null;
     this.sceneQueued = null;
     this.fill = false;
@@ -290,6 +335,16 @@ export class Engine {
     this.repeatAnchor = -1;
     this.repeatCount = 0;
     const arrOn = project.mode === 'arrangement' && project.arr.length > 0;
+    this.jumping = false;
+    this.songPos = null;
+    if (arrOn && !this.offline) {
+      this.songPos = songStart(project.arr, project.arrLoop, this.songFrom);
+      this.songShape = this.shapeOf(project);
+      this.launch = songAt(project.arr, project.tracks.length, 0, this.songPos).tracks.map((t) => ({ clip: t.scene, started: t.started, queued: null }));
+      this.lastScene = this.launch.find((l) => l.clip !== null)?.clip ?? project.arr[0].scene;
+      this.pending = null;
+      return;
+    }
     const scene = arrOn ? project.arr[0].scene : project.current;
     this.lastScene = scene;
     const has = clipsOf(project.patterns[scene]);
@@ -316,6 +371,25 @@ export class Engine {
     });
   }
 
+  /** The highest sample of the last ~20 ms in dB, per track (after its fader) and for the master; -Infinity in silence. */
+  peaks(): { tracks: number[]; master: number } {
+    if (!this.built) return { tracks: [], master: -Infinity };
+    if (!this.peakTaps.length) {
+      // both sides are read on their own: a mix of the two would show a panned track too low
+      this.peakTaps = [...this.meters, this.masterMeter].map((m) => {
+        const tap = new Tone.Analyser({ type: 'waveform', size: 1024, channels: 2 });
+        m.connect(tap);
+        return tap;
+      });
+    }
+    const all = this.peakTaps.map((tap) => {
+      let top = 0;
+      for (const side of tap.getValue() as Float32Array[]) for (const x of side) top = Math.max(top, Math.abs(x));
+      return 20 * Math.log10(top);
+    });
+    return { tracks: all.slice(0, -1), master: all[all.length - 1] };
+  }
+
   /** Master output level 0..1 and the compressor's gain reduction in dB (0 = none). */
   master(): { level: number; reduction: number } {
     if (!this.built) return { level: 0, reduction: 0 };
@@ -330,14 +404,121 @@ export class Engine {
 
   /** Play one hit of a track right now (pads, keyboard, MIDI, slice audition). */
   async audition(track: number, notes: number[], vel = 1) {
-    await this.ensureBuilt();
+    // already running: play in this very task, a hand is waiting for the sound
+    if (!this.built || Tone.getContext().state !== 'running') await this.ensureBuilt();
     try {
-      this.voices[track]?.trigger(Tone.now() + 0.005, vel, notes);
+      // `immediate`, not `now`: `now` adds the sequencer's lookahead (100-150 ms), which a player hears as lag
+      this.liveVoice(track)?.trigger(Tone.immediate() + LIVE_MARGIN, vel, notes);
       this.onHit(track, vel);
     } catch (e) {
       this.droppedHits++;
       console.warn('dropped hit', e);
     }
+  }
+
+  /** tracks about to be played by hand: their live voices are made ahead, so the first hit is not late either */
+  private expected: number[] = [];
+  private warming: ReturnType<typeof setTimeout> | null = null;
+
+  /**
+   * The play surface shows these tracks. Voices cost CPU even when idle (about a fifth more for all eight),
+   * so only tracks somebody is about to play get one ahead of time.
+   */
+  expectLive(tracks: number[]) {
+    this.expected = tracks;
+    this.warm();
+  }
+
+  /** one voice per turn of the event loop: making one takes a few tens of ms, and the music must go on */
+  private warm() {
+    if (this.offline || this.warming !== null) return;
+    this.warming = setTimeout(() => {
+      this.warming = null;
+      if (!this.built) return;
+      const i = this.expected.find((t) => !this.liveVoices[t] && this.chains[t] && this.store.get().tracks[t]);
+      if (i === undefined) return;
+      this.liveVoice(i);
+      this.warm();
+    }, 40);
+  }
+
+  /** A key or pad goes down: a synth sounds until `noteOff`, drums and slices play their hit. */
+  noteOn(track: number, notes: number[], vel = 1): LiveNote {
+    const note: LiveNote = { notes, voice: null, up: false };
+    const start = () => {
+      try {
+        const voice = this.liveVoice(track);
+        const at = Tone.immediate() + LIVE_MARGIN;
+        // lifted before the audio was ready: a plain short note, or it would never end
+        if (voice?.press && !note.up) {
+          voice.press(at, vel, notes);
+          note.voice = voice;
+        } else voice?.trigger(at, vel, notes);
+        this.onHit(track, vel);
+      } catch (e) {
+        this.droppedHits++;
+        console.warn('dropped hit', e);
+      }
+    };
+    if (this.built && Tone.getContext().state === 'running') start();
+    else void this.ensureBuilt().then(start);
+    return note;
+  }
+
+  noteOff(note: LiveNote) {
+    if (note.up) return;
+    note.up = true;
+    note.voice?.lift?.(Tone.immediate() + LIVE_MARGIN, note.notes);
+  }
+
+  /** The audio clock, for measuring how long a key is held. */
+  get clock(): number { return this.built ? Tone.getContext().rawContext.currentTime : 0; }
+
+  /** changes with every Play and Stop */
+  private run = 0;
+
+  /** Where in the running music a hit made now is heard, by the global clock; step null when nothing plays (or a bar is being counted in). */
+  livePlace(): { run: number; step: number | null; nudge: number } {
+    const none = { run: this.run, step: null, nudge: 0 };
+    if (!this.running) return none;
+    const at = quantizeHit(this.heardNow(), this.marks.map((m) => ({ time: m.time, pattern: 0, pos: m.g })), this.stepSec());
+    return at ? { run: this.run, step: at.pos, nudge: at.nudge } : none;
+  }
+
+  /** Audio time of what the player hears at this moment. */
+  private heardNow(): number {
+    const raw = Tone.getContext().rawContext as AudioContext;
+    return raw.currentTime - (raw.outputLatency || raw.baseLatency || 0);
+  }
+
+  /** Plays the clip of `scene` on `track` as if it had been looping since step `started`: a captured loop goes on in phase. */
+  continueClip(track: number, scene: number, started: number) {
+    const p = this.store.get();
+    if (!this.running || (p.mode === 'arrangement' && p.arr.length > 0)) return;
+    this.launch = this.ensureLaunch().map((l, i) => (i === track ? { clip: scene, started: Math.min(started, this.g), queued: null } : l));
+    this.voices[track]?.releaseHeld?.(Tone.now());
+    this.announce();
+  }
+
+  /** A part was just recorded on a track that plays nothing: its clip joins in, on the clock it was recorded against. */
+  joinClip(track: number, scene: number) {
+    const p = this.store.get();
+    if (!this.running || (p.mode === 'arrangement' && p.arr.length > 0)) return;
+    this.launch = this.ensureLaunch().map((l, i) => (i === track && l.clip === null && l.queued === null ? { clip: scene, started: 0, queued: null } : l));
+  }
+
+  private liveVoice(i: number): Voice | null {
+    const track = this.store.get().tracks[i];
+    const chain = this.chains[i];
+    if (!track || !chain) return null;
+    let voice = this.liveVoices[i];
+    if (!voice) {
+      voice = this.makeVoice(i, track);
+      voice.node.connect(chain.entry);
+      voice.setParams(withAutomation(track, this.autoOf(i)).params);
+      this.liveVoices[i] = voice;
+    }
+    return voice;
   }
 
   // --- preview: hear a candidate phrase without writing it ---
@@ -427,7 +608,7 @@ export class Engine {
     try {
       voice.node.connect(chain.entry);
       voice.setParams(t.params);
-      voice.trigger(Tone.now() + 0.005, vel, notes);
+      voice.trigger(Tone.immediate() + LIVE_MARGIN, vel, notes);
     } catch (e) {
       this.droppedHits++;
       console.warn('dropped hit', e);
@@ -442,9 +623,14 @@ export class Engine {
    */
   placeHit(track: number): Placement | null {
     if (!this.running) return null;
-    const raw = Tone.getContext().rawContext as AudioContext;
-    const heard = raw.currentTime - (raw.outputLatency || raw.baseLatency || 0);
+    const heard = this.heardNow();
     const cur = this.store.get().current;
+    if (!this.marks.length && this.startsAt !== null) {
+      // still counting in: only a hit that leans into the first beat belongs to it
+      const step = 60 / this.store.get().bpm / 4;
+      if (this.startsAt - heard > step / 2) return null;
+      return quantizeHit(heard, [{ time: this.startsAt - step, pattern: this.launch[track]?.clip ?? cur, pos: -1 - (this.launch[track]?.started ?? 0) }], step);
+    }
     const marks: TickMark[] = this.marks.map((m) => {
       const scene = m.scenes[track];
       return scene === null || scene === undefined ? { time: m.time, pattern: cur, pos: m.g } : { time: m.time, pattern: scene, pos: m.pos[track] };
@@ -554,7 +740,7 @@ export class Engine {
     limiter.connect(this.masterMeter);
     const dry = new Tone.Gain(1).connect(master);
 
-    this.delay = new Tone.FeedbackDelay({ delayTime: '8n.', feedback: DELAY_FEEDBACK, wet: 1 }).connect(master);
+    this.delay = new Tone.FeedbackDelay({ delayTime: delaySeconds(SEND_DELAY_TIME, p.bpm), maxDelay: 2, feedback: DELAY_FEEDBACK, wet: 1 }).connect(master);
     this.reverb = new Tone.Reverb({ decay: 2.5, preDelay: 0.01, wet: 1 });
     this.revReturn = new Tone.Filter(REVERB_BRIGHT, 'lowpass').connect(master);
     this.reverb.connect(this.revReturn);
@@ -601,9 +787,11 @@ export class Engine {
       this.sendB.push(b);
       this.meters.push(meter);
     });
+    this.delayBpm = p.bpm;
     this.builtFor = sig;
     this.built = true;
     this.sync(p);
+    this.warm();
   }
 
   private makeVoice(i: number, track: Project['tracks'][number]): Voice {
@@ -617,6 +805,9 @@ export class Engine {
   private swapVoice(i: number, p: Project) {
     const track = p.tracks[i];
     const old = this.voices[i];
+    const oldLive = this.liveVoices[i];
+    this.liveVoices[i] = null; // made again with the new sound, by the next hit or ahead of it
+    this.warm();
     const voice = this.makeVoice(i, track);
     voice.node.connect(this.chains[i].entry);
     voice.setParams(track.params);
@@ -624,29 +815,37 @@ export class Engine {
     this.voicePreset[i] = voiceSig(track);
     // a held legato note would otherwise sound until the old voice is freed, then be cut
     old.releaseHeld?.(Tone.now());
+    oldLive?.releaseHeld?.(Tone.immediate());
     // let the old voice's tail ring out before freeing it: as long as its slowest envelope, not a fixed 1.5 s
     const ring = Math.max(1.5, (this.voiceRing[i] ?? 0) + 0.5);
     this.voiceRing[i] = ringOf(track);
-    setTimeout(() => old.dispose(), ring * 1000);
+    setTimeout(() => { old.dispose(); oldLive?.dispose(); }, ring * 1000);
   }
 
   private teardown() {
     this.voices.forEach((v) => v.dispose());
-    [...this.channels, ...this.inputs, ...this.sendA, ...this.sendB, ...this.meters, ...this.nodes].forEach((n) => n.dispose());
+    this.liveVoices.forEach((v) => v?.dispose());
+    [...this.channels, ...this.inputs, ...this.sendA, ...this.sendB, ...this.peakTaps, ...this.meters, ...this.nodes].forEach((n) => n.dispose());
     this.chains.forEach((c) => this.disposeChain(c));
     this.chains = [];
     this.voices = [];
+    this.liveVoices = [];
     this.channels = [];
     this.inputs = [];
     this.sendA = [];
     this.sendB = [];
     this.meters = [];
+    this.peakTaps = [];
     this.nodes = [];
   }
 
   private sync(p: Project) {
     if (!this.built) return;
     this.transport.bpm.value = p.bpm;
+    if (p.bpm !== this.delayBpm) {
+      this.delayBpm = p.bpm;
+      this.delay.delayTime.rampTo(delaySeconds(SEND_DELAY_TIME, p.bpm), 0.05);
+    }
     this.transport.swing = p.swing;
     this.transport.swingSubdivision = '16n';
     this.masterGain.gain.value = p.master <= -60 ? 0 : Tone.dbToGain(p.master);
@@ -659,7 +858,9 @@ export class Engine {
       const eff = withAutomation(track, this.autoOf(i));
       // every edit clones the project and lands here: only a track whose own settings changed is touched,
       // instead of re-setting every voice and every device (hundreds of AudioParam events) per slider tick
-      const sig = JSON.stringify([eff.vol, eff.pan, eff.sendA, eff.sendB, eff.params, eff.devices.map((d) => [d.id, d.kind, d.on, d.params])]);
+      // a delay's time is a note value, so the tempo is one of its settings
+      const tempo = eff.devices.some((d) => d.kind === 'delay') ? p.bpm : 0;
+      const sig = JSON.stringify([tempo, eff.vol, eff.pan, eff.sendA, eff.sendB, eff.params, eff.devices.map((d) => [d.id, d.kind, d.on, d.params])]);
       if (sig === this.syncSig[i]) return;
       this.syncSig[i] = sig;
       if (!this.autoVals.has(`${i}|vol`)) this.channels[i].volume.value = track.vol <= -60 ? -Infinity : track.vol;
@@ -667,6 +868,7 @@ export class Engine {
       if (!this.autoVals.has(`${i}|sendA`)) this.sendA[i].gain.value = track.sendA;
       if (!this.autoVals.has(`${i}|sendB`)) this.sendB[i].gain.value = track.sendB;
       this.voices[i].setParams(eff.params);
+      this.liveVoices[i]?.setParams(eff.params);
       this.syncChain(i, eff.devices);
     });
   }
@@ -699,6 +901,9 @@ export class Engine {
       const voice = this.voices[i];
       voice.node.disconnect(old.entry);
       this.chains[i] = this.makeChain(devices, voice.node, this.inputs[i]);
+      const live = this.liveVoices[i];
+      live?.node.disconnect(old.entry);
+      live?.node.connect(this.chains[i].entry);
       // let the old chain's tail (reverb, delay repeats) ring out before freeing it
       setTimeout(() => this.disposeChain(old), Math.max(1.5, old.tail + 0.5) * 1000);
       return;
@@ -767,7 +972,10 @@ export class Engine {
     this.autoVals = now;
     for (const i of new Set([...macros, ...devices.keys()])) {
       const eff = withAutomation(project.tracks[i], this.autoOf(i));
-      if (macros.has(i)) this.voices[i]?.setParams(eff.params);
+      if (macros.has(i)) {
+        this.voices[i]?.setParams(eff.params);
+        this.liveVoices[i]?.setParams(eff.params);
+      }
       const ids = devices.get(i);
       const chain = this.chains[i];
       if (ids && chain && chain.ids.length === eff.devices.length) eff.devices.forEach((d, k) => { if (ids.has(d.id)) chain.devices[k].apply(d.params, time); });
@@ -814,9 +1022,42 @@ export class Engine {
     Tone.getDraw().schedule(() => this.store.arrRecord(playing, bar, pass), time);
   }
 
+  /** One step of the count-in: a click on the beats, nothing else plays and the song clock stands still. */
+  private countStep(time: number) {
+    const at = COUNT_IN - this.countLeft;
+    // even steps only: swing delays the odd ones
+    if (at % 2 === 0) this.startsAt = time + (this.countLeft * 60) / this.store.get().bpm / 4;
+    if (at % 4 === 0) {
+      this.click?.triggerAttackRelease(at === 0 ? 1600 : 1000, 0.02, time, 0.6);
+      // a stop in between must not bring the number back
+      Tone.getDraw().schedule(() => { if (this.running) this.onCount(at / 4 + 1); }, time);
+    }
+    this.countLeft--;
+  }
+
   private tick(time: number) {
     let project = this.store.get();
+    if (this.countLeft > 0) { this.countStep(time); return; }
+    const arrOn = project.mode === 'arrangement' && project.arr.length > 0;
+    if (this.jumping) {
+      this.jumping = false;
+      if (arrOn) {
+        // counted from zero again, like a new Play: bars, the metronome and whatever follows the MIDI clock start with the bar
+        this.g = 0;
+        this.run++;
+        this.marks = [];
+        this.skip.clear();
+        this.repeatAnchor = -1;
+        this.holdUntil = [];
+        this.songPos = songStart(project.arr, project.arrLoop, this.songFrom);
+        this.songShape = this.shapeOf(project);
+      }
+    }
     const g = this.g;
+    if (this.startsAt !== null) {
+      this.startsAt = null;
+      Tone.getDraw().schedule(() => this.onCount(null), time);
+    }
     if (!this.offline) this.onStep?.(time, 60 / project.bpm / 4, g);
     if (g % 16 === 0 && this.sceneQueued !== null) {
       const idx = this.sceneQueued;
@@ -834,20 +1075,29 @@ export class Engine {
       const sc = this.sceneActive;
       project = { ...project, tracks: project.tracks.map((t, k) => ({ ...t, muted: !!sc.muted[k], solo: !!sc.solo[k] })) };
     }
-    const arrOn = project.mode === 'arrangement' && project.arr.length > 0;
     let launch = this.ensureLaunch();
     let bar = -1;
 
     if (arrOn) {
       // the timeline drives every track: each lane plays the block under the playhead, and the whole thing loops
-      // a loop range is for playing; a render goes through the whole arrangement
-      const at = arrangementAt(project.arr, project.tracks.length, g, this.offline ? null : project.arrLoop);
+      // a loop range and a starting bar are for playing; a render goes through the whole arrangement
+      let at = arrangementAt(project.arr, project.tracks.length, g, this.offline ? null : project.arrLoop);
+      if (!this.offline) {
+        const shape = this.shapeOf(project);
+        // switched on while playing: from the chosen bar, else where the song would be by now
+        let pos = this.songPos ?? (this.songFrom === null ? at.bar * 16 : songStart(project.arr, project.arrLoop, this.songFrom)) + (g % 16);
+        if (shape !== this.songShape) pos = songMoved(project.arr, project.arrLoop, pos);
+        this.songShape = shape;
+        at = songAt(project.arr, project.tracks.length, g, pos);
+        this.songPos = songNext(project.arr, project.arrLoop, pos);
+      }
       bar = at.bar;
       launch = at.tracks.map((tr, i) => {
         const has = tr.scene !== null && clipsOf(project.patterns[tr.scene])[i];
         return has ? { clip: tr.scene, started: tr.started, queued: null } : { clip: null, started: 0, queued: null };
       });
     } else {
+      this.songPos = null;
       launch = applyLaunches(launch, g, project.quant);
       // clips with a follow action move on by themselves (a launch queued by hand wins)
       launch = applyFollow(launch, project, g);
@@ -874,6 +1124,9 @@ export class Engine {
     const stepSeconds = 60 / project.bpm / 4;
     const floor = this.transport.context.currentTime + 0.002; // a rushed hit can't land in the past
     const audible = audibleTracks(project);
+    // a kick silenced by a solo still pulls the others down, without sounding itself
+    const ducks = duckSources(project);
+    const plays = audible.map((a, i) => a || ducks[i]);
     const posOf = launch.map((l) => (l.clip === null ? -1 : Math.max(0, heard - l.started)));
     this.marks.push({ time, scenes: launch.map((l) => l.clip), pos: posOf, g });
     if (this.marks.length > 4) this.marks.shift();
@@ -887,7 +1140,7 @@ export class Engine {
       // a hit recorded into this step just before it played has been heard already
       if (this.skip.has(`${l.clip}:${pos}:${track}`)) return;
       if (this.replaced.has(track)) return;
-      const t = triggerForTrack(project, l.clip, track, pos, { fill: this.fill }, audible);
+      const t = triggerForTrack(project, l.clip, track, pos, { fill: this.fill }, plays);
       if (t) triggers.push({ ...t, pos });
     });
     this.skip.clear(); // only ever about the step right after the last one played
@@ -901,6 +1154,10 @@ export class Engine {
     const sendLocked = new Set<number>();
     triggers.forEach((trig, n) => {
       const track = project.tracks[trig.track];
+      if (!audible[trig.track]) {
+        hits[n].forEach((h) => this.duck(Math.max(time + h.offset, floor), project));
+        return;
+      }
       const drum = track.kind === 'kick' || track.kind === 'snare' || track.kind === 'hat';
       const params = trig.locks || trig.accent ? effectiveParams(track.params, trig.locks, trig.accent, drum) : undefined;
       if (hits[n].length && (trig.locks?.sendA !== undefined || trig.locks?.sendB !== undefined)) {

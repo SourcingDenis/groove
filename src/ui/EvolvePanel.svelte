@@ -109,7 +109,7 @@
         </div>
       {/each}
     </div>
-    <Slider label={tl('Mutation')} value={amount} min={0.05} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => (amount = v)} />
+    <Slider label={tl('Mutation')} value={amount} reset={0.4} min={0.05} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => (amount = v)} />
     <div class="row2">
       <button class="primary" onclick={breed}>{tl('Breed')}{#if likedCount}&nbsp;(<Icon name="heart" fill />&nbsp;{likedCount}){/if}</button>
       <button onclick={() => start('random')}>{tl('Start from random')}</button>

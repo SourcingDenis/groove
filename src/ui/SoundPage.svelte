@@ -1,9 +1,10 @@
 <script lang="ts">
+  import { kitTracks } from '../tracks';
   import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import { ARP_MODES, hasArp, isMelodic, MACROS, type Project } from '../model';
-  import { KITS, PRESETS, type UserPreset, type VoiceConfig } from '../presets';
+  import { KITS, macroDefaults, PRESETS, type UserPreset, type VoiceConfig } from '../presets';
   import type { Engine } from '../engine/engine';
   import type { Store } from '../store/store';
   import Slider from './Slider.svelte';
@@ -38,7 +39,7 @@
   const builtIn = $derived(PRESETS[track.kind]);
   // a drum kit is "active" when all three drum tracks sit on the same preset id
   const activeKit = $derived.by(() => {
-    const ids = project.tracks.filter((t) => ['kick', 'snare', 'hat'].includes(t.kind)).map((t) => t.preset);
+    const ids = kitTracks(project.tracks).map((i) => project.tracks[i].preset);
     return ids.length && ids.every((i) => i === ids[0]) ? ids[0] : '';
   });
 
@@ -108,6 +109,7 @@
       min={m.min}
       max={m.max}
       step={m.step}
+      reset={macroDefaults(track)[m.key]}
       format={fmt(m.key)}
       onChange={(v) => store.setParam(selected, m.key, v)}
     />

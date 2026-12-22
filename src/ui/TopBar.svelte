@@ -23,6 +23,8 @@
     canRedo: boolean;
     /** notes being recorded into the pattern */
     recNotes: boolean;
+    /** the count-in's beat, null when not counting */
+    count: number | null;
     /** a live set being recorded to a file */
     recSet: boolean;
     /** seconds since the first of the recordings started */
@@ -38,6 +40,8 @@
     onSwing: (v: number) => void;
     onKey: (k: Key) => void;
     onRecNotes: () => void;
+    canCapture: boolean;
+    onCapture: () => void;
     onRecSet: () => void;
     onRender: () => void;
     onStems: () => void;
@@ -100,7 +104,7 @@
     {#if !p.docked}
     <button class="play" class:on={p.playing} onclick={p.onToggle} aria-label={p.playing ? tl('Stop') : tl('Play')}>{#if p.playing}<Icon name="stop" size={20} />{:else}<Icon name="play" size={20} />{/if}</button>
     {/if}
-    <span class="count" role="timer" aria-label={tl('Bar and beat')}>{counter}</span>
+    {#if p.count !== null}<span class="count in" role="timer" aria-label={tl('Count-in {n}', { n: p.count })}>{p.count}</span>{:else}<span class="count" role="timer" aria-label={tl('Bar and beat')}>{counter}</span>{/if}
     <button class="tg x" class:on={p.loopOn} aria-pressed={p.loopOn} onclick={p.onLoop} aria-label={tl('Loop')} title={tl('Loop')}><Icon name="loop" size={18} /></button>
     <button class="tg x" class:on={p.metro} aria-pressed={p.metro} onclick={p.onMetro} aria-label={tl('Metronome')} title={tl('Metronome')}><Icon name="metronome" size={18} /></button>
     {#if !p.docked}
@@ -116,7 +120,7 @@
     {/if}
     <button class="x" onclick={tap}>{tl('Tap')}</button>
     <label class="swing x"><span>{tl('Swing')}</span>
-      <input type="range" min="0" max="0.6" step="0.01" value={p.swing} oninput={(e) => p.onSwing(+e.currentTarget.value)} aria-valuetext={`${Math.round(p.swing * 100)}%`} />
+      <input type="range" min="0" max="0.6" step="0.01" value={p.swing} data-reset="0" oninput={(e) => p.onSwing(+e.currentTarget.value)} aria-valuetext={`${Math.round(p.swing * 100)}%`} />
     </label>
     <div class="key x" role="group" aria-label={tl('Key')}>
       <select aria-label={tl('Root')} value={p.musicKey.root} onchange={(e) => p.onKey({ ...p.musicKey, root: +e.currentTarget.value })}>
@@ -134,7 +138,7 @@
     {/if}
     {#if p.extra && !p.docked}{@render p.extra()}{/if}
     {#if !p.docked}
-      <RecordMenu recNotes={p.recNotes} recSet={p.recSet} busy={p.busy} renderHint={p.renderHint} onRecNotes={p.onRecNotes} onRecSet={p.onRecSet} onRender={p.onRender} stemsHint={p.stemsHint} onStems={p.onStems} />
+      <RecordMenu recNotes={p.recNotes} recSet={p.recSet} busy={p.busy} renderHint={p.renderHint} onRecNotes={p.onRecNotes} canCapture={p.canCapture} onCapture={p.onCapture} onRecSet={p.onRecSet} onRender={p.onRender} stemsHint={p.stemsHint} onStems={p.onStems} />
     {/if}
     <button onclick={p.onUndo} disabled={!p.canUndo} aria-label={tl('Undo')}><Icon name="undo" size={18} /></button>
     <button class="x" onclick={p.onRedo} disabled={!p.canRedo} aria-label={tl('Redo')}><Icon name="redo" size={18} /></button>
@@ -166,6 +170,7 @@
   .swing input { width: 84px; min-height: var(--ctl); margin: 0; accent-color: var(--accent); }
   .key { display: flex; gap: 2px; }
   .key select { min-height: var(--ctl); max-width: 120px; }
+  .count.in { color: var(--record); font-weight: 700; }
   .live { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; color: var(--record); font-weight: 600; }
   .live i { width: 10px; height: 10px; border-radius: 50%; background: var(--record); animation: blink 1s steps(2, jump-none) infinite; }
   @media (prefers-reduced-motion: reduce) { .live i { animation: none; } }

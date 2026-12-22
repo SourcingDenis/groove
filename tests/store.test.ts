@@ -3,7 +3,7 @@ import { Store } from '../src/store/store';
 
 describe('Store', () => {
   it('toggles a step and undoes/redoes it', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     const before = s.get().patterns[0].steps[2][1].on;
     s.toggleStep(2, 1);
     expect(s.get().patterns[0].steps[2][1].on).toBe(!before);
@@ -14,20 +14,20 @@ describe('Store', () => {
   });
 
   it('gives bass steps a default note', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.toggleStep(3, 1);
     expect(s.get().patterns[0].steps[3][1].notes.length).toBe(1);
   });
 
   it('does not record bpm / mute in undo history', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.setBpm(140);
     s.toggleMute(0);
     expect(s.canUndo).toBe(false);
   });
 
   it('clamps bpm', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.setBpm(9999);
     expect(s.get().bpm).toBe(300);
     s.setBpm(1);
@@ -35,7 +35,7 @@ describe('Store', () => {
   });
 
   it('copies and pastes a pattern but keeps the target name', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.copyPattern();
     s.selectPattern(4);
     s.pastePattern();
@@ -45,13 +45,13 @@ describe('Store', () => {
   });
 
   it('clears a pattern', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.clearPattern();
     expect(s.get().patterns[0].steps.flat().some((x) => x.on)).toBe(false);
   });
 
   it('does not mutate earlier snapshots', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     const snap = s.get();
     s.toggleStep(0, 1);
     expect(snap.patterns[0].steps[0][1].on).toBe(false);
@@ -60,13 +60,13 @@ describe('Store', () => {
 
 describe('Store: sound, sampler', () => {
   it('places the chosen slice when a sampler step is switched on', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.toggleStep(7, 2, 5);
     expect(s.get().patterns[0].steps[7][2]).toMatchObject({ on: true, notes: [5] });
   });
 
   it('edits params and mix without undo entries', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.setParam(0, 'tune', 3);
     s.setMix(1, 'sendB', 0.7);
     expect(s.get().tracks[0].params.tune).toBe(3);
@@ -79,7 +79,7 @@ import { noteName } from '../src/notes';
 
 describe('Store: step properties', () => {
   it('sets step notes, switching the step on, and undoes in one go', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.setStepNotes(3, 1, [43]);
     expect(s.get().patterns[0].steps[3][1]).toMatchObject({ on: true, notes: [43] });
     s.undo();
@@ -87,26 +87,26 @@ describe('Store: step properties', () => {
   });
 
   it('keeps chord notes sorted', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.setStepNotes(3, 1, [67, 60, 64]);
     expect(s.get().patterns[0].steps[3][1].notes).toEqual([60, 64, 67]);
   });
 
   it('a switched-on step repeats the last notes you picked for that track', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.setStepNotes(3, 5, [41]);
     s.toggleStep(3, 7);
     expect(s.get().patterns[0].steps[3][7].notes).toEqual([41]);
   });
 
   it('falls back to the default bass note', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.toggleStep(3, 7);
     expect(s.get().patterns[0].steps[3][7].notes).toEqual([36]);
   });
 
   it('merges a slider drag into one undo entry', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.toggleStep(0, 1);
     const before = s.get().patterns[0].steps[0][1].vel;
     for (const v of [0.8, 0.7, 0.6, 0.5]) s.setStep(0, 1, { vel: v });
@@ -117,7 +117,7 @@ describe('Store: step properties', () => {
   });
 
   it('does not merge edits of different properties', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.setStep(0, 2, { vel: 0.5 });
     s.setStep(0, 2, { prob: 0.5 });
     s.undo();
@@ -126,7 +126,7 @@ describe('Store: step properties', () => {
   });
 
   it('resets a step completely', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.setStep(0, 0, { prob: 0.3, ratchet: 4 });
     s.resetStep(0, 0);
     expect(s.get().patterns[0].steps[0][0]).toEqual({ on: false, notes: [], vel: 0.9, prob: 1, ratchet: 1, nudge: 0 });
@@ -143,16 +143,17 @@ describe('noteName', () => {
 
 import { chordNotes } from '../src/notes';
 import { defaultProject } from '../src/model';
+import { plainProject } from './fixtures';
 
 describe('instruments', () => {
-  it('ships eight tracks and a pattern row for each', () => {
-    const p = defaultProject();
+  it('has a pattern row for each track', () => {
+    const p = plainProject();
     expect(p.tracks.map((t) => t.kind)).toEqual(['kick', 'snare', 'hat', 'bass', 'lead', 'chord', 'bell', 'sampler']);
     expect(p.patterns.every((pat) => pat.steps.length === 8)).toBe(true);
   });
 
   it('a new chord step gets a triad, a new lead step a single note', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.toggleStep(5, 3);
     s.toggleStep(4, 3);
     expect(s.get().patterns[0].steps[5][3].notes).toEqual([60, 64, 67]);
@@ -160,7 +161,7 @@ describe('instruments', () => {
   });
 
   it('sets an arp mode with undo', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.setArp(5, 'updown');
     expect(s.get().tracks[5].arp).toBe('updown');
     s.undo();
@@ -176,14 +177,14 @@ describe('instruments', () => {
 
 describe('Store: sidechain, swing', () => {
   it('ships ducking on bass and chord, none on kick', () => {
-    const t = new Store().get().tracks;
+    const t = new Store(plainProject()).get().tracks;
     expect(t.map((x) => [x.kind, x.duck])).toEqual([
       ['kick', 0], ['snare', 0], ['hat', 0], ['bass', 0.5], ['lead', 0], ['chord', 0.6], ['bell', 0], ['sampler', 0],
     ]);
   });
 
   it('sets and clamps duck, release and swing without undo entries', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.setDuck(3, 2);
     expect(s.get().tracks[3].duck).toBe(1);
     s.setDuck(3, -1);
@@ -202,7 +203,7 @@ describe('Store: sidechain, swing', () => {
 
 describe('knob moves without undo', () => {
   it('leave the previous project untouched and share the patterns', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     const before = s.get();
     const vol = before.tracks[1].vol;
     s.setMix(1, 'vol', vol - 5);
@@ -227,7 +228,7 @@ describe('knob moves without undo', () => {
   });
 
   it('a later recorded edit does not write through to the shared patterns', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     const first = s.get();
     s.setMix(0, 'vol', -9);
     const shared = s.get();

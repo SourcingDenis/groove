@@ -169,7 +169,7 @@ export function features(): Feature[] {
       ],
       where: [tl('Perform')],
       phone: ['⋯', tl('Play live')],
-      steps: [tl('Press ● REC while playing'), tl('Play pads or keys: the notes land on the grid'), tl('Hold the XY pad for a build-up')],
+      steps: [tl('Press ● REC: one bar is counted in'), tl('Play pads or keys: the notes land on the grid'), tl('Hold the XY pad for a build-up')],
     },
     {
       id: 'keep',
@@ -249,7 +249,7 @@ export function shortcuts(): [string, string][] {
     ['Space', tl('Play / stop')],
     ['A W S E D F T G Y H U J K', tl('Play notes (by key position, any layout)')],
     ['Z  X', tl('Octave down / up')],
-    ['1 – 8', tl('Hit the pad of track 1–8')],
+    ['1 – 9', tl('Hit the pad of track 1–9')],
     ['R', tl('Record')],
     ['Ctrl / ⌘ + Z', tl('Undo (add Shift to redo)')],
   ];

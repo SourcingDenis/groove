@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import Help from './Help.svelte';
   import { tl } from '../i18n.svelte';
   import type { Project } from '../model';
@@ -7,6 +8,7 @@
   import PatternPads from './PatternPads.svelte';
   import Visualizer from './Visualizer.svelte';
   import XYPad from './XYPad.svelte';
+  import Slider from './Slider.svelte';
   import PlaySurface from './PlaySurface.svelte';
   import MotionPanel from './MotionPanel.svelte';
   import type { Performer } from '../live/perform';
@@ -27,10 +29,15 @@
     onPlayTarget: (t: number) => void;
     playOctave: number;
     onPlayOctave: (o: number) => void;
-    keepTiming: boolean;
-    onKeepTiming: (on: boolean) => void;
+    onRec: () => void;
+    canCapture: boolean;
+    /** unset on a phone, which has the button in its bottom bar */
+    onCapture?: () => void;
+    /** how strongly playing is pulled to the grid, 0..1 */
+    quant: number;
+    onQuant: (v: number) => void;
   }
-  let { project, store, engine, playingPattern, queued, onPick, pos, performer, rec, playTarget, onPlayTarget, playOctave, onPlayOctave, keepTiming, onKeepTiming }: Props = $props();
+  let { project, store, engine, playingPattern, queued, onPick, pos, performer, rec, onRec, canCapture, onCapture, playTarget, onPlayTarget, playOctave, onPlayOctave, quant, onQuant }: Props = $props();
 
   let fill = $state(false);
   function setFill(on: boolean) {
@@ -103,11 +110,13 @@
 
   <div class="panel" data-tour="play-surface">
     <div class="playhead">
-      <span class="lbl">{tl('Play')}{rec ? ` · ${tl('recording')}` : ''}</span>
-      <button class="timing" class:sel={keepTiming} aria-pressed={keepTiming} onclick={() => onKeepTiming(!keepTiming)}>{keepTiming ? tl('As played') : tl('On the grid')}</button>
+      <span class="lbl">{tl('Play')}</span>
+      <button class="recbtn" class:on={rec} aria-pressed={rec} onclick={onRec}><Icon name="record" /> {rec ? tl('Stop recording notes') : tl('Record notes')}</button>
+      {#if onCapture}<button class="timing" disabled={!canCapture} onclick={onCapture} title={tl('Makes a clip of what you just played, though nothing was recording.')}>{tl('Capture')}</button>{/if}
     </div>
+    <Slider label={tl('Quantize')} value={Math.round(quant * 100)} reset={100} min={0} max={100} step={1} format={(v) => `${v}%`} onChange={(v) => onQuant(v / 100)} />
     <PlaySurface {project} {performer} target={playTarget} onTarget={onPlayTarget} octave={playOctave} onOctave={onPlayOctave} />
-    <Help text={tl('● REC at the top: what you play during playback is written into the pattern. “On the grid” snaps to the nearest step, “As played” keeps your timing.')} />
+    <Help text={tl('● REC writes what you play into the pattern, each note as long as you hold it. If nothing is playing, one bar is counted in first. Quantize pulls the notes to the grid: 100% puts them on it, 0% leaves them as you played. Your own timing is kept, so you can change it after recording too, here or in the clip.')} />
   </div>
 
   <div class="panel" data-tour="xy">
@@ -197,7 +206,9 @@
   .reps button { min-height: 56px; touch-action: none; user-select: none; }
   .lbl { font-size: var(--fs-body); color: var(--text-2); }
   .playhead { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-  .timing { font-size: var(--fs-body); padding: 0 12px; }
+  .timing, .recbtn { font-size: var(--fs-body); padding: 0 12px; }
+  .recbtn { margin-left: auto; color: var(--record); display: inline-flex; align-items: center; gap: 6px; }
+  .recbtn.on { border-color: var(--record); }
   .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
   .mutes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
   .mute { display: grid; grid-template-columns: 1fr var(--ctl); gap: 4px; }

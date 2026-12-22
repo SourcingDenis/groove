@@ -2,6 +2,7 @@
   import { notifyUndo } from './toast.svelte';
   import Help from './Help.svelte';
   import Icon from './Icon.svelte';
+  import { doublePress } from './range';
   import { isDesktop } from './layout.svelte';
   import { densityFor } from './layout';
   import { tl } from '../i18n.svelte';
@@ -16,8 +17,12 @@
     engine: Engine;
     pos: PlayPosition;
     playing: boolean;
+    /** the bar Play starts from, null = the beginning */
+    songFrom: number | null;
+    onSongFrom: (bar: number | null) => void;
+    onPlayFrom: (bar: number) => void;
   }
-  let { project, store, engine, pos, playing }: Props = $props();
+  let { project, store, engine, pos, playing, songFrom, onSongFrom, onPlayFrom }: Props = $props();
 
   const NAME_W = 56;
   let brush = $state(0);
@@ -197,7 +202,8 @@
   }
   const sectionOf = (bar: number) => [...marks].reverse().find((m) => m.bar <= bar);
 
-  // --- loop range: drag across the bar numbers; a tap clears it ---
+  // --- bar numbers: a tap chooses where Play starts (and goes there when the song plays), a double tap plays from there; a drag sets the loop ---
+  const isDouble = doublePress();
   const loop = $derived(validLoop(project.arrLoop));
   let loopFrom = $state<number | null>(null);
   let loopTo = $state(0);
@@ -218,16 +224,19 @@
     const b = barAt(e);
     if (b !== null) loopTo = b;
   }
-  function loopUp() {
+  function loopUp(e: PointerEvent) {
     if (loopFrom === null) return;
     const from = loopFrom;
     loopFrom = null;
     if (from === loopTo) {
-      if (loop) store.arrSetLoop(null);
-      else note = tl('Drag across the bar numbers to loop part of the arrangement.');
+      note = '';
+      if (isDouble(from, e.timeStamp, e.clientX, e.clientY)) onPlayFrom(from);
+      else onSongFrom(from === songFrom && !playing ? null : from);
       return;
     }
     store.arrSetLoop(loopBetween(from, loopTo));
+    // a loop is there to be heard from its start
+    onSongFrom(null);
     note = '';
   }
 
@@ -252,6 +261,8 @@
     <button class="mode" class:sel={project.mode === 'arrangement'} aria-pressed={project.mode === 'arrangement'} disabled={!arr.length} onclick={toggleMode}>
       {project.mode === 'arrangement' ? tl('Arrangement: on') : tl('Arrangement: off')}
     </button>
+    <button class="fromb" disabled={!arr.length} onclick={() => onPlayFrom(songFrom ?? loop?.start ?? 0)}><Icon name="play" /> {tl('From bar {bar}', { bar: (songFrom ?? loop?.start ?? 0) + 1 })}</button>
+    {#if loop}<button class="fromb" onclick={() => store.arrSetLoop(null)} title={tl('Remove the loop')} aria-label={tl('Remove the loop')}>{tl('Loop {a}–{b}', { a: loop.start + 1, b: loop.start + loop.bars })} <Icon name="close" /></button>{/if}
     <span class="dim">{total ? tl('{n} bars', { n: total }) : tl('empty')}</span>
     <button class="recarr" class:on={recArr} aria-pressed={recArr} onclick={toggleRecArr}><Icon name="record" /> {tl('Record launches')}</button>
     <button class="clear danger" disabled={!arr.length} onclick={() => { store.arrClear(); sel = null; notifyUndo(tl('Arrangement cleared'), store); }}>{tl('Clear')}</button>
@@ -301,8 +312,8 @@
       <i class="probe" aria-hidden="true" bind:clientWidth={cellW}></i>
       <span class="corner"></span>
       {#each Array.from({ length: cols }, (_, i) => i) as bar (bar)}
-        <span class="num" class:now={bar === nowBar} class:loop={inLoop(bar)} data-bar={bar}
-          role="button" tabindex="-1" aria-label={tl('Bar {bar}: drag to set the loop', { bar: bar + 1 })}
+        <span class="num" class:now={bar === nowBar} class:loop={inLoop(bar)} class:from={bar === songFrom} data-bar={bar}
+          role="button" tabindex="-1" aria-label={tl('Bar {bar}: tap to start here, drag to set the loop', { bar: bar + 1 })}
           onpointerdown={(e) => loopDown(e, bar)} onpointermove={loopMove} onpointerup={loopUp} onpointercancel={() => (loopFrom = null)}>{bar + 1}</span>
       {/each}
       <span class="name mk-name">{tl('Sections')}</span>
@@ -364,13 +375,14 @@
         <button class="danger" onclick={remove}>{tl('Delete')}</button>
       </div>
     {:else}
-      {#if note}<p class="hint">{note}</p>{/if}<Help text={tl('Tap an empty bar to place the chosen scene’s clip there. Tap a block to edit it, then drag it to move or drag its right edge to stretch it.')} />
+      {#if note}<p class="hint">{note}</p>{/if}<Help text={tl('Tap an empty bar to place the chosen scene’s clip there. Tap a block to edit it, then drag it to move or drag its right edge to stretch it. Tap a bar number to start from there, tap it twice to play at once, drag across the numbers to loop.')} />
     {/if}
   </div>
 </section>
 
 <style>
   .arr { --cell: var(--ctl); display: flex; flex-direction: column; gap: 6px; }
+  .bar { flex-wrap: wrap; }
   .bar, .brush { display: flex; gap: 6px; align-items: center; }
   .bar button, .brush button, .btns button { min-height: var(--ctl); min-width: var(--ctl); padding: 0 10px; font-size: var(--fs-body); }
   .mode { flex: 1; }
@@ -388,6 +400,8 @@
   .num { display: grid; place-items: center; height: 28px; font-size: var(--fs-label); color: var(--text-2); }
   .num { touch-action: none; cursor: col-resize; user-select: none; -webkit-user-select: none; }
   .num.loop { background: color-mix(in srgb, var(--accent) 35%, var(--surface-1)); color: var(--text-1); }
+  .num.from { box-shadow: inset 4px 0 0 var(--accent); color: var(--text-1); font-weight: 700; }
+  .fromb { white-space: nowrap; }
   .num.now { background: var(--selected); color: var(--on-selected); }
   .cell.grab { touch-action: none; cursor: grab; }
   .cell.grab.last { box-shadow: inset -5px 0 0 rgba(0, 0, 0, 0.35); cursor: ew-resize; }

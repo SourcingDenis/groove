@@ -48,6 +48,8 @@
     install: Omit<InstallEnv, 'playing' | 'dismissed'>;
     onInstall: () => void;
     recNotes: boolean;
+    /** the count-in's beat, null when not counting */
+    count: number | null;
     recSet: boolean;
     busy: boolean;
     renderHint: string;
@@ -60,6 +62,8 @@
     onSettings: () => void;
     onMetro: () => void;
     onRecNotes: () => void;
+    canCapture: boolean;
+    onCapture: () => void;
     onRecSet: () => void;
     onRender: () => void;
     onStems: () => void;
@@ -154,8 +158,7 @@
   function add(kind: TrackKind | 'beat') {
     const before = p.project.tracks.length;
     if (kind === 'beat') {
-      if (before + 3 > MAX_TRACKS) return;
-      for (const k of ['kick', 'snare', 'hat'] as const) p.store.addTrack(k);
+      p.store.addBeat();
     } else p.store.addTrack(kind);
     if (p.project.tracks.length === before) return;
     const added = columns(p.store.get()).find((c) => c.tracks.includes(before));
@@ -209,8 +212,7 @@
       const kind = ROLE_KIND[role];
       const before = p.project.tracks.length;
       if (kind === 'beat') {
-        if (before + 3 > MAX_TRACKS) return;
-        for (const k of ['kick', 'snare', 'hat'] as const) p.store.addTrack(k);
+        p.store.addBeat();
       } else p.store.addTrack(kind);
       if (p.project.tracks.length === before) return;
       c = columns(p.store.get()).find((x) => x.tracks.includes(before));
@@ -333,7 +335,7 @@
           </div>
           <label class="card">
             <span class="lbl">{tl('Swing')} · {Math.round(p.project.swing * 100)}%</span>
-            <input type="range" min="0" max="0.6" step="0.01" value={p.project.swing} oninput={(e) => p.store.setSwing(+e.currentTarget.value)} />
+            <input type="range" min="0" max="0.6" step="0.01" value={p.project.swing} data-reset="0" oninput={(e) => p.store.setSwing(+e.currentTarget.value)} />
           </label>
           <div class="card">
             <span class="lbl">{tl('Key')}</span>
@@ -365,7 +367,7 @@
           <button class="card item" disabled={p.busy || p.recSet} onclick={p.onStems}><b>{tl('Export stems (ZIP)')}</b><small>{p.stemsHint}</small></button>
           <span class="lbl sect">{tl('Record')}</span>
           <button class="card item" class:on={p.recNotes} aria-pressed={p.recNotes} onclick={p.onRecNotes}>
-            <b>{p.recNotes ? tl('Stop recording notes') : tl('Record notes')}</b><small>{tl('Writes what you play and every knob you move into the pattern.')}</small>
+            <b>{p.recNotes ? tl('Stop recording notes') : tl('Record notes')}</b><small>{tl('Writes what you play and every knob you move into the pattern. If nothing is playing, one bar is counted in first.')}</small>
           </button>
           <button class="card item" class:on={p.recSet} aria-pressed={p.recSet} disabled={p.busy && !p.recSet} onclick={p.onRecSet}>
             <b>{p.recSet ? tl('Stop and save') : tl('Record set')}</b><small>{tl('Records everything you hear: mutes, XY pad effects, repeats.')}</small>
@@ -414,9 +416,13 @@
         {@const cur = colById(top.col)}
         {#if cur}<button class="gen" class:on={gen.open} aria-pressed={gen.open} onclick={() => (gen.open ? (gen.open = false) : generate(cur, top.scene))}><Icon name="spark" size={18} /> {tl('Generate')}</button>{/if}
       {:else if recording}
-        <button class="rec" onclick={() => openPage('share')}><i aria-hidden="true"></i>{tl('Recording')}</button>
+        <button class="rec" onclick={() => openPage('share')}><i aria-hidden="true"></i>{p.count === null ? tl('Recording') : tl('Count-in {n}', { n: p.count })}</button>
       {:else}
-        <button class="bpm-ro" onclick={() => openPage('tempo')} aria-label={tl('Tempo and key')}>{p.project.bpm} BPM</button>
+        {#if p.canCapture && (top.kind === 'sound' || (top.kind === 'page' && top.page === 'live'))}
+          <button class="gen" onclick={p.onCapture}>{tl('Capture')}</button>
+        {:else}
+          <button class="bpm-ro" onclick={() => openPage('tempo')} aria-label={tl('Tempo and key')}>{p.project.bpm} BPM</button>
+        {/if}
         <button class="ic" class:cur={onMixer} aria-pressed={onMixer} onclick={() => (onMixer ? back() : openPage('mixer'))} aria-label={tl('Mixer')}>
           <svg class="mx" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M5 20V9M9.5 20V4M14 20v-8M18.5 20V7" /></svg>
         </button>

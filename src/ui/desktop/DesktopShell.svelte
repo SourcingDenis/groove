@@ -20,7 +20,7 @@
 
   // dock height: dragged with the mouse or the arrow keys, remembered between visits
   const DOCK_KEY = 'groove.dock';
-  const clampDock = (v: number) => Math.min(0.62, Math.max(0.22, v));
+  const clampDock = (v: number) => Math.min(0.8, Math.max(0.22, v));
   let dock = $state(0.55);
   try { const v = parseFloat(localStorage.getItem(DOCK_KEY) ?? ''); if (Number.isFinite(v)) dock = clampDock(v); } catch { /* storage blocked */ }
   let root: HTMLElement | undefined = $state();
@@ -76,12 +76,11 @@
         tabindex="0"
         aria-valuenow={Math.round(dock * 100)}
         aria-valuemin="22"
-        aria-valuemax="62"
+        aria-valuemax="80"
         onpointerdown={drag}
         onkeydown={splitKey}
       ></div>
       <section class="dock" aria-label={tl('Editor')}>
-        <div class="dock-title">{tl('Clip')}</div>
         <div class="dock-body">
           {@render stepsPane()}
         </div>
@@ -118,8 +117,10 @@
   .split:hover::before, .split:focus-visible::before { background: var(--accent); }
   .split:focus-visible { outline: none; }
   .dock { flex: 0 0 var(--dock); min-height: 0; display: flex; flex-direction: column; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); }
-  .dock-title { padding: 6px 10px 0; font-size: var(--fs-label); color: var(--text-2); text-transform: uppercase; letter-spacing: .08em; }
   .dock-body { flex: 1; min-height: 0; overflow: auto; padding: 6px; display: flex; flex-direction: column; gap: 6px; }
+
+  /* the roll fills the editor; the first line of what follows (Develop, automation) shows that there is more below */
+  .dock-body > :global(.roll.dense) { height: calc(100% - 30px); min-height: 330px; }
 
   .inspector { min-height: 0; overflow: auto; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 6px; display: flex; flex-direction: column; gap: 6px; }
   /* a mouse needs less room than a finger: the clip grid shrinks so a whole scene list fits */
@@ -128,6 +129,12 @@
   .main :global(.arr) { --cell: 32px; }
   .main :global(.arr .mode) { flex: 0 0 auto; }
   .main :global(.arr .bar .dim) { margin-right: auto; }
+  /* launching and the track list share one line, so the clips start higher */
+  .main > :global(.page[data-tour='clips']) { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .main > :global(.page[data-tour='clips'] > *) { flex: 1 0 100%; }
+  .main > :global(.page[data-tour='clips'] > .bar) { flex: 1 1 auto; }
+  .main > :global(.page[data-tour='clips'] > .mgr:not([open])) { flex: 0 0 auto; }
+  .main :global(.quant) { flex: 0 0 auto; }
   .main :global(.stop) { min-height: 30px; }
   .main :global(.seg2 button), .main :global(.quant select), .main :global(.stopall) { min-height: 34px; }
   /* Perform: visuals and scenes across the top; play, motion, mute scenes and FILL stacked on the left beside the XY pad; mute/solo across the bottom */

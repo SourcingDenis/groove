@@ -3,6 +3,7 @@ import { arrangementAt, arrBars, arrFromSong, blockAt, clipBars, loopBetween, MA
 import { defaultProject, migrate, type ArrBlock } from '../src/model';
 import { renderSeconds } from '../src/export/render';
 import { Store } from '../src/store/store';
+import { plainProject } from './fixtures';
 
 const b = (track: number, scene: number, start: number, bars: number): ArrBlock => ({ track, scene, start, bars });
 
@@ -45,7 +46,7 @@ describe('blocks', () => {
   });
 
   it('a clip takes whole bars', () => {
-    const p = defaultProject();
+    const p = plainProject();
     expect(clipBars(p.patterns[0], 0)).toBe(1);
     p.patterns[0].trackLen[0] = 12;
     expect(clipBars(p.patterns[0], 0)).toBe(1);
@@ -75,7 +76,7 @@ describe('what the timeline plays', () => {
 
 describe('song chain becomes an arrangement', () => {
   it('stacks entries one after another with repeats', () => {
-    const p = defaultProject();
+    const p = plainProject();
     p.patterns[2].has[0] = true;
     const arr = arrFromSong([{ pattern: 0, repeats: 2 }, { pattern: 2, repeats: 1 }], p);
     expect(blockAt(arr, 0, 0)).toMatchObject({ scene: 0, start: 0, bars: 2 });
@@ -83,7 +84,7 @@ describe('song chain becomes an arrangement', () => {
     expect(blockAt(arr, 1, 2)).toBeUndefined(); // no clip for track 1 in scene 2
   });
   it('migrate converts a saved song and drops the old fields', () => {
-    const old = JSON.parse(JSON.stringify(defaultProject())) as Record<string, unknown>;
+    const old = JSON.parse(JSON.stringify(plainProject())) as Record<string, unknown>;
     delete old.arr; delete old.mode;
     old.song = [{ pattern: 0, repeats: 2 }];
     old.songMode = true;
@@ -91,7 +92,7 @@ describe('song chain becomes an arrangement', () => {
     expect(m.mode).toBe('arrangement');
     expect(arrBars(m.arr)).toBe(2);
     expect('song' in m).toBe(false);
-    const plain = JSON.parse(JSON.stringify(defaultProject())) as Record<string, unknown>;
+    const plain = JSON.parse(JSON.stringify(plainProject())) as Record<string, unknown>;
     delete plain.arr; delete plain.mode;
     expect(migrate(plain)!.mode).toBe('session');
   });
@@ -99,7 +100,7 @@ describe('song chain becomes an arrangement', () => {
 
 describe('Store: arrangement', () => {
   it('places, edits and undoes', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.arrPlace(b(0, 0, 0, 2));
     s.arrSetScene(0, 0, 1);
     expect(s.get().arr[0].scene).toBe(1);
@@ -112,7 +113,7 @@ describe('Store: arrangement', () => {
     expect(s.get().arr).toEqual([]);
   });
   it('appends a scene after the end, only tracks with clips', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     expect(s.arrAppendScene(0)).toBe(0);
     const n = s.get().arr.length;
     expect(n).toBe(s.get().patterns[0].has.filter(Boolean).length);
@@ -120,7 +121,7 @@ describe('Store: arrangement', () => {
     expect(s.arrAppendScene(9)).toBe(-1); // an empty scene adds nothing
   });
   it('makes a song from the rows: filled scenes one after another, one undo step', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.selectPattern(1);
     s.toggleStep(3, 0); // a bass clip in row 2
     s.selectPattern(3);
@@ -141,21 +142,21 @@ describe('Store: arrangement', () => {
     expect(s.get().arr).toEqual(arr);
   });
   it('a song from rows with nothing in them changes nothing and leaves no undo step', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     expect(s.arrFromScenes([])).toBe(0);
     expect(s.arrFromScenes([9, 12])).toBe(0);
     expect(s.canUndo).toBe(false);
     expect(s.get().arr).toEqual([]);
   });
   it('a song from rows stops at the end of the timeline and leaves the play mode alone', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.setLength(64); // scene 0 is four bars long
     expect(s.arrFromScenes(Array(20).fill(0))).toBe(MAX_BARS / 4);
     expect(arrBars(s.get().arr)).toBe(MAX_BARS);
     expect(s.get().mode).toBe('session');
   });
   it('mode needs blocks; clearing returns to Session; switching is not undoable', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.setMode('arrangement');
     expect(s.get().mode).toBe('session');
     s.arrAppendScene(0);
@@ -165,7 +166,7 @@ describe('Store: arrangement', () => {
     expect(s.get().mode).toBe('session');
   });
   it('render length follows the arrangement', () => {
-    const p = defaultProject();
+    const p = plainProject();
     p.bpm = 60;
     const plain = renderSeconds(p);
     p.arr = [b(0, 0, 0, 3)];
@@ -221,7 +222,7 @@ describe('arrangement 2.0', () => {
   });
 
   it('a recording take is one undo step however long it runs', async () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.arrRecord([{ track: 0, scene: 0 }], 0, 1);
     await new Promise((r) => setTimeout(r, 750)); // longer than the knob coalescing window
     s.arrRecord([{ track: 0, scene: 0 }, { track: 1, scene: 0 }], 1, 1);
@@ -231,7 +232,7 @@ describe('arrangement 2.0', () => {
   });
 
   it('a drag moves and stretches a block in one undo step; the loop is not an undo step', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.arrPlace(b(0, 0, 0, 2));
     s.arrPlace(b(0, 1, 6, 2));
     s.arrSet(0, 0, 5, 3);
@@ -240,7 +241,7 @@ describe('arrangement 2.0', () => {
     expect(blockAt(s.get().arr, 0, 0)).toBeUndefined();
     s.undo();
     expect(s.get().arr).toEqual([b(0, 0, 0, 2), b(0, 1, 6, 2)]);
-    const fresh = new Store();
+    const fresh = new Store(plainProject());
     fresh.arrSetLoop({ start: 1, bars: 2 });
     expect(fresh.get().arrLoop).toEqual({ start: 1, bars: 2 });
     expect(fresh.canUndo).toBe(false);
@@ -253,7 +254,7 @@ describe('arranging by subtraction', () => {
   it('fillAll puts every track with a clip anywhere on the whole timeline', async () => {
     const { fillAll, sceneFor } = await import('../src/arrangement');
     const { defaultProject } = await import('../src/model');
-    const p = defaultProject();
+    const p = plainProject();
     p.patterns[2].has[4] = true; // lead only has a clip in scene 3
     const arr = fillAll(p, 0, 32);
     expect(arr.map((b) => b.track)).toEqual([0, 1, 2, 3, 4, 5]);
@@ -285,7 +286,7 @@ describe('arranging by subtraction', () => {
   it('layering: pulse first, last in leaves first, fits the length', async () => {
     const { layering } = await import('../src/arrangement');
     const { defaultProject } = await import('../src/model');
-    const p = defaultProject();
+    const p = plainProject();
     const arr = layering(p, 0, 32, 4);
     const byTrack = Object.fromEntries(arr.map((b) => [b.track, b]));
     expect(byTrack[0]).toMatchObject({ start: 0, bars: 32 }); // kick
@@ -298,7 +299,7 @@ describe('arranging by subtraction', () => {
     const { Store } = await import('../src/store/store');
     const { compact, expand } = await import('../src/projects');
     const { migrate } = await import('../src/model');
-    const s = new Store();
+    const s = new Store(plainProject());
     s.arrSkeleton('arc', 32);
     expect(s.get().marks).toEqual([{ bar: 0, label: 'Exposition' }, { bar: 12, label: 'Climax' }, { bar: 24, label: 'Resolution' }]);
     const back = migrate(expand(JSON.parse(JSON.stringify(compact(s.get())))))!;

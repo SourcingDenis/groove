@@ -38,6 +38,8 @@ export interface Step {
   ratchet: number;
   /** -0.5..0.5 of a step: negative rushes, positive drags */
   nudge: number;
+  /** how far off the grid it was played, before quantizing scaled it down to `nudge` (see quantize.ts); unset when it was not played by hand */
+  played?: number;
   /** bass/lead: glide into this note from the one before instead of a new attack */
   slide?: boolean;
   /** how many steps the note lasts (melodic tracks); 1 or unset = one step */
@@ -283,6 +285,7 @@ export function defaultProject(): Project {
   const tracks: Track[] = [
     track('Kick', 'kick', -4, 0, 0, 0, 0),
     track('Snare', 'snare', -8, 0.1, 0.15, 0, 1),
+    { ...track('Clap', 'snare', -8, 0.1, 0.15, 0, 6), preset: 'clap' },
     track('Hat', 'hat', -18, 0.15, 0, 0, 2),
     track('Bass', 'bass', -8, 0, 0, 0.5, 4),
     track('Lead', 'lead', -12, 0.15, 0.1, 0, 7),
@@ -295,11 +298,11 @@ export function defaultProject(): Project {
   const p = patterns[0];
   for (const i of [0, 4, 8, 12]) p.steps[0][i] = hit([], 1);
   for (const i of [4, 12]) p.steps[1][i] = hit([], 0.9);
-  for (let i = 0; i < STEPS; i += 2) p.steps[2][i] = hit([], i % 4 === 2 ? 0.8 : 0.5);
-  for (const i of [0, 6, 10]) p.steps[3][i] = hit([BASS_DEFAULT_NOTE], 0.9);
-  p.steps[5][0] = hit([57, 60, 64], 0.8); // Am
-  p.steps[5][8] = hit([53, 57, 60], 0.8); // F
-  for (const t of [0, 1, 2, 3, 5]) p.has[t] = true;
+  for (let i = 0; i < STEPS; i += 2) p.steps[3][i] = hit([], i % 4 === 2 ? 0.8 : 0.5);
+  for (const i of [0, 6, 10]) p.steps[4][i] = hit([BASS_DEFAULT_NOTE], 0.9);
+  p.steps[6][0] = hit([57, 60, 64], 0.8); // Am
+  p.steps[6][8] = hit([53, 57, 60], 0.8); // F
+  for (const t of [0, 1, 3, 4, 6]) p.has[t] = true;
   return {
     version: PROJECT_VERSION, bpm: 123, swing: 0, tracks, patterns, current: 0, arr: [], mode: 'session', duckRelease: DUCK_RELEASE_DEFAULT,
     key: { root: 9, scale: 'chromatic' },

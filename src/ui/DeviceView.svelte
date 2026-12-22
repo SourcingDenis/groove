@@ -46,7 +46,7 @@
       {#if open === d.id}
         <div class="body">
           {#if PADS[d.kind]}
-            {@const [kx, ky] = PADS[d.kind]}
+            {@const [kx, ky] = PADS[d.kind]!}
             {@const px = def.params.find((q) => q.key === kx)!}
             {@const py = def.params.find((q) => q.key === ky)!}
             <SpectralPad
@@ -69,6 +69,7 @@
                 <span class="name">{tl(p.label)}</span>
                 <input
                   type="range" min="0" max="1" step="0.001"
+                  data-reset={toSlider(p, p.def)}
                   value={toSlider(p, d.params[p.key])}
                   aria-label={`${def.name} ${tl(p.label)}`}
                   oninput={(e) => store.setDeviceParam(index, d.id, p.key, fromSlider(p, +e.currentTarget.value))}

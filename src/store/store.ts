@@ -1,8 +1,11 @@
 import { getPreset, KITS, presetParams, type UserPreset, type VoiceConfig } from '../presets';
 import { clampPatch } from '../lab/genome';
-import { addTrack, moveTrack, removeTrack, renameTrack } from '../tracks';
+import { addBeat, addTrack, BEAT, kitTracks, MAX_TRACKS, moveTrack, removeTrack, renameTrack, type NewTrack } from '../tracks';
 import { transposeInScale } from '../notes';
-import { MAX_EVERY } from '../engine/sequencer';
+import { clipsOf, MAX_EVERY, trackLength } from '../engine/sequencer';
+import { clampLen } from '../pianoroll';
+import type { Captured } from '../live/capture';
+import { requantize, timing } from '../quantize';
 import { arrBars, BAR_STEPS, barOfClip, blocksAt, cleanMarks, emptyScene, eraseRange, fillAll, layering, stopHit, stripDown, MAX_BARS, moveBlock, placeBlock, recordBar, removeBlock, resizeBlock, skeleton, validLoop, type FormId } from '../arrangement';
 import { findParam, movePoint, removePoint, setPoint, snapT } from '../automation';
 import { canAddDevice, clampParams, defaultDevice, moveDevice } from '../devices';
@@ -83,9 +86,9 @@ export class Store {
     fn(next);
     if (record) {
       const now = Date.now();
-      // a recording take (key `rec:` / `autorec:` / `arrrec:` + pass) stays one entry however long it runs;
+      // a recording take (key `rec:` / `autorec:` / `arrrec:` + pass) or a piano-roll gesture (`roll:` + its number) stays one entry however long it runs;
       // other keys (knob drags) only join edits that follow within COALESCE_MS
-      const take = /^(rec|autorec|arrrec):/.test(key);
+      const take = /^(rec|autorec|arrrec|roll):/.test(key);
       const coalesce = key !== '' && key === this.lastKey && (take || now - this.lastAt < COALESCE_MS) && this.past.length > 0;
       if (!coalesce) {
         this.past.push(this.project);
@@ -148,7 +151,11 @@ export class Store {
     this.edit((p) => {
       const s = p.patterns[p.current].steps[track][step];
       s.on = !s.on;
-      if (s.on) p.patterns[p.current].has[track] = true;
+      if (s.on) {
+        p.patterns[p.current].has[track] = true;
+        // a new hit does not inherit the timing of one that was played here
+        if (s.played !== undefined) { delete s.played; s.nudge = 0; }
+      }
       const kind = p.tracks[track].kind;
       if (s.on && kind === 'sampler') s.notes = [slice];
       else if (s.on && s.notes.length === 0) s.notes = [...(this.lastNotes[track] ?? DEFAULT_NOTES[kind] ?? [])];
@@ -158,7 +165,10 @@ export class Store {
   setStep(track: number, step: number, patch: Partial<Step>) {
     this.edit(
       (p) => {
-        Object.assign(p.patterns[p.current].steps[track][step], patch);
+        const s = p.patterns[p.current].steps[track][step];
+        // a timing set by hand is the note's own from now on
+        if (Object.keys(patch).join() === 'nudge') delete s.played;
+        Object.assign(s, patch);
         if (patch.on) p.patterns[p.current].has[track] = true;
       },
       true,
@@ -167,9 +177,14 @@ export class Store {
   }
 
   /** Track management (see `tracks.ts`): each is one undo step. */
-  addTrack(kind: Project['tracks'][number]['kind']) {
-    if (this.project.tracks.length >= 16) return;
+  addTrack(kind: NewTrack) {
+    if (this.project.tracks.length >= MAX_TRACKS) return;
     this.edit((p) => void addTrack(p, kind));
+  }
+  /** Kick, snare, clap and hat in one undo step. */
+  addBeat() {
+    if (this.project.tracks.length + BEAT.length > MAX_TRACKS) return;
+    this.edit((p) => void addBeat(p));
   }
   removeTrack(i: number) {
     if (this.sketching()) return;
@@ -273,9 +288,10 @@ export class Store {
 
   /**
    * Live recording: switch a step on with the played notes. Hits of one recording pass share an
-   * undo entry; a second hit on the same step of a chord or bell track adds its note.
+   * undo entry; a second hit on the same step of a chord or bell track adds its note. `off` is how far from
+   * the step it was played: it is kept, and `strength` (0..1) says how much of it is taken away for now.
    */
-  recordHit(pattern: number, track: number, step: number, notes: number[], vel: number, nudge: number, pass: number, merge: boolean) {
+  recordHit(pattern: number, track: number, step: number, notes: number[], vel: number, off: number, strength: number, pass: number, merge: boolean) {
     this.edit(
       (p) => {
         const pt = p.patterns[pattern];
@@ -285,8 +301,9 @@ export class Store {
         const add = merge && s.on && isPoly(kind);
         s.notes = add ? [...new Set([...s.notes, ...notes])].sort((a, b) => a - b) : [...notes];
         s.on = true;
+        if (!add) delete s.len; // the length comes when the key is lifted
         s.vel = Math.min(1, Math.max(0.05, vel));
-        s.nudge = Math.min(0.5, Math.max(-0.5, nudge));
+        Object.assign(s, timing(off, strength));
         s.prob = 1;
         s.ratchet = 1;
         s.cond = 'always';
@@ -296,6 +313,71 @@ export class Store {
       `rec:${pass}`,
     );
     if (notes.length && isMelodic(this.project.tracks[track].kind)) this.lastNotes[track] = [...notes];
+  }
+
+  /** The key of a recorded note was lifted: the note gets the length it was held for. A chord lasts as long as its longest key. */
+  recordLen(pattern: number, track: number, step: number, notes: number[], len: number, pass: number) {
+    const pt0 = this.project.patterns[pattern];
+    const s0 = pt0?.steps[track]?.[step];
+    // the step was replaced, erased or undone meanwhile
+    if (!s0?.on || !notes.every((n) => s0.notes.includes(n))) return;
+    const to = clampLen(len, step, trackLength(pt0, track));
+    if (to <= (s0.len ?? 1)) return;
+    this.edit((p) => { p.patterns[pattern].steps[track][step].len = to; }, true, `rec:${pass}`);
+  }
+
+  /**
+   * Writes captured loops into the first scene, from the current one down, where all their tracks have an empty slot,
+   * so nothing is ever overwritten. One undo step. Returns the scene, or -1 when every scene is taken.
+   */
+  addCapture(c: Captured, strength: number): number {
+    const { patterns, current, tracks } = this.project;
+    if (!c.parts.length || c.parts.some((x) => !tracks[x.track])) return -1;
+    const free = (i: number) => { const has = clipsOf(patterns[i]); return c.parts.every((x) => !has[x.track]); };
+    const scene = patterns.map((_, k) => (current + k) % patterns.length).find(free) ?? -1;
+    if (scene < 0) return -1;
+    const steps = c.bars * BAR_STEPS;
+    this.edit((p) => {
+      const pt = p.patterns[scene];
+      growTo(pt, steps);
+      for (const { track, notes } of c.parts) {
+        const row = Array.from({ length: pt.length }, emptyStep);
+        for (const n of notes) row[n.step] = { ...emptyStep(), on: true, notes: [...n.notes], vel: Math.min(1, Math.max(0.05, n.vel)), ...timing(n.nudge, strength), ...(n.len > 1 ? { len: n.len } : {}) };
+        pt.steps[track] = row;
+        pt.trackLen[track] = steps;
+        pt.has[track] = true;
+      }
+    });
+    return scene;
+  }
+
+  /**
+   * Pulls the notes of these clips to the grid: 0 leaves them as they were played, 1 puts them on it. Their own timing
+   * is kept, so it can be turned back. `playedOnly` leaves alone what was not played by hand. One drag is one undo step.
+   */
+  quantize(clips: { pattern: number; track: number }[], strength: number, playedOnly = false) {
+    const hits: { pattern: number; track: number; step: number; to: { nudge: number; played: number } }[] = [];
+    for (const { pattern, track } of clips) {
+      (this.project.patterns[pattern]?.steps[track] ?? []).forEach((s, step) => {
+        const to = requantize(s, strength, playedOnly);
+        if (to) hits.push({ pattern, track, step, to });
+      });
+    }
+    if (!hits.length) return;
+    this.edit(
+      (p) => { for (const h of hits) Object.assign(p.patterns[h.pattern].steps[h.track][h.step], h.to); },
+      true,
+      `quant:${clips.map((c) => `${c.pattern}.${c.track}`).join()}`,
+    );
+  }
+
+  /** A row of the current scene as the piano roll worked it out (see rolledit.ts). Edits with one `key` are one undo step. */
+  setRow(track: number, row: Step[], key: string) {
+    this.edit((p) => {
+      const pt = p.patterns[p.current];
+      pt.steps[track] = structuredClone(row);
+      if (row.some((s) => s.on)) pt.has[track] = true;
+    }, true, key);
   }
 
   /** Moves a step (notes, length, locks and all) to another position; whatever was there is replaced. */
@@ -821,12 +903,12 @@ export class Store {
     });
   }
 
-  /** Swap kick, snare and hat to the same kit (808 / 909 / lofi) in one undo step. */
+  /** Swap kick, snare and hat to the same kit (808 / 909 / lofi) in one undo step; see kitTracks. */
   applyKit(kitId: string) {
     if (!KITS.some((k) => k.id === kitId)) return;
     this.edit((p) => {
-      for (const t of p.tracks) {
-        if (t.kind !== 'kick' && t.kind !== 'snare' && t.kind !== 'hat') continue;
+      for (const i of kitTracks(p.tracks)) {
+        const t = p.tracks[i];
         const preset = getPreset(t.kind, kitId);
         t.preset = preset.id;
         t.params = presetParams(preset);
