@@ -94,6 +94,22 @@ export function fitRows(p: Project, rows: RollRow[], scene: number): RollRow[] {
   return used.length ? used : rows.slice(0, 1);
 }
 
+/** The phone roll's zoom: the whole clip, a bar across the screen, or half a bar with steps wide enough for a thumb. */
+export type RollZoom = 'fit' | 'bar' | 'half';
+export const nextZoom = (z: RollZoom): RollZoom => (z === 'bar' ? 'half' : z === 'half' ? 'fit' : 'bar');
+
+/** Width of one step in px for `view` px of notes. */
+export function stepWidth(z: RollZoom, view: number, total: number): number {
+  if (z === 'fit') return Math.max(10, Math.floor(view / total));
+  return Math.max(20, Math.floor(view / (z === 'half' ? 8 : 16)));
+}
+
+/** The step at the left edge while the roll follows the playhead: it turns whole bars, or half bars when a bar does not fit. */
+export function followPage(head: number, visible: number): number {
+  const page = visible >= 16 ? 16 : 8;
+  return Math.floor(head / page) * page;
+}
+
 /** Thumbnail of a clip: bars in 0..1 coordinates (x along the loop, y top = high), for the grid cells. */
 export interface Thumb { x: number; y: number; w: number }
 export function thumb(p: Project, c: Column, scene: number): Thumb[] {

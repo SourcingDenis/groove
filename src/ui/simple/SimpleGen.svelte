@@ -118,6 +118,13 @@
   const next = $derived(role ? nextRole(filled, role) : null);
   const DENSITY: { v: number; label: string }[] = [{ v: 0.35, label: 'Sparse' }, { v: 0.6, label: 'Medium' }, { v: 0.85, label: 'Busy' }];
 
+  /** the choices in one line, on the button that folds them out */
+  const summary = $derived([
+    MOODS.find((m) => m.id === gen.mood)?.label,
+    role ? shapes.find((s) => s.id === gen.shape[role])?.label : undefined,
+    DENSITY.find((d) => d.v === gen.density)?.label,
+  ].flatMap((x) => (x ? [tl(x)] : [])).join(' · '));
+
   /** What the candidate listens to, in words. */
   function fits(c: Cand): string {
     if (role === 'beat' || !c.from.length) return tl('Sets the groove of the scene');
@@ -164,6 +171,28 @@
   </div>
 
   {#if role}
+    <div class="act">
+      {#if cand}
+        <button class="ic" onclick={() => browse(-1)} disabled={at >= history.length - 1} aria-label={tl('Previous take')}><Icon name="left" size={18} /></button>
+        <button class="roll" onclick={make} aria-label={tl('Another')}><Icon name="dice" size={18} /> <span class="t">{tl('Another')}</span></button>
+        <button class="ic" onclick={() => browse(1)} disabled={at <= 0} aria-label={tl('Next take')}><Icon name="right" size={18} /></button>
+        <button class="ic" class:on={listening} aria-pressed={listening} onclick={() => (listening ? hush() : listen())} aria-label={listening ? tl('Stop listening') : tl('Listen')}>
+          <Icon name={listening ? 'stop' : 'play'} size={18} />
+        </button>
+        <button class="ic" onclick={discard} aria-label={tl('Discard')}><Icon name="close" size={18} /></button>
+        <button class="keep" onclick={keep}>{tl('Use')}</button>
+      {:else}
+        <button class="roll wide" onclick={make}><Icon name="spark" size={18} /> {hasClip(project, col, scene) ? tl('Roll again') : tl('Generate {part}', { part: tl(ROLE_LABEL[role]).toLowerCase() })}</button>
+        {#if next && (kept || filled[role])}
+          <button class="keep" onclick={() => onGoto(next)} disabled={!colOf(next) && !canAdd}>{tl('Next: {part}', { part: tl(ROLE_LABEL[next]) })} ›</button>
+        {/if}
+      {/if}
+    </div>
+    <button class="sum" aria-expanded={gen.tune} aria-controls="gen-tune" onclick={() => (gen.tune = !gen.tune)}>
+      <span>{summary}</span><Icon name={gen.tune ? 'up' : 'caret-down'} size={16} />
+    </button>
+    {#if gen.tune}
+    <div class="tune" id="gen-tune">
     <div class="chips" role="group" aria-label={tl('Mood')}>
       {#each MOODS as m (m.id)}
         <button class:sel={gen.mood === m.id} aria-pressed={gen.mood === m.id} title={tl(MOOD_DEFS[m.id as MoodId].hint)} onclick={() => setMood(m.id as MoodId)}>{tl(m.label)}</button>
@@ -179,26 +208,10 @@
         {/each}
       </div>
     </div>
-
-    <div class="act">
-      {#if cand}
-        <button class="ic" onclick={() => browse(-1)} disabled={at >= history.length - 1} aria-label={tl('Previous take')}><Icon name="left" size={18} /></button>
-        <button class="roll" onclick={make}><Icon name="dice" size={18} /> {tl('Another')}</button>
-        <button class="ic" onclick={() => browse(1)} disabled={at <= 0} aria-label={tl('Next take')}><Icon name="right" size={18} /></button>
-        <button class="ic" class:on={listening} aria-pressed={listening} onclick={() => (listening ? hush() : listen())} aria-label={listening ? tl('Stop listening') : tl('Listen')}>
-          <Icon name={listening ? 'stop' : 'play'} size={18} />
-        </button>
-        <button class="ic" onclick={discard} aria-label={tl('Discard')}><Icon name="close" size={18} /></button>
-        <button class="keep" onclick={keep}>{tl('Use')}</button>
-      {:else}
-        <button class="roll wide" onclick={make}><Icon name="spark" size={18} /> {hasClip(project, col, scene) ? tl('Roll again') : tl('Generate {part}', { part: tl(ROLE_LABEL[role]).toLowerCase() })}</button>
-        {#if next && (kept || filled[role])}
-          <button class="keep" onclick={() => onGoto(next)} disabled={!colOf(next) && !canAdd}>{tl('Next: {part}', { part: tl(ROLE_LABEL[next]) })} ›</button>
-        {/if}
-      {/if}
     </div>
+    {/if}
     <p class="cap">
-      {#if cand}{fits(cand)} · {cand.bars === 1 ? tl('1 bar') : tl('{n} bars', { n: cand.bars })} · {tl('Use writes it, Undo takes it back')}
+      {#if cand}{fits(cand)} · {cand.bars === 1 ? tl('1 bar') : tl('{n} bars', { n: cand.bars })}
       {:else if kept && !next}{tl('Every part of the scene is in. Press ▶ to hear it.')}
       {:else if kept}{tl('Written. Go on to the next part, or roll this one again.')}
       {:else}{tl('A dashed line on the roll is a take: listen, roll again, use it.')}{/if}
@@ -209,25 +222,28 @@
 </div>
 
 <style>
-  .gen { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--surface-1); border-top: 1px solid var(--surface-0); }
+  .gen { flex: 0 0 auto; display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; background: var(--surface-1); border-top: 1px solid var(--surface-0); }
   .steps { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
   .steps::-webkit-scrollbar { display: none; }
-  .step { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 36px; padding: 0 6px; font-size: var(--fs-caption); background: transparent; border-color: transparent; color: var(--text-2); }
+  .step { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; padding: 0 6px; font-size: var(--fs-caption); background: transparent; border-color: transparent; color: var(--text-2); }
   .step.cur { color: var(--text-1); background: var(--surface-2); box-shadow: inset 0 -2px 0 var(--c); }
   .step .dot { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; font-size: 11px; border: 1px solid currentColor; }
   .step.done .dot { background: var(--c); border-color: var(--c); color: var(--surface-0); }
   .step :global(svg) { color: var(--c); }
-  @media (max-width: 380px) { .step .nm { display: none; } }
+  @media (max-width: 380px) { .step .nm, .roll .t { display: none; } }
+  .sum { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px; font-size: var(--fs-label); background: var(--surface-2); border-color: transparent; }
+  .sum span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tune { display: flex; flex-direction: column; gap: 4px; }
   .chips { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
   .chips::-webkit-scrollbar { display: none; }
-  .chips button { flex: 0 0 auto; min-height: 34px; padding: 0 12px; border-radius: 999px; font-size: var(--fs-label); background: var(--surface-2); border-color: transparent; }
+  .chips button { flex: 0 0 auto; min-height: 44px; padding: 0 12px; border-radius: 999px; font-size: var(--fs-label); background: var(--surface-2); border-color: transparent; }
   .opts { display: flex; gap: 6px; }
-  .opts select { flex: 1 1 40%; min-width: 0; min-height: 36px; font-size: var(--fs-label); }
+  .opts select { flex: 1 1 40%; min-width: 0; min-height: 44px; font-size: var(--fs-label); }
   .seg { flex: 1 1 60%; display: flex; gap: 2px; }
-  .seg button { flex: 1; min-height: 36px; padding: 0 6px; font-size: var(--fs-label); background: var(--surface-2); border-color: transparent; }
+  .seg button { flex: 1; min-height: 44px; padding: 0 6px; font-size: var(--fs-label); background: var(--surface-2); border-color: transparent; }
   .sel { background: var(--selected) !important; color: var(--on-selected); }
   .act { display: flex; gap: 4px; align-items: center; }
-  .ic { min-width: 40px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-2); border-color: transparent; }
+  .ic { min-width: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-2); border-color: transparent; }
   .ic.on { background: var(--on); color: var(--on-text); }
   .roll { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 12px; background: var(--surface-2); border-color: transparent; }
   .roll.wide { flex: 1; color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface-1)); }
