@@ -94,6 +94,8 @@ export class Engine {
   /** per track: the voice plugs into `entry`, the devices follow, the last one feeds `inputs[i]` */
   private chains: { sig: string; entry: Tone.Gain; devices: BuiltDevice[]; ids: string[]; tail: number }[] = [];
   private meters: Tone.Meter[] = [];
+  /** peak readings, one per track and the master last; made when a mixer first asks */
+  private peakTaps: Tone.Analyser[] = [];
   private sendA: Tone.Gain[] = [];
   private sendB: Tone.Gain[] = [];
   private nodes: Tone.ToneAudioNode[] = [];
@@ -367,6 +369,25 @@ export class Engine {
       const v = m.getValue() as number;
       return v <= -60 ? 0 : Math.min(1, (v + 60) / 60);
     });
+  }
+
+  /** The highest sample of the last ~20 ms in dB, per track (after its fader) and for the master; -Infinity in silence. */
+  peaks(): { tracks: number[]; master: number } {
+    if (!this.built) return { tracks: [], master: -Infinity };
+    if (!this.peakTaps.length) {
+      // both sides are read on their own: a mix of the two would show a panned track too low
+      this.peakTaps = [...this.meters, this.masterMeter].map((m) => {
+        const tap = new Tone.Analyser({ type: 'waveform', size: 1024, channels: 2 });
+        m.connect(tap);
+        return tap;
+      });
+    }
+    const all = this.peakTaps.map((tap) => {
+      let top = 0;
+      for (const side of tap.getValue() as Float32Array[]) for (const x of side) top = Math.max(top, Math.abs(x));
+      return 20 * Math.log10(top);
+    });
+    return { tracks: all.slice(0, -1), master: all[all.length - 1] };
   }
 
   /** Master output level 0..1 and the compressor's gain reduction in dB (0 = none). */
@@ -804,7 +825,7 @@ export class Engine {
   private teardown() {
     this.voices.forEach((v) => v.dispose());
     this.liveVoices.forEach((v) => v?.dispose());
-    [...this.channels, ...this.inputs, ...this.sendA, ...this.sendB, ...this.meters, ...this.nodes].forEach((n) => n.dispose());
+    [...this.channels, ...this.inputs, ...this.sendA, ...this.sendB, ...this.peakTaps, ...this.meters, ...this.nodes].forEach((n) => n.dispose());
     this.chains.forEach((c) => this.disposeChain(c));
     this.chains = [];
     this.voices = [];
@@ -814,6 +835,7 @@ export class Engine {
     this.sendA = [];
     this.sendB = [];
     this.meters = [];
+    this.peakTaps = [];
     this.nodes = [];
   }
 
