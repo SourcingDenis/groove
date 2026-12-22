@@ -9,6 +9,8 @@
   import Icon from '../Icon.svelte';
   import QuantizeSlider from '../QuantizeSlider.svelte';
   import { gen, type Ghost } from './gen.svelte';
+  import { pieceOf } from '../../lab/similar';
+  import { notifyUndo } from '../toast.svelte';
 
   interface Props {
     project: Project;
@@ -109,7 +111,7 @@
     if (!g.length || !scroller) return;
     const view = scroller.clientHeight - RULER_H;
     const at = scroller.scrollLeft;
-    const seen = scroller.clientWidth - 44;
+    const seen = scroller.clientWidth - LABEL_W;
     void tick().then(() => {
       if (!scroller) return;
       // the bars in sight count; a take that starts later is framed by all of its notes
@@ -117,6 +119,13 @@
       scroller.scrollTop = frameRows((near.length ? near : g).map((b) => b.row), ROW_H, view, scroller.scrollTop);
     });
   });
+  /** Scrolls the clip's notes into view: the ones of the bars in sight, else all of them. */
+  function showNotes() {
+    if (!scroller || !bars.length) return;
+    const left = scroller.scrollLeft;
+    const near = bars.filter((b) => (b.step + b.len) * cellW > left && b.step * cellW < left + scroller!.clientWidth - LABEL_W);
+    scroller.scrollTop = frameRows((near.length ? near : bars).map((b) => b.row), ROW_H, scroller.clientHeight - RULER_H, scroller.scrollTop);
+  }
   // when a take is written (or dropped) the roll goes back to the clip's notes
   let hadGhost = false;
   $effect(() => {
@@ -124,11 +133,7 @@
     if (has) { hadGhost = true; return; }
     if (!hadGhost) return;
     hadGhost = false;
-    const rowsWithNotes = untrack(() => bars.map((b) => b.row));
-    void tick().then(() => {
-      if (!scroller || !rowsWithNotes.length) return;
-      scroller.scrollTop = Math.max(0, (Math.min(...rowsWithNotes) - 1) * ROW_H);
-    });
+    void tick().then(showNotes);
   });
   const head = $derived.by(() => {
     if (!playing) return -1;
@@ -248,9 +253,35 @@
 
   // open on the notes already there, not on the top of the range
   let scroller: HTMLDivElement | undefined = $state();
-  onMount(() => {
-    const first = bars.length ? Math.min(...bars.map((b) => b.row)) : -1;
-    if (scroller && first > 0) scroller.scrollTop = Math.max(0, (first - 1) * ROW_H);
+  onMount(() => void tick().then(showNotes));
+
+  // --- choosing a piece: with the generator open, a drag along the ruler picks whole beats; a tap picks a bar ---
+  let pick: { from: number; x: number; moved: boolean } | null = null;
+  const stepAtX = (x: number) => (surface ? Math.max(0, Math.min(total - 1, Math.floor((x - surface.getBoundingClientRect().left) / cellW))) : 0);
+  function rulerDown(e: PointerEvent) {
+    if (!gen.open || !surface) return;
+    pick = { from: stepAtX(e.clientX), x: e.clientX, moved: false };
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+  }
+  function rulerMove(e: PointerEvent) {
+    if (!pick) return;
+    if (!pick.moved && Math.abs(e.clientX - pick.x) < 8) return;
+    pick.moved = true;
+    gen.piece = pieceOf(pick.from, stepAtX(e.clientX), total);
+  }
+  function rulerUp(e: PointerEvent) {
+    if (!pick) return;
+    const p0 = pick;
+    pick = null;
+    if (p0.moved) return;
+    // a tap: the bar under the finger, or nothing when that bar is already the piece
+    const bar = Math.floor(stepAtX(e.clientX) / 16) * 16;
+    const p: [number, number] = [bar, Math.min(total, bar + 16)];
+    gen.piece = gen.piece && gen.piece[0] === p[0] && gen.piece[1] === p[1] ? null : p;
+  }
+  // a piece past the end of a shorter clip goes away
+  $effect(() => {
+    if (gen.piece && gen.piece[1] > total) gen.piece = null;
   });
 
   function turnZoom() {
@@ -261,18 +292,22 @@
       if (!scroller) return;
       place(fit ? 0 : page >= 0 && follow ? page : at);
       if (fit) scroller.scrollTop = 0;
-      else {
-        const first = bars.length ? Math.min(...bars.map((b) => b.row)) : -1;
-        if (first > 0) scroller.scrollTop = Math.max(0, (first - 1) * ROW_H);
-      }
+      else showNotes();
     });
   }
 
   const barsLabel = (n: number) => (n === 16 ? tl('1 bar') : n === 32 ? tl('2 bars') : tl('4 bars'));
   const zoomLabel = $derived(zoom === 'bar' ? tl('Zoom in: half a bar') : zoom === 'half' ? tl('Whole clip on screen') : tl('Back to the full range'));
+  /** Erase all: every note of this clip goes; the toast brings them back */
+  function eraseAll() {
+    focus();
+    store.deleteClips(col.tracks, scene);
+    notifyUndo(tl('Clip erased'), store);
+  }
+
   function setLen(n: number) {
     // while a take is shown the buttons choose its length; it is written with Use
-    if (ghost) { gen.want = n / 16; return; }
+    if (ghost) { gen.piece = null; gen.want = n / 16; return; }
     store.setClipLen(col.tracks, scene, n);
   }
 </script>
@@ -291,9 +326,12 @@
     <button class="ic" class:sel={zoom !== 'bar'} onclick={turnZoom} aria-label={zoomLabel} title={zoomLabel}>
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">{#if zoom === 'bar'}<path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20M10.5 7.5v6M7.5 10.5h6" />{:else if fit}<path d="M10 4v6H4M14 20v-6h6M4 4l6 6M20 20l-6-6" />{:else}<path d="M4 10V4h6M20 14v6h-6M4 4l6 6M20 20l-6-6" />{/if}</svg>
     </button>
+    <button class="ic danger erase" onclick={eraseAll} disabled={!hasClip(project, col, scene) || !!ghost} aria-label={tl('Erase all')} title={tl('Erase all')}>
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v6M14 11v6" /></svg>
+    </button>
   </div>
 
-  {#if !ghost}<div class="quant"><QuantizeSlider {project} {store} {scene} tracks={col.tracks} /></div>{/if}
+  {#if !gen.open}<div class="quant"><QuantizeSlider {project} {store} {scene} tracks={col.tracks} /></div>{/if}
 
   {#if !hasClip(project, col, scene)}
     <div class="empty">
@@ -316,10 +354,12 @@
 
   <div class="scroll" onscroll={onScroll} bind:this={scroller} bind:clientHeight={height} style:--cw={`${cellW}px`} style:--rh={`${ROW_H}px`}>
     <div class="inner" style:width={`${LABEL_W + total * cellW}px`}>
-      <div class="ruler" style:height={`${RULER_H}px`}>
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div class="ruler" class:picking={gen.open} style:height={`${RULER_H}px`}
+        onpointerdown={rulerDown} onpointermove={rulerMove} onpointerup={rulerUp} onpointercancel={() => (pick = null)}>
         <span class="corner" aria-hidden="true"></span>
         {#each Array.from({ length: total }, (_, i) => i) as i}
-          <span class="tick {gridLevel(i)}">{rulerLabel(i)}</span>
+          <span class="tick {gridLevel(i)}" class:in={!!gen.piece && i >= gen.piece[0] && i < gen.piece[1]}>{rulerLabel(i)}</span>
         {/each}
       </div>
       <div class="body">
@@ -357,17 +397,25 @@
           {#each bars as b}
             <i class="note" class:under={!!ghost} style:left={`${b.step * cellW + 1}px`} style:top={`${b.row * ROW_H + 2}px`} style:width={`${b.len * cellW - 2}px`} style:opacity={0.55 + b.vel * 0.45}></i>
           {/each}
+          {#if gen.piece}
+            <!-- outside the piece is kept: it is shaded -->
+            <i class="keepout" style:left="0" style:width={`${gen.piece[0] * cellW}px`}></i>
+            <i class="keepout" style:left={`${gen.piece[1] * cellW}px`} style:width={`${(total - gen.piece[1]) * cellW}px`}></i>
+            <i class="pieceedge" style:left={`${gen.piece[0] * cellW}px`} style:width={`${(gen.piece[1] - gen.piece[0]) * cellW}px`}></i>
+          {/if}
           {#if head >= 0}<i class="head" style:left={`${head * cellW + cellW / 2}px`}></i>{/if}
         </div>
       </div>
     </div>
   </div>
-  {#if !ghost}<p class="hint">{wide && stretch ? tl('Tap: add or remove. Drag a note: longer. Swipe: scroll. Hold: more.') : melodic ? tl('Tap: add or remove. Drag right: longer. Hold: more.') : tl('Tap: add or remove. Hold: more.')}</p>{/if}
+  {#if !gen.open}<p class="hint">{wide && stretch ? tl('Tap: add or remove. Drag a note: longer. Swipe: scroll. Hold: more.') : melodic ? tl('Tap: add or remove. Drag right: longer. Hold: more.') : tl('Tap: add or remove. Hold: more.')}</p>{/if}
 </div>
 
 <style>
   .clip { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
   .tools { display: flex; align-items: center; gap: 4px; padding: 6px 8px; background: var(--surface-1); border-bottom: 1px solid var(--surface-0); }
+  /* no room on the narrowest phones: there the clip's hold menu deletes it */
+  @media (max-width: 380px) { .erase { display: none !important; } }
   .seg { display: flex; gap: 2px; margin-right: auto; }
   .seg button { min-height: 44px; padding: 0 8px; white-space: nowrap; font-size: var(--fs-label); background: var(--surface-2); border-color: transparent; }
   .sel { background: var(--selected) !important; color: var(--on-selected); }
@@ -405,6 +453,11 @@
   .note.under { filter: saturate(.3); opacity: .35 !important; }
   .ghost { position: absolute; height: calc(var(--rh) - 4px); border-radius: 3px; pointer-events: none; z-index: 1;
     background: color-mix(in srgb, var(--c) 35%, transparent); border: 2px dashed var(--text-1); box-sizing: border-box; }
+  .ruler.picking { touch-action: none; cursor: col-resize; }
+  .ruler.picking .tick { color: var(--text-1); }
+  .tick.in { background: color-mix(in srgb, var(--accent) 35%, var(--surface-1)); color: var(--text-1); }
+  .keepout { position: absolute; top: 0; bottom: 0; background: rgba(0, 0, 0, .35); pointer-events: none; z-index: 2; }
+  .pieceedge { position: absolute; top: 0; bottom: 0; box-shadow: inset 2px 0 0 var(--accent), inset -2px 0 0 var(--accent); pointer-events: none; z-index: 2; }
   .head { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text-1); pointer-events: none; }
   /* the roll's only teaching line: --text-2 (AA on every surface), never the disabled grey */
   .hint { margin: 0; padding: 6px 12px; font-size: var(--fs-label); color: var(--text-2); background: var(--surface-1); }

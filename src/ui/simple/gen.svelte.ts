@@ -15,6 +15,10 @@ export const gen = $state({
   want: null as number | null,
   /** the parts accepted in a scene, one after another: they keep looping while the next one is tried over them */
   chain: { scene: -1, parts: [] } as Chain,
+  /** a piece of the clip chosen on the roll's ruler: [from, to) in steps; only it changes */
+  piece: null as [number, number] | null,
+  /** build the scene melody first: lead, then chords and bass under it */
+  melodyFirst: false,
   shape: { beat: 'auto', bass: 'auto', chords: 'auto', lead: 'auto', bells: 'auto' } as Record<Role, string>,
 });
 

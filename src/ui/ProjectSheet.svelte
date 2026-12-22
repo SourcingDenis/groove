@@ -6,8 +6,8 @@
   import ProjectsPanel from './ProjectsPanel.svelte';
   import Sheet from './Sheet.svelte';
 
-  interface Props { project: Project; library: Library; libVersion: number; onClose: () => void }
-  let { project, library, libVersion, onClose }: Props = $props();
+  interface Props { project: Project; library: Library; libVersion: number; onAll: () => void; onClose: () => void }
+  let { project, library, libVersion, onAll, onClose }: Props = $props();
 
   let shareNote = $state('');
   let shareUrl = $state('');
@@ -20,6 +20,7 @@
 </script>
 
 <Sheet title={tl('Project')} {onClose}>
+  <button onclick={onAll}>{tl('All projects')}</button>
   <ProjectsPanel {library} {project} version={libVersion} />
   <div class="card">
     <h3>{tl('Share')}</h3>

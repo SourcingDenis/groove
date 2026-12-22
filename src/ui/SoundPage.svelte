@@ -45,6 +45,14 @@
     return ids.length && ids.every((i) => i === ids[0]) ? ids[0] : '';
   });
 
+  let chipsEl: HTMLDivElement | undefined = $state();
+  // the chosen track stays in view in the one-line row
+  $effect(() => {
+    void selected;
+    const on = chipsEl?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (chipsEl && on) chipsEl.scrollLeft = on.offsetLeft - (chipsEl.clientWidth - on.offsetWidth) / 2;
+  });
+
   let naming = $state(false);
   let name = $state('');
   function startSave() {
@@ -63,7 +71,7 @@
 </script>
 
 <section class="page">
-  <div class="chips">
+  <div class="chips" bind:this={chipsEl}>
     {#each project.tracks as t, i}
       <button class:sel={i === selected} onclick={() => onSelect(i)} aria-pressed={i === selected}>{t.name}</button>
     {/each}
@@ -71,17 +79,15 @@
 
   {#if isMelodic(track.kind)}
     <div class="group">
-      <span class="lbl">{tl('Transpose pattern')}</span>
+      <span class="lbl">{tl('Transpose pattern')}<Help text={`${project.key.scale === 'chromatic' ? tl('A step is a semitone.') : tl('A step is a scale degree; notes outside the scale snap to the nearest one.')} ${tl('Drums and sampler stay as they are.')}`} /></span>
       <div class="tr">
         <button onclick={() => store.transpose(-1, 'octave')}>−8va</button>
         <button onclick={() => store.transpose(-1, 'step')} aria-label={project.key.scale === 'chromatic' ? tl('Semitone down') : tl('Scale step down')}>−1</button>
         <button onclick={() => store.transpose(1, 'step')} aria-label={project.key.scale === 'chromatic' ? tl('Semitone up') : tl('Scale step up')}>+1</button>
         <button onclick={() => store.transpose(1, 'octave')}>+8va</button>
       </div>
-      <Help text={`${project.key.scale === 'chromatic' ? tl('A step is a semitone.') : tl('A step is a scale degree; notes outside the scale snap to the nearest one.')} ${tl('Drums and sampler stay as they are.')}`} />
     </div>
   {/if}
-
   {#if isDrum}
     <div class="group">
       <span class="lbl">{tl('Kit (all drums)')}</span>
@@ -129,27 +135,6 @@
     </div>
   {/if}
 
-  {#if track.kind !== 'sampler'}
-    <div class="group">
-      <span class="lbl">{tl('My presets')} · {track.name}</span>
-      {#each mine as u (u.id)}
-        <div class="user">
-          <button class="apply" onclick={() => store.applySound(selected, u)}>{u.name}</button>
-          <button class="danger" onclick={() => onDeleteUser(u.id)} aria-label={tl('Delete {name}', { name: u.name })}><Icon name="close" /></button>
-        </div>
-      {/each}
-      {#if naming}
-        <form class="save" onsubmit={(e) => { e.preventDefault(); save(); }}>
-          <input bind:value={name} maxlength="24" aria-label={tl('Preset name')} />
-          <button type="submit">{tl('Save')}</button>
-          <button type="button" onclick={() => (naming = false)}>{tl('Cancel')}</button>
-        </form>
-      {:else}
-        <button onclick={startSave}>{tl('+ Save current sound')}</button>
-      {/if}
-    </div>
-  {/if}
-
   {#if canEvolve(track.kind)}
     <details class="fold" data-tour="evolve">
       <summary>{tl('Evolve')}{#if track.patch}&nbsp;<Icon name="dot" />{/if}</summary>
@@ -174,6 +159,27 @@
     <VocalFxPanel {project} {store} {onLoaded} />
   </details>
 
+  {#if track.kind !== 'sampler'}
+    <details class="fold" open={mine.length > 0}>
+      <summary>{tl('My presets')} · {track.name}{#if mine.length}&nbsp;<small>{mine.length}</small>{/if}</summary>
+      {#each mine as u (u.id)}
+        <div class="user">
+          <button class="apply" onclick={() => store.applySound(selected, u)}>{u.name}</button>
+          <button class="danger" onclick={() => onDeleteUser(u.id)} aria-label={tl('Delete {name}', { name: u.name })}><Icon name="close" /></button>
+        </div>
+      {/each}
+      {#if naming}
+        <form class="save" onsubmit={(e) => { e.preventDefault(); save(); }}>
+          <input bind:value={name} maxlength="24" aria-label={tl('Preset name')} />
+          <button type="submit">{tl('Save')}</button>
+          <button type="button" onclick={() => (naming = false)}>{tl('Cancel')}</button>
+        </form>
+      {:else}
+        <button onclick={startSave}>{tl('+ Save current sound')}</button>
+      {/if}
+    </details>
+  {/if}
+
   {#if track.kind === 'sampler'}
     <SamplerPanel {track} index={selected} {store} {engine} {activeSlice} {sampleVersion} {onSlice} {onLoaded} />
   {/if}
@@ -183,15 +189,18 @@
 
 <style>
   .page { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
-  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
-  .chips button { flex: 1; min-width: 56px; }
+  .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; position: sticky; top: 0; z-index: 2; background: var(--surface-1); padding: 2px 0 6px; margin: 0 -2px; }
+  .chips::-webkit-scrollbar, .opts::-webkit-scrollbar { display: none; }
+  .chips button { flex: 0 0 auto; min-width: 64px; scroll-snap-align: center; }
   .arp { display: flex; flex-direction: column; gap: 6px; }
   .modes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
   .modes button { min-width: 0; padding: 0; font-size: var(--fs-label); }
-  .lbl { font-size: var(--fs-body); color: var(--text-2); }
+  .lbl { font-size: var(--fs-body); color: var(--text-2); display: flex; align-items: center; gap: 6px; }
   .group { display: flex; flex-direction: column; gap: 6px; }
-  .opts { display: flex; flex-wrap: wrap; gap: 4px; }
-  .opts button { flex: 1; min-width: 64px; }
+  .opts { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; margin: 0 -2px; padding: 0 2px; }
+  .opts button { flex: 0 0 auto; min-width: 72px; scroll-snap-align: start; }
+  @media (min-width: 900px) { .opts { flex-wrap: wrap; overflow: visible; } .opts button { flex: 1; } }
+  .fold small { color: var(--text-2); }
   .user { display: grid; grid-template-columns: 1fr var(--ctl); gap: 4px; }
   .apply { text-align: left; }
   .save { display: grid; grid-template-columns: 1fr auto auto; gap: 4px; }

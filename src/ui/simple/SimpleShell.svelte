@@ -15,6 +15,7 @@
   import type { Performer } from '../../live/perform';
   import { CLIP_COLORS, type Key, type Project, type ScaleId, type TrackKind } from '../../model';
   import { pitchClassName, SCALES } from '../../notes';
+  import { tapTempo } from '../../tempo';
   import type { UserPreset } from '../../presets';
   import { columns, hasClip, isDrum, usedScenes, type Column } from '../../simple';
   import type { Store } from '../../store/store';
@@ -61,6 +62,8 @@
     song: boolean;
     onToggle: () => void;
     onProjects: () => void;
+    /** back to the projects screen */
+    onHome: () => void;
     onSettings: () => void;
     onMetro: () => void;
     onRecNotes: () => void;
@@ -86,6 +89,14 @@
   let p: Props = $props();
 
   const cols = $derived(columns(p.project));
+
+  // tap tempo: the page keeps the last taps
+  let taps: number[] = [];
+  function tap() {
+    const r = tapTempo(taps, performance.now());
+    taps = r.taps;
+    if (r.bpm !== null) p.store.setBpm(r.bpm);
+  }
 
   // --- screens: a stack, mirrored in the browser history so Back (and the iOS swipe) goes back ---
   type Screen = { kind: 'grid' } | { kind: 'clip'; col: string; scene: number } | { kind: 'sound'; col: string } | { kind: 'page'; page: MorePage };
@@ -175,6 +186,9 @@
   export function goPage(page: MorePage) {
     openPage(page);
   }
+
+  // the shell opens anew with every project: accepted parts belong to the one before
+  gen.chain = { scene: -1, parts: [] };
 
   // --- adding instruments ---
   const canAdd = $derived(p.project.tracks.length < MAX_TRACKS);
@@ -299,7 +313,7 @@
   <!-- header: changes with the screen -->
   <header>
     {#if top.kind === 'grid'}
-      <button class="ic" onclick={p.onProjects} aria-label={tl('Projects')}><Icon name="folder" size={22} /></button>
+      <button class="ic" onclick={p.onHome} aria-label={tl('All projects')}><Icon name="left" size={20} /></button>
       <button class="title" onclick={p.onProjects} aria-haspopup="dialog">{p.projectName}</button>
       <button class="ic" data-tour="simple-more" onclick={() => (more = true)} aria-haspopup="dialog" aria-label={tl('More')}>⋯</button>
     {:else if top.kind === 'clip'}
@@ -376,23 +390,28 @@
                 onchange={(e) => { const n = parseFloat(e.currentTarget.value); if (Number.isFinite(n)) p.store.setBpm(n); }} />
               <button onclick={() => p.store.setBpm(p.project.bpm + 1)} aria-label={tl('Faster')}>+</button>
             </div>
+            <button class="tap" onpointerdown={tap} onclick={(e) => { if (e.detail === 0) tap(); }}>{tl('Tap')}</button>
           </div>
           <label class="card">
             <span class="lbl">{tl('Swing')} · {Math.round(p.project.swing * 100)}%</span>
             <input type="range" min="0" max="0.6" step="0.01" value={p.project.swing} data-reset="0" oninput={(e) => p.store.setSwing(+e.currentTarget.value)} />
           </label>
+          <button class="card toggle" class:on={p.metro} aria-pressed={p.metro} onclick={p.onMetro}><Icon name="metronome" /> {tl('Metronome')}</button>
           <div class="card">
             <span class="lbl">{tl('Key')}</span>
-            <div class="row">
-              <select aria-label={tl('Root')} value={p.project.key.root} onchange={(e) => p.store.setKey({ ...p.project.key, root: +e.currentTarget.value } as Key)}>
-                {#each Array.from({ length: 12 }, (_, i) => i) as pc}<option value={pc}>{pitchClassName(pc)}</option>{/each}
-              </select>
-              <select aria-label={tl('Scale')} value={p.project.key.scale} onchange={(e) => p.store.setKey({ ...p.project.key, scale: e.currentTarget.value as ScaleId })}>
-                {#each Object.entries(SCALES) as [id, sc]}<option value={id}>{tl(sc.label)}</option>{/each}
-              </select>
+            <div class="roots" role="group" aria-label={tl('Root')}>
+              {#each Array.from({ length: 12 }, (_, i) => i) as pc}
+                <button class:sel={p.project.key.root === pc} aria-pressed={p.project.key.root === pc}
+                  onclick={() => p.store.setKey({ ...p.project.key, root: pc } as Key)}>{pitchClassName(pc)}</button>
+              {/each}
+            </div>
+            <div class="scales" role="group" aria-label={tl('Scale')}>
+              {#each Object.entries(SCALES) as [id, sc]}
+                <button class:sel={p.project.key.scale === id} aria-pressed={p.project.key.scale === id}
+                  onclick={() => p.store.setKey({ ...p.project.key, scale: id as ScaleId })}>{tl(sc.label)}</button>
+              {/each}
             </div>
           </div>
-          <button class="card toggle" class:on={p.metro} aria-pressed={p.metro} onclick={p.onMetro}><Icon name="metronome" /> {tl('Metronome')}</button>
         {:else if top.page === 'share'}
           <button class="card item primary" disabled={p.busy} onclick={p.onShareLink}>
             <b>{tl('Share a link to this beat')}</b><small>{tl('Whoever opens it can play it and make their own version.')}</small>
@@ -553,10 +572,15 @@
   .sect { margin-top: 8px; }
   .lbl { font-size: var(--fs-label); color: var(--text-2); }
   .bpm { display: flex; gap: 6px; }
-  .bpm button { min-width: 64px; font-size: var(--fs-value); }
-  .bpm input { flex: 1; min-width: 0; text-align: center; font: inherit; font-size: var(--fs-display); color: var(--text-1); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); user-select: text; -webkit-user-select: text; }
-  .row { display: flex; gap: 6px; }
-  .row select { flex: 1; min-height: var(--ctl); }
+  .bpm button { min-width: 72px; min-height: 64px; font-size: var(--fs-value); }
+  .bpm input { flex: 1; min-width: 0; text-align: center; font: inherit; font-size: 36px; font-weight: 600; color: var(--text-1); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); user-select: text; -webkit-user-select: text; }
+  .tap { min-height: 56px; font-size: var(--fs-title); touch-action: manipulation; }
+  .roots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+  .roots button { min-width: 0; min-height: 48px; padding: 0; font-size: var(--fs-title); }
+  .scales { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -4px; padding: 0 4px; }
+  .scales::-webkit-scrollbar { display: none; }
+  .scales button { flex: 0 0 auto; }
+  .roots .sel, .scales .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
   input[type='range'] { width: 100%; accent-color: var(--accent); min-height: var(--ctl); margin: 0; }
   .tracks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
   .tracks li { display: flex; align-items: center; gap: 6px; background: var(--surface-1); border-radius: var(--r-ctl); padding: 4px 4px 4px 12px; }

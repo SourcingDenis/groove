@@ -6,6 +6,7 @@
   import { onMount, tick, untrack } from 'svelte';
   import { holdsNotes } from '../engine/sequencer';
   import { genTracks } from '../lab/build';
+  import { settleCritic } from './critic.svelte';
   import { Engine, NO_POSITION, type PlayPosition } from '../engine/engine';
   import { Store } from '../store/store';
   import { newId } from '../engine/samples';
@@ -36,6 +37,7 @@
   import Welcome from './simple/Welcome.svelte';
   import GenerateSheet from './GenerateSheet.svelte';
   import ProjectSheet from './ProjectSheet.svelte';
+  import ProjectsHome from './ProjectsHome.svelte';
   import SettingsSheet from './SettingsSheet.svelte';
   import Visualizer from './Visualizer.svelte';
   import type { VoiceConfig } from '../presets';
@@ -85,7 +87,26 @@
   async function openShared() {
     const p = shared;
     shared = null;
-    if (p) await library.create(tl('Shared beat'), p);
+    if (p) { await library.create(tl('Shared beat'), p); showProject(); }
+  }
+
+  // the app starts on the projects screen: nothing is on screen until a project is picked or made
+  let home = $state(true);
+  function showProject() {
+    home = false;
+    section = 'create';
+    pane = 'clips';
+    visuals = false;
+    window.scrollTo(0, 0);
+  }
+  function showProjects() {
+    if (engine.isPlaying) engine.stop();
+    playing = false;
+    editing = null;
+    genFor = null;
+    sheet = null;
+    home = true;
+    window.scrollTo(0, 0);
   }
 
   let project = $state(store.get());
@@ -94,7 +115,6 @@
   let queued = $state<number | null>(null);
   let canUndo = $state(false);
   let canRedo = $state(false);
-  // Groove opens on the sketchbook: catching an idea comes before working on one
   let section = $state<ViewId>('ideas');
   // on a narrow screen Create shows one of its parts at a time
   let pane = $state<'clips' | 'steps' | 'sound'>('clips');
@@ -127,6 +147,16 @@
     if (gridTrack > last) gridTrack = last;
     if (soundTrack > last) soundTrack = last;
   });
+  // the critic looks at written parts again after each change (and once a minute): kept, edited, cleared, replaced
+  $effect(() => {
+    const pr = project;
+    const t = setTimeout(() => settleCritic(pr), 1500);
+    return () => clearTimeout(t);
+  });
+  onMount(() => {
+    const id = setInterval(() => settleCritic(store.get()), 60_000);
+    return () => clearInterval(id);
+  });
   let activeSlice = $state(0);
   let sampleVersion = $state(0);
   let userPresets = $state<UserPreset[]>([]);
@@ -157,18 +187,21 @@
     pane = tourFrom.pane;
     window.scrollTo(0, 0);
   }
-  onMount(() => {
+  // the tour points into a project, so it waits for one to be on screen
+  let tourOffered = false;
+  $effect(() => {
+    if (home || tourOffered) return;
+    tourOffered = true;
     let storage: Storage | null = null;
     try { storage = localStorage; } catch { /* storage blocked */ }
     if (!tourToOffer({ storage, webdriver: navigator.webdriver })) return;
     // the phone's first run opens on the start screen instead; the tour is one of its answers
-    const t = setTimeout(() => {
-      if (updateReady || welcome) return;
+    setTimeout(() => {
+      if (updateReady || welcome || home) return;
       // asked again now: the start screen may have been answered meanwhile, and that settles the tour
       const offer = tourToOffer({ storage, webdriver: navigator.webdriver });
       if (offer) startTour(offer);
     }, 800);
-    return () => clearTimeout(t);
   });
   let rec = $state(false);
   let quant = $state(performer.strength);
@@ -185,7 +218,7 @@
   function onKey(e: KeyboardEvent) {
     const el = e.target as HTMLElement | null;
     if (el && (el.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName))) return;
-    if (editing || touring || sheet || genFor !== null) return; // the step editor, the tour and the sheets have their own keys
+    if (home || editing || touring || sheet || genFor !== null) return; // the step editor, the tour and the sheets have their own keys
     const a = keyAction(e);
     if (!a) return;
     if (e.repeat && a.type !== 'undo' && a.type !== 'redo') { e.preventDefault(); return; }
@@ -534,6 +567,7 @@
     welcome = null;
     markWelcomeSeen(localStore());
     hints = true;
+    showProject(); // the answer is a project: no stop at the projects screen
   }
   /** whatever the answer, the first project is trimmed for the phone: Beat, Bass, Chords, Lead */
   const leanStart = () => store.replace(phoneProject(store.get()));
@@ -556,7 +590,7 @@
   function welcomeIdeas() {
     leanStart();
     answerWelcome();
-    shell?.goPage('ideas');
+    void tick().then(() => shell?.goPage('ideas'));
   }
   function welcomeSimple() {
     leanStart();
@@ -755,7 +789,9 @@
   {@render clipsPane()}
 {/snippet}
 
-{#if desktop}
+{#if home}
+  <ProjectsHome {library} version={libVersion} onOpen={showProject} onSettings={() => (sheet = 'settings')} />
+{:else if desktop}
   <DesktopShell view={section} onView={(v) => { section = v; visuals = false; }} {topBar} {ideasPane} {createPane} {stepsPane} {soundPane} {arrangePane} {mixerPane} {performPane} />
 {:else if phone}
   <div class="shell phone">
@@ -785,6 +821,7 @@
       song={project.mode === 'arrangement'}
       onToggle={toggle}
       onProjects={() => (sheet = 'project')}
+      onHome={showProjects}
       onSettings={() => (sheet = 'settings')}
       onMetro={toggleMetro}
       onRecNotes={() => void toggleRec()}
@@ -872,9 +909,9 @@
 {/if}
 
 {#if sheet === 'project'}
-  <ProjectSheet {project} {library} {libVersion} onClose={() => (sheet = null)} />
+  <ProjectSheet {project} {library} {libVersion} onAll={showProjects} onClose={() => (sheet = null)} />
 {:else if sheet === 'settings'}
-  <SettingsSheet {project} {midi} {midiVersion} onTour={() => startTour('full')} onClose={() => (sheet = null)} />
+  <SettingsSheet {project} {midi} {midiVersion} onTour={() => { if (home) showProject(); startTour('full'); }} onClose={() => (sheet = null)} />
 {/if}
 
 {#if notice || failure}

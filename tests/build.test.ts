@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { answer, barsFor, bassRoots, buildPart, loopOf, repeatHits, nextRole, roleOf, sceneContext, tiled, type Role } from '../src/lab/build';
-import { harmonyOverBass, type DrumHits, type GenHit } from '../src/lab/generate';
+import { harmonizeMelody, harmony, harmonyOverBass, type DrumHits, type GenHit } from '../src/lab/generate';
 import { defaultProject, type Key } from '../src/model';
 import { Store } from '../src/store/store';
 import { plainProject } from './fixtures';
@@ -157,5 +157,62 @@ describe('the chain of accepted parts', () => {
     expect(l.parts.map((p) => [p.track, p.hits.map((h) => h.step)])).toEqual([[T.kick, [0, 16]], [T.bass, [0, 20]]]);
     expect(loopOf(s.get(), 1, [T.kick], 4).parts[0].hits.map((h) => h.step)).toEqual([0, 16, 32, 48]);
     expect(repeatHits(at(3), 1, 2).map((h) => h.step)).toEqual([3, 19]);
+  });
+});
+
+describe('melody first: chords and bass under a melody', () => {
+  const key: Key = { root: 9, scale: 'minor' };
+  // A minor, F, C, G as arpeggios, each note a beat long
+  const arp = [[57, 60, 64, 69], [53, 57, 60, 65], [60, 64, 67, 72], [55, 59, 62, 67]];
+  const melody: GenHit[] = arp.flatMap((notes, b) => notes.map((n, i) => ({ step: b * 16 + i * 4, notes: [n], vel: 0.8, len: 4 })));
+
+  it('finds chords that hold the melody’s notes', () => {
+    for (const mood of ['nostalgic', 'melancholy', 'obscure', 'hypnotic', 'anxious']) {
+      const h = harmonizeMelody(key, mood, melody, 4, 7);
+      expect(h.length).toBe(4);
+      const held = melody.filter((m) => h[Math.floor(m.step / 16)].pcs.includes(m.notes[0] % 12)).length / melody.length;
+      expect(held, mood).toBeGreaterThanOrEqual(0.75);
+      // the downbeat of every bar is a chord tone
+      arp.forEach((notes, b) => expect(h[b].pcs, `${mood} bar ${b + 1}`).toContain(notes[0] % 12));
+    }
+  });
+
+  it('keeps the roots of a bass already there', () => {
+    const h = harmonizeMelody(key, 'nostalgic', melody, 4, 3, [9, 5, 0, 7]);
+    expect(h.map((c) => c.root)).toEqual([9, 5, 0, 7]);
+  });
+
+  it('is the same for the same seed, and the mood’s own without a melody', () => {
+    expect(harmonizeMelody(key, 'melancholy', melody, 4, 11)).toEqual(harmonizeMelody(key, 'melancholy', melody, 4, 11));
+    expect(harmonizeMelody(key, 'melancholy', [], 4, 11)).toEqual(harmony(key, 'melancholy', 4, 11));
+  });
+
+  it('a lead in the scene: the chord part is built under it, the bass on the same chords', () => {
+    const { s, write } = scene();
+    write(T.lead, melody.filter((m) => m.step < 32));
+    const ctx = sceneContext(s.get(), 1, 2);
+    expect(ctx.melody?.length).toBe(8);
+    for (const seed of [1, 2, 3]) {
+      const chords = buildPart('chords', opts(seed), ctx) as GenHit[];
+      const at = (st: number) => [...chords].reverse().find((h) => h.step <= st) ?? chords[0];
+      expect(at(0).notes.map((n) => n % 12)).toContain(9);
+      expect(at(16).notes.map((n) => n % 12)).toContain(5);
+    }
+  });
+
+  it('bells alone count as the melody', () => {
+    const { s, write } = scene();
+    write(T.bell, [{ step: 0, notes: [81], vel: 0.8, len: 8 }]);
+    const ctx = sceneContext(s.get(), 1, 2);
+    expect(ctx.melody?.length).toBe(1);
+    expect(ctx.from).toContain('bells');
+  });
+
+  it('a melody and no beat: chords, then bass, then the beat, then the bells', () => {
+    const none: Record<Role, boolean> = { beat: false, bass: false, chords: false, lead: false, bells: false };
+    expect(nextRole({ ...none, lead: true }, 'lead')).toBe('chords');
+    expect(nextRole({ ...none, lead: true, chords: true }, 'chords')).toBe('bass');
+    expect(nextRole({ ...none, lead: true, chords: true, bass: true }, 'bass')).toBe('beat');
+    expect(nextRole({ ...none, lead: true, chords: true, bass: true, beat: true }, 'beat')).toBe('bells');
   });
 });

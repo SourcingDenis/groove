@@ -282,6 +282,12 @@
     if (next.some((s, i) => s.vel !== now[i].vel)) store.setRow(track, next, v.key);
   }
 
+  function eraseAll() {
+    store.deleteClips([track], project.current);
+    sel = [];
+    notifyUndo(tl('Clip erased'), store);
+  }
+
   function removeSelected() {
     const n = selBars.length;
     if (!n) return;
@@ -404,6 +410,7 @@
       <button onclick={() => page(-1)} aria-label={tl('Back through steps')}><Icon name="left" /></button>
       <button onclick={() => page(1)} aria-label={tl('Forward through steps')}><Icon name="right" /></button>
     {/if}
+    <button class="danger" disabled={!pattern.has[track]} onclick={eraseAll}>{tl('Erase all')}</button>
     {@render tail?.()}
   </div>
 

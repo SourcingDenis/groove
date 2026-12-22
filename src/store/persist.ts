@@ -1,5 +1,5 @@
 import { openDB } from 'idb';
-import { migrate, type Project } from '../model';
+import { migrate, type Key, type Project } from '../model';
 import type { UserPreset } from '../presets';
 import type { Idea } from '../ideas';
 
@@ -23,6 +23,9 @@ export interface ProjectMeta {
   name: string;
   /** ms since epoch of the last save */
   updated: number;
+  /** tempo and key, for the projects screen (listing only) */
+  bpm?: number;
+  key?: Key;
 }
 
 export interface ProjectRecord extends ProjectMeta {
@@ -65,7 +68,7 @@ export async function openCurrent(): Promise<{ meta: ProjectMeta; project: Proje
 export async function listProjects(): Promise<ProjectMeta[]> {
   try {
     const all = (await (await db()).getAll('projects')) as ProjectRecord[];
-    return all.map(({ id, name, updated }) => ({ id, name, updated })).sort((a, b) => b.updated - a.updated);
+    return all.map(({ id, name, updated, project }) => ({ id, name, updated, bpm: project?.bpm, key: project?.key })).sort((a, b) => b.updated - a.updated);
   } catch {
     return [];
   }
