@@ -1,13 +1,17 @@
 <script lang="ts">
+  import { MediaQuery } from 'svelte/reactivity';
   import { tl } from '../../i18n.svelte';
   import { features, stages } from './content';
   import { APP_HASH, featureHash, HOW_HASH } from './route';
   import Glyph from './Glyph.svelte';
+  import HeroWindow from './story/HeroWindow.svelte';
   import Story from './story/Story.svelte';
   import PhoneScreens from './PhoneScreens.svelte';
   import { reveal, spotlight } from './fx';
   import SiteBar from './SiteBar.svelte';
 
+  // on a phone the story's own window comes right after the buttons
+  const wide = new MediaQuery('(min-width: 900px)');
   const all = $derived(features());
   const list = $derived(stages().map((s) => ({ ...s, items: all.filter((f) => f.stage === s.id) })));
   // a node takes the colour of its place in the flow
@@ -18,14 +22,17 @@
 
 <main class="home">
   <section class="hero">
-    <p class="kicker">{tl('Groovebox · browser · phone & desktop')}</p>
-    <h1>{tl('Make beats and jam live, right in the browser')}</h1>
-    <p class="sub">{tl('Groove is a groovebox: a clip launcher, step sequencer, synths, effects and a mixer in one page. On a phone it is three simple screens. Free, works offline, nothing to install.')}</p>
-    <div class="cta">
-      <a class="btn primary big" href={APP_HASH}>{tl('Open Groove')} →</a>
-      <a class="btn big" href={HOW_HASH}>{tl('How it works')} →</a>
-      <button class="btn big" onclick={() => document.getElementById('story')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{tl('See what it does')} ↓</button>
+    <div>
+      <p class="kicker">{tl('Groovebox · browser · phone & desktop')}</p>
+      <h1>{tl('Make beats and jam live, right in the browser')}</h1>
+      <p class="sub">{tl('Groove is a groovebox: a clip launcher, step sequencer, synths, effects and a mixer in one page. On a phone it is three simple screens. Free, works offline, nothing to install.')}</p>
+      <div class="cta">
+        <a class="btn primary big" href={APP_HASH}>{tl('Open Groove')} →</a>
+        <a class="btn big" href={HOW_HASH}>{tl('How it works')} →</a>
+        <button class="btn big" onclick={() => document.getElementById('story')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{tl('See what it does')} ↓</button>
+      </div>
     </div>
+    {#if wide.current}<HeroWindow />{/if}
   </section>
 
   <Story />
@@ -131,6 +138,14 @@
     .cta { gap: var(--s-2); margin-top: var(--s-4); }
     .cta :global(.btn.big) { min-height: 46px; padding: 0 var(--s-3); font-size: 14px; flex: 1 1 0; white-space: nowrap; }
     .cta :global(.btn.big.primary) { flex: 1 1 100%; }
+  }
+  /* the first screen: the words and the window side by side, the story starts under the fold */
+  @media (min-width: 900px) {
+    .hero { display: grid; grid-template-columns: minmax(0, 1fr) min(640px, 50vw); gap: clamp(24px, 4vw, 56px); align-items: center; max-width: none; min-height: min(calc(100svh - 65px), 820px); padding: 24px 0; box-sizing: border-box; }
+    h1 { font-size: clamp(32px, 3.5vw, 44px); }
+    .cta { display: grid; grid-template-columns: 1fr 1fr; max-width: 400px; }
+    .cta :global(.btn.big) { padding-inline: var(--s-2); white-space: nowrap; }
+    .cta :global(.btn.big.primary) { grid-column: 1 / -1; }
   }
   @media (min-width: 1000px) {
     .flow { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s-4); align-items: start; }
