@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { defaultProject, track } from '../src/model';
 import { clipLen, columnOf, columns, fitRows, hasClip, padNotes, rollRows, thumb, usedScenes } from '../src/simple';
 import { Store } from '../src/store/store';
+import { plainProject } from './fixtures';
 
 describe('simple interface: columns', () => {
   it('folds the drum tracks into one Beat column and keeps the rest in order', () => {
-    const p = defaultProject();
+    const p = plainProject();
     const cols = columns(p);
     expect(cols.map((c) => c.kind)).toEqual(['beat', 'bass', 'lead', 'chord', 'bell', 'sampler']);
     expect(cols[0].tracks).toEqual([0, 1, 2]);
@@ -14,19 +15,19 @@ describe('simple interface: columns', () => {
   });
 
   it('a drum track added later joins the Beat column', () => {
-    const p = defaultProject();
+    const p = plainProject();
     p.tracks.push(track('Hat 2', 'hat', -18));
     expect(columns(p)[0].tracks).toEqual([0, 1, 2, 8]);
   });
 
   it('a project with no drums has no Beat column', () => {
-    const p = defaultProject();
+    const p = plainProject();
     p.tracks = p.tracks.filter((t) => !['kick', 'snare', 'hat'].includes(t.kind));
     expect(columns(p).some((c) => c.kind === 'beat')).toBe(false);
   });
 
   it('Beat has a clip when any drum does', () => {
-    const p = defaultProject();
+    const p = plainProject();
     const beat = columns(p)[0];
     expect(hasClip(p, beat, 0)).toBe(true);
     expect(hasClip(p, beat, 1)).toBe(false);
@@ -37,12 +38,12 @@ describe('simple interface: columns', () => {
 
 describe('simple interface: roll and thumbnails', () => {
   it('Beat rows are the drums, hat on top', () => {
-    const p = defaultProject();
+    const p = plainProject();
     expect(rollRows(p, columns(p)[0], 0, true).map((r) => r.label)).toEqual(['Hat', 'Snare', 'Kick']);
   });
 
   it('melodic rows run high to low and include the clip notes', () => {
-    const p = defaultProject();
+    const p = plainProject();
     const bass = columns(p)[1];
     const rows = rollRows(p, bass, 0, true);
     expect(rows[0].note!).toBeGreaterThan(rows[rows.length - 1].note!);
@@ -52,7 +53,7 @@ describe('simple interface: roll and thumbnails', () => {
   });
 
   it('thumbnails sit inside the cell', () => {
-    const p = defaultProject();
+    const p = plainProject();
     for (const c of columns(p)) for (const b of thumb(p, c, 0)) {
       expect(b.x).toBeGreaterThanOrEqual(0);
       expect(b.x + b.w).toBeLessThanOrEqual(1);
@@ -63,7 +64,7 @@ describe('simple interface: roll and thumbnails', () => {
   });
 
   it('pads play notes on melodic tracks and nothing on drums', () => {
-    const p = defaultProject();
+    const p = plainProject();
     expect(padNotes(p, 0, 0)).toEqual([]);
     expect(padNotes(p, 3, 0).length).toBe(1);
     expect(padNotes(p, 5, 0).length).toBe(3);
@@ -73,7 +74,7 @@ describe('simple interface: roll and thumbnails', () => {
 
 describe('simple interface: store groups', () => {
   it('creates, duplicates and deletes the Beat clip as one undo step each', () => {
-    const s = new Store(defaultProject());
+    const s = new Store(plainProject());
     const beat = columns(s.get())[0];
     s.createClips(beat.tracks, 2);
     expect(beat.tracks.every((t) => s.get().patterns[2].has[t])).toBe(true);
@@ -88,7 +89,7 @@ describe('simple interface: store groups', () => {
   });
 
   it('a longer clip grows the scene, and the scene shrinks back', () => {
-    const s = new Store(defaultProject());
+    const s = new Store(plainProject());
     const bass = columns(s.get())[1];
     s.setClipLen(bass.tracks, 0, 32);
     expect(s.get().patterns[0].length).toBe(32);
@@ -102,7 +103,7 @@ describe('simple interface: store groups', () => {
 describe('simple interface: mixer', () => {
   it('a column fader moves every drum by the same amount', async () => {
     const { shiftVols, columnVol } = await import('../src/simple');
-    const p = defaultProject();
+    const p = plainProject();
     expect(columnVol(p, columns(p)[0])).toBe(-4);
     expect(shiftVols([-4, -8, -18], -4, -1)).toEqual([-1, -5, -15]);
     expect(shiftVols([-4, -8], -4, 10)).toEqual([6, 6]);
@@ -114,7 +115,7 @@ describe('simple interface: mixer', () => {
 
 describe('simple interface: the rows of a song', () => {
   it('lists the scenes that hold a clip, in order', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     expect(usedScenes(s.get())).toEqual([0]); // the default project has one beat
     s.selectPattern(2);
     s.toggleStep(3, 0);
@@ -124,7 +125,7 @@ describe('simple interface: the rows of a song', () => {
   });
 
   it('is empty for a project with no clips', () => {
-    const p = defaultProject();
+    const p = plainProject();
     p.patterns.forEach((pt) => pt.has.fill(false));
     expect(usedScenes(p)).toEqual([]);
   });

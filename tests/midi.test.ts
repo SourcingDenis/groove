@@ -4,6 +4,7 @@ import { bindingFor, ClockFollower, learn, resolveCC, targetList, unbind } from 
 import { Midi } from '../src/live/midi';
 import { defaultProject } from '../src/model';
 import { Store } from '../src/store/store';
+import { plainProject } from './fixtures';
 
 describe('MIDI messages', () => {
   it('parses controllers and the realtime clock', () => {
@@ -30,7 +31,7 @@ describe('knob mapping', () => {
   });
 
   it('scales values into each parameter', () => {
-    const p = defaultProject();
+    const p = plainProject();
     expect(resolveCC(p, 0, 'xy.y', 127)).toEqual({ kind: 'xy', axis: 'y', v: 1 });
     expect(resolveCC(p, 0, 'master', 0)).toEqual({ kind: 'master', db: -60 });
     expect(resolveCC(p, 2, 't3.vol', 127)).toEqual({ kind: 'mix', track: 3, key: 'vol', v: 6 });
@@ -43,7 +44,7 @@ describe('knob mapping', () => {
   });
 
   it('offers a volume per track', () => {
-    expect(targetList(defaultProject()).filter((t) => /^t\d+\.vol$/.test(t.id)).length).toBe(8);
+    expect(targetList(plainProject()).filter((t) => /^t\d+\.vol$/.test(t.id)).length).toBe(8);
   });
 });
 
@@ -92,7 +93,7 @@ function memoryStorage(): Storage {
 
 describe('Midi', () => {
   it('learns a knob, moves the mixer with it (and REC sees the move), remembers the mapping', async () => {
-    const store = new Store();
+    const store = new Store(plainProject());
     const moves: [number, string, number][] = [];
     store.paramHook = (t, p, v) => moves.push([t, p, v]);
     const engine = fakeEngine();
@@ -119,7 +120,7 @@ describe('Midi', () => {
   it('notes still play the chosen track', () => {
     const hit = vi.fn();
     const up = vi.fn();
-    const midi = new Midi({ store: new Store(), engine: fakeEngine(), performer: { down: hit, up }, playTarget: () => 3, selTrack: () => 0, storage: null });
+    const midi = new Midi({ store: new Store(plainProject()), engine: fakeEngine(), performer: { down: hit, up }, playTarget: () => 3, selTrack: () => 0, storage: null });
     midi.handle([0x90, 40, 127]);
     expect(hit).toHaveBeenCalledWith('midi:1:40', 3, [40], 1);
     midi.handle([0x80, 40, 0]);
@@ -127,7 +128,7 @@ describe('Midi', () => {
   });
 
   it('follows an external clock only when asked', () => {
-    const store = new Store();
+    const store = new Store(plainProject());
     const engine = fakeEngine();
     const midi = new Midi({ store, engine, performer: { down: vi.fn(), up: vi.fn() }, playTarget: () => 0, selTrack: () => 0, storage: null });
     midi.handle([0xfa]);
@@ -148,7 +149,7 @@ describe('Midi', () => {
     const access = { inputs: new Map(), outputs: new Map([['o1', out]]), onstatechange: null };
     vi.stubGlobal('navigator', { requestMIDIAccess: async () => access });
     const engine = fakeEngine();
-    const midi = new Midi({ store: new Store(), engine, performer: { down: vi.fn(), up: vi.fn() }, playTarget: () => 0, selTrack: () => 0, storage: null });
+    const midi = new Midi({ store: new Store(plainProject()), engine, performer: { down: vi.fn(), up: vi.fn() }, playTarget: () => 0, selTrack: () => 0, storage: null });
     await midi.connect();
     expect(midi.outputs).toEqual([{ id: 'o1', name: 'Synth' }]);
     engine.onStep!(1, 0.12, 0);

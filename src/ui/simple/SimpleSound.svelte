@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { kitTracks } from '../../tracks';
   import { onDestroy } from 'svelte';
   import { tl } from '../../i18n.svelte';
   import type { Engine } from '../../engine/engine';
@@ -37,7 +38,7 @@
   });
   const current = $derived(
     col.kind === 'beat'
-      ? (col.tracks.every((t) => project.tracks[t].preset === project.tracks[first].preset && !project.tracks[t].patch) ? project.tracks[first].preset : '')
+      ? (kitTracks(project.tracks).every((t) => project.tracks[t].preset === project.tracks[first].preset && !project.tracks[t].patch) ? project.tracks[first].preset : '')
       : project.tracks[first].preset,
   );
   const isSel = (i: Item) => !i.user && i.id === current && !project.tracks[first].patch;

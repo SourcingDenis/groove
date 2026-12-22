@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { keyAction, noteTarget, notesFor, parseMidi, routeMidi } from '../src/live/input';
 import { defaultProject } from '../src/model';
+import { plainProject } from './fixtures';
 
 const key = (code: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean }> = {}) =>
   keyAction({ code, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...mods });
@@ -15,20 +16,21 @@ describe('keyboard', () => {
     expect(key('Digit3')).toEqual({ type: 'pad', track: 2 });
     expect(key('KeyC')).toEqual({ type: 'capture' });
     expect(key('KeyC', { ctrlKey: true })).toBeNull(); // copy stays copy
-    expect(key('Digit9')).toBeNull();
+    expect(key('Digit9')).toEqual({ type: 'pad', track: 8 });
+    expect(key('Digit0')).toBeNull();
     expect(key('KeyA', { altKey: true })).toBeNull();
     expect(key('KeyS', { ctrlKey: true })).toBeNull(); // leave Ctrl+S to the browser
   });
 
   it('plays notes on the chosen melodic track, else the first melodic one', () => {
-    const p = defaultProject();
+    const p = plainProject();
     expect(noteTarget(p, 4)).toBe(4);
     expect(noteTarget(p, -1)).toBe(3);
     expect(noteTarget(p, 0)).toBe(3); // kick can't take notes
   });
 
   it('snaps into the key and maps sampler slices', () => {
-    const p = defaultProject();
+    const p = plainProject();
     p.key = { root: 9, scale: 'minor' };
     expect(notesFor(p, 3, 61)).toEqual([60]);
     p.tracks[7].slices = 8;
@@ -48,7 +50,7 @@ describe('MIDI', () => {
   });
 
   it('routes channel 10 to drum tracks and the rest to the note target', () => {
-    const p = defaultProject();
+    const p = plainProject();
     expect(routeMidi(p, -1, { on: true, note: 38, vel: 1, channel: 10 })).toEqual({ track: 1, notes: [] });
     expect(routeMidi(p, -1, { on: true, note: 50, vel: 1, channel: 10 })).toBeNull();
     expect(routeMidi(p, 5, { on: true, note: 64, vel: 1, channel: 1 })).toEqual({ track: 5, notes: [64] });

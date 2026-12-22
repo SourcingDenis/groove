@@ -29,7 +29,7 @@ export function keyAction(e: KeyLike): KeyAction | null {
   if (e.code === 'KeyC') return { type: 'capture' };
   if (e.code === 'KeyZ') return { type: 'octave', delta: -1 };
   if (e.code === 'KeyX') return { type: 'octave', delta: 1 };
-  const digit = /^Digit([1-8])$/.exec(e.code);
+  const digit = /^Digit([1-9])$/.exec(e.code);
   if (digit) return { type: 'pad', track: +digit[1] - 1 };
   if (e.code in PIANO) return { type: 'note', semitone: PIANO[e.code] };
   return null;
@@ -111,7 +111,9 @@ export function routeMidi(project: Project, target: number, msg: MidiNote): { tr
   if (!msg.on) return null;
   if (msg.channel === 10) {
     const kind = GM_DRUMS[msg.note];
-    const track = kind ? project.tracks.findIndex((t) => t.kind === kind) : -1;
+    // note 39 is the hand clap: the clap track when there is one, else the snare
+    const clap = msg.note === 39 ? project.tracks.findIndex((t) => t.kind === 'snare' && t.preset === 'clap') : -1;
+    const track = clap >= 0 ? clap : kind ? project.tracks.findIndex((t) => t.kind === kind) : -1;
     return track >= 0 ? { track, notes: [] } : null;
   }
   const track = noteTarget(project, target);

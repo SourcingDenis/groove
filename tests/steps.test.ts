@@ -4,7 +4,7 @@ import { ACCENT_TONE, effectiveParams, triggersAt } from '../src/engine/sequence
 import { Store } from '../src/store/store';
 
 function bassLine() {
-  const p = defaultProject();
+  const p = plainProject();
   p.patterns[2] = emptyPattern('x', p.tracks.length);
   const row = p.patterns[2].steps[3];
   row[0] = hit([36]);
@@ -48,7 +48,7 @@ describe('slide', () => {
 
 describe('fill conditions', () => {
   it('plays fill steps only while FILL is held, and rests no-fill steps', () => {
-    const p = defaultProject();
+    const p = plainProject();
     p.patterns[2] = emptyPattern('x', p.tracks.length);
     p.patterns[2].steps[1][0] = { ...hit(), cond: 'fill' };
     p.patterns[2].steps[2][0] = { ...hit(), cond: 'nofill' };
@@ -71,7 +71,7 @@ describe('locks and accent', () => {
     expect(effectiveParams({ ...base, tone: 0.95 }, undefined, true, false).tone).toBe(1);
   });
   it('store sets and clears locks', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.setLock(3, 0, 'tone', 0.2);
     s.setLock(3, 0, 'sendB', 0.8);
     expect(s.get().patterns[0].steps[3][0].locks).toEqual({ tone: 0.2, sendB: 0.8 });
@@ -80,7 +80,7 @@ describe('locks and accent', () => {
     expect(s.get().patterns[0].steps[3][0].locks).toBeUndefined();
   });
   it('carries locks and accent into the trigger', () => {
-    const p = defaultProject();
+    const p = plainProject();
     p.patterns[0].steps[3][0] = { ...p.patterns[0].steps[3][0], accent: true, locks: { tone: 0.3 } };
     expect(triggersAt(p, 0, 0).find((t) => t.track === 3)).toMatchObject({ accent: true, locks: { tone: 0.3 } });
   });
@@ -88,7 +88,7 @@ describe('locks and accent', () => {
 
 describe('mute scenes', () => {
   it('saves, applies and clears a snapshot of mute and solo', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.toggleMute(1);
     s.toggleSolo(3);
     s.saveMuteScene(2);
@@ -106,6 +106,7 @@ describe('mute scenes', () => {
 });
 
 import { quantizeHit } from '../src/engine/sequencer';
+import { plainProject } from './fixtures';
 
 describe('quantizeHit', () => {
   const ticks = [

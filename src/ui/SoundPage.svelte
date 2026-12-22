@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { kitTracks } from '../tracks';
   import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
@@ -38,7 +39,7 @@
   const builtIn = $derived(PRESETS[track.kind]);
   // a drum kit is "active" when all three drum tracks sit on the same preset id
   const activeKit = $derived.by(() => {
-    const ids = project.tracks.filter((t) => ['kick', 'snare', 'hat'].includes(t.kind)).map((t) => t.preset);
+    const ids = kitTracks(project.tracks).map((i) => project.tracks[i].preset);
     return ids.length && ids.every((i) => i === ids[0]) ? ids[0] : '';
   });
 

@@ -2,26 +2,27 @@ import { describe, expect, it } from 'vitest';
 import { delaySeconds, SEND_DELAY_TIME } from '../src/devices';
 import { audibleTracks, duckSources } from '../src/engine/sequencer';
 import { defaultProject } from '../src/model';
+import { plainProject } from './fixtures';
 
 describe('duckSources', () => {
   it('only kicks drive the sidechain', () => {
-    expect(duckSources(defaultProject())).toEqual([true, false, false, false, false, false, false, false]);
+    expect(duckSources(plainProject())).toEqual([true, false, false, false, false, false, false, false]);
   });
   it('a kick silenced by another track\'s solo still drives it', () => {
-    const p = defaultProject();
+    const p = plainProject();
     p.tracks[5].solo = true;
     expect(audibleTracks(p)[0]).toBe(false);
     expect(duckSources(p)[0]).toBe(true);
   });
   it('a muted kick does not, with or without a solo elsewhere', () => {
-    const p = defaultProject();
+    const p = plainProject();
     p.tracks[0].muted = true;
     expect(duckSources(p)[0]).toBe(false);
     p.tracks[5].solo = true;
     expect(duckSources(p)[0]).toBe(false);
   });
   it('a muted kick that is itself soloed is heard, so it does', () => {
-    const p = defaultProject();
+    const p = plainProject();
     Object.assign(p.tracks[0], { muted: true, solo: true });
     expect(duckSources(p)[0]).toBe(true);
   });

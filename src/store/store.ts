@@ -1,6 +1,6 @@
 import { getPreset, KITS, presetParams, type UserPreset, type VoiceConfig } from '../presets';
 import { clampPatch } from '../lab/genome';
-import { addTrack, moveTrack, removeTrack, renameTrack } from '../tracks';
+import { addBeat, addTrack, BEAT, kitTracks, MAX_TRACKS, moveTrack, removeTrack, renameTrack, type NewTrack } from '../tracks';
 import { transposeInScale } from '../notes';
 import { clipsOf, MAX_EVERY, trackLength } from '../engine/sequencer';
 import { clampLen } from '../pianoroll';
@@ -177,9 +177,14 @@ export class Store {
   }
 
   /** Track management (see `tracks.ts`): each is one undo step. */
-  addTrack(kind: Project['tracks'][number]['kind']) {
-    if (this.project.tracks.length >= 16) return;
+  addTrack(kind: NewTrack) {
+    if (this.project.tracks.length >= MAX_TRACKS) return;
     this.edit((p) => void addTrack(p, kind));
+  }
+  /** Kick, snare, clap and hat in one undo step. */
+  addBeat() {
+    if (this.project.tracks.length + BEAT.length > MAX_TRACKS) return;
+    this.edit((p) => void addBeat(p));
   }
   removeTrack(i: number) {
     if (this.sketching()) return;
@@ -898,12 +903,12 @@ export class Store {
     });
   }
 
-  /** Swap kick, snare and hat to the same kit (808 / 909 / lofi) in one undo step. */
+  /** Swap kick, snare and hat to the same kit (808 / 909 / lofi) in one undo step; see kitTracks. */
   applyKit(kitId: string) {
     if (!KITS.some((k) => k.id === kitId)) return;
     this.edit((p) => {
-      for (const t of p.tracks) {
-        if (t.kind !== 'kick' && t.kind !== 'snare' && t.kind !== 'hat') continue;
+      for (const i of kitTracks(p.tracks)) {
+        const t = p.tracks[i];
         const preset = getPreset(t.kind, kitId);
         t.preset = preset.id;
         t.params = presetParams(preset);

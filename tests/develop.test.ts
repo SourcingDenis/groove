@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { Store } from '../src/store/store';
+import { plainProject } from './fixtures';
 
 const ons = (r: { on: boolean }[], n = r.length) => r.slice(0, n).flatMap((s, i) => (s.on ? [i] : []));
 
 describe('store: developing material', () => {
   it('transforms a clip in one undo step; augment grows the scene', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.transformClip(3, 0, 'augment');
     const pt = s.get().patterns[0];
     expect(pt.length).toBe(32);
@@ -18,13 +19,13 @@ describe('store: developing material', () => {
   });
 
   it('does nothing on an empty slot', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.transformClip(4, 0, 'invert');
     expect(s.canUndo).toBe(false);
   });
 
   it('writes variations into the empty scenes below, one undo step', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     const to = s.variationsBelow(3, 0, 'clones', 4, 42);
     expect(to).toEqual([1, 2, 3, 4]);
     const p = s.get();
@@ -34,7 +35,7 @@ describe('store: developing material', () => {
       expect(p.patterns[i].has[0]).toBe(false);
     }
     // the same seed gives the same variations
-    const t = new Store();
+    const t = new Store(plainProject());
     t.variationsBelow(3, 0, 'clones', 4, 42);
     expect(JSON.stringify(t.get().patterns[2].steps[3])).toBe(JSON.stringify(p.patterns[2].steps[3]));
     s.undo();
@@ -45,7 +46,7 @@ describe('store: developing material', () => {
   });
 
   it('kick + bass, linear drums and split line are one step each', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.kickBass(0, 0, 3, 'duck');
     expect(ons(s.get().patterns[0].steps[3])).toEqual([6, 10]);
     s.linearDrums(0, [0, 1, 2], false);
@@ -62,7 +63,7 @@ describe('store: developing material', () => {
 
 describe('store: finishing', () => {
   const withArr = () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.arrFillAll(0, 8);
     return s;
   };
@@ -97,7 +98,7 @@ describe('store: finishing', () => {
     expect(ons(p.patterns[1].steps[1])).toEqual([0]); // the snare's first hit (step 4) moved to the downbeat
   });
   it('endings need an arrangement', () => {
-    expect(new Store().arrEnding('loop')).toBe('empty');
+    expect(new Store(plainProject()).arrEnding('loop')).toBe('empty');
   });
   it('one-off events touch one bar only', () => {
     const s = withArr();
@@ -112,7 +113,7 @@ describe('store: finishing', () => {
     expect(s.arrOneOff(20, 'silence')).toBe(false);
   });
   it('a sketch session refuses deletes and says so; edits still work', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     let told = 0;
     s.onBlocked = () => told++;
     s.sketchUntil = Date.now() + 60_000;
@@ -131,7 +132,7 @@ describe('store: finishing', () => {
     expect(s.get().patterns[0].has[0]).toBe(false);
   });
   it('freezeClip adds a sampler track playing one slice per bar and mutes the source', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.setClipLen([3], 0, 32);
     const t = s.freezeClip(3, 0, 'abc', 'Bass audio', 2);
     const p = s.get();

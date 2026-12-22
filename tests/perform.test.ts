@@ -3,12 +3,13 @@ import type { Engine } from '../src/engine/engine';
 import { heldSteps } from '../src/engine/sequencer';
 import { Performer } from '../src/live/perform';
 import { Store } from '../src/store/store';
+import { plainProject } from './fixtures';
 
 const STEP = 60 / 120 / 4; // 0.125 s
 
 /** The parts of the engine a performer talks to, with a clock the test moves. */
 function setup(nudge = 0) {
-  const store = new Store();
+  const store = new Store(plainProject());
   store.setBpm(120);
   const engine = {
     clock: 0,

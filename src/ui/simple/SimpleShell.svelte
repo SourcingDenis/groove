@@ -158,8 +158,7 @@
   function add(kind: TrackKind | 'beat') {
     const before = p.project.tracks.length;
     if (kind === 'beat') {
-      if (before + 3 > MAX_TRACKS) return;
-      for (const k of ['kick', 'snare', 'hat'] as const) p.store.addTrack(k);
+      p.store.addBeat();
     } else p.store.addTrack(kind);
     if (p.project.tracks.length === before) return;
     const added = columns(p.store.get()).find((c) => c.tracks.includes(before));
@@ -213,8 +212,7 @@
       const kind = ROLE_KIND[role];
       const before = p.project.tracks.length;
       if (kind === 'beat') {
-        if (before + 3 > MAX_TRACKS) return;
-        for (const k of ['kick', 'snare', 'hat'] as const) p.store.addTrack(k);
+        p.store.addBeat();
       } else p.store.addTrack(kind);
       if (p.project.tracks.length === before) return;
       c = columns(p.store.get()).find((x) => x.tracks.includes(before));

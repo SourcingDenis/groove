@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { canEvolve, clampPatch, crossover, GENES, LAB_KINDS, mulberry32, mutate, nextGeneration, randomPatch } from '../src/lab/genome';
 import { PRESETS, type VoiceConfig } from '../src/presets';
 import { Store } from '../src/store/store';
+import { plainProject } from './fixtures';
 
 const inRange = (cfg: VoiceConfig) => {
   const c = cfg as unknown as Record<string, unknown>;
@@ -91,7 +92,7 @@ describe('genome', () => {
 
 describe('Store patch', () => {
   it('setPatch is one undo step and a preset change drops it', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     const cfg = randomPatch('bass', mulberry32(2));
     s.setPatch(3, cfg);
     expect(s.get().tracks[3].patch).toEqual(cfg);
@@ -103,7 +104,7 @@ describe('Store patch', () => {
   });
 
   it('refuses a patch of the wrong kind and clears with null', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.setPatch(0, randomPatch('bass', mulberry32(2)));
     expect(s.get().tracks[0].patch).toBeUndefined();
     s.setPatch(3, randomPatch('bass', mulberry32(2)));
@@ -112,7 +113,7 @@ describe('Store patch', () => {
   });
 
   it('a saved sound carries its patch', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     const cfg = randomPatch('bass', mulberry32(4));
     s.applySound(3, { kind: 'bass', preset: 'saw', params: { tune: 0, decay: 0.5, tone: 1 }, arp: 'off', config: cfg });
     expect(s.get().tracks[3].patch).toEqual(cfg);

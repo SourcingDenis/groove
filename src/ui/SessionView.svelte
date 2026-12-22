@@ -9,8 +9,7 @@
   import Slider from './Slider.svelte';
   import type { Store } from '../store/store';
   import { STOP } from '../engine/sequencer';
-  import { KIND_LABEL, MAX_TRACKS } from '../tracks';
-  import type { TrackKind } from '../model';
+  import { MAX_TRACKS, NEW_TRACKS, type NewTrack } from '../tracks';
 
   interface Props {
     project: Project;
@@ -28,7 +27,7 @@
   }
   let { project, store, engine, pos, playing, onEdit, onSelect, selTrack = -1, onGenerate }: Props = $props();
 
-  let addKind = $state<TrackKind>('lead');
+  let addKind = $state<NewTrack>('lead');
   const LONG_PRESS_MS = 400;
   const QUANT_LABEL: Record<number, string> = { 1: 'None', 4: '1/4', 8: '1/2', 16: '1 bar', 32: '2 bars', 64: '4 bars' };
 
@@ -168,7 +167,7 @@
     </ul>
     <div class="add">
       <select aria-label={tl('New track type')} bind:value={addKind}>
-        {#each Object.keys(KIND_LABEL) as k}<option value={k}>{tl(KIND_LABEL[k as TrackKind])}</option>{/each}
+        {#each NEW_TRACKS as k}<option value={k.id}>{tl(k.label)}</option>{/each}
       </select>
       <button disabled={project.tracks.length >= MAX_TRACKS} onclick={() => store.addTrack(addKind)}>{tl('Add track')}</button>
       {#if project.tracks.length >= MAX_TRACKS}<span class="dim">{tl('Up to {n} tracks.', { n: MAX_TRACKS })}</span>{/if}

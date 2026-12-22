@@ -3,9 +3,10 @@ import { defaultProject, type Project } from '../src/model';
 import { addTrack, moveTrack, removeTrack, renameTrack, MAX_TRACKS, uniqueName } from '../src/tracks';
 import { Store } from '../src/store/store';
 import { migrate } from '../src/model';
+import { plainProject } from './fixtures';
 
 function rich(): Project {
-  const p = defaultProject();
+  const p = plainProject();
   const n = p.tracks.length;
   p.patterns[0].steps[3][0].on = true; // Bass
   p.patterns[0].steps[3][0].notes = [40];
@@ -50,7 +51,7 @@ describe('track management', () => {
   });
 
   it('will not remove the last track', () => {
-    const p = defaultProject();
+    const p = plainProject();
     while (p.tracks.length > 1) removeTrack(p, 0);
     expect(removeTrack(p, 0)).toBe(false);
   });
@@ -71,7 +72,7 @@ describe('track management', () => {
   });
 
   it('renames, trims and refuses empty names; unique names count up', () => {
-    const p = defaultProject();
+    const p = plainProject();
     expect(renameTrack(p, 0, '  Sub kick  ')).toBe(true);
     expect(p.tracks[0].name).toBe('Sub kick');
     expect(renameTrack(p, 0, '   ')).toBe(false);

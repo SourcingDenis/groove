@@ -4,6 +4,7 @@ import { DEFAULT_PRESET, defaultProject, type TrackKind } from '../src/model';
 import { getPreset, KITS, PRESETS, presetParams, ringSeconds, type UserPreset } from '../src/presets';
 import { deleteUserPreset, listUserPresets, saveUserPreset } from '../src/store/persist';
 import { Store } from '../src/store/store';
+import { plainProject } from './fixtures';
 
 const KINDS = Object.keys(PRESETS) as TrackKind[];
 
@@ -18,7 +19,7 @@ describe('preset catalogue', () => {
 
   it('every default preset exists, and a new project uses them', () => {
     for (const kind of KINDS) expect(PRESETS[kind].some((p) => p.id === DEFAULT_PRESET[kind])).toBe(true);
-    for (const t of defaultProject().tracks) expect(t.preset).toBe(DEFAULT_PRESET[t.kind]);
+    for (const t of plainProject().tracks) expect(t.preset).toBe(DEFAULT_PRESET[t.kind]);
   });
 
   it('every kit id exists for kick, snare and hat', () => {
@@ -58,7 +59,7 @@ describe('techno drum sounds', () => {
 
 describe('Store presets', () => {
   it('switches a track preset and resets its macros', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.setParam(3, 'tone', 0.2);
     s.setPreset(3, 'acid');
     expect(s.get().tracks[3]).toMatchObject({ preset: 'acid', params: { tune: 0, decay: 0.5, tone: 1 } });
@@ -67,7 +68,7 @@ describe('Store presets', () => {
   });
 
   it('applies a kit to kick, snare and hat only, in one undo step', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.applyKit('lofi');
     const t = s.get().tracks;
     expect(t.filter((x) => x.preset === 'lofi').map((x) => x.kind)).toEqual(['kick', 'snare', 'hat']);
@@ -78,13 +79,13 @@ describe('Store presets', () => {
   });
 
   it('ignores an unknown kit', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.applyKit('nope');
     expect(s.canUndo).toBe(false);
   });
 
   it('applies a saved sound only to a track of the same kind', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     const sound = { kind: 'bass' as const, preset: 'reese', params: { tune: -5, decay: 0.7, tone: 0.4 }, arp: 'off' };
     s.applySound(0, sound); // kick: refused
     expect(s.get().tracks[0].preset).toBe('909');
@@ -93,7 +94,7 @@ describe('Store presets', () => {
   });
 
   it('restores the arp mode from a saved chord sound', () => {
-    const s = new Store();
+    const s = new Store(plainProject());
     s.applySound(5, { kind: 'chord', preset: 'keys', params: { tune: 0, decay: 0.5, tone: 1 }, arp: 'updown' });
     expect(s.get().tracks[5]).toMatchObject({ preset: 'keys', arp: 'updown' });
   });
