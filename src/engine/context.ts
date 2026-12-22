@@ -1,6 +1,7 @@
 import * as Tone from 'tone';
 
 let ready = false;
+let watching = false;
 
 /**
  * Create the audio context. Must run before any Tone node is built, and `unlock`
@@ -22,7 +23,8 @@ export async function unlock() {
     if (nav.audioSession) nav.audioSession.type = 'playback';
   } catch { /* ignore */ }
   await Tone.start();
-  if (typeof document !== 'undefined') {
+  if (typeof document !== 'undefined' && !watching) {
+    watching = true;
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') void Tone.getContext().resume();
     });

@@ -43,7 +43,8 @@ export async function renderStems(project: Project, onProgress?: (done: number, 
   for (const [k, i] of list.entries()) {
     onProgress?.(k, list.length);
     const p = plain(base);
-    p.tracks.forEach((t, j) => { t.solo = j === i; t.muted = false; });
+    // solo alone: the mutes stay, so a kick muted in the mix does not duck the stems either
+    p.tracks.forEach((t, j) => { t.solo = j === i; });
     const wav = audioBufferToWav(await renderBuffer(p));
     out.push({ name: stemName(i, p.tracks[i].name), data: new Uint8Array(await wav.arrayBuffer()) });
   }
@@ -60,7 +61,7 @@ export async function renderClipLoop(project: Project, track: number, scene: num
   const p = plain(project);
   p.arr = [];
   p.current = scene;
-  p.tracks.forEach((t, j) => { t.solo = j === track; t.muted = false; });
+  p.tracks.forEach((t, j) => { t.solo = j === track; });
   const steps = p.patterns[scene]?.length ?? BAR_STEPS;
   const buf = await renderBuffer(p, 2);
   const sr = buf.sampleRate;

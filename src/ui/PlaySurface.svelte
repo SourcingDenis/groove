@@ -36,6 +36,13 @@
     return notes.map((n) => ({ id: `k${n}`, label: noteName(n), notes: [n], track: target, tonic: (n - root) % 12 === 0 }));
   });
 
+  // the instruments on screen are made ready before the first touch
+  const onScreen = $derived((target < 0 ? project.tracks.map((_, i) => i) : [target]).join());
+  $effect(() => {
+    performer.expect(onScreen.split(',').map(Number));
+    return () => performer.expect([]);
+  });
+
   // pads light up while a finger is on them; several fingers at once are fine
   let down = $state<Record<string, number>>({});
   function press(e: PointerEvent, pad: Pad) {

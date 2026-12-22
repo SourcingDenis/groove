@@ -145,7 +145,13 @@ export function formatParam(p: ParamDef, v: number): string {
 
 /** Longest a chain keeps ringing after its input goes quiet (reverb tail, delay repeats); capped so a 90 % feedback does not hold memory for minutes. */
 export const MAX_CHAIN_TAIL = 8;
+/** Beats of each DELAY_TIMES entry. */
 const DELAY_BEATS = [0.25, 0.5, 0.75, 1, 1.5, 2];
+
+/** Seconds between the echoes of a delay set to DELAY_TIMES[time], at tempo `bpm`. */
+export const delaySeconds = (time: number, bpm: number): number => (DELAY_BEATS[Math.round(time)] ?? 0.75) * (60 / bpm);
+/** The shared delay (send A) always repeats on dotted eighths. */
+export const SEND_DELAY_TIME = DELAY_TIMES.indexOf('8n.');
 
 /** Seconds until the chain's effects have faded, at tempo `bpm`: what to wait before freeing an old chain. */
 export function chainTailSeconds(devices: Device[], bpm: number): number {
@@ -154,7 +160,7 @@ export function chainTailSeconds(devices: Device[], bpm: number): number {
     if (d.kind === 'reverb') tail = Math.max(tail, (d.params.decay ?? 0) + (d.params.predelay ?? 0));
     else if (d.kind === 'delay') {
       const fb = Math.min(0.95, Math.max(0, d.params.feedback ?? 0));
-      const t = (DELAY_BEATS[Math.round(d.params.time ?? 0)] ?? 0.5) * (60 / bpm);
+      const t = delaySeconds(d.params.time ?? 0, bpm);
       // repeats until they are 60 dB down
       tail = Math.max(tail, fb > 0 ? t * (Math.log(0.001) / Math.log(fb)) : t);
     } else if (d.kind === 'comp') tail = Math.max(tail, (d.params.release ?? 0) / 1000);

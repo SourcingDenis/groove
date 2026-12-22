@@ -77,6 +77,15 @@ export function audibleTracks(project: Project): boolean[] {
   return project.tracks.map((t) => (anySolo ? t.solo : !t.muted));
 }
 
+/**
+ * Which tracks drive the sidechain: every kick that is audible or only silenced by someone else's solo.
+ * So a soloed track, a stem and a frozen clip keep the pumping they have in the mix; muting the kick removes it.
+ */
+export function duckSources(project: Project): boolean[] {
+  const audible = audibleTracks(project);
+  return project.tracks.map((t, i) => t.kind === 'kick' && (audible[i] || !t.muted));
+}
+
 /** Loop length of one track inside its pattern. */
 export const trackLength = (pattern: Project['patterns'][number], track: number) => Math.max(1, Math.min(pattern.trackLen?.[track] ?? pattern.length, pattern.length));
 

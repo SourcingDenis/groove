@@ -35,6 +35,9 @@ export class Performer {
     this.store.recordMove(place.pattern, track, param, trackStep(pattern, track, place.pos), value, this.pass);
   }
 
+  /** These tracks are on the play surface: get them ready, so even the first hit is on time. */
+  expect(tracks: number[]) { this.engine.expectLive(tracks); }
+
   /** Notes a pad plays for a track when none are given: the track's own default. */
   defaultNotes(track: number): number[] {
     const kind = this.store.get().tracks[track]?.kind;
