@@ -52,7 +52,7 @@ export function features(): Feature[] {
       ],
       where: [tl('Create'), tl('Sound'), tl('Generate')],
       phone: [tl('A clip'), tl('✦ Generate')],
-      steps: [tl('Choose a melodic or drum track'), tl('Pick a mood, a shape and 1, 2 or 4 bars'), tl('Press Generate, listen, then Use')],
+      steps: [tl('Choose a melodic or drum track'), tl('Pick a mood, a shape and 1 to 8 bars'), tl('Press Generate, listen, then Use')],
     },
     {
       id: 'voice',
@@ -95,7 +95,7 @@ export function features(): Feature[] {
       items: [
         { t: tl('Step editor'), d: tl('Hold a step: velocity, probability, nudge, ratchet 1–4×, slide, accent and chords from the key.') },
         { t: tl('Conditions and cycles'), d: tl('Play a step only with FILL, only on the first pass, or on pass 3 of every 4.') },
-        { t: tl('Polymeter'), d: tl('Patterns of 16, 32 or 64 steps, and every track can have its own length — a 12-step hat against a 16-step bar.') },
+        { t: tl('Polymeter'), d: tl('Patterns of 16, 32, 64 or 128 steps, and every track can have its own length — a 12-step hat against a 16-step bar.') },
         { t: tl('Automation'), d: tl('Draw a curve for any fader, knob or effect under the clip, or record it by moving controls while playing.') },
         { t: tl('Quantize, even later'), d: tl('Recorded notes remember how you played them: pull them to the grid by 0–100 %, before or after the take, and back again.') },
         { t: tl('Develop'), d: tl('Invert, play backwards, twice as slow or fast; four or eight variations that each change one thing; kick and bass as one line, one drum at a time, a melody split between two instruments.') },

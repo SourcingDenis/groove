@@ -3,7 +3,7 @@ import { clearSteps, copySteps, euclid, euclidFill, humanize, pasteSteps, random
 import { emptyStep, hit, type Step } from '../src/model';
 import { mulberry32 } from '../src/lab/generate';
 import { Store } from '../src/store/store';
-import { defaultProject } from '../src/model';
+import { oneBarProject } from './fixtures';
 
 const row = (on: number[], n = 16): Step[] => Array.from({ length: n }, (_, i) => (on.includes(i) ? hit([36]) : emptyStep()));
 const ons = (r: Step[]) => r.flatMap((s, i) => (s.on ? [i] : []));
@@ -64,7 +64,7 @@ describe('step operations', () => {
 
 describe('Store.editRow', () => {
   it('applies an operation as one undo step', () => {
-    const st = new Store(defaultProject());
+    const st = new Store(oneBarProject());
     const t = st.get().tracks.findIndex((x) => x.kind === 'kick');
     const before = st.get().patterns[st.get().current].steps[t].flatMap((s, i) => (s.on ? [i] : []));
     st.editRow(t, (r, n, tpl) => euclidFill(r, n, 4, 0, tpl));

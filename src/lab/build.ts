@@ -25,8 +25,10 @@ export const roleOf = (kind: TrackKind | 'beat'): Role | null =>
 export const genTracks = (p: Project, track: number): number[] =>
   roleOf(p.tracks[track]?.kind) === 'beat' ? DRUMS.flatMap((k) => { const t = p.tracks.findIndex((x) => x.kind === k); return t >= 0 ? [t] : []; }) : [track];
 
-/** Clip length in steps → the bars a generated part spans (1, 2 or 4). */
-export const barsFor = (steps: number): 1 | 2 | 4 => (steps >= 64 ? 4 : steps >= 32 ? 2 : 1);
+/** Clip length in steps → the bars a generated part spans (1, 2, 4 or 8). */
+export type Bars = 1 | 2 | 4 | 8;
+export const BARS: Bars[] = [1, 2, 4, 8];
+export const barsFor = (steps: number): Bars => (steps >= 128 ? 8 : steps >= 64 ? 4 : steps >= 32 ? 2 : 1);
 
 /** A track's clip in a scene, repeated to fill `bars` (a one-bar beat under a two-bar part plays twice). */
 export function tiled(p: Project, scene: number, track: number, bars: number): Step[] | null {

@@ -1,4 +1,4 @@
-import { emptyStep, type Key, type Step } from './model';
+import { emptyStep, MAX_STEPS, type Key, type Step } from './model';
 import { SCALES, snapToScale, transposeInScale } from './notes';
 import { rotate } from './stepops';
 
@@ -49,7 +49,7 @@ export const TRANSFORMS: TransformOp[] = ['invert', 'retrograde', 'augment', 'di
  * rests and rests hits, with the first hit's sound).
  * Returns the new row and the new clip length (Augment doubles it, up to `max`).
  */
-export function transform(row: Step[], n: number, op: TransformOp, key: Key, melodic: boolean, max = 64): { row: Step[]; n: number } {
+export function transform(row: Step[], n: number, op: TransformOp, key: Key, melodic: boolean, max = MAX_STEPS): { row: Step[]; n: number } {
   const len = Math.min(n, row.length);
   const keep = { row: row.map(clone), n };
   if (op === 'left' || op === 'right') return { row: rotate(row, len, op === 'left' ? -1 : 1), n };

@@ -1,7 +1,7 @@
 <script lang="ts">
   import Help from './Help.svelte';
   import Icon from './Icon.svelte';
-  import { tl } from '../i18n.svelte';
+  import { barsText, tl } from '../i18n.svelte';
   import { onMount, type Snippet } from 'svelte';
   import { noteName } from '../notes';
   import { LENGTHS, type Step, type Track } from '../model';
@@ -175,7 +175,7 @@
       <div class="seg" role="group" aria-label={tl('Pattern length')}>
         <span class="cap">{tl('Length')}</span>
         {#each LENGTHS as n}
-          <button class:sel={n === length} aria-pressed={n === length} onclick={() => onLength(n)}>{n}</button>
+          <button class:sel={n === length} aria-pressed={n === length} aria-label={barsText(n / 16)} onclick={() => onLength(n)}>{n}</button>
         {/each}
       </div>
     {/if}
@@ -188,7 +188,7 @@
     {#if pages > 1}
       <div class="seg" role="group" aria-label={tl('Step page')}>
         {#each Array.from({ length: pages }, (_, i) => i) as i}
-          <button class:sel={i === shown} aria-pressed={i === shown} aria-label={tl('Steps {a}–{b}', { a: i * PAGE + 1, b: i * PAGE + PAGE })} onclick={() => { page = i; follow = false; }}>{i * PAGE + 1}–{i * PAGE + PAGE}</button>
+          <button class:sel={i === shown} aria-pressed={i === shown} aria-label={tl('Steps {a}–{b}', { a: i * PAGE + 1, b: i * PAGE + PAGE })} onclick={() => { page = i; follow = false; }}>{pages > 4 ? i + 1 : `${i * PAGE + 1}–${i * PAGE + PAGE}`}</button>
         {/each}
       </div>
       <button class="follow" class:sel={follow} aria-pressed={follow} onclick={() => (follow = !follow)}>{tl('Follow')}</button>

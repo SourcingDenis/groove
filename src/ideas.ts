@@ -61,6 +61,9 @@ export interface Idea {
   project?: Project;
 }
 
+/** an idea is rendered to audio on the spot, so it is half as long as a new part */
+const SPARK_BARS = 4;
+
 /** the generator's shapes per part, without 'auto' */
 const shapes = (kind: keyof typeof STYLES) => STYLES[kind].map((s) => s.id).filter((id) => id !== 'auto');
 const STYLE_POOL = { bass: shapes('bass'), melody: shapes('melody'), chords: shapes('chords'), drums: shapes('drums') };
@@ -71,7 +74,7 @@ const pick = <T>(rng: () => number, xs: readonly T[]): T => xs[Math.floor(rng() 
  * A random idea in the project's key: random styles, a random but safe sound for every part.
  * Pure and seeded: the same `what`, key and seed always give the same spark.
  */
-export function makeSpark(what: SparkWhat, key: Key, seed: number, bars = 2): Spark {
+export function makeSpark(what: SparkWhat, key: Key, seed: number, bars = SPARK_BARS): Spark {
   const rng = mulberry32(seed ^ 0x9e3779b9);
   const density = 0.45 + rng() * 0.4;
   const mood = pick(rng, MOODS).id;
@@ -115,7 +118,7 @@ export function makeSpark(what: SparkWhat, key: Key, seed: number, bars = 2): Sp
 }
 
 /** A spark picked at random from every kind. */
-export const anySpark = (key: Key, seed: number, bars = 2): Spark =>
+export const anySpark = (key: Key, seed: number, bars = SPARK_BARS): Spark =>
   makeSpark(SPARK_WHATS[seed % SPARK_WHATS.length].id, key, seed, bars);
 
 /**

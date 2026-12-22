@@ -17,7 +17,7 @@ describe('the clap', () => {
     expect(p.patterns[0].has).toEqual([true, true, false, true, true, false, true, false, false]);
     // every clip that is there holds notes and the empty ones hold none
     p.patterns[0].steps.forEach((row, t) => expect(row.some((s) => s.on), p.tracks[t].name).toBe(p.patterns[0].has[t]));
-    expect(p.patterns[0].steps[4][0].notes).toEqual([36]);
+    expect(p.patterns[0].steps[4][0].notes).toEqual([33]);
   });
 
   it('keeps its sound when the kit changes; the first snare always follows the kit', () => {

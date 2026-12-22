@@ -52,7 +52,7 @@ describe('pattern length', () => {
     expect(s.get().patterns[0].steps[0][20].on).toBe(true);
   });
 
-  it('ignores lengths other than 16/32/64 and clamps track length', () => {
+  it('ignores lengths other than 16/32/64/128 and clamps track length', () => {
     const s = new Store(plainProject());
     s.setLength(20);
     expect(s.get().patterns[0].length).toBe(16);

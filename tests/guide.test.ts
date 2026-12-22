@@ -62,7 +62,7 @@ describe('takes', () => {
   });
   it('take the length of the scene', () => {
     const s = new Store(guideProject(GENRES[0]));
-    expect(sceneBars(s.get(), 0)).toBe(2);
+    expect(sceneBars(s.get(), 0)).toBe(8);
     writeTake(s, 'bass', 0, 4, takesFor(s.get(), 'bass', 0, { ...settings()(), bars: 4 }).items[0].part);
     expect(sceneBars(s.get(), 0)).toBe(4);
   });

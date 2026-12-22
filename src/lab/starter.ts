@@ -1,4 +1,4 @@
-import { defaultProject, emptyPattern, LENGTHS, type DeviceKind, type Key, type Project, type TrackKind } from '../model';
+import { defaultProject, emptyPattern, LENGTHS, NEW_BARS, type DeviceKind, type Key, type Project, type TrackKind } from '../model';
 import { Store } from '../store/store';
 import { generateScene, newSeed, type MoodId, type PartKind } from './generate';
 import { RANGE } from './phrase';
@@ -90,7 +90,7 @@ export function applyGenre(store: Store, genre: Genre) {
  * A new project whose first scene is a ready beat in the genre's style: drums, chords, bass and melody that fit
  * together, over a clean set of scenes. The seed makes it reproducible; each call without one is different.
  */
-export function starterProject(genre: Genre, seed = newSeed(), bars = 2): Project {
+export function starterProject(genre: Genre, seed = newSeed(), bars = NEW_BARS): Project {
   const base = defaultProject();
   base.patterns = base.patterns.map((p, i) => (i === 0 ? emptyPattern(p.name, base.tracks.length) : p));
   const store = new Store(base);
