@@ -163,3 +163,15 @@ export function nextRole(filled: Record<Role, boolean>, after?: Role): Role | nu
   const from = after ? ORDER.indexOf(after) + 1 : 0;
   return [...ORDER.slice(from), ...ORDER.slice(0, from)].find((r) => !filled[r] && r !== after) ?? null;
 }
+
+/** The clips of `tracks` in a scene as one loop to preview: as long as the longest (or `bars`), shorter ones repeat. */
+export function loopOf(p: Project, scene: number, tracks: number[], bars = 1): { bars: number; parts: { track: number; hits: GenHit[] }[] } {
+  const pt = p.patterns[scene];
+  const lens = tracks.flatMap((t) => (pt?.has[t] ? [barsFor(Math.min(pt.trackLen[t] ?? pt.length, pt.length))] : []));
+  const n = Math.max(bars, ...lens);
+  return { bars: n, parts: tracks.flatMap((track) => { const row = tiled(p, scene, track, n); return row ? [{ track, hits: hitsOf(row) }] : []; }) };
+}
+
+/** A take repeated to fill `to` bars, to be heard over a longer part. */
+export const repeatHits = (hits: GenHit[], bars: number, to: number): GenHit[] =>
+  Array.from({ length: Math.max(1, Math.floor(to / bars)) }, (_, k) => hits.map((h) => ({ ...h, step: h.step + k * bars * 16 }))).flat();

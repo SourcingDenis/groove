@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { onDestroy, onMount, untrack } from 'svelte';
+  import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { tl } from '../../i18n.svelte';
   import type { Engine } from '../../engine/engine';
-  import { barsFor, buildPart, nextRole, ORDER, ROLE_KIND, ROLE_LABEL, roleOf, sceneContext, type Role } from '../../lab/build';
+  import { barsFor, buildPart, loopOf, nextRole, repeatHits, ORDER, ROLE_KIND, ROLE_LABEL, roleOf, sceneContext, type Role } from '../../lab/build';
   import { MOOD_DEFS, MOODS, newSeed, STYLES, type DrumHits, type GenHit, type MoodId, type PartKind } from '../../lab/generate';
   import type { Project } from '../../model';
   import { holdsNotes, newClipScene } from '../../engine/sequencer';
@@ -77,13 +77,27 @@
     void listen();
   }
 
-  /** Plays the candidate alone, in its track's sound: the clips are silent meanwhile. */
+  /** the other parts accepted in this scene, while they still hold notes */
+  const chain = $derived(gen.chain.scene !== scene ? [] : gen.chain.parts.flatMap((x) =>
+    project.tracks[x.track]?.name === x.name && holdsNotes(project.patterns[scene], x.track) ? [x.track] : []));
+  const under = $derived(cand ? chain.filter((t) => !cand!.parts.some((x) => x.track === t)) : chain);
+  /** Puts these tracks into the chain of a scene; another scene starts a new one. */
+  function link(tracks: number[], to: number) {
+    const old = gen.chain.scene === to ? gen.chain.parts.filter((x) => !tracks.includes(x.track)) : [];
+    gen.chain = { scene: to, parts: [...old, ...tracks.map((t) => ({ track: t, name: project.tracks[t].name }))] };
+  }
+
+  /**
+   * Plays the candidate in its track's sound over the parts accepted before it, which go on looping without a break;
+   * with no candidate, those parts. Every other clip is silent meanwhile.
+   */
   async function listen() {
-    if (!cand) return;
-    const bars = cand.bars;
+    if (!cand && !under.length) { hush(); return; }
+    const base = loopOf(project, scene, under, cand?.bars ?? 1);
+    const parts = [...base.parts, ...(cand ? cand.parts.map((x) => ({ track: x.track, hits: repeatHits(x.hits, cand!.bars, base.bars) })) : [])];
     listening = true;
     engine.onPreviewEnd = () => (listening = false);
-    await engine.previewPhrase(cand.parts, bars, true);
+    await engine.previewPhrase(parts, base.bars, true, under.length > 0);
   }
   function hush() {
     engine.stopPreview();
@@ -96,17 +110,29 @@
     const tracks = cand.parts.map((x) => x.track);
     const to = newClipScene(project, tracks, scene);
     if (to < 0) { notify(tl('No scene has an empty slot for it: delete a clip first.')); return; }
-    hush();
     store.setPhrase(to, cand.bars, $state.snapshot(cand.parts));
     engine.joinScene(tracks, to);
+    link(tracks, to);
     cand = null;
     ghost = null;
-    if (to !== scene) onScene(to);
+    if (to !== scene) stay(() => onScene(to));
+    else void listen(); // what was accepted goes on looping, for the next part to be tried over it
+  }
+  /** Moves to another clip without stopping the loop: the generator there takes it over. */
+  let leaving = false;
+  function stay(go: () => void) {
+    leaving = true;
+    go();
+    void tick().then(() => (leaving = false));
+  }
+  function goto(r: Role) {
+    if (written && !cand) link(col.tracks, scene); // "Next" after a clip made earlier: it starts the chain
+    stay(() => onGoto(r));
   }
   function discard() {
-    hush();
     cand = null;
     ghost = null;
+    void listen();
   }
   function browse(d: number) {
     const c = history[at - d];
@@ -156,14 +182,26 @@
     if (w && untrack(() => cand && cand.bars !== w)) untrack(make);
   });
 
+  // the accepted parts follow what is done to them meanwhile (Develop, notes tapped in, undo)
+  let heard = '';
+  $effect(() => {
+    const now = JSON.stringify(loopOf(project, scene, under).parts);
+    if (now === heard) return;
+    const first = !heard;
+    heard = now;
+    if (!first && untrack(() => listening)) untrack(() => void listen());
+  });
+
   let stepsEl: HTMLDivElement | undefined = $state();
   onMount(() => {
     stepsEl?.querySelector<HTMLElement>('.cur')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
     gen.want = null;
     if (role && !written) make();
+    else if (engine.previewing) void listen();
   });
   onDestroy(() => {
     gen.want = null;
+    if (leaving) return; // the next clip's generator is up already
     engine.stopPreview();
     ghost = null;
   });
@@ -176,7 +214,7 @@
     {#each ORDER as r, i}
       {@const c = colOf(r)}
       <button class="step" class:cur={r === role} class:done={filled[r]} aria-current={r === role ? 'step' : undefined} disabled={!c && !canAdd}
-        style:--c={c ? `var(--clip-${c.color % 14})` : 'var(--text-3)'} onclick={() => r !== role && onGoto(r)}>
+        style:--c={c ? `var(--clip-${c.color % 14})` : 'var(--text-3)'} onclick={() => r !== role && goto(r)}>
         <span class="dot">{#if filled[r]}✓{:else}{i + 1}{/if}</span>
         <KindIcon kind={ROLE_KIND[r]} size={16} />
         <span class="nm">{tl(ROLE_LABEL[r])}</span>
@@ -188,8 +226,13 @@
   {#if developing}
     <div class="act">
       <button class="roll" onclick={newClip}><Icon name="spark" size={18} /> {tl('New clip')}</button>
+      {#if chain.length}
+        <button class="ic" class:on={listening} aria-pressed={listening} onclick={() => (listening ? hush() : listen())} aria-label={listening ? tl('Stop listening') : tl('Listen')}>
+          <Icon name={listening ? 'stop' : 'play'} size={18} />
+        </button>
+      {/if}
       {#if role && next}
-        <button class="keep" onclick={() => onGoto(next)} disabled={!colOf(next) && !canAdd}>{tl('Next: {part}', { part: tl(ROLE_LABEL[next]) })} ›</button>
+        <button class="keep" onclick={() => goto(next)} disabled={!colOf(next) && !canAdd}>{tl('Next: {part}', { part: tl(ROLE_LABEL[next]) })} ›</button>
       {/if}
     </div>
     {#if col.tracks.length > 1}

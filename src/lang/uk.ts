@@ -1277,7 +1277,7 @@ export const UK: Record<string, string> = {
   "Generate for me": "Згенерувати для мене",
   "Tap a clip to play it, tap it again to edit its notes. Hold a clip for more.": "Торкніться кліпу, щоб зіграти його, і ще раз — щоб змінити ноти. Утримуйте кліп — буде більше дій.",
   "Let Groove write it": "Хай Groove напише",
-  "Open an empty clip and tap ✨ Generate: a line that fits the rest appears on the roll and plays alone. Roll again, or press Use. A clip that has notes shows Develop instead: turn it around or write variations. Beat, bass, chords and lead go in that order.": "Відкрийте порожній кліп і торкніться ✨ «Згенерувати»: на ролі з’явиться партія, що пасує до решти, і зазвучить сама. Киньте ще раз або натисніть «Взяти». На кліпі з нотами буде «Розвиток»: перевернути його чи написати варіації. Біт, бас, акорди й лід — саме в такому порядку.",
+  "Open an empty clip and tap ✨ Generate: a line appears on the roll and plays. Roll again, or press Use: it goes on looping, and the next part is made over it. A clip that has notes shows Develop instead: turn it around or write variations. Beat, bass, chords and lead go in that order.": "Відкрийте порожній кліп і торкніться ✨ «Згенерувати»: на ролі з’явиться партія й зазвучить. Киньте ще раз або натисніть «Взяти»: вона гратиме по колу, а наступна партія створюватиметься поверх неї. На кліпі з нотами буде «Розвиток»: перевернути його чи написати варіації. Біт, бас, акорди й лід — саме в такому порядку.",
   "Play scene {n}": "Грати сцену {n}",
   "Clip menu: {name}, scene {n}": "Меню кліпу: {name}, сцена {n}",
   "Edit ›": "Змінити ›",

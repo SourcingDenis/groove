@@ -535,6 +535,8 @@ export class Engine {
   /** audio time from which only the preview is heard; null = no preview */
   private soloFrom: number | null = null;
   private previewId = 0;
+  /** the loop being heard: where it began, its tempo, and up to when its hits are already on the audio clock */
+  private previewLoop: { origin: number; bpm: number; sent: number } | null = null;
   get previewing() { return this.previewTimer !== null; }
   /** told when a preview ends by itself: a one-shot is over, or the song was started */
   onPreviewEnd: (() => void) | null = null;
@@ -544,31 +546,43 @@ export class Engine {
    * until `stopPreview`. A preview is heard alone: playing clips go silent when it starts and come back, still
    * in time, when it stops. The project is not touched. Hits are handed to the audio clock a fraction of a
    * second ahead, so stopping cuts the sound within that. While the transport runs, the preview starts on
-   * the next beat.
+   * the next beat. With `inTime` the loop that is already heard goes on without a break and only its content changes:
+   * parts accepted one by one keep playing while the next one is tried over them.
    */
-  async previewPhrase(parts: { track: number; hits: GenHit[] }[], bars: number, loop = true) {
+  async previewPhrase(parts: { track: number; hits: GenHit[] }[], bars: number, loop = true, inTime = false) {
     // from one take to the next the clips stay silent
-    const alone = this.soloFrom;
-    this.stopPreview();
-    this.soloFrom = alone;
+    if (!inTime) this.endPreviewLoop();
     const mine = ++this.previewId;
     await this.ensureBuilt();
     // stopped, or another take asked for, while the engine was being built
     if (mine !== this.previewId) return;
     const bpm = this.store.get().bpm;
+    const going = this.previewLoop?.bpm === bpm ? this.previewLoop : null;
+    const before = this.previewTracks;
+    if (this.previewTimer !== null) clearInterval(this.previewTimer);
+    this.previewTimer = null;
     const passSec = bars * 16 * (60 / bpm / 4);
     const lanes = parts.filter((p) => this.voices[p.track]).map((p) => ({ track: p.track, events: previewTimes(p.hits, bpm), next: 0 }));
     // pass through the phrase, so steps that play only on some passes (a:b) or by chance sound like they will in the clip
     let pass = 0;
-    if (!lanes.length) { this.soloFrom = null; return; }
+    if (!lanes.length) { this.stopPreview(); return; }
     let start = Tone.now() + 0.08;
-    if (this.running) {
+    if (going) {
+      // same grid, counted from where the loop began; what is on the audio clock already is not sent twice
+      const from = Math.max(going.sent, Tone.now());
+      pass = Math.max(0, Math.floor((from - going.origin) / passSec + 1e-6));
+      start = going.origin + pass * passSec;
+      for (const l of lanes) while (l.next < l.events.length && start + l.events[l.next].time < from - 1e-6) l.next++;
+    } else if (this.running) {
       const tp = this.transport;
       const toBeat = (tp.nextSubdivision('4n') as number) - tp.seconds;
       if (Number.isFinite(toBeat) && toBeat > 0 && toBeat < 3) start = Tone.now() + toBeat;
     }
     this.soloFrom ??= start;
     this.previewTracks = lanes.map((l) => l.track);
+    for (const t of before) if (!this.previewTracks.includes(t)) this.voices[t]?.releaseHeld?.(Tone.now());
+    const state = { origin: going?.origin ?? start, bpm, sent: Math.max(going?.sent ?? 0, start) };
+    this.previewLoop = state;
     const AHEAD = 0.25;
     this.previewTimer = setInterval(() => {
       const horizon = Tone.now() + AHEAD;
@@ -589,6 +603,7 @@ export class Engine {
         }
         if (lane.next < lane.events.length) done = false;
       }
+      state.sent = Math.max(state.sent, Math.min(horizon, start + passSec));
       if (done && Tone.now() >= start + passSec - AHEAD) {
         if (loop) {
           start += passSec;
@@ -603,13 +618,18 @@ export class Engine {
   }
 
   stopPreview() {
+    this.endPreviewLoop();
+    this.soloFrom = null;
+    this.previewId++;
+  }
+
+  private endPreviewLoop() {
     if (this.previewTimer !== null) clearInterval(this.previewTimer);
     this.previewTimer = null;
     const now = Tone.now();
     for (const t of this.previewTracks) this.voices[t]?.releaseHeld?.(now);
     this.previewTracks = [];
-    this.soloFrom = null;
-    this.previewId++;
+    this.previewLoop = null;
   }
 
   /**

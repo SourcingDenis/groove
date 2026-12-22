@@ -1,6 +1,8 @@
 import { DEFAULT_MOOD, type GenHit, type MoodId } from '../../lab/generate';
 import type { Role } from '../../lab/build';
 
+type Chain = { scene: number; parts: { track: number; name: string }[] };
+
 /** The phone generator's choices, kept while moving between the parts of a scene. */
 export const gen = $state({
   /** the generator bar is open under the roll */
@@ -11,6 +13,8 @@ export const gen = $state({
   density: 0.6,
   /** bars asked for on the roll's length buttons while a take is shown */
   want: null as number | null,
+  /** the parts accepted in a scene, one after another: they keep looping while the next one is tried over them */
+  chain: { scene: -1, parts: [] } as Chain,
   shape: { beat: 'auto', bass: 'auto', chords: 'auto', lead: 'auto', bells: 'auto' } as Record<Role, string>,
 });
 

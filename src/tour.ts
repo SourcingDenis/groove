@@ -60,7 +60,7 @@ export const PHONE_TOUR: TourStep[] = [
   { id: 'p-rail', tab: 'create', target: 'simple-rail', title: 'Rows', body: 'Tap a row number to play the whole row at once; ■ at the top stops everything. Rows are the parts of your song.' },
   { id: 'p-head', tab: 'create', target: 'simple-head', title: 'Sounds', body: 'Tap an instrument at the top of its column to pick a sound or a drum kit and try it on the pads.' },
   { id: 'p-add', tab: 'create', target: 'simple-add', title: 'Add instruments', body: 'Beat, Synth or Audio adds a column.' },
-  { id: 'p-gen', tab: 'create', title: 'Let Groove write it', body: 'Open an empty clip and tap ✨ Generate: a line that fits the rest appears on the roll and plays alone. Roll again, or press Use. A clip that has notes shows Develop instead: turn it around or write variations. Beat, bass, chords and lead go in that order.' },
+  { id: 'p-gen', tab: 'create', title: 'Let Groove write it', body: 'Open an empty clip and tap ✨ Generate: a line appears on the roll and plays. Roll again, or press Use: it goes on looping, and the next part is made over it. A clip that has notes shows Develop instead: turn it around or write variations. Beat, bass, chords and lead go in that order.' },
   { id: 'p-play', tab: 'create', target: 'simple-play', title: 'Play', body: 'Start and stop here. Undo and redo sit on the left.' },
   { id: 'p-more', tab: 'create', target: 'simple-more', title: 'Everything else', body: 'Ideas (hum or record a sound), the song, sharing and export, live play, tempo and key, the mixer, tracks and settings.' },
 ];

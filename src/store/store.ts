@@ -249,7 +249,8 @@ export class Store {
     this.edit((p) => {
       const pt = p.patterns[scene];
       if (pt.length < length) {
-        pt.trackLen = pt.trackLen.map((n) => (n === pt.length ? length : n));
+        // a clip with notes keeps its own loop: a one-bar beat repeats under a two-bar bass, it does not fall silent
+        pt.trackLen = pt.trackLen.map((n, t) => (n === pt.length && !pt.steps[t].some((s) => s.on) ? length : n));
         pt.length = length;
       }
       ensureRows(pt, length);

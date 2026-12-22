@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answer, barsFor, bassRoots, buildPart, nextRole, roleOf, sceneContext, tiled, type Role } from '../src/lab/build';
+import { answer, barsFor, bassRoots, buildPart, loopOf, repeatHits, nextRole, roleOf, sceneContext, tiled, type Role } from '../src/lab/build';
 import { harmonyOverBass, type DrumHits, type GenHit } from '../src/lab/generate';
 import { defaultProject, type Key } from '../src/model';
 import { Store } from '../src/store/store';
@@ -143,5 +143,19 @@ describe('building a track part by part', () => {
     write(T.bass, [{ step: 0, notes: [33], vel: 1, len: 8 }, { step: 16, notes: [29], vel: 1, len: 8 }]);
     const ctx = sceneContext(s.get(), 1, 2);
     for (const r of ['bass', 'chords', 'lead', 'bells'] as Role[]) expect(buildPart(r, opts(42), ctx)).toEqual(buildPart(r, opts(42), ctx));
+  });
+});
+
+describe('the chain of accepted parts', () => {
+  it('loops them together, the shorter ones repeated', () => {
+    const { s, write } = scene();
+    const at = (...steps: number[]) => steps.map((step) => ({ step, notes: [40], vel: 1, len: 1 }));
+    write(T.kick, at(0), 1);
+    write(T.bass, at(0, 20), 2);
+    const l = loopOf(s.get(), 1, [T.kick, T.bass, T.lead]);
+    expect(l.bars).toBe(2);
+    expect(l.parts.map((p) => [p.track, p.hits.map((h) => h.step)])).toEqual([[T.kick, [0, 16]], [T.bass, [0, 20]]]);
+    expect(loopOf(s.get(), 1, [T.kick], 4).parts[0].hits.map((h) => h.step)).toEqual([0, 16, 32, 48]);
+    expect(repeatHits(at(3), 1, 2).map((h) => h.step)).toEqual([3, 19]);
   });
 });
