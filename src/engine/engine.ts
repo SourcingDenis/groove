@@ -192,6 +192,7 @@ export class Engine {
     this.transport.scheduleRepeat((time) => this.tick(time), '16n');
     this.transport.start('+0.05');
     this.running = true;
+    this.run++;
     if (this.arrRec) this.setArrangementRecord(true);
   }
 
@@ -211,6 +212,7 @@ export class Engine {
     this.transport.stop();
     this.transport.cancel(0);
     this.running = false;
+    this.run++;
     this.countLeft = 0;
     this.startsAt = null;
     this.onCount(null);
@@ -426,6 +428,32 @@ export class Engine {
   /** The audio clock, for measuring how long a key is held. */
   get clock(): number { return this.built ? Tone.getContext().rawContext.currentTime : 0; }
 
+  /** changes with every Play and Stop */
+  private run = 0;
+
+  /** Where in the running music a hit made now is heard, by the global clock; step null when nothing plays (or a bar is being counted in). */
+  livePlace(): { run: number; step: number | null; nudge: number } {
+    const none = { run: this.run, step: null, nudge: 0 };
+    if (!this.running) return none;
+    const at = quantizeHit(this.heardNow(), this.marks.map((m) => ({ time: m.time, pattern: 0, pos: m.g })), this.stepSec());
+    return at ? { run: this.run, step: at.pos, nudge: at.nudge } : none;
+  }
+
+  /** Audio time of what the player hears at this moment. */
+  private heardNow(): number {
+    const raw = Tone.getContext().rawContext as AudioContext;
+    return raw.currentTime - (raw.outputLatency || raw.baseLatency || 0);
+  }
+
+  /** Plays the clip of `scene` on `track` as if it had been looping since step `started`: a captured loop goes on in phase. */
+  continueClip(track: number, scene: number, started: number) {
+    const p = this.store.get();
+    if (!this.running || (p.mode === 'arrangement' && p.arr.length > 0)) return;
+    this.launch = this.ensureLaunch().map((l, i) => (i === track ? { clip: scene, started: Math.min(started, this.g), queued: null } : l));
+    this.voices[track]?.releaseHeld?.(Tone.now());
+    this.announce();
+  }
+
   /** A part was just recorded on a track that plays nothing: its clip joins in, on the clock it was recorded against. */
   joinClip(track: number, scene: number) {
     const p = this.store.get();
@@ -549,8 +577,7 @@ export class Engine {
    */
   placeHit(track: number): Placement | null {
     if (!this.running) return null;
-    const raw = Tone.getContext().rawContext as AudioContext;
-    const heard = raw.currentTime - (raw.outputLatency || raw.baseLatency || 0);
+    const heard = this.heardNow();
     const cur = this.store.get().current;
     if (!this.marks.length && this.startsAt !== null) {
       // still counting in: only a hit that leans into the first beat belongs to it

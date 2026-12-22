@@ -13,6 +13,8 @@ describe('keyboard', () => {
     expect(key('KeyZ')).toEqual({ type: 'octave', delta: -1 });
     expect(key('KeyW')).toEqual({ type: 'note', semitone: 1 });
     expect(key('Digit3')).toEqual({ type: 'pad', track: 2 });
+    expect(key('KeyC')).toEqual({ type: 'capture' });
+    expect(key('KeyC', { ctrlKey: true })).toBeNull(); // copy stays copy
     expect(key('Digit9')).toBeNull();
     expect(key('KeyA', { altKey: true })).toBeNull();
     expect(key('KeyS', { ctrlKey: true })).toBeNull(); // leave Ctrl+S to the browser

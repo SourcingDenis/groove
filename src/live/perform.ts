@@ -1,7 +1,11 @@
 import type { Engine, LiveNote } from '../engine/engine';
 import { heldSteps, trackStep } from '../engine/sequencer';
-import { DEFAULT_NOTES, isMelodic } from '../model';
+import { DEFAULT_NOTES, isMelodic, isPoly } from '../model';
 import type { Store } from '../store/store';
+import { type Captured, capturePhrase, type Played } from './capture';
+
+/** notes remembered for Capture: far more than the four bars it can use */
+const MEMORY = 1000;
 
 /** A recorded note whose key is still down. */
 interface Take { pattern: number; track: number; step: number; notes: number[]; nudge: number; keep: boolean; from: number; pass: number }
@@ -18,9 +22,15 @@ export class Performer {
   private pass = 0;
   private touched = new Set<string>();
   /** what is held now, by who holds it: a pointer, a computer key, a MIDI key */
-  private held = new Map<string, { note: LiveNote; take: Take | null }>();
+  private held = new Map<string, { note: LiveNote; take: Take | null; played: Played | null }>();
+  /** what was played with nothing recording it, oldest first */
+  private played: Played[] = [];
+  /** the track list `played` belongs to */
+  private playedOn = '';
+  /** there is something to capture now, or no longer */
+  onPlayed: (any: boolean) => void = () => {};
 
-  constructor(private engine: Engine, private store: Store) {}
+  constructor(private engine: Engine, private store: Store, private now = () => performance.now() / 1000) {}
 
   setRec(on: boolean) {
     this.rec = on;
@@ -37,7 +47,8 @@ export class Performer {
   down(id: string, track: number, notes: number[] = this.defaultNotes(track), vel = 0.9) {
     this.up(id);
     const note = this.engine.noteOn(track, notes, vel);
-    this.held.set(id, { note, take: this.write(track, notes, vel) });
+    const { take, written } = this.write(track, notes, vel);
+    this.held.set(id, { note, take, played: written ? null : this.remember(track, notes, vel) });
   }
 
   up(id: string) {
@@ -45,12 +56,48 @@ export class Performer {
     if (!h) return;
     this.held.delete(id);
     this.engine.noteOff(h.note);
+    if (h.played && h.played.held !== null) h.played.held = this.now() - h.played.t;
     this.finish(h);
   }
 
   /** The window lost focus, a screen closed: whatever is held (by `prefix`) will never hear its key come up. */
   upAll(prefix = '') {
     for (const id of [...this.held.keys()]) if (id.startsWith(prefix)) this.up(id);
+  }
+
+  /** Which tracks there are: numbers remembered on another list would point at other instruments. */
+  private layout() { return this.store.get().tracks.map((t) => `${t.kind}:${t.name}`).join('|'); }
+
+  private remember(track: number, notes: number[], vel: number): Played | null {
+    const project = this.store.get();
+    const kind = project.tracks[track]?.kind;
+    if (!kind) return null;
+    const layout = this.layout();
+    if (layout !== this.playedOn) this.played = [];
+    this.playedOn = layout;
+    const note: Played = {
+      track, notes: [...notes], vel, t: this.now(), held: isMelodic(kind) ? 0 : null,
+      stepSec: 60 / project.bpm / 4, ...this.engine.livePlace(),
+    };
+    this.played.push(note);
+    if (this.played.length > MEMORY) this.played.shift();
+    if (this.played.length === 1) this.onPlayed(true);
+    return note;
+  }
+
+  /** Another project: what was played belongs to the old one. */
+  forget() {
+    this.played = [];
+    this.onPlayed(false);
+  }
+
+  /** The last phrase played with nothing recording, as loops. The notes are kept until `forget`, in case there is no room for them. */
+  capture(): Captured | null {
+    if (this.playedOn !== this.layout()) return null;
+    const now = this.now();
+    // keys still down last until now
+    for (const h of this.held.values()) if (h.played && h.played.held !== null) h.played.held = now - h.played.t;
+    return capturePhrase(this.played, (t) => isPoly(this.store.get().tracks[t].kind), this.keepTiming);
   }
 
   private finish(h: { take: Take | null }) {
@@ -85,17 +132,18 @@ export class Performer {
   /** A hit with no length of its own (a knock on the phone). */
   hit(track: number, notes: number[] = this.defaultNotes(track), vel = 0.9) {
     void this.engine.audition(track, notes, vel);
-    this.write(track, notes, vel);
+    if (!this.write(track, notes, vel).written) this.remember(track, notes, vel);
   }
 
-  /** With REC on while playing: the hit goes into the pattern. Returns the note to finish when its key comes up. */
-  private write(track: number, notes: number[], vel: number): Take | null {
-    if (!this.rec) return null;
+  /** With REC on while playing: the hit goes into the pattern. `take` is the note to finish when its key comes up. */
+  private write(track: number, notes: number[], vel: number): { written: boolean; take: Take | null } {
+    const nothing = { written: false, take: null };
+    if (!this.rec) return nothing;
     const place = this.engine.placeHit(track);
-    if (!place) return null;
+    if (!place) return nothing;
     const project = this.store.get();
     const pattern = project.patterns[place.pattern];
-    if (!pattern) return null;
+    if (!pattern) return nothing;
     const step = trackStep(pattern, track, place.pos);
     const key = `${place.pattern}:${track}:${step}`;
     // several hits on one step of one pass build a chord instead of replacing each other
@@ -104,7 +152,7 @@ export class Performer {
     this.store.recordHit(place.pattern, track, step, notes, vel, this.keepTiming ? place.nudge : 0, this.pass, merge);
     this.engine.skipNext(place, track);
     this.engine.joinClip(track, place.pattern);
-    if (!isMelodic(project.tracks[track].kind)) return null;
-    return { pattern: place.pattern, track, step, notes, nudge: place.nudge, keep: this.keepTiming, from: this.engine.clock, pass: this.pass };
+    if (!isMelodic(project.tracks[track].kind)) return { written: true, take: null };
+    return { written: true, take: { pattern: place.pattern, track, step, notes, nudge: place.nudge, keep: this.keepTiming, from: this.engine.clock, pass: this.pass } };
   }
 }

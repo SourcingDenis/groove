@@ -514,6 +514,12 @@ export const UK: Record<string, string> = {
   "Render song to WAV": "Рендер пісні у WAV",
   "Writes what you play and every knob you move into the pattern. If nothing is playing, one bar is counted in first.": "Пише в патерн те, що ти граєш, і кожен рух ручок. Якщо нічого не грає, спершу буде такт відліку.",
   "Count-in {n}": "Відлік {n}",
+  "Capture": "Забрати",
+  "Makes a clip of what you just played, though nothing was recording.": "Робить кліп із того, що ти щойно зіграв, хоча запис і не був увімкнений.",
+  "Nothing to capture yet: play something first.": "Поки нема чого забирати: спершу щось зіграй.",
+  "No scene has an empty slot for it: delete a clip first.": "У жодній сцені немає вільного місця: спершу видали якийсь кліп.",
+  "Captured: {names} · {bars} bar(s) · scene {scene}": "Забрано: {names} · тактів: {bars} · сцена {scene}",
+  "capture what you just played": "забрати щойно зігране",
   "Back to Perform": "Назад до «Виступ»",
   "Add blocks in Arrange first, then loop them.": "Спершу додай блоки в «Аранжування», потім зациклюй їх.",
   // generator preview

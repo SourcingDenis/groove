@@ -40,6 +40,8 @@
     onSwing: (v: number) => void;
     onKey: (k: Key) => void;
     onRecNotes: () => void;
+    canCapture: boolean;
+    onCapture: () => void;
     onRecSet: () => void;
     onRender: () => void;
     onStems: () => void;
@@ -136,7 +138,7 @@
     {/if}
     {#if p.extra && !p.docked}{@render p.extra()}{/if}
     {#if !p.docked}
-      <RecordMenu recNotes={p.recNotes} recSet={p.recSet} busy={p.busy} renderHint={p.renderHint} onRecNotes={p.onRecNotes} onRecSet={p.onRecSet} onRender={p.onRender} stemsHint={p.stemsHint} onStems={p.onStems} />
+      <RecordMenu recNotes={p.recNotes} recSet={p.recSet} busy={p.busy} renderHint={p.renderHint} onRecNotes={p.onRecNotes} canCapture={p.canCapture} onCapture={p.onCapture} onRecSet={p.onRecSet} onRender={p.onRender} stemsHint={p.stemsHint} onStems={p.onStems} />
     {/if}
     <button onclick={p.onUndo} disabled={!p.canUndo} aria-label={tl('Undo')}><Icon name="undo" size={18} /></button>
     <button class="x" onclick={p.onRedo} disabled={!p.canRedo} aria-label={tl('Redo')}><Icon name="redo" size={18} /></button>

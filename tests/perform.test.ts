@@ -18,9 +18,11 @@ function setup(nudge = 0) {
     audition: vi.fn(),
     skipNext: vi.fn(),
     joinClip: vi.fn(),
+    place: { run: 0, step: null as number | null, nudge: 0 },
+    livePlace() { return { ...this.place }; },
     placeHit() { return { pattern: 0, pos: this.pos, nudge, ahead: false }; },
   };
-  const performer = new Performer(engine as unknown as Engine, store);
+  const performer = new Performer(engine as unknown as Engine, store, () => engine.clock);
   const step = (t: number, i: number) => store.get().patterns[0].steps[t][i];
   return { store, engine, performer, step };
 }
@@ -116,5 +118,57 @@ describe('Performer: held notes', () => {
     expect(engine.noteOff).toHaveBeenCalledTimes(2);
     performer.upAll();
     expect(engine.noteOff).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('Performer: capture', () => {
+  const play = (s: ReturnType<typeof setup>, at: number, notes: number[], held = 1, track = 3) => {
+    s.engine.clock = at * STEP;
+    s.performer.down('k', track, notes);
+    s.engine.clock = (at + held) * STEP;
+    s.performer.up('k');
+  };
+
+  it('writes the last phrase into an empty slot without touching the clip that is there', () => {
+    const s = setup();
+    play(s, 100, [40], 3);
+    play(s, 108, [43], 2);
+    const before = JSON.stringify(s.store.get().patterns[0]);
+    const scene = s.store.addCapture(s.performer.capture()!);
+    expect(scene).toBe(1); // the bass has a clip in the first scene
+    expect(JSON.stringify(s.store.get().patterns[0])).toBe(before);
+    const pt = s.store.get().patterns[1];
+    expect(pt.has[3]).toBe(true);
+    expect(pt.steps[3][0]).toMatchObject({ on: true, notes: [40], len: 3 });
+    expect(pt.steps[3][8]).toMatchObject({ on: true, notes: [43], len: 2 });
+    s.store.undo();
+    expect(s.store.get().patterns[1].has[3]).toBe(false);
+  });
+
+  it('grows the scene for a longer phrase and reports when there is no room', () => {
+    const s = setup();
+    for (const at of [0, 12, 24]) play(s, at, [40]);
+    const c = s.performer.capture()!;
+    expect(s.store.addCapture(c)).toBe(1);
+    expect(s.store.get().patterns[1]).toMatchObject({ length: 32 });
+    expect(s.store.get().patterns[1].trackLen[3]).toBe(32);
+    for (let i = 2; i < 16; i++) expect(s.store.addCapture(c)).toBe(i);
+    expect(s.store.addCapture(c)).toBe(-1);
+  });
+
+  it('a key still down lasts until now; what REC wrote is not captured again; another track list is not mixed in', () => {
+    const s = setup();
+    const any = vi.fn();
+    s.performer.onPlayed = any;
+    s.performer.setRec(true);
+    play(s, 0, [40]);
+    expect(s.performer.capture()).toBeNull();
+    s.performer.setRec(false);
+    s.performer.down('k', 3, [41]);
+    s.engine.clock += 4 * STEP;
+    expect(any).toHaveBeenCalledWith(true);
+    expect(s.performer.capture()!.parts[0].notes).toEqual([{ step: 0, notes: [41], vel: 0.9, nudge: 0, len: 4 }]);
+    s.store.addTrack('lead');
+    expect(s.performer.capture()).toBeNull();
   });
 });

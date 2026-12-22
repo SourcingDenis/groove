@@ -65,7 +65,7 @@
   const library = new Library(store);
   let libVersion = $state(0);
   library.onChange = () => libVersion++;
-  library.beforeSwitch = () => { if (engine.isPlaying) engine.stop(); playing = false; editing = null; };
+  library.beforeSwitch = () => { performer.forget(); if (engine.isPlaying) engine.stop(); playing = false; editing = null; };
   library.onSamples = () => sampleVersion++;
   // a beat link (#beat=…) offers to open the beat as a new project
   let shared = $state<Project | null>(null);
@@ -176,6 +176,7 @@
       case 'undo': store.undo(); break;
       case 'redo': store.redo(); break;
       case 'rec': void toggleRec(); break;
+      case 'capture': capture(); break;
       case 'octave': playOctave = Math.min(7, Math.max(0, playOctave + a.delta)); break;
       case 'pad': if (project.tracks[a.track]) performer.down(`key:${e.code}`, a.track); break;
       case 'note': {
@@ -196,6 +197,26 @@
   function setRec(on: boolean) {
     rec = on;
     performer.setRec(on);
+  }
+  // --- Capture: what was just played, though nothing was recording, becomes a clip ---
+  let canCapture = $state(false);
+  performer.onPlayed = (any) => (canCapture = any);
+  function capture() {
+    const c = performer.capture();
+    if (!c) { notify(tl('Nothing to capture yet: play something first.')); return; }
+    const scene = store.addCapture(c);
+    if (scene < 0) { notify(tl('No scene has an empty slot for it: delete a clip first.')); return; }
+    performer.forget();
+    // the editor shows the new clip
+    store.selectPattern(scene);
+    const track = c.parts[0].track;
+    gridTrack = track;
+    soundTrack = track;
+    view = melodic(track) ? 'roll' : 'grid';
+    // it is heard at once: in phase with what is playing, or from its start
+    if (engine.isPlaying) c.parts.forEach((x) => engine.continueClip(x.track, scene, c.start));
+    else engine.launchScene(scene, true);
+    notifyUndo(tl('Captured: {names} · {bars} bar(s) · scene {scene}', { names: c.parts.map((x) => project.tracks[x.track].name).join(', '), bars: c.bars, scene: scene + 1 }), store);
   }
   // one bar of clicks before a take that starts from a stop
   let count = $state<number | null>(null);
@@ -610,7 +631,7 @@
     {:else}
       <button class="back" onclick={() => (visuals = true)}><Icon name="spark" /> {tl('Open visuals')}</button>
       <LivePage {project} {store} {engine} {playingPattern} {queued} onPick={pickPattern} pos={pos.pos}
-        {performer} {rec} onRec={() => void toggleRec()} {playTarget} onPlayTarget={pickPlayTarget} {playOctave} onPlayOctave={(o) => (playOctave = o)}
+        {performer} {rec} onRec={() => void toggleRec()} {canCapture} onCapture={phone ? undefined : capture} {playTarget} onPlayTarget={pickPlayTarget} {playOctave} onPlayOctave={(o) => (playOctave = o)}
         {keepTiming} onKeepTiming={(on) => { keepTiming = on; performer.keepTiming = on; }} />
     {/if}
 {/snippet}
@@ -645,6 +666,8 @@
     onSwing={(v) => store.setSwing(v)}
     onKey={(k) => store.setKey(k)}
     onRecNotes={() => void toggleRec()}
+    {canCapture}
+    onCapture={capture}
     onRecSet={() => void toggleSet()}
     onRender={() => void renderSong()}
     onStems={() => void renderStemsZip()}
@@ -691,6 +714,8 @@
       onSettings={() => (sheet = 'settings')}
       onMetro={toggleMetro}
       onRecNotes={() => void toggleRec()}
+    {canCapture}
+    onCapture={capture}
       onRecSet={() => void toggleSet()}
       onRender={() => void makeAudio()}
       onStems={() => void renderStemsZip()}

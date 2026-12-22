@@ -29,10 +29,13 @@
     playOctave: number;
     onPlayOctave: (o: number) => void;
     onRec: () => void;
+    canCapture: boolean;
+    /** unset on a phone, which has the button in its bottom bar */
+    onCapture?: () => void;
     keepTiming: boolean;
     onKeepTiming: (on: boolean) => void;
   }
-  let { project, store, engine, playingPattern, queued, onPick, pos, performer, rec, onRec, playTarget, onPlayTarget, playOctave, onPlayOctave, keepTiming, onKeepTiming }: Props = $props();
+  let { project, store, engine, playingPattern, queued, onPick, pos, performer, rec, onRec, canCapture, onCapture, playTarget, onPlayTarget, playOctave, onPlayOctave, keepTiming, onKeepTiming }: Props = $props();
 
   let fill = $state(false);
   function setFill(on: boolean) {
@@ -107,6 +110,7 @@
     <div class="playhead">
       <span class="lbl">{tl('Play')}</span>
       <button class="recbtn" class:on={rec} aria-pressed={rec} onclick={onRec}><Icon name="record" /> {rec ? tl('Stop recording notes') : tl('Record notes')}</button>
+      {#if onCapture}<button class="timing" disabled={!canCapture} onclick={onCapture} title={tl('Makes a clip of what you just played, though nothing was recording.')}>{tl('Capture')}</button>{/if}
       <button class="timing" class:sel={keepTiming} aria-pressed={keepTiming} onclick={() => onKeepTiming(!keepTiming)}>{keepTiming ? tl('As played') : tl('On the grid')}</button>
     </div>
     <PlaySurface {project} {performer} target={playTarget} onTarget={onPlayTarget} octave={playOctave} onOctave={onPlayOctave} />

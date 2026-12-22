@@ -7,6 +7,7 @@ export type KeyAction =
   | { type: 'undo' }
   | { type: 'redo' }
   | { type: 'rec' }
+  | { type: 'capture' }
   | { type: 'octave'; delta: number }
   | { type: 'pad'; track: number }
   | { type: 'note'; semitone: number };
@@ -25,6 +26,7 @@ export function keyAction(e: KeyLike): KeyAction | null {
   if (mod || e.altKey) return null;
   if (e.code === 'Space') return { type: 'play' };
   if (e.code === 'KeyR') return { type: 'rec' };
+  if (e.code === 'KeyC') return { type: 'capture' };
   if (e.code === 'KeyZ') return { type: 'octave', delta: -1 };
   if (e.code === 'KeyX') return { type: 'octave', delta: 1 };
   const digit = /^Digit([1-8])$/.exec(e.code);
@@ -39,6 +41,7 @@ export const SHORTCUTS: [string, string][] = [
   ['Z / X', 'octave down / up'],
   ['1 – 8', 'track pads'],
   ['R', 'record notes (REC)'],
+  ['C', 'capture what you just played'],
   ['Ctrl/⌘ + Z', 'undo'],
   ['Ctrl/⌘ + Shift + Z', 'redo'],
 ];

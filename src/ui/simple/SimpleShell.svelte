@@ -62,6 +62,8 @@
     onSettings: () => void;
     onMetro: () => void;
     onRecNotes: () => void;
+    canCapture: boolean;
+    onCapture: () => void;
     onRecSet: () => void;
     onRender: () => void;
     onStems: () => void;
@@ -418,7 +420,11 @@
       {:else if recording}
         <button class="rec" onclick={() => openPage('share')}><i aria-hidden="true"></i>{p.count === null ? tl('Recording') : tl('Count-in {n}', { n: p.count })}</button>
       {:else}
-        <button class="bpm-ro" onclick={() => openPage('tempo')} aria-label={tl('Tempo and key')}>{p.project.bpm} BPM</button>
+        {#if p.canCapture && (top.kind === 'sound' || (top.kind === 'page' && top.page === 'live'))}
+          <button class="gen" onclick={p.onCapture}>{tl('Capture')}</button>
+        {:else}
+          <button class="bpm-ro" onclick={() => openPage('tempo')} aria-label={tl('Tempo and key')}>{p.project.bpm} BPM</button>
+        {/if}
         <button class="ic" class:cur={onMixer} aria-pressed={onMixer} onclick={() => (onMixer ? back() : openPage('mixer'))} aria-label={tl('Mixer')}>
           <svg class="mx" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M5 20V9M9.5 20V4M14 20v-8M18.5 20V7" /></svg>
         </button>

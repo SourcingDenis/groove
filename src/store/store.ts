@@ -2,8 +2,9 @@ import { getPreset, KITS, presetParams, type UserPreset, type VoiceConfig } from
 import { clampPatch } from '../lab/genome';
 import { addTrack, moveTrack, removeTrack, renameTrack } from '../tracks';
 import { transposeInScale } from '../notes';
-import { MAX_EVERY, trackLength } from '../engine/sequencer';
+import { clipsOf, MAX_EVERY, trackLength } from '../engine/sequencer';
 import { clampLen } from '../pianoroll';
+import type { Captured } from '../live/capture';
 import { arrBars, BAR_STEPS, barOfClip, blocksAt, cleanMarks, emptyScene, eraseRange, fillAll, layering, stopHit, stripDown, MAX_BARS, moveBlock, placeBlock, recordBar, removeBlock, resizeBlock, skeleton, validLoop, type FormId } from '../arrangement';
 import { findParam, movePoint, removePoint, setPoint, snapT } from '../automation';
 import { canAddDevice, clampParams, defaultDevice, moveDevice } from '../devices';
@@ -309,6 +310,31 @@ export class Store {
     const to = clampLen(len, step, trackLength(pt0, track));
     if (to <= (s0.len ?? 1)) return;
     this.edit((p) => { p.patterns[pattern].steps[track][step].len = to; }, true, `rec:${pass}`);
+  }
+
+  /**
+   * Writes captured loops into the first scene, from the current one down, where all their tracks have an empty slot,
+   * so nothing is ever overwritten. One undo step. Returns the scene, or -1 when every scene is taken.
+   */
+  addCapture(c: Captured): number {
+    const { patterns, current, tracks } = this.project;
+    if (!c.parts.length || c.parts.some((x) => !tracks[x.track])) return -1;
+    const free = (i: number) => { const has = clipsOf(patterns[i]); return c.parts.every((x) => !has[x.track]); };
+    const scene = patterns.map((_, k) => (current + k) % patterns.length).find(free) ?? -1;
+    if (scene < 0) return -1;
+    const steps = c.bars * BAR_STEPS;
+    this.edit((p) => {
+      const pt = p.patterns[scene];
+      growTo(pt, steps);
+      for (const { track, notes } of c.parts) {
+        const row = Array.from({ length: pt.length }, emptyStep);
+        for (const n of notes) row[n.step] = { ...emptyStep(), on: true, notes: [...n.notes], vel: Math.min(1, Math.max(0.05, n.vel)), nudge: n.nudge, ...(n.len > 1 ? { len: n.len } : {}) };
+        pt.steps[track] = row;
+        pt.trackLen[track] = steps;
+        pt.has[track] = true;
+      }
+    });
+    return scene;
   }
 
   /** Moves a step (notes, length, locks and all) to another position; whatever was there is replaced. */
