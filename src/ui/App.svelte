@@ -3,7 +3,7 @@
   import { notify, notifyUndo, revalidateToast, showToast } from './toast.svelte';
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { settleCritic } from './critic.svelte';
   import { Engine, NO_POSITION, type PlayPosition } from '../engine/engine';
   import { Store } from '../store/store';
@@ -31,6 +31,7 @@
   import SimpleShell from './simple/SimpleShell.svelte';
   import GenerateSheet from './GenerateSheet.svelte';
   import ProjectSheet from './ProjectSheet.svelte';
+  import ProjectsHome from './ProjectsHome.svelte';
   import SettingsSheet from './SettingsSheet.svelte';
   import Visualizer from './Visualizer.svelte';
   import type { VoiceConfig } from '../presets';
@@ -75,7 +76,26 @@
   async function openShared() {
     const p = shared;
     shared = null;
-    if (p) await library.create(tl('Shared beat'), p);
+    if (p) { await library.create(tl('Shared beat'), p); showProject(); }
+  }
+
+  // the app starts on the projects screen: nothing is on screen until a project is picked or made
+  let home = $state(true);
+  function showProject() {
+    home = false;
+    section = 'create';
+    pane = 'clips';
+    visuals = false;
+    window.scrollTo(0, 0);
+  }
+  function showProjects() {
+    if (engine.isPlaying) engine.stop();
+    playing = false;
+    editing = null;
+    genFor = null;
+    sheet = null;
+    home = true;
+    window.scrollTo(0, 0);
   }
 
   let project = $state(store.get());
@@ -84,7 +104,6 @@
   let queued = $state<number | null>(null);
   let canUndo = $state(false);
   let canRedo = $state(false);
-  // Groove opens on the sketchbook: catching an idea comes before working on one
   let section = $state<ViewId>('ideas');
   // on a narrow screen Create shows one of its parts at a time
   let pane = $state<'clips' | 'steps' | 'sound'>('clips');
@@ -143,13 +162,16 @@
     pane = tourFrom.pane;
     window.scrollTo(0, 0);
   }
-  onMount(() => {
+  // the tour points into a project, so it waits for one to be on screen
+  let tourOffered = false;
+  $effect(() => {
+    if (home || tourOffered) return;
+    tourOffered = true;
     let storage: Storage | null = null;
     try { storage = localStorage; } catch { /* storage blocked */ }
     const offer = tourToOffer({ storage, webdriver: navigator.webdriver });
     if (!offer) return;
-    const t = setTimeout(() => { if (!updateReady) startTour(offer); }, 800);
-    return () => clearTimeout(t);
+    setTimeout(() => { if (!updateReady && !home) untrack(() => startTour(offer)); }, 800);
   });
   let rec = $state(false);
   let keepTiming = $state(false);
@@ -166,7 +188,7 @@
   function onKey(e: KeyboardEvent) {
     const el = e.target as HTMLElement | null;
     if (el && (el.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName))) return;
-    if (editing || touring || sheet || genFor !== null) return; // the step editor, the tour and the sheets have their own keys
+    if (home || editing || touring || sheet || genFor !== null) return; // the step editor, the tour and the sheets have their own keys
     const a = keyAction(e);
     if (!a) return;
     if (e.repeat && a.type !== 'undo' && a.type !== 'redo') { e.preventDefault(); return; }
@@ -521,7 +543,9 @@
   {@render clipsPane()}
 {/snippet}
 
-{#if desktop}
+{#if home}
+  <ProjectsHome {library} version={libVersion} onOpen={showProject} onSettings={() => (sheet = 'settings')} />
+{:else if desktop}
   <DesktopShell view={section} onView={(v) => { section = v; visuals = false; }} {topBar} {ideasPane} {createPane} {stepsPane} {soundPane} {arrangePane} {mixerPane} {performPane} />
 {:else if phone}
   <div class="shell phone">
@@ -545,6 +569,7 @@
       song={project.mode === 'arrangement'}
       onToggle={toggle}
       onProjects={() => (sheet = 'project')}
+      onHome={showProjects}
       onSettings={() => (sheet = 'settings')}
       onMetro={toggleMetro}
       onRecNotes={() => setRec(!rec)}
@@ -627,9 +652,9 @@
 {/if}
 
 {#if sheet === 'project'}
-  <ProjectSheet {project} {library} {libVersion} onClose={() => (sheet = null)} />
+  <ProjectSheet {project} {library} {libVersion} onAll={showProjects} onClose={() => (sheet = null)} />
 {:else if sheet === 'settings'}
-  <SettingsSheet {project} {midi} {midiVersion} onTour={() => startTour('full')} onClose={() => (sheet = null)} />
+  <SettingsSheet {project} {midi} {midiVersion} onTour={() => { if (home) showProject(); startTour('full'); }} onClose={() => (sheet = null)} />
 {/if}
 
 {#if notice || failure}

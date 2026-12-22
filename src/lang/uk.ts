@@ -695,7 +695,7 @@ export const UK: Record<string, string> = {
   "All": "Усі",
   "Five views": "Пʼять розділів",
   "Ideas: catch it first": "Ідеї: спершу злови",
-  "Groove opens on Ideas. Record a phrase or a hum in one tap, Spark a random line with a random sound, or keep the loop that is playing. Every idea plays back instantly; the good ones go into the sampler, into this project or start a project of their own.": "Groove відкривається на «Ідеях». Запиши фразу чи мугикання одним дотиком, викреши «Іскрою» випадкову лінію з випадковим звуком або збережи цикл, що грає. Кожна ідея одразу програється; вдалі йдуть у семплер, у цей проєкт або стають окремим проєктом.",
+  "Record a phrase or a hum in one tap, Spark a random line with a random sound, or keep the loop that is playing. Every idea plays back instantly; the good ones go into the sampler, into this project or start a project of their own.": "Запиши фразу чи мугикання одним дотиком, викреши «Іскрою» випадкову лінію з випадковим звуком або збережи цикл, що грає. Кожна ідея одразу програється; вдалі йдуть у семплер, у цей проєкт або стають окремим проєктом.",
   "Ideas catches sketches, Create launches clips and edits notes and sounds, Arrange lays out the song, Mix balances tracks and Perform is for playing live.": "«Ідеї» ловлять ескізи, «Створити» запускає кліпи й редагує ноти та звуки, «Аранжування» розкладає пісню, «Мікс» балансує доріжки, а «Виступ» — для живої гри.",
   "Since your last visit: an Ideas sketchbook to record, spark and keep ideas, several projects and beat links, generated drums, bass, melody and chords, MIDI knob learn with clock sync, and a draggable arrangement with loop and launch recording. A few steps show where they are.": "З вашого останнього візиту: блокнот «Ідеї», щоб записувати, викрешувати й зберігати ідеї, кілька проєктів і посилання на біти, згенеровані ударні, бас, мелодія та акорди, навчання MIDI-кнобів із синхронізацією тактів і аранжування, що перетягується, з циклом і записом запусків. Кілька кроків покажуть, де це.",
   "bass, melody, chords, drums": "бас, мелодія, акорди, ударні",
@@ -1272,4 +1272,7 @@ export const UK: Record<string, string> = {
   "Start with the melody; chords and bass are found under it": "Почати з мелодії; акорди й бас підберуться під неї",
   "Found under the melody": "Підібрано під мелодію",
   "The melody: chords and bass will be found under it": "Мелодія: акорди й бас підберуться під неї",
+  "Last open": "Відкритий останнім",
+  "All projects": "Усі проєкти",
+  "Could not open this project.": "Не вдалося відкрити цей проєкт.",
 };
