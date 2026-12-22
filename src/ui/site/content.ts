@@ -186,6 +186,7 @@ export function features(): Feature[] {
       lead: tl('Your beats live in this browser, work offline and leave as a file when you want. Render a WAV faster than real time, export stems, or send a beat as a single link.'),
       items: [
         { t: tl('Render and stems'), d: tl('The whole arrangement to WAV, or one WAV per track in a ZIP, each through the same mix.') },
+        { t: tl('On to Ableton Live'), d: tl('A Live project with your scenes, clips and arrangement: every track as sound and as notes. Unzip it and open the .als file in Live 11.3 or later. Groove’s synths stay here: put your own instrument on a MIDI track.') },
         { t: tl('Record a live set'), d: tl('Capture everything you play and mix, straight to a WAV.') },
         { t: tl('Share as a link'), d: tl('A whole beat fits in about a kilobyte of link; whoever opens it gets it as a new project.') },
         { t: tl('Projects, offline'), d: tl('Any number of beats, saved as you go; a .groove file for backups; installable, no network needed.') },
