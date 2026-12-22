@@ -9,6 +9,10 @@ export const gen = $state({
   density: 0.6,
   /** bars asked for on the roll's length buttons while a take is shown */
   want: null as number | null,
+  /** a piece of the clip chosen on the roll's ruler: [from, to) in steps; only it changes */
+  piece: null as [number, number] | null,
+  /** build the scene melody first: lead, then chords and bass under it */
+  melodyFirst: false,
   shape: { beat: 'auto', bass: 'auto', chords: 'auto', lead: 'auto', bells: 'auto' } as Record<Role, string>,
 });
 

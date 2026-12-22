@@ -7,6 +7,7 @@
   import type { Store } from '../../store/store';
   import { onMount, tick, untrack } from 'svelte';
   import { gen, type Ghost } from './gen.svelte';
+  import { pieceOf } from '../../lab/similar';
   import { notifyUndo } from '../toast.svelte';
 
   interface Props {
@@ -217,6 +218,35 @@
     if (scroller && first > 0) scroller.scrollTop = Math.max(0, (first - 1) * ROW_H);
   });
 
+  // --- choosing a piece: with the generator open, a drag along the ruler picks whole beats; a tap picks a bar ---
+  let pick: { from: number; x: number; moved: boolean } | null = null;
+  const stepAtX = (x: number) => (surface ? Math.max(0, Math.min(total - 1, Math.floor((x - surface.getBoundingClientRect().left) / cellW))) : 0);
+  function rulerDown(e: PointerEvent) {
+    if (!gen.open || !surface) return;
+    pick = { from: stepAtX(e.clientX), x: e.clientX, moved: false };
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+  }
+  function rulerMove(e: PointerEvent) {
+    if (!pick) return;
+    if (!pick.moved && Math.abs(e.clientX - pick.x) < 8) return;
+    pick.moved = true;
+    gen.piece = pieceOf(pick.from, stepAtX(e.clientX), total);
+  }
+  function rulerUp(e: PointerEvent) {
+    if (!pick) return;
+    const p0 = pick;
+    pick = null;
+    if (p0.moved) return;
+    // a tap: the bar under the finger, or nothing when that bar is already the piece
+    const bar = Math.floor(stepAtX(e.clientX) / 16) * 16;
+    const p: [number, number] = [bar, Math.min(total, bar + 16)];
+    gen.piece = gen.piece && gen.piece[0] === p[0] && gen.piece[1] === p[1] ? null : p;
+  }
+  // a piece past the end of a shorter clip goes away
+  $effect(() => {
+    if (gen.piece && gen.piece[1] > total) gen.piece = null;
+  });
+
   function toggleFit() {
     fit = !fit;
     void tick().then(() => {
@@ -239,7 +269,7 @@
 
   function setLen(n: number) {
     // while a take is shown the buttons choose its length; it is written with Use
-    if (ghost) { gen.want = n / 16; return; }
+    if (ghost) { gen.piece = null; gen.want = n / 16; return; }
     store.setClipLen(col.tracks, scene, n);
   }
 </script>
@@ -270,10 +300,12 @@
 
   <div class="scroll" bind:this={scroller} bind:clientHeight={height} style:--cw={`${cellW}px`} style:--rh={`${ROW_H}px`}>
     <div class="inner" style:width={`${LABEL_W + total * cellW}px`}>
-      <div class="ruler" style:height={`${RULER_H}px`}>
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div class="ruler" class:picking={gen.open} style:height={`${RULER_H}px`}
+        onpointerdown={rulerDown} onpointermove={rulerMove} onpointerup={rulerUp} onpointercancel={() => (pick = null)}>
         <span class="corner" aria-hidden="true"></span>
         {#each Array.from({ length: total }, (_, i) => i) as i}
-          <span class="tick {gridLevel(i)}">{rulerLabel(i)}</span>
+          <span class="tick {gridLevel(i)}" class:in={!!gen.piece && i >= gen.piece[0] && i < gen.piece[1]}>{rulerLabel(i)}</span>
         {/each}
       </div>
       <div class="body">
@@ -309,6 +341,12 @@
           {#each bars as b}
             <i class="note" class:under={!!ghost} style:left={`${b.step * cellW + 1}px`} style:top={`${b.row * ROW_H + 2}px`} style:width={`${b.len * cellW - 2}px`} style:opacity={0.55 + b.vel * 0.45}></i>
           {/each}
+          {#if gen.piece}
+            <!-- outside the piece is kept: it is shaded -->
+            <i class="keepout" style:left="0" style:width={`${gen.piece[0] * cellW}px`}></i>
+            <i class="keepout" style:left={`${gen.piece[1] * cellW}px`} style:width={`${(total - gen.piece[1]) * cellW}px`}></i>
+            <i class="pieceedge" style:left={`${gen.piece[0] * cellW}px`} style:width={`${(gen.piece[1] - gen.piece[0]) * cellW}px`}></i>
+          {/if}
           {#if head >= 0}<i class="head" style:left={`${head * cellW + cellW / 2}px`}></i>{/if}
         </div>
       </div>
@@ -349,6 +387,11 @@
   .note.under { filter: saturate(.3); opacity: .35 !important; }
   .ghost { position: absolute; height: calc(var(--rh) - 4px); border-radius: 3px; pointer-events: none; z-index: 1;
     background: color-mix(in srgb, var(--c) 35%, transparent); border: 2px dashed var(--text-1); box-sizing: border-box; }
+  .ruler.picking { touch-action: none; cursor: col-resize; }
+  .ruler.picking .tick { color: var(--text-1); }
+  .tick.in { background: color-mix(in srgb, var(--accent) 35%, var(--surface-1)); color: var(--text-1); }
+  .keepout { position: absolute; top: 0; bottom: 0; background: rgba(0, 0, 0, .35); pointer-events: none; z-index: 2; }
+  .pieceedge { position: absolute; top: 0; bottom: 0; box-shadow: inset 2px 0 0 var(--accent), inset -2px 0 0 var(--accent); pointer-events: none; z-index: 2; }
   .head { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text-1); pointer-events: none; }
   .hint { margin: 0; padding: 6px 12px; font-size: var(--fs-caption); color: var(--text-3); background: var(--surface-1); }
 </style>

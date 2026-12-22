@@ -1,6 +1,6 @@
 import type { Key, Project, Step, TrackKind } from '../model';
 import {
-  chordsFromSteps, generateBass, generateChords, generateDrums, generateMelody, harmonyOverBass, mulberry32, type BarChord, type DrumHits,
+  chordsFromSteps, generateBass, harmonizeMelody, generateChords, generateDrums, generateMelody, harmonyOverBass, mulberry32, type BarChord, type DrumHits,
   type GenHit, type MoodId,
 } from './generate';
 import { RANGE } from './phrase';
@@ -54,6 +54,10 @@ export interface SceneContext {
   chords?: number[][];
   /** the bass's root pitch class per bar (null where it is silent) */
   bassRoots?: (number | null)[];
+  /** the bass's hits, for the critic to hear clashes */
+  bass?: GenHit[];
+  /** the melody chords and bass can be built under: the lead, else the bells */
+  melody?: GenHit[];
   /** the lead's hits, for the bells to answer */
   lead?: GenHit[];
   /** roles the context came from */
@@ -86,8 +90,9 @@ export function sceneContext(p: Project, scene: number, bars: number, skip: numb
   if (DRUMS.some((k) => firstWith(p, scene, [k], skip) >= 0)) ctx.from.push('beat');
   const bass = firstWith(p, scene, ['bass'], skip);
   if (bass >= 0) {
-    const roots = bassRoots(tiled(p, scene, bass, bars)!, bars);
-    if (roots.some((r) => r !== null)) { ctx.bassRoots = roots; ctx.from.push('bass'); }
+    const row = tiled(p, scene, bass, bars)!;
+    const roots = bassRoots(row, bars);
+    if (roots.some((r) => r !== null)) { ctx.bassRoots = roots; ctx.bass = hitsOf(row); ctx.from.push('bass'); }
   }
   const chord = firstWith(p, scene, ['chord'], skip);
   if (chord >= 0) {
@@ -97,7 +102,12 @@ export function sceneContext(p: Project, scene: number, bars: number, skip: numb
   const lead = firstWith(p, scene, ['lead'], skip);
   if (lead >= 0) {
     const hits = hitsOf(tiled(p, scene, lead, bars)!);
-    if (hits.length) { ctx.lead = hits; ctx.from.push('lead'); }
+    if (hits.length) { ctx.lead = hits; ctx.melody = hits; ctx.from.push('lead'); }
+  }
+  if (!ctx.melody) {
+    const bell = firstWith(p, scene, ['bell'], skip);
+    const hits = bell >= 0 ? hitsOf(tiled(p, scene, bell, bars)!) : [];
+    if (hits.length) { ctx.melody = hits; ctx.from.push('bells'); }
   }
   return ctx;
 }
@@ -114,11 +124,21 @@ export interface PartOptions {
 
 const BELL_SHAPES = ['arp', 'echo', 'fragments', 'ostinato'];
 
-/** The progression a melodic part leans on: the chord clip, else one built on the bass, else the mood's own. */
+/**
+ * The progression of the scene when there is no chord clip: chords found under the melody (on the bass's roots,
+ * when there is a bass), else chords built on the bass, else none (the mood's own).
+ */
+export function sceneHarmony(o: Pick<PartOptions, 'key' | 'mood' | 'bars' | 'seed'>, ctx: SceneContext): BarChord[] | undefined {
+  if (ctx.melody) return harmonizeMelody(o.key, o.mood, ctx.melody, o.bars, o.seed, ctx.bassRoots);
+  if (ctx.bassRoots) return harmonyOverBass(o.key, o.mood, ctx.bassRoots, o.seed);
+  return undefined;
+}
+
+/** The progression a melodic part leans on: the chord clip, else the scene's harmony, else the mood's own. */
 function leanOn(o: PartOptions, ctx: SceneContext): { chords?: number[][]; harmony?: BarChord[] } {
   if (ctx.chords) return { chords: ctx.chords };
-  if (ctx.bassRoots) return { harmony: harmonyOverBass(o.key, o.mood, ctx.bassRoots, o.seed) };
-  return {};
+  const h = sceneHarmony(o, ctx);
+  return h ? { harmony: h } : {};
 }
 
 /** One part, fitted to the scene. The beat comes back as a drum set, every other role as one line. */
@@ -128,11 +148,15 @@ export function buildPart(role: Role, o: PartOptions, ctx: SceneContext): GenHit
     case 'beat':
       return generateDrums(base);
     case 'bass':
-      // the bass follows the chords when they are there, and locks to the kick
-      return generateBass({ ...base, range: RANGE.bass, kickSteps: ctx.kick, chords: ctx.chords, expressive: true });
-    case 'chords':
-      return generateChords({ ...base, range: RANGE.chord, ...(ctx.bassRoots ? { harmony: harmonyOverBass(o.key, o.mood, ctx.bassRoots, o.seed) } : {}) });
+      // the bass follows the chords when they are there (else the chords under the melody), and locks to the kick
+      return generateBass({ ...base, range: RANGE.bass, kickSteps: ctx.kick, expressive: true, ...(ctx.chords ? { chords: ctx.chords } : ctx.melody ? { harmony: harmonizeMelody(o.key, o.mood, ctx.melody, o.bars, o.seed) } : {}) });
+    case 'chords': {
+      // under the melody (on the bass's roots), or on the bass alone
+      const h = sceneHarmony(o, ctx);
+      return generateChords({ ...base, range: RANGE.chord, ...(h ? { harmony: h } : {}) });
+    }
     case 'lead':
+      // a lead written over bells keeps to the harmony found under them
       return generateMelody({ ...base, range: RANGE.lead, expressive: true, ...leanOn(o, ctx) });
     case 'bells': {
       const rng = mulberry32(o.seed ^ 0xbe11);
@@ -154,8 +178,20 @@ export function answer(bells: GenHit[], lead: GenHit[]): GenHit[] {
   return [...free, ...bells.filter((h) => busy.has(h.step))].sort((a, b) => a.step - b.step).slice(0, Math.max(2, free.length));
 }
 
-/** The role to make next in this scene: the first one in ORDER, after `after`, that has no clip yet. */
-export function nextRole(filled: Record<Role, boolean>, after?: Role): Role | null {
-  const from = after ? ORDER.indexOf(after) + 1 : 0;
-  return [...ORDER.slice(from), ...ORDER.slice(0, from)].find((r) => !filled[r] && r !== after) ?? null;
+/** Melody first: the lead, then chords and bass found under it, then the beat and the bells. */
+export const MELODY_FIRST: Role[] = ['lead', 'chords', 'bass', 'beat', 'bells'];
+
+/** The order a scene is built in: melody first when asked, or when it has a melody and no beat yet. */
+export function orderFor(filled: Record<Role, boolean>, melodyFirst = false): Role[] {
+  return melodyFirst || ((filled.lead || filled.bells) && !filled.beat) ? MELODY_FIRST : ORDER;
+}
+
+/**
+ * The role to make next in this scene: the first one after `after` that has no clip yet. A scene that has a
+ * melody but no beat is being built melody first, so the chords and the bass come next.
+ */
+export function nextRole(filled: Record<Role, boolean>, after?: Role, melodyFirst = false): Role | null {
+  const order = orderFor(filled, melodyFirst);
+  const from = after ? order.indexOf(after) + 1 : 0;
+  return [...order.slice(from), ...order.slice(0, from)].find((r) => !filled[r] && r !== after) ?? null;
 }

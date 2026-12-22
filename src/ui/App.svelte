@@ -4,6 +4,7 @@
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import { onMount } from 'svelte';
+  import { settleCritic } from './critic.svelte';
   import { Engine, NO_POSITION, type PlayPosition } from '../engine/engine';
   import { Store } from '../store/store';
   import { newId } from '../engine/samples';
@@ -101,6 +102,16 @@
     const last = project.tracks.length - 1;
     if (gridTrack > last) gridTrack = last;
     if (soundTrack > last) soundTrack = last;
+  });
+  // the critic looks at written parts again after each change (and once a minute): kept, edited, cleared, replaced
+  $effect(() => {
+    const pr = project;
+    const t = setTimeout(() => settleCritic(pr), 1500);
+    return () => clearTimeout(t);
+  });
+  onMount(() => {
+    const id = setInterval(() => settleCritic(store.get()), 60_000);
+    return () => clearInterval(id);
   });
   let activeSlice = $state(0);
   let sampleVersion = $state(0);
