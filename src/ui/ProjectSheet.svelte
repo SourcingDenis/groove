@@ -6,8 +6,8 @@
   import ProjectsPanel from './ProjectsPanel.svelte';
   import Sheet from './Sheet.svelte';
 
-  interface Props { project: Project; library: Library; libVersion: number; onAll: () => void; onClose: () => void }
-  let { project, library, libVersion, onAll, onClose }: Props = $props();
+  interface Props { project: Project; library: Library; libVersion: number; onAll: () => void; onNew: () => void; onGuide: () => void; onClose: () => void }
+  let { project, library, libVersion, onAll, onNew, onGuide, onClose }: Props = $props();
 
   let shareNote = $state('');
   let shareUrl = $state('');
@@ -21,7 +21,8 @@
 
 <Sheet title={tl('Project')} {onClose}>
   <button onclick={onAll}>{tl('All projects')}</button>
-  <ProjectsPanel {library} {project} version={libVersion} />
+  <button onclick={onGuide}>{tl('Continue step by step')}</button>
+  <ProjectsPanel {library} {project} version={libVersion} {onNew} />
   <div class="card">
     <h3>{tl('Share')}</h3>
     <p>{tl('Send the link to a friend. It opens as a card with a picture in chats and social networks.')}</p>

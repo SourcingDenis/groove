@@ -21,9 +21,11 @@
     onTrack?: (t: number) => void;
     /** the slot on screen holds notes: close and develop them */
     onDevelop: (t: number) => void;
+    /** go on in the step-by-step guide */
+    onGuide?: () => void;
     onClose: () => void;
   }
-  let { project, store, engine, track, onTrack, onDevelop, onClose }: Props = $props();
+  let { project, store, engine, track, onTrack, onDevelop, onGuide, onClose }: Props = $props();
 
   const can = (t: number) => GEN_KINDS.includes(project.tracks[t]?.kind);
   const first = () => project.tracks.findIndex((t) => GEN_KINDS.includes(t.kind));
@@ -53,7 +55,7 @@
     </div>
   </div>
   {#if sel >= 0}
-    <GeneratePanel {project} {store} {engine} selected={sel} {onDevelop} />
+    <GeneratePanel {project} {store} {engine} selected={sel} {onDevelop} onTrack={pick} {onGuide} />
   {:else}
     <p class="none">{tl('This project has no bass, lead or chord track.')}</p>
   {/if}

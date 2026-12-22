@@ -1,16 +1,18 @@
 <script lang="ts">
   import Help from './Help.svelte';
   import Icon from './Icon.svelte';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
   import { tl } from '../i18n.svelte';
-  import { DEFAULT_MOOD, generateScene, MOOD_DEFS, MOODS, newSeed, STYLES, stepsOn, type DrumHits, type GenHit, type GenKind, type MoodId, type PartKind } from '../lab/generate';
+  import { generateScene, MOOD_DEFS, MOODS, newSeed, STYLES, stepsOn, type DrumHits, type GenHit, type GenKind, type MoodId, type PartKind } from '../lab/generate';
   import { RANGE } from '../lab/phrase';
   import { pitchClassName, SCALES } from '../notes';
   import type { Project } from '../model';
   import type { Engine } from '../engine/engine';
   import type { Store } from '../store/store';
   import { holdsNotes, newClipScene } from '../engine/sequencer';
-  import { genTracks } from '../lab/build';
+  import { genTracks, loopOf, nextRole, repeatHits, ROLE_LABEL, roleOf } from '../lab/build';
+  import { filledRoles, roleTracks, sceneBars } from '../lab/guide';
+  import { gen } from './simple/gen.svelte';
   import { notify } from './toast.svelte';
   import Slider from './Slider.svelte';
   import AcidPanel from './AcidPanel.svelte';
@@ -27,8 +29,12 @@
     acid?: boolean;
     /** the slot holds notes already: take the person to Develop on this track */
     onDevelop?: (track: number) => void;
+    /** go to another track: with it, a written part leads on to the next one */
+    onTrack?: (track: number) => void;
+    /** build the rest in the step-by-step guide */
+    onGuide?: () => void;
   }
-  let { project, store, engine, selected, acid = true, onDevelop }: Props = $props();
+  let { project, store, engine, selected, acid = true, onDevelop, onTrack, onGuide }: Props = $props();
 
   interface Part { kind: PartKind; track: number; hits: GenHit[] }
   interface Cand {
@@ -49,12 +55,20 @@
   const styles = $derived(STYLES[kind]);
   const firstOf = (kinds: string[]) => project.tracks.findIndex((t) => kinds.includes(t.kind));
 
-  let styleOf = $state<Record<PartKind, string>>({ bass: 'auto', melody: 'auto', chords: 'auto', drums: 'auto' });
-  let mood = $state<MoodId>(DEFAULT_MOOD);
+  // mood, shapes and density are shared with the phone's generator and the guide: a project started in a style goes on in it
+  const role = $derived(roleOf(track.kind));
+  const melodyRole = $derived<Role>(role === 'bells' ? 'bells' : 'lead');
+  const styleOf = $derived<Record<PartKind, string>>({ bass: gen.shape.bass, melody: gen.shape[melodyRole], chords: gen.shape.chords, drums: gen.shape.beat });
+  function setStyle(k: PartKind, id: string) {
+    gen.shape[k === 'drums' ? 'beat' : k === 'melody' ? melodyRole : k] = id;
+  }
+  const mood = $derived(gen.mood);
   const moodLabel = $derived(tl(MOOD_DEFS[mood].label));
   const styleHint = $derived(styles.find((s) => s.id === styleOf[kind])?.hint);
-  let bars = $state(2);
-  let density = $state(0.6);
+  // a new part is as long as the parts already in the scene
+  // svelte-ignore state_referenced_locally
+  let bars = $state<number>(sceneBars(project, project.current));
+  const density = $derived(gen.density);
   let seed = $state(newSeed());
   let note = $state('');
   let cand = $state<Cand | null>(null);
@@ -150,11 +164,22 @@
     void play();
   }
 
+  /** where Use puts the take: this scene when its slots are empty, else the next with room */
+  const target = $derived(cand ? newClipScene(project, cand.parts.map((p) => p.track), project.current) : -1);
+  /** a single part is heard over the parts its scene has already; off: alone */
+  let together = $state(true);
+  const under = $derived(!cand || cand.scene || target !== project.current ? []
+    : project.tracks.flatMap((_, t) => (holdsNotes(project.patterns[project.current], t) && !cand!.parts.some((x) => x.track === t) ? [t] : [])));
+
   async function play() {
     if (!cand) return;
+    const over = together && under.length > 0;
     previewing = true;
     engine.onPreviewEnd = () => (previewing = false);
-    await engine.previewPhrase(writes, cand.bars, true);
+    if (!over) { await engine.previewPhrase(writes, cand.bars, true); return; }
+    const c = cand;
+    const base = loopOf(project, project.current, under, c.bars);
+    await engine.previewPhrase([...base.parts, ...writes.map((w) => ({ track: w.track, hits: repeatHits(w.hits, c.bars, base.bars) }))], base.bars, true, true);
   }
 
   function stop() {
@@ -166,8 +191,6 @@
   const mine = $derived(genTracks(project, selected));
   const taken = $derived(mine.some((t) => holdsNotes(project.patterns[project.current], t)));
   const freeScene = $derived(newClipScene(project, mine, project.current));
-  /** where Use puts the take: this scene when its slots are empty, else the next with room */
-  const target = $derived(cand ? newClipScene(project, cand.parts.map((p) => p.track), project.current) : -1);
 
   /** Writes the candidate into new clips, never over notes: one undo step. */
   function use() {
@@ -184,6 +207,21 @@
     cand = null;
   }
 
+  // one part after another: the next one this scene lacks and the project has an instrument for
+  const filled = $derived(filledRoles(project, project.current));
+  const next = $derived.by(() => {
+    if (!role) return null;
+    const missing = Object.fromEntries(Object.entries(filled).map(([r, on]) => [r, on || !roleTracks(project, r as Role).length])) as Record<Role, boolean>;
+    return nextRole(missing, role);
+  });
+  async function goNext() {
+    if (!next || !onTrack) return;
+    onTrack(roleTracks(project, next)[0]);
+    await tick();
+    bars = sceneBars(project, project.current);
+    make(false, true);
+  }
+
   onDestroy(() => engine.stopPreview());
 
   const cells = $derived(cand ? cand.bars * 16 : 0);
@@ -195,24 +233,26 @@
 <div class="gen">
   {#if taken && !cand}
     <p class="taken">{tl('This clip already has notes. Develop it, or generate into a new clip.')}</p>
+    {#if next && onTrack}<button class="go" onclick={() => void goNext()}>{tl('Next: {part}', { part: tl(ROLE_LABEL[next]) })} ›</button>{/if}
     <div class="seg">
-      {#if onDevelop}<button class="go" onclick={() => onDevelop(selected)}>{tl('Develop')}</button>{/if}
+      {#if onDevelop}<button class:go={!(next && onTrack)} onclick={() => onDevelop(selected)}>{tl('Develop')}</button>{/if}
       <button disabled={freeScene < 0} onclick={() => { note = ''; store.selectPattern(freeScene); }}>{freeScene < 0 ? tl('No empty slots') : tl('New clip in scene {n}', { n: freeScene + 1 })}</button>
     </div>
     {#if note}<p class="note" role="status">{note}</p>{/if}
   {:else}
-  <Hint id="generate" text="Roll a line, press ▶ to hear it alone in your sound, and Use to put it in a new clip. Undo takes it back." />
-  <Help text={tl('Try a line first: it plays alone, the clips go silent meanwhile. Use puts it in a new clip, never over your notes.')} />
+  {#if onGuide}<button class="guide-link" onclick={onGuide}><Icon name="spark" /> {tl('Continue step by step')}</button>{/if}
+  <Hint id="generate" text="Roll a line, press ▶ to hear it in your sound, and Use to put it in a new clip. Undo takes it back." />
+  <Help text={tl('Try a line first: it plays over the parts this scene has already. Use puts it in a new clip, never over your notes.')} />
 
   <div class="seg moods" role="group" aria-label={tl('Mood')}>
     {#each MOODS as md (md.id)}
-      <button class:sel={mood === md.id} aria-pressed={mood === md.id} onclick={() => (mood = md.id as MoodId)}>{tl(md.label)}</button>
+      <button class:sel={mood === md.id} aria-pressed={mood === md.id} onclick={() => (gen.mood = md.id as MoodId)}>{tl(md.label)}</button>
     {/each}
   </div>
   <Help text={tl(MOOD_DEFS[mood].hint)} />
-  <div class="seg" class:rhythms={isDrum} role="group" aria-label={isDrum ? tl('Rhythm') : tl('Shape')}>
+  <div class="seg rhythms" role="group" aria-label={isDrum ? tl('Rhythm') : tl('Shape')}>
     {#each styles as s (s.id)}
-      <button class:sel={style === s.id} aria-pressed={style === s.id} onclick={() => (styleOf[kind] = s.id)}>{tl(s.label)}</button>
+      <button class:sel={style === s.id} aria-pressed={style === s.id} onclick={() => setStyle(kind, s.id)}>{tl(s.label)}</button>
     {/each}
   </div>
   {#if styleHint}<Help text={tl(styleHint)} />{/if}
@@ -221,7 +261,7 @@
       <button class:sel={bars === n} aria-pressed={bars === n} onclick={() => (bars = n)}>{barsText(n)}</button>
     {/each}
   </div>
-  <Slider label={tl('Density')} value={density} reset={0.6} min={0} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => (density = v)} />
+  <Slider label={tl('Density')} value={density} reset={0.6} min={0} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => (gen.density = v)} />
 
   <div class="seg">
     <button class="go" onclick={() => make(false, false)}>{tl('Generate')}</button>
@@ -234,7 +274,7 @@
   <label class="inc"><input type="checkbox" bind:checked={withDrums} /> {tl('Include drums in Generate all')}</label>
   {#if withDrums && !isDrum}
     <label class="inc">{tl('Rhythm')}
-      <select bind:value={styleOf.drums}>
+      <select value={styleOf.drums} onchange={(e) => setStyle('drums', e.currentTarget.value)}>
         {#each STYLES.drums as s (s.id)}<option value={s.id}>{tl(s.label)}</option>{/each}
       </select>
     </label>
@@ -275,6 +315,10 @@
     </div>
   {/if}
 
+  {#if cand && under.length}
+    <label class="inc"><input type="checkbox" checked={together} onchange={(e) => { together = e.currentTarget.checked; if (previewing) void play(); }} /> {tl('Hear it with the other parts')}</label>
+  {/if}
+
   <label class="seed">{tl('Seed')}
     <input type="number" min="0" max="999999" value={seed} aria-label={tl('Seed')} onchange={(e) => (seed = Math.max(0, Math.floor(+e.currentTarget.value || 0)))} />
   </label>
@@ -290,6 +334,7 @@
 </div>
 
 <style>
+  .guide-link { min-height: var(--ctl); color: var(--accent); border-color: var(--accent); }
   .acid-box { border-top: 1px solid var(--border); padding-top: 6px; }
   .acid-box summary { min-height: var(--ctl); display: flex; align-items: center; cursor: pointer; color: var(--text-1); }
   .gen { display: flex; flex-direction: column; gap: 8px; padding: 6px 0; }

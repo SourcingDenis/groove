@@ -35,6 +35,9 @@
   import TopBar from './TopBar.svelte';
   import SimpleShell from './simple/SimpleShell.svelte';
   import Welcome from './simple/Welcome.svelte';
+  import Guide from './Guide.svelte';
+  import { genFromStyle } from './simple/gen.svelte';
+  import { guideProject } from '../lab/guide';
   import GenerateSheet from './GenerateSheet.svelte';
   import ProjectSheet from './ProjectSheet.svelte';
   import ProjectsHome from './ProjectsHome.svelte';
@@ -107,6 +110,61 @@
     sheet = null;
     home = true;
     window.scrollTo(0, 0);
+  }
+
+  // --- the step-by-step guide: from a style to a finished beat (src/lab/guide.ts) ---
+  let guide = $state<{ fresh: boolean } | null>(null);
+  /** the project this run of the guide made: another style starts it over instead of making a second one */
+  let guideId: string | null = null;
+  let guideName = '';
+  /** the empty default a first run was given: it goes once the guide has made a real project */
+  let guideReplaces: string | null = null;
+  function openGuide(fresh: boolean) {
+    sheet = null;
+    genFor = null;
+    editing = null;
+    guideId = null;
+    if (engine.isPlaying) engine.stop();
+    guide = { fresh };
+  }
+  async function guideStart(g: Genre): Promise<boolean> {
+    // audio unlocks inside the tap itself: start it before anything is awaited
+    const ready = engine.ensureBuilt().catch(() => {});
+    engine.stopPreview();
+    try {
+      const label = tl(g.label);
+      const taken = (await library.list()).filter((m) => m.id !== guideId).map((m) => m.name);
+      let name = label;
+      for (let n = 2; taken.includes(name); n++) name = `${label} ${n}`;
+      if (guideId && library.current?.id === guideId) {
+        store.replace(guideProject(g));
+        // a name typed by hand stays
+        if (library.current.name === guideName) await library.rename(guideId, name);
+      } else {
+        await library.create(name, guideProject(g));
+        guideId = library.current?.id ?? null;
+        if (guideReplaces && guideReplaces !== guideId) await library.remove(guideReplaces);
+        guideReplaces = null;
+      }
+      guideName = name;
+    } catch {
+      notify(tl('Could not start that style. Try another one.'), 4000);
+      return false;
+    }
+    await ready;
+    return true;
+  }
+  function guideExit(r: { started: boolean; done: boolean }) {
+    const wasHome = home;
+    guide = null;
+    guideReplaces = null;
+    setSongFrom(null);
+    if (!r.started) return; // nothing was made: back to the projects screen
+    if (wasHome || r.done) showProject();
+    if (!r.done) return;
+    // the song is what was made last: show it on the timeline
+    if (phoneUi) void tick().then(() => shell?.goPage('song'));
+    else section = 'arrange';
   }
 
   let project = $state(store.get());
@@ -190,14 +248,14 @@
   // the tour points into a project, so it waits for one to be on screen
   let tourOffered = false;
   $effect(() => {
-    if (home || tourOffered) return;
+    if (home || guide || tourOffered) return;
     tourOffered = true;
     let storage: Storage | null = null;
     try { storage = localStorage; } catch { /* storage blocked */ }
     if (!tourToOffer({ storage, webdriver: navigator.webdriver })) return;
     // the phone's first run opens on the start screen instead; the tour is one of its answers
     setTimeout(() => {
-      if (updateReady || welcome || home) return;
+      if (updateReady || welcome || home || guide) return;
       // asked again now: the start screen may have been answered meanwhile, and that settles the tour
       const offer = tourToOffer({ storage, webdriver: navigator.webdriver });
       if (offer) startTour(offer);
@@ -218,7 +276,7 @@
   function onKey(e: KeyboardEvent) {
     const el = e.target as HTMLElement | null;
     if (el && (el.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName))) return;
-    if (home || editing || touring || sheet || genFor !== null) return; // the step editor, the tour and the sheets have their own keys
+    if (home || guide || editing || touring || sheet || genFor !== null) return; // the step editor, the tour and the sheets have their own keys
     const a = keyAction(e);
     if (!a) return;
     if (e.repeat && a.type !== 'undo' && a.type !== 'redo') { e.preventDefault(); return; }
@@ -575,6 +633,7 @@
     // audio unlocks inside the tap itself (browsers allow it nowhere else): start it before anything is awaited
     const ready = engine.ensureBuilt().catch(() => {});
     const first = library.current;
+    genFromStyle(g);
     try {
       await library.create(tl(g.label), phoneProject(starterProject(g)));
       // the empty default that was just made for this browser is not a project anyone chose to keep
@@ -591,6 +650,14 @@
     leanStart();
     answerWelcome();
     void tick().then(() => shell?.goPage('ideas'));
+  }
+  function welcomeGuide() {
+    leanStart();
+    welcome = null;
+    markWelcomeSeen(localStore());
+    hints = true;
+    openGuide(true);
+    guideReplaces = library.current?.id ?? null;
   }
   function welcomeSimple() {
     leanStart();
@@ -789,8 +856,12 @@
   {@render clipsPane()}
 {/snippet}
 
-{#if home}
-  <ProjectsHome {library} version={libVersion} onOpen={showProject} onSettings={() => (sheet = 'settings')} />
+{#if guide}
+  <Guide {project} {store} {engine} {pos} {playing} fresh={guide.fresh} {projectName} {busy}
+    onStart={guideStart} onRename={(n) => { if (library.current) void library.rename(library.current.id, n); }} onToggle={() => void toggle()}
+    onPlayFrom={(b) => void playFrom(b)} onWav={() => void renderSong()} onLink={() => void shareBeatLink()} onExit={guideExit} />
+{:else if home}
+  <ProjectsHome {library} version={libVersion} onOpen={showProject} onGuide={() => openGuide(true)} onSettings={() => (sheet = 'settings')} />
 {:else if desktop}
   <DesktopShell view={section} onView={(v) => { section = v; visuals = false; }} {topBar} {ideasPane} {createPane} {stepsPane} {soundPane} {arrangePane} {mixerPane} {performPane} />
 {:else if phone}
@@ -909,7 +980,7 @@
 {/if}
 
 {#if sheet === 'project'}
-  <ProjectSheet {project} {library} {libVersion} onAll={showProjects} onClose={() => (sheet = null)} />
+  <ProjectSheet {project} {library} {libVersion} onNew={() => openGuide(true)} onGuide={() => openGuide(false)} onAll={showProjects} onClose={() => (sheet = null)} />
 {:else if sheet === 'settings'}
   <SettingsSheet {project} {midi} {midiVersion} onTour={() => { if (home) showProject(); startTour('full'); }} onClose={() => (sheet = null)} />
 {/if}
@@ -922,7 +993,7 @@
 {/if}
 
 {#if genFor !== null}
-  <GenerateSheet {project} {store} {engine} track={genFor} onTrack={(t) => { gridTrack = t; soundTrack = t; }} onDevelop={develop} onClose={() => (genFor = null)} />
+  <GenerateSheet {project} {store} {engine} track={genFor} onTrack={(t) => { gridTrack = t; soundTrack = t; }} onDevelop={develop} onGuide={() => openGuide(false)} onClose={() => (genFor = null)} />
 {/if}
 
 <Toast />
@@ -930,7 +1001,7 @@
 {#if welcome === 'wait'}
   <div class="veil" aria-hidden="true"></div>
 {:else if welcome === 'show'}
-  <Welcome onStyle={welcomeStyle} onIdeas={welcomeIdeas} onSimple={welcomeSimple} onTour={welcomeTour} onSkip={welcomeSimple} />
+  <Welcome onStyle={welcomeStyle} onIdeas={welcomeIdeas} onGuide={welcomeGuide} onTour={welcomeTour} onSkip={welcomeSimple} />
 {/if}
 
 {#if touring}
@@ -984,7 +1055,7 @@
     flex-direction: column;
     gap: 6px;
   }
-  .phone ~ .update { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .phone ~ .update, :global(.guide) ~ .update { bottom: calc(84px + env(safe-area-inset-bottom)); }
   @media (min-width: 600px) {
     .shell { --rail: 84px; padding-left: var(--rail); }
     main { padding-bottom: 8px; }

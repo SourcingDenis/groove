@@ -538,6 +538,13 @@ export class Engine {
   /** the loop being heard: where it began, its tempo, and up to when its hits are already on the audio clock */
   private previewLoop: { origin: number; bpm: number; sent: number } | null = null;
   get previewing() { return this.previewTimer !== null; }
+  /** Steps since the loop being previewed began, as heard now; null while nothing is previewed. The caller wraps it to the loop's length. */
+  previewStep(): number | null {
+    const l = this.previewLoop;
+    if (!l) return null;
+    const at = (this.heardNow() - l.origin) / (60 / l.bpm / 4);
+    return at >= 0 ? at : null;
+  }
   /** told when a preview ends by itself: a one-shot is over, or the song was started */
   onPreviewEnd: (() => void) | null = null;
 

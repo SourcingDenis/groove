@@ -15,7 +15,7 @@
   import type { Store } from '../../store/store';
   import Icon from '../Icon.svelte';
   import KindIcon from './KindIcon.svelte';
-  import { gen, type Ghost } from './gen.svelte';
+  import { DENSITY, gen, type Ghost } from './gen.svelte';
 
   interface Props {
     project: Project;
@@ -225,7 +225,6 @@
     gen.melodyFirst = !gen.melodyFirst;
     if (!ORDER.some((r) => filled[r])) { const first = orderFor(filled, gen.melodyFirst)[0]; if (first !== role) goto(first); }
   }
-  const DENSITY: { v: number; label: string }[] = [{ v: 0.35, label: 'Sparse' }, { v: 0.6, label: 'Medium' }, { v: 0.85, label: 'Busy' }];
 
   /** the choices in one line, on the button that folds them out */
   const summary = $derived([

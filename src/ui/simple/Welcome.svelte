@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
-   * The phone's first screen: "What shall we start with?". Three ways in (a style that plays at once, a hummed idea,
-   * a plain beat) instead of a lecture. The first run only; the choices are made by App (it owns the library and engine).
+   * The phone's first screen: "What shall we start with?". Three ways in (a style that plays at once, the
+   * step-by-step guide, a hummed idea) instead of a lecture. The first run only; the choices are made by App (it owns the library and engine).
    */
   import { onMount } from 'svelte';
   import { i18n, setLang, tl } from '../../i18n.svelte';
@@ -13,11 +13,12 @@
     /** start the project in this style and play it; runs inside the tap, so it can unlock audio */
     onStyle: (genre: Genre) => void | Promise<void>;
     onIdeas: () => void;
-    onSimple: () => void;
+    /** build a beat part by part */
+    onGuide: () => void;
     onTour: () => void;
     onSkip: () => void;
   }
-  let { onStyle, onIdeas, onSimple, onTour, onSkip }: Props = $props();
+  let { onStyle, onIdeas, onGuide, onTour, onSkip }: Props = $props();
 
   /** the style being started: the others wait, a second tap must not make a second project */
   let busy = $state<string | null>(null);
@@ -55,13 +56,13 @@
       </div>
     </section>
 
+    <button class="card" disabled={busy !== null} onclick={onGuide}>
+      <span class="ico"><Icon name="spark" size={22} /></span>
+      <span class="txt"><b>{tl('Build a beat step by step')}</b><small>{tl('Drums, bass, chords, melody, song: you choose by ear.')}</small></span>
+    </button>
     <button class="card" disabled={busy !== null} onclick={onIdeas}>
       <span class="ico"><Icon name="mic" size={22} /></span>
       <span class="txt"><b>{tl('Hum or record an idea')}</b><small>{tl('Catch a phrase, then build on it.')}</small></span>
-    </button>
-    <button class="card" disabled={busy !== null} onclick={onSimple}>
-      <span class="ico"><Icon name="nav-create" size={22} /></span>
-      <span class="txt"><b>{tl('Start with a simple beat')}</b><small>{tl('Drums, bass and chords, ready to change.')}</small></span>
     </button>
   </div>
 
