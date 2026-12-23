@@ -193,6 +193,8 @@ export interface Project {
   quant: number;
   /** master fader, dB (-60 and below = silent) */
   master: number;
+  /** the warm master bus and the room reverb (engine/bus.ts); absent = off, as in every project from before it */
+  glue?: boolean;
 }
 
 export interface MuteScene {
@@ -334,6 +336,7 @@ export function defaultProject(): Project {
     muteScenes: Array.from({ length: MUTE_SCENES }, () => null),
     quant: 16,
     master: 0,
+    glue: true,
   };
 }
 
@@ -369,6 +372,7 @@ export function migrate(raw: unknown): Project | null {
   p.tracks.forEach((t, i) => { if (typeof t.color !== 'number') t.color = [0, 1, 2, 4, 7, 9, 11, 13][i % 8]; });
   if (!QUANTS.includes(p.quant)) p.quant = 16;
   if (typeof p.master !== 'number') p.master = 0;
+  if (p.glue !== true) delete p.glue;
   p.key ??= { root: 9, scale: 'chromatic' };
   if (!Array.isArray(p.muteScenes)) p.muteScenes = Array.from({ length: MUTE_SCENES }, () => null);
   // the old song chain became the arrangement

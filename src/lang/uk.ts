@@ -58,6 +58,8 @@ export const UK: Record<string, string> = {
   "Clips": "Кліпи",
   "Close": "Закрити",
   "Colour {n}": "Колір {n}",
+  "Glue": "Склейка",
+  "Warmth, mono lows and a room reverb for the whole mix": "Тепло, моно-низ і кімнатний реверб для всього міксу",
   "Compressor gain reduction": "Зниження компресором",
   "Computer keyboard": "Клавіатура комп'ютера",
   "Connect MIDI": "Підключити MIDI",

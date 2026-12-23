@@ -99,9 +99,10 @@
       <Fader height={dense ? 'fill' : 200} peak={peaks[project.tracks.length]?.line} label={tl('Master volume')} value={project.master} level={master.level} onChange={(v) => store.setMaster(v)} />
       <button class="db" aria-label={tl('Master: reset to 0 dB')} onclick={() => store.setMaster(0)}>{formatDb(project.master)}</button>
       <div class="gr" aria-label={tl('Compressor gain reduction')}>GR {master.reduction.toFixed(1)}</div>
+      <div class="knob"><button class="glue" class:active={project.glue} aria-pressed={!!project.glue} title={tl('Warmth, mono lows and a room reverb for the whole mix')} onclick={() => store.setGlue(!project.glue)}>{tl('Glue')}</button></div>
       {#if dense}
         <!-- the rows the tracks have and the master has not: its fader stays level with theirs -->
-        <div class="knob"></div><div class="knob"></div><div class="knob"></div>
+        <div class="knob"></div><div class="knob"></div>
         <label class="knob" title={tl('Sidechain: release')}><span><b>{tl('Release')}</b> {ms(project.duckRelease)}</span><input type="range" min="0.05" max="0.5" step="0.01" value={project.duckRelease} data-reset={DUCK_RELEASE_DEFAULT} aria-label={tl('Sidechain: release')} oninput={(e) => store.setDuckRelease(+e.currentTarget.value)} /></label>
       {/if}
     </div>
@@ -134,6 +135,8 @@
   @media (max-width: 759px) { .ms { grid-template-columns: 1fr; } }
   .m.active { background: var(--mute); color: var(--on-mute); border-color: var(--mute); }
   .s.active { background: var(--solo); color: var(--on-solo); border-color: var(--solo); }
+  .glue { min-height: var(--ctl); min-width: 0; padding: 0; font-size: var(--fs-label); overflow: hidden; text-overflow: ellipsis; }
+  .glue.active { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
   .knob { display: flex; flex-direction: column; height: 76px; min-width: 0; }
   .knob span { font-size: var(--fs-label); line-height: 16px; text-align: center; color: var(--text-2); white-space: nowrap; overflow: hidden; }
   .knob input { width: 100%; height: var(--ctl); margin: 0; accent-color: var(--accent); touch-action: pan-y; }

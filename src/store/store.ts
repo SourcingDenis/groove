@@ -887,6 +887,11 @@ export class Store {
     this.editShallow((p) => { p.master = Math.max(-60, Math.min(6, db)); });
   }
 
+  /** The warm master bus on or off; one undo step. */
+  setGlue(on: boolean) {
+    this.edit((p) => { if (on) p.glue = true; else delete p.glue; });
+  }
+
   setMix(track: number, key: 'vol' | 'pan' | 'sendA' | 'sendB', value: number) {
     this.editShallow((p) => { p.tracks[track][key] = value; });
     this.paramHook?.(track, key, value);
