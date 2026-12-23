@@ -1,9 +1,10 @@
 <script lang="ts">
   import { onMount, tick, type Component } from 'svelte';
   import { tl } from '../i18n.svelte';
-  import { signInFirst, signInWithGoogle } from '../connect/account.svelte';
+  import { account, signInFirst, signInWithGoogle } from '../connect/account.svelte';
   import { FEATURE_IDS, features } from './site/content';
   import { APP_HASH, parseRoute } from './site/route';
+  import { byEmail } from './site/email.svelte';
   import { celebrate, opensApp } from './site/confetti';
   import './site/fx.css';
   import Home from './site/Home.svelte';
@@ -27,6 +28,14 @@
     signInError = await signInWithGoogle();
     if (signInError) leaving = false; // else the page is on its way
   }
+
+  // the form comes with the sync code behind it: loaded only when asked for
+  const emailForm = () => Promise.all([import('./Sheet.svelte'), import('./AccountPanel.svelte')]);
+  $effect(() => {
+    if (!byEmail.open || !account.email) return;
+    byEmail.open = false;
+    location.hash = APP_HASH; // signed in with the code: on into the app
+  });
 
   let site: HTMLElement | undefined = $state();
   $effect(() => {
@@ -87,6 +96,13 @@
     {#if route.name === 'feature'}<Feature id={route.id} />{:else if route.name === 'how'}<HowPage />{:else}<Home />{/if}
     <SiteFooter onSame={() => void toSection()} docked={route.name === 'home'} />
     {#if route.name === 'home'}<SiteBar float onSame={() => void toSection()} />{/if}
+    {#if byEmail.open}
+      {#await emailForm() then [{ default: Sheet }, { default: AccountPanel }]}
+        <Sheet title={tl('Sign in by email')} onClose={() => (byEmail.open = false)}><AccountPanel emailOnly /></Sheet>
+      {:catch}
+        <div class="error" role="alert"><span>{tl('No connection. Check the internet and try again.')}</span><button onclick={() => (byEmail.open = false)}>{tl('OK')}</button></div>
+      {/await}
+    {/if}
     {#if signInError}
       <div class="error" role="alert"><span>{signInError}</span><button onclick={() => (signInError = '')}>{tl('OK')}</button></div>
     {/if}
