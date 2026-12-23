@@ -1,14 +1,5 @@
 import { clamp01 } from '../clock.svelte';
 
-/**
- * How far the story has been scrolled, in chapters: 0 when its top reaches the line, `n` after `height` more px.
- * The whole part is the chapter being read, the fraction is the place inside it.
- */
-export function storyProgress(top: number, height: number, line: number, n: number): number {
-  if (!(height > 0)) return 0;
-  return clamp01((line - top) / height) * n;
-}
-
 /** The chapter at `p`; the very end still belongs to the last one. */
 export const chapterAt = (p: number, n: number) => Math.min(n - 1, Math.max(0, Math.floor(p)));
 
@@ -32,7 +23,7 @@ const PLAY = 0.2;
 const FLY = 0.4;
 
 /**
- * One frame of the story's own time. The scroll only picks the chapter: from there the picture runs by itself, so it is
+ * One frame of the story's own time. A gesture only picks the chapter: from there the picture runs by itself, so it is
  * never left half way between two scenes. `rush` is how fast it hurries to the chapter that was picked.
  */
 export function advance(p: number, chapter: number, rush: number, dt: number): number {
