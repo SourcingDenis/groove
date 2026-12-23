@@ -1001,7 +1001,7 @@ export class Engine {
   private makeVoice(i: number, track: Project['tracks'][number]): Voice {
     return createVoice(track.kind, voiceSpec(track), () => {
       const tr = this.store.get().tracks[i];
-      return { buffer: getSample(tr.sample), slices: tr.slices };
+      return { buffer: getSample(tr.sample), slices: tr.slices, cuts: tr.cuts };
     });
   }
 

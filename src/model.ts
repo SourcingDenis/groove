@@ -112,6 +112,8 @@ export interface Track {
   sample: string | null;
   sampleName: string;
   slices: number;
+  /** where the cuts are, 0..1; absent = slices of one length (see slices.ts) */
+  cuts?: number[];
   /** effects after the instrument, in order */
   devices: Device[];
   /** absent = nothing moves by itself */
@@ -369,6 +371,7 @@ export function ensureRows(p: Pattern, length: number) {
 }
 
 import { arrFromSong } from './arrangement';
+import { validCuts } from './slices';
 
 /**
  * Brings a saved project up to the current version, or null if it can't be read.
@@ -400,6 +403,7 @@ export function migrate(raw: unknown): Project | null {
     if (ok.length) t.lfos = ok;
     else delete t.lfos;
   });
+  for (const t of p.tracks) if (t.cuts !== undefined && !validCuts(t.cuts, t.slices)) delete t.cuts;
   p.tracks.forEach((t, i) => { if (typeof t.color !== 'number') t.color = [0, 1, 2, 4, 7, 9, 11, 13][i % 8]; });
   if (!QUANTS.includes(p.quant)) p.quant = 16;
   if (typeof p.master !== 'number') p.master = 0;
