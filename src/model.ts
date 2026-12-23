@@ -193,6 +193,8 @@ export interface Project {
   quant: number;
   /** master fader, dB (-60 and below = silent) */
   master: number;
+  /** the warm master bus and the room reverb (engine/bus.ts); absent = off, as in every project from before it */
+  glue?: boolean;
 }
 
 export interface MuteScene {
@@ -256,9 +258,9 @@ const PATTERN_NAMES = [
   'Break', 'Drop', 'Groove', 'Twist', 'Return', 'Peak', 'Fade', 'Close',
 ];
 
-/** First preset of each kind: what a new track starts with. */
+/** What a new track starts with. Saved projects name their presets, so changing one here never changes an old beat. */
 export const DEFAULT_PRESET: Record<TrackKind, string> = {
-  kick: '909', snare: '909', hat: '909', bass: 'saw', lead: 'square', chord: 'pad', bell: 'bell', sampler: 'default',
+  kick: '909x', snare: '909x', hat: '909x', bass: 'sawx', lead: 'squarex', chord: 'padx', bell: 'bell', sampler: 'default',
 };
 
 export const defaultParams = (): SoundParams => ({ tune: 0, decay: 0.5, tone: 1 });
@@ -316,7 +318,7 @@ export function defaultProject(): Project {
   const tracks: Track[] = [
     track('Kick', 'kick', -4, 0, 0, 0, 0),
     track('Snare', 'snare', -8, 0.1, 0.15, 0, 1),
-    { ...track('Clap', 'snare', -8, 0.1, 0.15, 0, 6), preset: 'clap' },
+    { ...track('Clap', 'snare', -8, 0.1, 0.15, 0, 6), preset: 'clapx' },
     track('Hat', 'hat', -18, 0.15, 0, 0, 2),
     track('Bass', 'bass', -8, 0, 0, 0.5, 4),
     track('Lead', 'lead', -12, 0.15, 0.1, 0, 7),
@@ -334,6 +336,7 @@ export function defaultProject(): Project {
     muteScenes: Array.from({ length: MUTE_SCENES }, () => null),
     quant: 16,
     master: 0,
+    glue: true,
   };
 }
 
@@ -369,6 +372,7 @@ export function migrate(raw: unknown): Project | null {
   p.tracks.forEach((t, i) => { if (typeof t.color !== 'number') t.color = [0, 1, 2, 4, 7, 9, 11, 13][i % 8]; });
   if (!QUANTS.includes(p.quant)) p.quant = 16;
   if (typeof p.master !== 'number') p.master = 0;
+  if (p.glue !== true) delete p.glue;
   p.key ??= { root: 9, scale: 'chromatic' };
   if (!Array.isArray(p.muteScenes)) p.muteScenes = Array.from({ length: MUTE_SCENES }, () => null);
   // the old song chain became the arrangement

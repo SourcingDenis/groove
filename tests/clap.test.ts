@@ -12,7 +12,7 @@ describe('the clap', () => {
   it('ships in a new beat between the snare and the hat, with its clip empty', () => {
     const p = defaultProject();
     expect(p.tracks.map((t) => t.name)).toEqual(['Kick', 'Snare', 'Clap', 'Hat', 'Bass', 'Lead', 'Chord', 'Bell', 'Sample']);
-    expect(p.tracks[2]).toMatchObject({ kind: 'snare', preset: 'clap' });
+    expect(p.tracks[2]).toMatchObject({ kind: 'snare', preset: 'clapx' });
     expect(p.patterns.every((pt) => pt.steps.length === 9 && pt.has.length === 9 && pt.trackLen.length === 9)).toBe(true);
     expect(p.patterns[0].has).toEqual([true, true, false, true, true, false, true, false, false]);
     // every clip that is there holds notes and the empty ones hold none
@@ -23,10 +23,10 @@ describe('the clap', () => {
   it('keeps its sound when the kit changes; the first snare always follows the kit', () => {
     const s = new Store();
     s.applyKit('808');
-    expect(s.get().tracks.slice(0, 4).map((t) => t.preset)).toEqual(['808', '808', 'clap', '808']);
+    expect(s.get().tracks.slice(0, 4).map((t) => t.preset)).toEqual(['808', '808', 'clapx', '808']);
     s.setPreset(1, 'rim');
     s.applyKit('tech');
-    expect(s.get().tracks.slice(0, 4).map((t) => t.preset)).toEqual(['tech', 'tech', 'clap', 'tech']);
+    expect(s.get().tracks.slice(0, 4).map((t) => t.preset)).toEqual(['tech', 'tech', 'clapx', 'tech']);
   });
 
   it('a second drum on a kit sound follows the kit', () => {
@@ -41,7 +41,7 @@ describe('the clap', () => {
     expect(NEW_TRACKS.map((k) => k.id)).toEqual(['kick', 'snare', 'clap', 'hat', 'bass', 'lead', 'chord', 'bell', 'sampler']);
     const s = new Store(plainProject());
     s.addTrack('clap');
-    expect(s.get().tracks[8]).toMatchObject({ name: 'Clap', kind: 'snare', preset: 'clap' });
+    expect(s.get().tracks[8]).toMatchObject({ name: 'Clap', kind: 'snare', preset: 'clapx' });
     expect(columns(s.get())[0].tracks).toEqual([0, 1, 2, 8]);
     s.addBeat();
     expect(s.get().tracks.slice(9).map((t) => t.name)).toEqual(['Kick 2', 'Snare 2', 'Clap 2', 'Hat 2']);
@@ -59,5 +59,8 @@ describe('the clap', () => {
     expect(routeMidi(s.get(), 0, clap)?.track).toBe(clapOf(s));
     expect(routeMidi(s.get(), 0, { ...clap, note: 38 })?.track).toBe(1);
     expect(routeMidi(plainProject(), 0, clap)?.track).toBe(1);
+    // a beat made with the older clap sound
+    s.setPreset(clapOf(s), 'clap');
+    expect(routeMidi(s.get(), 0, clap)?.track).toBe(clapOf(s));
   });
 });

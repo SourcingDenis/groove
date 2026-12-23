@@ -7,11 +7,12 @@ import { chainSignature, chainTailSeconds, delaySeconds, SEND_DELAY_TIME } from 
 import { arrangementAt, arrBars, songAt, songMoved, songNext, songStart } from '../arrangement';
 import { previewTimes, type GenHit } from '../lab/generate';
 import { activeValues, storedValue, withAutomation } from '../automation';
+import { MasterBus, SendReverb } from './bus';
+import { Strip } from './strip';
 import { createVoice, type Voice } from './instruments';
 import { clampPatch } from '../lab/genome';
 import { getPreset, ringSeconds, type VoiceConfig } from '../presets';
 import { getSample } from './samples';
-import { CLIP_RANGE, softClipCurve } from '../mixer';
 import { ACCENT_VEL, applyFollow, applyLaunches, duckPoints, duckSources, effectiveParams, expandHits, type Placement, queuedSceneOf, queueScene, quantizeHit, STOP, type TickMark, type TrackLaunch, type Trigger, triggerForTrack, audibleTracks, clipsOf, trackLength } from './sequencer';
 
 /** One Session column as the screen shows it. */
@@ -83,7 +84,7 @@ export class Engine {
    * a lookahead in advance; a hit played now would land before those notes, which Tone's mono synths refuse.
    */
   private liveVoices: (Voice | null)[] = [];
-  private channels: Tone.Channel[] = [];
+  private channels: Strip[] = [];
   /** per-track entry gain: voices feed this, it feeds the channel (sidechain ducking automates it) */
   private inputs: Tone.Gain[] = [];
   private voicePreset: string[] = [];
@@ -110,11 +111,11 @@ export class Engine {
   private perfRevSend!: Tone.Gain;
   private delay!: Tone.FeedbackDelay;
   private revReturn!: Tone.Filter;
-  private reverb!: Tone.Reverb;
+  private reverb!: SendReverb;
   private analyser?: Tone.Analyser;
   private masterGain!: Tone.Gain;
   private masterMeter!: Tone.Meter;
-  private comp!: Tone.Compressor;
+  private bus!: MasterBus;
   /** metronome click: straight to the speakers, so it never reaches a recording or a render */
   private click?: Tone.Synth;
   private recorder?: Tone.Recorder;
@@ -402,7 +403,7 @@ export class Engine {
   master(): { level: number; reduction: number } {
     if (!this.built) return { level: 0, reduction: 0 };
     const v = this.masterMeter.getValue() as number;
-    return { level: v <= -60 ? 0 : Math.min(1, (v + 60) / 60), reduction: Math.abs(this.comp.reduction as number) };
+    return { level: v <= -60 ? 0 : Math.min(1, (v + 60) / 60), reduction: Math.abs(this.bus.reduction) };
   }
 
   /** FFT bins in dB (64), or null before the graph exists. */
@@ -768,28 +769,21 @@ export class Engine {
     this.syncSig = [];
 
     this.transport = Tone.getTransport();
-    const limiter = new Tone.Limiter(-1).toDestination();
-    // soft clipper before the limiter: peaks above about -6 dBFS are rounded off instead of
-    // slamming the limiter (dense patterns used to touch 0 dBFS). The shaper's curve covers
-    // ±CLIP_RANGE, so the signal is scaled down into it first.
-    const clipper = new Tone.WaveShaper(softClipCurve()).connect(limiter);
-    clipper.oversample = '2x';
-    const clipIn = new Tone.Gain(1 / CLIP_RANGE).connect(clipper);
-    const comp = new Tone.Compressor({ threshold: -14, ratio: 3, attack: 0.01, release: 0.2 }).connect(clipIn);
-    this.perfFilter = new Tone.Filter(20000, 'lowpass').connect(comp);
+    this.bus = new MasterBus(!!p.glue);
+    const limiter = this.bus.output.toDestination();
+    this.perfFilter = new Tone.Filter(20000, 'lowpass').connect(this.bus.input);
     const master = new Tone.Gain(1).connect(this.perfFilter);
     this.masterGain = master;
-    this.comp = comp;
     this.masterMeter = new Tone.Meter({ smoothing: 0.8 });
     limiter.connect(this.masterMeter);
     const dry = new Tone.Gain(1).connect(master);
 
     this.delay = new Tone.FeedbackDelay({ delayTime: delaySeconds(SEND_DELAY_TIME, p.bpm), maxDelay: 2, feedback: DELAY_FEEDBACK, wet: 1 }).connect(master);
-    this.reverb = new Tone.Reverb({ decay: 2.5, preDelay: 0.01, wet: 1 });
+    this.reverb = new SendReverb(!!p.glue);
     this.revReturn = new Tone.Filter(REVERB_BRIGHT, 'lowpass').connect(master);
-    this.reverb.connect(this.revReturn);
+    this.reverb.output.connect(this.revReturn);
     this.perfDelaySend = new Tone.Gain(0).connect(this.delay);
-    this.perfRevSend = new Tone.Gain(0).connect(this.reverb);
+    this.perfRevSend = new Tone.Gain(0).connect(this.reverb.input);
     dry.connect(this.perfDelaySend);
     dry.connect(this.perfRevSend);
 
@@ -798,7 +792,7 @@ export class Engine {
     this.recorder = this.offline ? undefined : new Tone.Recorder();
     if (this.recorder) limiter.connect(this.recorder);
 
-    this.nodes.push(limiter, clipper, clipIn, comp, master, this.masterMeter, dry, this.delay, this.reverb, this.revReturn,
+    this.nodes.push(master, this.masterMeter, dry, this.delay, this.revReturn,
       this.perfFilter, this.perfDelaySend, this.perfRevSend, this.analyser);
     if (this.recorder) {
       // Chrome stops pulling a graph that is entirely silent, and then MediaRecorder never
@@ -816,17 +810,18 @@ export class Engine {
     this.voicePreset = p.tracks.map(voiceSig);
     this.voiceRing = p.tracks.map(ringOf);
     this.voices.forEach((v) => {
-      const ch = new Tone.Channel({ volume: 0 }).connect(dry);
-      const input = new Tone.Gain(1).connect(ch);
+      const strip = new Strip();
+      const ch = strip.output.connect(dry);
+      const input = new Tone.Gain(1).connect(strip.input);
       const a = new Tone.Gain(0).connect(this.delay);
-      const b = new Tone.Gain(0).connect(this.reverb);
+      const b = new Tone.Gain(0).connect(this.reverb.input);
       const meter = new Tone.Meter({ smoothing: 0.8 });
       this.inputs.push(input);
       this.chains.push(this.makeChain(p.tracks[this.inputs.length - 1].devices, v.node, input));
       ch.connect(a);
       ch.connect(b);
       ch.connect(meter);
-      this.channels.push(ch);
+      this.channels.push(strip);
       this.sendA.push(a);
       this.sendB.push(b);
       this.meters.push(meter);
@@ -870,6 +865,7 @@ export class Engine {
     this.voices.forEach((v) => v.dispose());
     this.liveVoices.forEach((v) => v?.dispose());
     [...this.channels, ...this.inputs, ...this.sendA, ...this.sendB, ...this.peakTaps, ...this.meters, ...this.nodes].forEach((n) => n.dispose());
+    if (this.built) { this.bus.dispose(); this.reverb.dispose(); }
     this.chains.forEach((c) => this.disposeChain(c));
     this.chains = [];
     this.voices = [];
@@ -893,6 +889,8 @@ export class Engine {
     this.transport.swing = p.swing;
     this.transport.swingSubdivision = '16n';
     this.masterGain.gain.value = p.master <= -60 ? 0 : Tone.dbToGain(p.master);
+    this.bus.setGlue(!!p.glue);
+    this.reverb.setGlue(!!p.glue);
     p.tracks.forEach((track, i) => {
       if (!this.channels[i]) return;
       if (this.voicePreset[i] !== voiceSig(track)) {

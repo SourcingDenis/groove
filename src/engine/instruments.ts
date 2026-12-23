@@ -1,5 +1,7 @@
 import * as Tone from 'tone';
 import { defaultParams, type SoundParams, type TrackKind } from '../model';
+import { renderDrum, VARIANTS, VEL_LAYERS, velLayer, type DrumCfg } from './drums';
+import { cutoffs, envAt, harmonics, synthSpec, unisonVoices, type Env, type SynthCfg, type SynthSpec } from './synth';
 import { getPreset, type VoiceConfig, type BassCfg, type BellCfg, type ChordCfg, type KickCfg, type LeadCfg, type NoiseCfg } from '../presets';
 
 /** How one hit differs from a plain trigger. */
@@ -215,6 +217,86 @@ function sampler(source: SamplerSource): Voice {
       filter.frequency.value = toneHz(next.tone);
     },
     dispose: () => filter.dispose(),
+  };
+}
+
+/** Rendered hits by patch, decay, layer, take and rate: shared by the sequencer's voice, the live one and renders. */
+const hits = new Map<string, AudioBuffer>();
+const HITS_MAX_SAMPLES = 6_000_000; // ~24 MB
+let hitSamples = 0;
+
+function drumHit(c: DrumCfg, sig: string, decay: number, layer: number, variant: number, ctx: Tone.BaseContext): AudioBuffer {
+  // 20 positions of the decay knob are enough, and an automated one does not render anew on every step
+  const d = Math.round(decay * 20) / 20;
+  const key = `${sig}|${d}|${layer}|${variant}|${ctx.sampleRate}`;
+  let buf = hits.get(key);
+  if (buf) hits.delete(key); // put back at the end: the oldest go first
+  else {
+    const data = renderDrum(c, decayFactor(d), layer, variant, ctx.sampleRate);
+    buf = ctx.createBuffer(1, data.length, ctx.sampleRate);
+    buf.copyToChannel(data as Float32Array<ArrayBuffer>, 0);
+    hitSamples += data.length;
+  }
+  hits.set(key, buf);
+  for (const [k, b] of hits) {
+    if (hitSamples <= HITS_MAX_SAMPLES || k === key) break;
+    hits.delete(k);
+    hitSamples -= b.length;
+  }
+  return buf;
+}
+
+/** The modelled drums (drums.ts): ready-made hits, a brighter one for a harder strike and never the same take twice running. */
+function modelled(c: DrumCfg): Voice {
+  const filter = new Tone.Filter(toneHz(1), 'lowpass');
+  const sig = JSON.stringify(c);
+  let base = defaultParams();
+  let take = 0;
+  let last: Tone.ToneBufferSource | null = null;
+  let warm: ReturnType<typeof setTimeout> | undefined;
+  if (!(filter.context instanceof Tone.OfflineContext)) {
+    // render ahead, one hit per task, so that the first bar finds them ready and the screen never waits
+    let i = 0;
+    const next = () => {
+      if (i >= VEL_LAYERS * VARIANTS) return;
+      drumHit(c, sig, base.decay, VEL_LAYERS - 1 - (i % VEL_LAYERS), Math.floor(i / VEL_LAYERS), filter.context);
+      i++;
+      warm = setTimeout(next, 4);
+    };
+    warm = setTimeout(next, 4);
+  }
+  return {
+    node: filter,
+    trigger(time, vel, _notes, o = {}) {
+      const p = o.params ?? base;
+      filter.frequency.setValueAtTime(toneHz(p.tone), time);
+      const buffer = drumHit(c, sig, p.decay, velLayer(vel), take, filter.context);
+      take = (take + 1) % VARIANTS;
+      // a kick is one drum: the next hit takes over from the tail, two lows at once would only cancel or pile up
+      if (c.kind === 'kick') last?.stop(time);
+      const src: Tone.ToneBufferSource = new Tone.ToneBufferSource({
+        context: filter.context,
+        url: buffer,
+        playbackRate: Math.pow(2, p.tune / 12),
+        fadeOut: 0.008,
+        onended: () => {
+          if (last === src) last = null;
+          // freeing nodes inside `Tone.Offline` empties the render, see freeOnStop
+          if (!(filter.context instanceof Tone.OfflineContext)) src.dispose();
+        },
+      });
+      src.connect(filter);
+      src.start(time, 0, undefined, vel);
+      last = src;
+    },
+    setParams(p) {
+      base = p;
+      filter.frequency.value = toneHz(p.tone);
+    },
+    dispose() {
+      clearTimeout(warm);
+      filter.dispose();
+    },
   };
 }
 
@@ -458,9 +540,278 @@ function bell(c: BellCfg): Voice {
   );
 }
 
+/** Waveforms are the same for every note: made once per context. */
+const waves = new WeakMap<object, Map<string, PeriodicWave>>();
+const PHASES = 7;
+function wave(ctx: Tone.BaseContext, osc: SynthSpec['osc'], phase: number): PeriodicWave {
+  let own = waves.get(ctx);
+  if (!own) waves.set(ctx, (own = new Map()));
+  const key = `${osc}${phase}`;
+  let w = own.get(key);
+  if (!w) {
+    // steps of an irrational fraction: no two starting points fall together
+    const { real, imag } = harmonics(osc, (phase * 0.618) % 1);
+    own.set(key, (w = ctx.createPeriodicWave(real, imag, { disableNormalization: true })));
+  }
+  return w;
+}
+
+interface SynthNote { midi: number; end: number; choke(time: number, seconds: number): void; release(time: number): void; glide(time: number, midi: number, seconds: number): void }
+
+/** Notes one track may ring at once; the oldest makes way. Every note is up to nine oscillators. */
+const MAX_NOTES = 12;
+
+/**
+ * The modelled bass, lead and chords: every note is its own set of native nodes, made when it is played and
+ * dropped when it has faded. Unison copies start at different phases and sit across the stereo field, the filter
+ * opens with the strength of the hit, and no two notes are tuned quite alike.
+ */
+function rich(c: SynthCfg): Voice {
+  const s = synthSpec(c);
+  const mono = c.kind !== 'chord';
+  const ref = c.kind === 'bass' ? 36 : 60;
+  const filter = new Tone.Filter(toneHz(1), 'lowpass');
+  const ctx = filter.context;
+  const offline = ctx instanceof Tone.OfflineContext;
+  const copies = unisonVoices(s.unison, s.detune, s.width);
+  const out = ctx.createGain();
+  let shaper: WaveShaperNode | null = null;
+  if (s.drive > 0) {
+    shaper = ctx.createWaveShaper();
+    const pre = 1 + s.drive * 4;
+    // unity slope for quiet sounds would make drive a volume knob: scale so that a full note keeps its level
+    shaper.curve = Float32Array.from({ length: 2049 }, (_, i) => Math.tanh((i / 1024 - 1) * pre * 1.4) / Math.tanh(pre * 0.7) * 0.5 * s.post);
+    shaper.oversample = '2x';
+    out.connect(shaper);
+    Tone.connect(shaper, filter);
+  } else {
+    out.gain.value = s.post;
+    Tone.connect(out, filter);
+  }
+  // one slow movement for the whole chord, one vibrato clock for every note
+  const lfo = (hz: number, depth: number) => {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.frequency.value = hz;
+    g.gain.value = depth;
+    o.connect(g);
+    o.start();
+    return { o, g };
+  };
+  const drift = s.drift > 0 ? lfo(0.13, s.drift * 600) : null;
+  const vibrato = s.vibrato > 0 ? lfo(5.4, s.vibrato) : null;
+
+  let base = defaultParams();
+  let count = 0;
+  let sounding: SynthNote[] = [];
+  let held: SynthNote | null = null;
+  let last: { midi: number; time: number } | null = null;
+  /** keys that are down, by the note they were pressed as */
+  const down = new Map<number, SynthNote>();
+
+  const play = (time: number, vel: number, midi: number, p: SoundParams): SynthNote => {
+    count++;
+    const wobble = Math.sin(count * 12.9898) * 43758.5453;
+    const r = wobble - Math.floor(wobble); // 0..1, the same in every render
+    const k = decayFactor(p.decay);
+    const amp: Env = { from: 0, peak: vel, sustain: vel * s.sustain, attack: s.attack, tau: (s.decay * k) / 3 };
+    const cut = cutoffs(s, midi, vel, ref);
+    const sweep: Env = { from: cut.low, peak: cut.high * (0.97 + r * 0.06), sustain: cut.low + (cut.high - cut.low) * 0.12, attack: Math.min(0.02, s.attack), tau: (s.decay * k) / 3 };
+    const fade = (s.release * (c.kind === 'chord' ? k : 1)) / 5;
+
+    const vca = ctx.createGain();
+    // a fader of its own for cutting the note short: the envelope may already be on its way down
+    const gate = ctx.createGain();
+    vca.connect(gate);
+    gate.connect(out);
+    const lp = [0.6, s.Q].map((q) => {
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.Q.value = 20 * Math.log10(q); // a low-pass takes its resonance in dB
+      drift?.g.connect(f.detune);
+      return f;
+    });
+    lp[0].connect(lp[1]);
+    lp[1].connect(vca);
+    const freqs = lp.map((f) => f.frequency);
+    const start = (e: Env, params: AudioParam[]) => params.forEach((a) => {
+      a.setValueAtTime(e.from, time);
+      a.linearRampToValueAtTime(e.peak, time + e.attack);
+      a.setTargetAtTime(e.sustain, time + e.attack, e.tau);
+    });
+    start(amp, [vca.gain]);
+    start(sweep, freqs);
+
+    // every oscillator's pitch hangs on one value in cents: slides and vibrato move them together
+    const pitch = ctx.createConstantSource();
+    const cents = (r - 0.5) * 5;
+    const from = s.glide > 0.004 && last && time - last.time < 1 ? (last.midi - midi) * 100 : 0;
+    pitch.offset.setValueAtTime(cents + from, time);
+    if (from) pitch.offset.linearRampToValueAtTime(cents, time + s.glide);
+    pitch.start(time);
+    const vib = vibrato ? ctx.createGain() : null;
+    if (vib) {
+      vibrato!.g.connect(vib);
+      vib.gain.setValueAtTime(0, time);
+      vib.gain.setValueAtTime(0, time + 0.18);
+      vib.gain.linearRampToValueAtTime(1, time + 0.6);
+    }
+    const sources: AudioScheduledSourceNode[] = [pitch];
+    const osc = (kind: SynthSpec['osc'], phase: number, ratio: number, detune: number, outs: [gain: number, to: AudioNode][]) => {
+      const o = ctx.createOscillator();
+      o.setPeriodicWave(wave(ctx, kind, phase));
+      o.frequency.value = hz(midi) * ratio;
+      o.detune.value = detune;
+      pitch.connect(o.detune);
+      vib?.connect(o.detune);
+      const gains = outs.map(([gain, to]) => {
+        const g = ctx.createGain();
+        g.gain.value = gain;
+        o.connect(g);
+        g.connect(to);
+        return g;
+      });
+      o.start(time);
+      sources.push(o);
+      return gains[0];
+    };
+    if (s.width > 0 && copies.length > 1) {
+      // two buses instead of a panner per copy
+      const merge = ctx.createChannelMerger(2);
+      merge.connect(lp[0]);
+      const sides = [0, 1].map((ch) => {
+        const g = ctx.createGain();
+        g.connect(merge, 0, ch);
+        return g;
+      });
+      copies.forEach((u, i) => {
+        // constant power, 1 on both sides in the centre
+        const at = ((u.pan + 1) * Math.PI) / 4;
+        const g = u.gain * s.level * Math.SQRT2;
+        osc(s.osc, (i + count) % PHASES, 1, u.cents, [[g * Math.cos(at), sides[0]], [g * Math.sin(at), sides[1]]]);
+      });
+    } else copies.forEach((u, i) => osc(s.osc, (i + count) % PHASES, 1, u.cents, [[u.gain * s.level, lp[0]]]));
+    if (s.sub > 0) osc('sine', 0, 0.5, 0, [[s.sub * s.level, vca]]);
+    if (s.tine > 0) {
+      const g = osc('sine', 0, 7, 0, [[0, vca]]);
+      g.gain.setValueAtTime(s.tine * s.level * vel * 0.5, time);
+      g.gain.setTargetAtTime(0, time, 0.07);
+    }
+
+    const stopAt = (t: number) => { note.end = t; sources.forEach((o) => o.stop(t)); };
+    /** leave the curve at `t` and fall to `to` */
+    const fall = (e: Env, params: AudioParam[], t: number, to: number, tau: number) => params.forEach((a) => {
+      const v = envAt(e, t - time);
+      a.cancelScheduledValues(t);
+      if (t - time < e.attack) a.linearRampToValueAtTime(v, Math.max(t, time));
+      else a.setValueAtTime(v, t);
+      a.setTargetAtTime(to, t, tau);
+    });
+    let ended = false;
+    const note: SynthNote = {
+      midi,
+      end: Infinity,
+      release(t) {
+        if (ended) return;
+        ended = true;
+        const at = Math.max(t, time + 0.001);
+        fall(amp, [vca.gain], at, 0, fade);
+        fall(sweep, freqs, at, cut.low, fade);
+        stopAt(at + fade * 8);
+      },
+      choke(t, seconds) {
+        if (note.end <= t) return;
+        const at = Math.max(t, time);
+        gate.gain.setValueAtTime(1, at);
+        gate.gain.linearRampToValueAtTime(0, at + seconds);
+        ended = true;
+        stopAt(at + seconds + 0.005);
+      },
+      glide(t, to, seconds) {
+        // from where the last slide left it: `midi` is the note it stands on
+        pitch.offset.cancelScheduledValues(t);
+        pitch.offset.setValueAtTime(cents + (note.midi - midi) * 100, t);
+        pitch.offset.linearRampToValueAtTime(cents + (to - midi) * 100, t + seconds);
+        note.midi = to;
+      },
+    };
+    pitch.onended = () => {
+      if (offline) return;
+      gate.disconnect();
+      lp.forEach((f) => drift?.g.disconnect(f.detune));
+      if (vib) vibrato?.g.disconnect(vib);
+    };
+    last = { midi, time };
+    sounding = sounding.filter((n) => n.end > time);
+    while (sounding.length >= MAX_NOTES) sounding.shift()!.choke(time, 0.01);
+    sounding.push(note);
+    return note;
+  };
+
+  const releaseHeld = (time: number) => {
+    held?.release(time);
+    held = null;
+    down.forEach((n) => n.release(time));
+    down.clear();
+  };
+  const lift = (time: number, notes: number[]) => notes.forEach((n) => {
+    down.get(n)?.release(time);
+    down.delete(n);
+  });
+  /** a mono instrument has one note: a new one takes over from whatever still rings */
+  const takeOver = (time: number) => {
+    if (!mono) return;
+    sounding.forEach((n) => n.choke(time, 0.008));
+    held = null;
+    down.clear();
+  };
+
+  return {
+    node: filter,
+    trigger(time, vel, notes, o = {}) {
+      const p = o.params ?? base;
+      filter.frequency.setValueAtTime(toneHz(p.tone), time);
+      const list = mono ? [notes[0] ?? ref] : notes;
+      if (!list.length) return;
+      const gate = o.gate ?? filter.toSeconds(mono ? '16n' : '8n');
+      if (mono && o.slide && held) {
+        held.glide(time, list[0] + p.tune, Math.max(s.glide, GLIDE));
+        if (last) last = { midi: list[0] + p.tune, time };
+        if (!o.hold) { held.release(time + (o.gate ?? GATE_16TH)); held = null; }
+        return;
+      }
+      takeOver(time);
+      const made = list.map((n) => play(time, vel, n + p.tune, p));
+      if (mono && o.hold) held = made[0];
+      else made.forEach((n) => n.release(time + gate));
+    },
+    press(time, vel, notes) {
+      if (mono) takeOver(time);
+      else lift(time, notes);
+      filter.frequency.setValueAtTime(toneHz(base.tone), time);
+      (mono ? notes.slice(0, 1) : notes).forEach((n) => down.set(n, play(time, vel, n + base.tune, base)));
+    },
+    lift,
+    releaseHeld,
+    setParams(p) {
+      base = p;
+      filter.frequency.value = toneHz(p.tone);
+    },
+    dispose() {
+      [drift, vibrato].forEach((l) => { l?.o.stop(); l?.g.disconnect(); });
+      sounding.forEach((n) => { if (n.end === Infinity) n.release(ctx.currentTime); });
+      out.disconnect();
+      shaper?.disconnect();
+      filter.dispose();
+    },
+  };
+}
+
 /** `preset` is a built-in preset id, or a ready-made patch (an evolved sound). */
 export function createVoice(kind: TrackKind, preset: string | VoiceConfig, source: SamplerSource): Voice {
   const cfg = typeof preset === 'string' ? getPreset(kind, preset).config : preset;
+  if ((cfg.kind === 'kick' || cfg.kind === 'snare' || cfg.kind === 'hat') && (cfg.model ?? 0) >= 0.5) return modelled(cfg);
+  if ((cfg.kind === 'bass' || cfg.kind === 'lead' || cfg.kind === 'chord') && (cfg.model ?? 0) >= 0.5) return rich(cfg);
   switch (cfg.kind) {
     case 'kick': return kick(cfg);
     case 'snare':

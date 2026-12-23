@@ -72,9 +72,18 @@ export function softClip(x: number): number {
   return Math.sign(x) * (CLIP_KNEE + r * Math.tanh((a - CLIP_KNEE) / r));
 }
 
-/** WaveShaper curve of `n` points over the input range ±CLIP_RANGE (see `softClip`). */
-export function softClipCurve(n = 4096): Float32Array {
+/** WaveShaper curve of `n` points over the input range ±CLIP_RANGE. */
+function curveOf(f: (x: number) => number, n: number): Float32Array {
   const c = new Float32Array(n);
-  for (let i = 0; i < n; i++) c[i] = softClip(((i / (n - 1)) * 2 - 1) * CLIP_RANGE);
+  for (let i = 0; i < n; i++) c[i] = f(((i / (n - 1)) * 2 - 1) * CLIP_RANGE);
   return c;
 }
+export const softClipCurve = (n = 4096): Float32Array => curveOf(softClip, n);
+
+const TAPE_DRIVE = 0.8;
+const TAPE_BIAS = 0.1;
+/** Tape-like saturation: bends from the first dB on, a little more on one side (the even harmonics that read as warmth). Quiet sounds keep their level. */
+export const tape = (x: number): number =>
+  (Math.tanh(TAPE_DRIVE * x + TAPE_BIAS) - Math.tanh(TAPE_BIAS)) / (TAPE_DRIVE * (1 - Math.tanh(TAPE_BIAS) ** 2));
+/** an odd count: silence must land on a point of the curve that is exactly zero */
+export const tapeCurve = (n = 4097): Float32Array => curveOf(tape, n);

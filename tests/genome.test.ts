@@ -44,7 +44,10 @@ describe('genome', () => {
   it('mutation changes numbers, and zero amount leaves them', () => {
     const base = PRESETS.bass[0].config;
     expect(mutate(base, 0.5, mulberry32(3))).not.toEqual(base);
-    expect(mutate(base, 0, mulberry32(3))).toEqual(base);
+    // genes the patch did not have yet are written out at their neutral defaults
+    expect(mutate(base, 0, mulberry32(3))).toMatchObject(base);
+    const full = PRESETS.bass.find((p) => p.id === 'sawx')!.config;
+    expect(mutate(full, 0, mulberry32(3))).toEqual(full);
   });
 
   it('a patch saved before a gene existed stays as it was (the voice reads the default, not the middle of the range)', () => {

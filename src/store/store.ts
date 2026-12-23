@@ -639,9 +639,9 @@ export class Store {
   // --- device chain ---
 
   /** Appends a device; returns its id, or null when the chain is full. */
-  addDevice(track: number, kind: DeviceKind): string | null {
+  addDevice(track: number, kind: DeviceKind, id?: string): string | null {
     if (!canAddDevice(this.project.tracks[track].devices)) return null;
-    const d = defaultDevice(kind);
+    const d = defaultDevice(kind, id);
     this.edit((p) => { p.tracks[track].devices.push(d); });
     return d.id;
   }
@@ -886,6 +886,11 @@ export class Store {
 
   setMaster(db: number) {
     this.editShallow((p) => { p.master = Math.max(-60, Math.min(6, db)); });
+  }
+
+  /** The warm master bus on or off; one undo step. */
+  setGlue(on: boolean) {
+    this.edit((p) => { if (on) p.glue = true; else delete p.glue; });
   }
 
   setMix(track: number, key: 'vol' | 'pan' | 'sendA' | 'sendB', value: number) {

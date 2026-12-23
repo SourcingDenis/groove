@@ -23,7 +23,7 @@ describe('the guide starts clean', () => {
       expect(filledRoles(p, 0)).toEqual(none);
       expect(p.patterns.every((pt) => pt.has.every((h) => !h))).toBe(true);
       for (const r of ORDER) expect(roleTracks(p, r).length, r).toBe(r === 'beat' ? 3 : 1);
-      if (g.sound?.presets?.bass) expect(p.tracks[roleTracks(p, 'bass')[0]].preset).toBe(g.sound.presets.bass);
+      if (g.sound.presets.bass) expect(p.tracks[roleTracks(p, 'bass')[0]].preset).toBe(g.sound.presets.bass);
     }
   });
 });
