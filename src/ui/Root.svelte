@@ -3,7 +3,7 @@
   import { tl } from '../i18n.svelte';
   import { account, signInFirst, signInWithGoogle } from '../connect/account.svelte';
   import { FEATURE_IDS, features } from './site/content';
-  import { APP_HASH, parseRoute } from './site/route';
+  import { APP_HASH, parseRoute, START_HASH } from './site/route';
   import { byEmail } from './site/email.svelte';
   import { celebrate, opensApp } from './site/confetti';
   import './site/fx.css';
@@ -23,10 +23,10 @@
   /** Every link into the app goes through Google first; it comes back into the app (account.svelte.ts). */
   let leaving = false;
   let signInError = $state('');
-  async function signIn() {
+  async function signIn(to: string) {
     if (leaving) return;
     leaving = true;
-    signInError = await signInWithGoogle();
+    signInError = await signInWithGoogle(to);
     if (signInError) leaving = false; // else the page is on its way
   }
 
@@ -43,10 +43,12 @@
     const el = site;
     if (!el) return;
     const onClick = (e: MouseEvent) => {
-      if (signInFirst() && opensApp(e, APP_HASH)) {
+      const to = [APP_HASH, START_HASH].find((h) => opensApp(e, h));
+      if (!to) return;
+      if (signInFirst()) {
         e.preventDefault();
-        void signIn();
-      } else celebrate(e, APP_HASH);
+        void signIn(to);
+      } else celebrate(e, to);
     };
     el.addEventListener('click', onClick);
     return () => el.removeEventListener('click', onClick);

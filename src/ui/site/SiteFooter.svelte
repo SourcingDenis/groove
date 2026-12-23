@@ -1,12 +1,12 @@
 <script lang="ts">
-  /** The site's footer: the first beat on top, where to start, the knowledge base, a page per feature, and the project itself. */
+  /** The site's footer: the way to a first beat on top (the step-by-step guide in the app), where to start, the knowledge base, a page per feature, and the project itself. */
   import { i18n, setLang, tl } from '../../i18n.svelte';
   import Logo from '../Logo.svelte';
   import { signInFirst } from '../../connect/account.svelte';
   import SignInCta from './SignInCta.svelte';
   import { features, stages } from './content';
   import { groups as helpGroups, ARTICLES } from '../../help';
-  import { APP_HASH, featureHash, HELP_HASH, helpHash, HOW_HASH, howHash } from './route';
+  import { APP_HASH, featureHash, HELP_HASH, helpHash, HOW_HASH, howHash, START_HASH } from './route';
 
   const REPO = 'https://github.com/SourcingDenis/groove';
   /** `onSame`: a link to the page that is already open changes no hash, so the site has to be told to scroll */
@@ -23,7 +23,7 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <footer onclick={click}>
   <div class="first">
-    <a href={howHash('first-beat')}>
+    <a href={START_HASH}>
       <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
       <span>{tl('Your first beat in five minutes')}</span>
       <span class="go" aria-hidden="true">→</span>

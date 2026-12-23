@@ -81,7 +81,8 @@
   let wantBars = $state<Bars>(NEW_BARS);
 
   const role = $derived(isRole(stage) ? stage : null);
-  const filled = $derived(filledRoles(project, scene));
+  /** until a style is chosen the open project is some other beat: nothing of this one is made */
+  const filled = $derived.by(() => { const f = filledRoles(project, scene); if (!started) for (const r of ORDER) f[r] = false; return f; });
   const anyFilled = $derived(ORDER.some((r) => filled[r]));
   const next = $derived(role ? nextStage(filled, skipped, role) : null);
   /** where the main button goes once the part on screen is accepted */

@@ -2,6 +2,7 @@
   import { tl } from '../../i18n.svelte';
   import { concepts, firstBeat, firstBeatPhone, shortcuts } from './content';
   import { reveal } from './fx';
+  import { START_HASH } from './route';
   import DiagramFlow from './diagrams/DiagramFlow.svelte';
   import DiagramSteps from './diagrams/DiagramSteps.svelte';
   import DiagramClips from './diagrams/DiagramClips.svelte';
@@ -51,6 +52,7 @@
         {#each recipe as r, i}<li use:reveal={i * 70}>{r}</li>{/each}
       </ol>
       {/key}
+      <a class="btn primary begin" href={START_HASH}>{tl('Make it step by step')} →</a>
     </div>
     <div class="keys" id="keys" use:reveal={120}>
       <h3>{tl('Keys')}</h3>
@@ -87,6 +89,7 @@
   .seg button { min-height: 32px; padding: 0 12px; font: 600 12px var(--mono); background: transparent; border-color: transparent; color: var(--text-2); }
   .seg button.sel { background: var(--surface-3); color: var(--text-1); }
   .quick ol { margin: 0; padding-left: 22px; display: grid; gap: var(--s-2); color: var(--text-2); font-size: 15px; line-height: 1.5; }
+  .begin { margin-top: var(--s-4); }
   .quick li::marker { color: var(--accent); font: 700 13px var(--mono); }
   dl { margin: 0; display: grid; gap: var(--s-2); }
   dl div { display: flex; align-items: baseline; gap: var(--s-3); }
