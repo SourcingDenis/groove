@@ -162,8 +162,8 @@
     if (!r.started) return; // nothing was made: back to the projects screen
     if (wasHome || r.done) showProject();
     if (!r.done) return;
-    // the song is what was made last: show it on the timeline
-    if (phoneUi) void tick().then(() => shell?.goPage('song'));
+    // the song is what was made last: show it
+    if (phoneUi) void tick().then(() => shell?.showSong());
     else section = 'arrange';
   }
 
@@ -598,7 +598,7 @@
         notice = tl('Lay scenes out on the timeline first, then play them as a song.');
         return;
       }
-      // the phone has no timeline to fill by hand: the filled rows of the grid become the song
+      // the phone's ▶ on an empty song: the filled rows of the grid become the song
       if (store.arrFromScenes(usedScenes(project))) notifyUndo(tl('Song made from the rows'), store);
       else { notice = tl('Fill a row of the grid first, then play the rows as a song.'); return; }
     }
@@ -889,7 +889,9 @@
       {renderHint}
       {stemsHint}
       rendered={rendered ? { name: rendered.name, size: rendered.blob.size } : null}
-      song={project.mode === 'arrangement'}
+      {songFrom}
+      onSongFrom={setSongFrom}
+      onPlayFrom={(b) => void playFrom(b)}
       onToggle={toggle}
       onProjects={() => (sheet = 'project')}
       onHome={showProjects}

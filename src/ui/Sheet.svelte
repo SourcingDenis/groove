@@ -35,14 +35,17 @@
     const forget = sheetOpened(() => onClose());
     return () => { forget(); dlg?.close(); };
   });
+  // a sheet opened by a hold is under the finger when it lifts: only a press that began on the backdrop closes it
+  let pressed = false;
   function backdrop(e: MouseEvent) {
-    if (e.target === dlg) onClose();
+    if (pressed && e.target === dlg) onClose();
+    pressed = false;
   }
 </script>
 
 <!-- the native dialog gives a focus trap, Escape and a backdrop -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<dialog bind:this={dlg} class="sheet" class:dragging={drag !== null} style:transform={dy ? `translateY(${dy}px)` : undefined} aria-label={title} onclose={onClose} onclick={backdrop}>
+<dialog bind:this={dlg} class="sheet" class:dragging={drag !== null} style:transform={dy ? `translateY(${dy}px)` : undefined} aria-label={title} onclose={onClose} onpointerdown={(e) => (pressed = e.target === dlg)} onclick={backdrop}>
   <!-- the pull is a shortcut: the cross and the backdrop close the sheet for everyone else -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <header onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>

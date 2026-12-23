@@ -15,10 +15,11 @@
 </div>
 
 <style>
-  .toasts { position: fixed; left: 0; right: 0; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 60; display: flex; justify-content: center; pointer-events: none; padding: 0 8px; }
+  /* --tray: what a screen keeps above the bottom edge and a message must not cover (SimpleSong's scenes) */
+  .toasts { position: fixed; left: 0; right: 0; bottom: calc(12px + var(--tray, 0px) + env(safe-area-inset-bottom)); z-index: 60; display: flex; justify-content: center; pointer-events: none; padding: 0 8px; }
   .toast { pointer-events: auto; display: flex; align-items: center; gap: 8px; max-width: 520px; padding: 6px 6px 6px 14px; border-radius: var(--r-panel); background: var(--surface-3); color: var(--text-1); border: 1px solid var(--border); box-shadow: 0 6px 24px #0008; font-size: var(--fs-body); }
   .msg { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .undo { font-weight: 600; }
   .x { background: transparent; border-color: transparent; }
-  @media (max-width: 599px) { .toasts { bottom: calc(84px + env(safe-area-inset-bottom)); } }
+  @media (max-width: 599px) { .toasts { bottom: calc(84px + var(--tray, 0px) + env(safe-area-inset-bottom)); } }
 </style>

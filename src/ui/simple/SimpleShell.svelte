@@ -27,6 +27,7 @@
   import { colLabel } from './names';
   import SimpleClip from './SimpleClip.svelte';
   import SimpleGrid from './SimpleGrid.svelte';
+  import SimpleSong from './SimpleSong.svelte';
   import SimpleSound from './SimpleSound.svelte';
   import SimpleMixer from './SimpleMixer.svelte';
   import SimpleGen from './SimpleGen.svelte';
@@ -59,7 +60,6 @@
     stemsHint: string;
     /** the audio made on the Share page, kept until the project changes */
     rendered: { name: string; size: number } | null;
-    song: boolean;
     onToggle: () => void;
     onProjects: () => void;
     /** back to the projects screen */
@@ -75,7 +75,11 @@
     onShareLink: () => void;
     onShareAudio: () => void;
     onSaveAudio: () => void;
+    /** play the song, making it from the rows first when there is none */
     onSong: () => void;
+    songFrom: number | null;
+    onSongFrom: (bar: number | null) => void;
+    onPlayFrom: (bar: number) => void;
     /** the full step editor for a step of the current scene */
     onStep: (track: number, step: number) => void;
     /** the track the full sound page shows */
@@ -152,6 +156,22 @@
     history.go(1 - stack.length);
     // if no popstate comes (entries lost), do not leave the person on the old screen
     setTimeout(() => { if (stack.length > 1) stack = [{ kind: 'grid' }]; }, 300);
+  }
+  /** The first screen has two sides: the clips, and the song made of them. */
+  let view = $state<'clips' | 'song'>('clips');
+  let songMenu = $state(false);
+  export function showSong() {
+    view = 'song';
+    home();
+  }
+  /** ▶ plays what is on screen: the song on its side, the clips on theirs and in the clip editor. ■ stops either. */
+  function toggle() {
+    const onSong = top.kind === 'grid' && view === 'song';
+    if (!p.playing && onSong) {
+      if (!p.project.arr.length) { p.onSong(); return; }
+      p.store.setMode('arrangement');
+    } else if (!p.playing && (top.kind === 'grid' || top.kind === 'clip')) p.store.setMode('session');
+    p.onToggle();
   }
   const colById = (id: string) => cols.find((c) => c.id === id) ?? null;
   // a column that went away (its track was removed) sends the screen back to the grid
@@ -283,20 +303,21 @@
   let more = $state(false);
   const PAGES: { id: MorePage; label: string; hint: string }[] = [
     { id: 'ideas', label: 'Ideas', hint: 'Record a hum, catch a spark' },
-    { id: 'song', label: 'Song', hint: 'Lay scenes out on a timeline' },
     { id: 'share', label: 'Share and export', hint: 'Link, audio, stems, recording' },
     { id: 'live', label: 'Play live', hint: 'Record notes, pads, effects, motion' },
     { id: 'tempo', label: 'Tempo and key', hint: 'BPM, swing, key, metronome' },
     { id: 'mixer', label: 'Mixer', hint: 'Levels, pan, sends' },
     { id: 'tracks', label: 'Tracks', hint: 'Rename, reorder, remove' },
   ];
-  const pageTitle = (id: MorePage) => (id === 'sound' ? tl('Sound') : id === 'mixer-full' ? tl('Mixer') : tl(PAGES.find((x) => x.id === id)?.label ?? ''));
+  const pageTitle = (id: MorePage) => (id === 'song' ? tl('Detailed timeline') : id === 'sound' ? tl('Sound') : id === 'mixer-full' ? tl('Mixer') : tl(PAGES.find((x) => x.id === id)?.label ?? ''));
   const onMixer = $derived(top.kind === 'page' && top.page === 'mixer');
 
   // the rows of the grid are the parts of a song: one tap lines them up on the timeline (one undo step)
   const rowsFilled = $derived(usedScenes(p.project));
   function makeSong() {
-    if (p.store.arrFromScenes(rowsFilled)) notifyUndo(tl('Song made from the rows'), p.store);
+    if (!p.store.arrFromScenes(rowsFilled)) return;
+    p.onSongFrom(null);
+    notifyUndo(tl('Song made from the rows'), p.store);
   }
   // hints close for good, but `hintSeen` reads storage: this counter makes what depends on it look again
   let hintTick = $state(0);
@@ -311,11 +332,18 @@
 
 <div class="simple">
   <!-- header: changes with the screen -->
-  <header>
+  <header class:home={top.kind === 'grid'}>
     {#if top.kind === 'grid'}
       <button class="ic" onclick={p.onHome} aria-label={tl('All projects')}><Icon name="left" size={20} /></button>
       <button class="title" onclick={p.onProjects} aria-haspopup="dialog">{p.projectName}</button>
       <button class="ic" data-tour="simple-more" onclick={() => (more = true)} aria-haspopup="dialog" aria-label={tl('More')}>⋯</button>
+      <div class="sides" data-tour="simple-sides">
+        <div class="seg" role="group" aria-label={tl('Clips or song')}>
+          <button class:sel={view === 'clips'} aria-pressed={view === 'clips'} onclick={() => (view = 'clips')}>{tl('Clips')}</button>
+          <button class:sel={view === 'song'} aria-pressed={view === 'song'} onclick={() => (view = 'song')}>{tl('Song')}</button>
+        </div>
+        {#if view === 'song'}<button class="songm" onclick={() => (songMenu = true)} aria-haspopup="dialog">{tl('Song tools')}</button>{/if}
+      </div>
     {:else if top.kind === 'clip'}
       {@const cur = colById(top.col)}
       {@const scene = top.scene}
@@ -340,12 +368,15 @@
   </header>
 
   <main>
-    {#if top.kind === 'grid'}
+    {#if top.kind === 'grid' && view === 'song'}
+      <SimpleSong project={p.project} store={p.store} pos={p.pos} playing={p.playing} {cols} bind:menu={songMenu} songFrom={p.songFrom} onSongFrom={p.onSongFrom}
+        onPlayFrom={p.onPlayFrom} onFromRows={makeSong} onClips={() => (view = 'clips')} onTimeline={() => openPage('song')} />
+    {:else if top.kind === 'grid'}
       {#if p.hints}
         <div class="hintbar">
           {#if songHintOn}
             <Hint id={PHONE_HINTS.song.id} text={PHONE_HINTS.song.text} onclose={() => hintTick++}
-              action={{ label: PHONE_HINTS.song.action, run: () => { makeSong(); openPage('song'); } }} />
+              action={{ label: PHONE_HINTS.song.action, run: () => { makeSong(); view = 'song'; } }} />
           {:else if !seen(PHONE_HINTS.grid.id)}
             <Hint id={PHONE_HINTS.grid.id} text={PHONE_HINTS.grid.text} onclose={() => hintTick++} />
           {:else if installKind === 'prompt'}
@@ -433,13 +464,6 @@
             <b>{p.recSet ? tl('Stop and save') : tl('Record set')}</b><small>{tl('Records everything you hear: mutes, XY pad effects, repeats.')}</small>
           </button>
         {:else if top.page === 'song'}
-          {#if rowsFilled.length}
-            <button class="card item primary" onclick={makeSong}>
-              <b>{p.project.arr.length ? tl('Rebuild the song from the rows') : tl('Make a song from the rows')}</b>
-              <small>{tl('Each filled row becomes one part of the song, in order.')}</small>
-            </button>
-          {/if}
-          <button class="card toggle" class:on={p.song} aria-pressed={p.song} onclick={p.onSong}>{p.song ? tl('Playing the song') : tl('Play as a song')}</button>
           {@render p.arrange()}
         {:else if top.page === 'mixer-full'}
           {@render p.mixer()}
@@ -488,7 +512,7 @@
         </button>
       {/if}
     </span>
-    <button class="play" data-tour="simple-play" class:on={p.playing} onclick={p.onToggle} aria-label={p.playing ? tl('Stop') : tl('Play')}>
+    <button class="play" data-tour="simple-play" class:on={p.playing} onclick={toggle} aria-label={p.playing ? tl('Stop') : tl('Play')}>
       <Icon name={p.playing ? 'stop' : 'play'} size={28} />
     </button>
   </footer>
@@ -535,6 +559,12 @@
     padding: env(safe-area-inset-top) calc(6px + env(safe-area-inset-right)) 0 calc(6px + env(safe-area-inset-left));
     background: var(--surface-1); border-bottom: 1px solid var(--surface-0);
   }
+  header.home { flex-wrap: wrap; }
+  .sides { flex: 1 0 100%; display: flex; gap: 8px; padding: 0 6px 8px; }
+  .seg { flex: 1 1 auto; display: flex; padding: 2px; border-radius: var(--r-ctl); background: var(--surface-0); }
+  .seg button { flex: 1 1 0; min-height: 40px; border: 0; background: transparent; color: var(--text-2); font-size: var(--fs-title); }
+  .seg button.sel { background: var(--surface-3); color: var(--text-1); font-weight: 600; }
+  .songm { flex: 0 0 auto; min-height: 44px; }
   .ic { min-width: 48px; min-height: 48px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: transparent; border-color: transparent; font-size: 22px; color: var(--text-2); }
   .title { flex: 1 1 auto; min-width: 0; text-align: center; font-size: var(--fs-title); font-weight: 600; color: var(--text-1); background: transparent; border-color: transparent; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .done { background: transparent; border-color: transparent; color: var(--text-1); font-size: var(--fs-title); padding: 0 10px; }
@@ -604,6 +634,10 @@
     header { grid-column: 1 / -1; min-height: calc(44px + env(safe-area-inset-top)); }
     header .ic { min-height: 44px; min-width: 44px; }
     header .tabs button { min-height: 44px; }
+    header.home { flex-wrap: nowrap; }
+    .sides { flex: 0 0 auto; padding: 0; }
+    .seg button { min-width: 88px; min-height: 36px; }
+    .songm { min-height: 40px; }
     main { grid-column: 1; grid-row: 2; padding-right: 0; }
     .edit { display: flex; flex: 1 1 auto; min-height: 0; }
     .edit > :global(.clip) { flex: 1 1 0; min-width: 0; }
