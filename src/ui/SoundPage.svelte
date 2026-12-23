@@ -10,6 +10,7 @@
   import Slider from './Slider.svelte';
   import SamplerPanel from './SamplerPanel.svelte';
   import DeviceView from './DeviceView.svelte';
+  import LfoView from './LfoView.svelte';
   import EvolvePanel from './EvolvePanel.svelte';
   import VoicePanel from './VoicePanel.svelte';
   import VocalFxPanel from './VocalFxPanel.svelte';
@@ -185,6 +186,7 @@
   {/if}
 
   <DeviceView {track} index={selected} {store} />
+  <LfoView {track} index={selected} {store} />
 </section>
 
 <style>

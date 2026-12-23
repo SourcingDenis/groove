@@ -1,4 +1,4 @@
-import { defaultProject, emptyPattern, LENGTHS, NEW_BARS, type DeviceKind, type Key, type Project, type TrackKind } from '../model';
+import { defaultProject, emptyPattern, LENGTHS, NEW_BARS, type DeviceKind, type Key, type Lfo, type Project, type TrackKind } from '../model';
 import { Store } from '../store/store';
 import { generateScene, newSeed, type MoodId, type PartKind } from './generate';
 import { RANGE } from './phrase';
@@ -20,6 +20,8 @@ export interface Genre {
     presets: Partial<Record<TrackKind, string>>;
     mix?: Partial<Record<TrackKind, TrackSound>>;
     fx?: { kind: TrackKind; device: DeviceKind; params: Record<string, number> }[];
+    /** what moves by itself */
+    lfos?: ({ kind: TrackKind } & Omit<Lfo, 'id' | 'on'>)[];
   };
 }
 
@@ -38,8 +40,9 @@ export const GENRES: Genre[] = [
       },
       fx: [
         { kind: 'chord', device: 'reverb', params: { decay: 2.8, lowcut: 300, highcut: 5000, mix: 0.3 } },
-        { kind: 'lead', device: 'delay', params: { time: 2, feedback: 0.45, damp: 3500, thin: 300, mix: 0.3 } },
+        { kind: 'lead', device: 'delay', params: { time: 2, feedback: 0.45, damp: 3500, thin: 300, mode: 1, mix: 0.3 } },
       ],
+      lfos: [{ kind: 'lead', target: 'tone', shape: 'sine', rate: 64, depth: 0.3 }],
     },
   },
   {
@@ -52,6 +55,7 @@ export const GENRES: Genre[] = [
         chord: { vol: -8, duck: 0.7 }, lead: { vol: -18, sendA: 0.25 },
       },
       fx: [{ kind: 'chord', device: 'chorus', params: { rate: 0.8, depth: 0.45, mix: 0.4 } }],
+      lfos: [{ kind: 'chord', target: 'pan', shape: 'triangle', rate: 32, depth: 0.25 }],
     },
   },
   {
@@ -80,7 +84,12 @@ export const GENRES: Genre[] = [
         { kind: 'chord', device: 'sat', params: { drive: 0.2, out: -1, mix: 0.4 } },
         { kind: 'chord', device: 'chorus', params: { rate: 0.6, depth: 0.7, mix: 0.45 } },
         { kind: 'lead', device: 'chorus', params: { rate: 0.5, depth: 0.6, mix: 0.4 } },
+        // the drums came off an old sampler
+        { kind: 'snare', device: 'crush', params: { bits: 8, rate: 11000, mix: 0.5 } },
+        { kind: 'hat', device: 'crush', params: { bits: 8, rate: 13000, mix: 0.4 } },
       ],
+      // the tremolo of an electric piano
+      lfos: [{ kind: 'chord', target: 'vol', shape: 'sine', rate: 4, depth: 0.2 }],
     },
   },
   {
@@ -93,7 +102,7 @@ export const GENRES: Genre[] = [
         kick: { vol: -1, decay: 0.2 }, snare: { vol: -6 }, hat: { vol: -14 },
         bass: { vol: -10, decay: 0.8, duck: 0.7 }, chord: { vol: -10, tone: 0.6, duck: 0.3 }, lead: { vol: -18, sendB: 0.25 },
       },
-      fx: [{ kind: 'lead', device: 'delay', params: { time: 2, feedback: 0.35, damp: 3000, thin: 300, mix: 0.25 } }],
+      fx: [{ kind: 'lead', device: 'delay', params: { time: 2, feedback: 0.35, damp: 3000, thin: 300, mode: 1, mix: 0.25 } }],
     },
   },
   {
@@ -107,8 +116,12 @@ export const GENRES: Genre[] = [
       },
       fx: [
         { kind: 'snare', device: 'reverb', params: { decay: 5, lowcut: 400, highcut: 4000, mix: 0.45 } },
-        { kind: 'chord', device: 'reverb', params: { decay: 7, lowcut: 200, highcut: 3500, mix: 0.5 } },
-        { kind: 'lead', device: 'reverb', params: { decay: 5, lowcut: 300, highcut: 5000, mix: 0.4 } },
+        { kind: 'chord', device: 'reverb', params: { type: 2, decay: 7, lowcut: 200, highcut: 3500, mix: 0.5 } },
+        { kind: 'lead', device: 'reverb', params: { type: 2, decay: 5, lowcut: 300, highcut: 5000, mix: 0.4 } },
+      ],
+      lfos: [
+        { kind: 'chord', target: 'tone', shape: 'sine', rate: 128, depth: 0.35 },
+        { kind: 'lead', target: 'pan', shape: 'triangle', rate: 64, depth: 0.5 },
       ],
     },
   },
@@ -124,9 +137,10 @@ export const GENRES: Genre[] = [
       },
       // the whole genre is a short chord into a long, dark echo
       fx: [
-        { kind: 'chord', device: 'delay', params: { time: 3, feedback: 0.68, damp: 2400, thin: 220, mix: 0.5 } },
-        { kind: 'chord', device: 'reverb', params: { decay: 4, lowcut: 250, highcut: 3500, mix: 0.25 } },
+        { kind: 'chord', device: 'delay', params: { time: 3, feedback: 0.68, damp: 2400, thin: 220, mode: 1, tape: 0.5, mix: 0.5 } },
+        { kind: 'chord', device: 'reverb', params: { type: 2, decay: 4, lowcut: 250, highcut: 3500, mix: 0.25 } },
       ],
+      lfos: [{ kind: 'chord', target: 'tone', shape: 'sine', rate: 64, depth: 0.4 }],
     },
   },
   {
@@ -139,7 +153,7 @@ export const GENRES: Genre[] = [
         kick: { vol: -3 }, hat: { vol: -13 },
         bass: { vol: -6, duck: 0.35 }, chord: { vol: -6, duck: 0.6 }, lead: { vol: -20, tone: 0.5, duck: 0.3 },
       },
-      fx: [{ kind: 'bass', device: 'delay', params: { time: 2, feedback: 0.35, damp: 5000, thin: 300, mix: 0.22 } }],
+      fx: [{ kind: 'bass', device: 'delay', params: { time: 2, feedback: 0.35, damp: 5000, thin: 300, mode: 1, mix: 0.22 } }],
     },
   },
   {
@@ -153,8 +167,9 @@ export const GENRES: Genre[] = [
       },
       fx: [
         { kind: 'lead', device: 'sat', params: { drive: 0.5, out: -4, mix: 0.6 } },
-        { kind: 'chord', device: 'reverb', params: { decay: 2, lowcut: 400, highcut: 6000, mix: 0.3 } },
+        { kind: 'chord', device: 'reverb', params: { type: 3, decay: 2, lowcut: 400, highcut: 6000, mix: 0.3 } },
       ],
+      lfos: [{ kind: 'lead', target: 'pan', shape: 'square', rate: 8, depth: 0.35 }],
     },
   },
   {
@@ -168,9 +183,11 @@ export const GENRES: Genre[] = [
       },
       fx: [
         { kind: 'snare', device: 'sat', params: { drive: 0.6, out: -3, mix: 0.6 } },
-        { kind: 'snare', device: 'reverb', params: { decay: 1.2, lowcut: 300, highcut: 6000, mix: 0.25 } },
+        { kind: 'snare', device: 'reverb', params: { type: 3, decay: 1.2, lowcut: 300, highcut: 6000, mix: 0.25 } },
         { kind: 'lead', device: 'sat', params: { drive: 0.6, out: -5, mix: 0.6 } },
+        { kind: 'lead', device: 'crush', params: { bits: 6, rate: 7000, mix: 0.35 } },
       ],
+      lfos: [{ kind: 'chord', target: 'tone', shape: 'random', rate: 8, depth: 0.25 }],
     },
   },
   {
@@ -183,7 +200,11 @@ export const GENRES: Genre[] = [
         chord: { vol: -9 }, lead: { vol: -17, tone: 0.75, sendA: 0.25 },
       },
       // glues the snare's ghost notes to its hits
-      fx: [{ kind: 'snare', device: 'comp', params: { threshold: -24, ratio: 4, attack: 8, release: 120, makeup: 4 } }],
+      fx: [
+        { kind: 'snare', device: 'comp', params: { threshold: -24, ratio: 4, attack: 8, release: 120, makeup: 4 } },
+        { kind: 'chord', device: 'phaser', params: { rate: 0.15, depth: 3, base: 250, mix: 0.45 } },
+      ],
+      lfos: [{ kind: 'lead', target: 'pan', shape: 'sine', rate: 16, depth: 0.3 }],
     },
   },
   {
@@ -195,7 +216,8 @@ export const GENRES: Genre[] = [
         kick: { vol: -3 }, snare: { vol: -3 }, hat: { vol: -14 },
         bass: { vol: -6, duck: 0.6 }, chord: { vol: -5, tone: 0.65, duck: 0.6 }, lead: { vol: -18, tone: 0.6, sendA: 0.3 },
       },
-      fx: [{ kind: 'snare', device: 'delay', params: { time: 2, feedback: 0.4, damp: 3500, thin: 400, mix: 0.2 } }],
+      fx: [{ kind: 'snare', device: 'delay', params: { time: 2, feedback: 0.4, damp: 3500, thin: 400, mode: 1, mix: 0.2 } }],
+      lfos: [{ kind: 'chord', target: 'tone', shape: 'random', rate: 16, depth: 0.25 }],
     },
   },
 ];
@@ -205,7 +227,7 @@ export function applyGenre(store: Store, genre: Genre) {
   store.setBpm(genre.bpm);
   store.setSwing(genre.swing);
   store.setKey({ ...genre.key });
-  const { kit, presets, mix = {}, fx = [] } = genre.sound;
+  const { kit, presets, mix = {}, fx = [], lfos = [] } = genre.sound;
   const at = (kind: TrackKind) => store.get().tracks.findIndex((t) => t.kind === kind);
   store.applyKit(kit);
   for (const [kind, preset] of Object.entries(presets) as [TrackKind, string][]) {
@@ -227,6 +249,10 @@ export function applyGenre(store: Store, genre: Genre) {
     // a name of its own instead of a random one: the same seed makes the same project
     const id = i >= 0 ? store.addDevice(i, d.device, `style${n}`) : null;
     if (id) for (const [key, v] of Object.entries(d.params)) store.setDeviceParam(i, id, key, v);
+  });
+  lfos.forEach(({ kind, ...set }, n) => {
+    const i = at(kind);
+    if (i >= 0) store.addLfo(i, set, `move${n}`);
   });
 }
 

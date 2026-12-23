@@ -58,9 +58,9 @@
             {#if p.options}
               <div class="opt" role="group" aria-label={tl(p.label)}>
                 <span class="name">{tl(p.label)}</span>
-                <div class="seg">
+                <div class="seg" class:many={p.options.length === 4}>
                   {#each p.options as o, n}
-                    <button class:sel={Math.round(d.params[p.key]) === n} aria-pressed={Math.round(d.params[p.key]) === n} onclick={() => store.setDeviceParam(index, d.id, p.key, n)}>{o}</button>
+                    <button class:sel={Math.round(d.params[p.key]) === n} aria-pressed={Math.round(d.params[p.key]) === n} onclick={() => store.setDeviceParam(index, d.id, p.key, n)}>{tl(o)}</button>
                   {/each}
                 </div>
               </div>
@@ -114,6 +114,8 @@
   input[type='range'] { width: 100%; height: var(--ctl); margin: 0; accent-color: var(--accent); touch-action: pan-y; }
   .opt { display: grid; grid-template-columns: 6.5em 1fr; align-items: center; gap: 8px; min-height: var(--ctl); }
   .seg { display: flex; gap: 2px; }
+  /* four words do not fit side by side in a narrow panel */
+  .seg.many { display: grid; grid-template-columns: 1fr 1fr; }
   .seg button { flex: 1; min-width: 0; padding: 0; }
   .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
   .kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 4px; }
