@@ -638,9 +638,9 @@ export class Store {
   // --- device chain ---
 
   /** Appends a device; returns its id, or null when the chain is full. */
-  addDevice(track: number, kind: DeviceKind): string | null {
+  addDevice(track: number, kind: DeviceKind, id?: string): string | null {
     if (!canAddDevice(this.project.tracks[track].devices)) return null;
-    const d = defaultDevice(kind);
+    const d = defaultDevice(kind, id);
     this.edit((p) => { p.tracks[track].devices.push(d); });
     return d.id;
   }

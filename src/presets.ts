@@ -90,6 +90,8 @@ export interface UserPreset {
 export const KITS = [
   { id: '808x', name: '808+' },
   { id: '909x', name: '909+' },
+  { id: 'techx', name: 'Techno+' },
+  { id: 'lofix', name: 'Lo-fi+' },
   { id: '808', name: '808' },
   { id: '909', name: '909' },
   { id: 'lofi', name: 'Lo-fi' },
@@ -110,6 +112,10 @@ export const PRESETS: Record<TrackKind, Preset[]> = {
     // modelled (engine/drums.ts): a harder hit is brighter, and repeats differ slightly
     { id: '808x', name: '808+', config: { kind: 'kick', base: 30, pitchDecay: 0.022, octaves: 3.6, decay: 0.95, wave: 'sine', click: 0.2, drive: 0.12, gain: 0.78, model: 1 } },
     { id: '909x', name: '909+', config: { kind: 'kick', base: 31.5, pitchDecay: 0.03, octaves: 5.2, decay: 0.4, wave: 'sine', click: 0.45, drive: 0.3, gain: 0.86, model: 1 } },
+    { id: 'techx', name: 'Techno+', config: { kind: 'kick', base: 31, pitchDecay: 0.03, octaves: 5, decay: 0.34, wave: 'sine', click: 0.6, drive: 0.55, gain: 0.95, model: 1 } },
+    { id: 'hardx', name: 'Hard+', config: { kind: 'kick', base: 31, pitchDecay: 0.026, octaves: 6.5, decay: 0.5, wave: 'sine', click: 0.8, drive: 1, gain: 1.05, model: 1 } },
+    { id: 'deepx', name: 'Deep+', config: { kind: 'kick', base: 29.5, pitchDecay: 0.045, octaves: 3, decay: 0.6, wave: 'sine', click: 0.08, drive: 0.15, gain: 0.8, model: 1 } },
+    { id: 'lofix', name: 'Lo-fi+', config: { kind: 'kick', base: 31, pitchDecay: 0.035, octaves: 3.6, decay: 0.26, wave: 'triangle', click: 0.25, drive: 0.5, gain: 0.85, model: 1 }, params: { tone: 0.6 } },
   ],
   snare: [
     { id: '808', name: '808', config: { kind: 'snare', noise: 'pink', decay: 0.22, hp: 500 } },
@@ -121,6 +127,9 @@ export const PRESETS: Record<TrackKind, Preset[]> = {
     { id: '808x', name: '808+', config: { kind: 'snare', noise: 'white', decay: 0.24, hp: 1300, body: 182, wires: 0.42, gain: 0.62, model: 1 } },
     { id: '909x', name: '909+', config: { kind: 'snare', noise: 'white', decay: 0.26, hp: 900, body: 205, wires: 0.66, gain: 0.68, model: 1 } },
     { id: 'clapx', name: 'Clap+', config: { kind: 'snare', noise: 'white', decay: 0.3, hp: 1050, bursts: 4, gain: 0.72, model: 1 } },
+    { id: 'techx', name: 'Techno+', config: { kind: 'snare', noise: 'white', decay: 0.16, hp: 1400, body: 220, wires: 0.6, gain: 0.66, model: 1 } },
+    { id: 'rimx', name: 'Rim+', config: { kind: 'snare', noise: 'white', decay: 0.05, hp: 2000, body: 440, wires: 0.25, gain: 0.5, model: 1 } },
+    { id: 'lofix', name: 'Lo-fi+', config: { kind: 'snare', noise: 'white', decay: 0.2, hp: 500, body: 190, wires: 0.6, gain: 0.7, model: 1 }, params: { tone: 0.65 } },
   ],
   hat: [
     { id: '808', name: '808', config: { kind: 'hat', noise: 'white', decay: 0.05, hp: 8000 } },
@@ -132,6 +141,8 @@ export const PRESETS: Record<TrackKind, Preset[]> = {
     { id: '808x', name: '808+', config: { kind: 'hat', noise: 'white', decay: 0.075, hp: 6500, metal: 1, gain: 0.92, model: 1 } },
     { id: '909x', name: '909+', config: { kind: 'hat', noise: 'white', decay: 0.085, hp: 6000, metal: 0, gain: 0.92, model: 1 } },
     { id: 'openx', name: 'Open+', config: { kind: 'hat', noise: 'white', decay: 0.4, hp: 6000, metal: 0, gain: 0.92, model: 1 } },
+    { id: 'techx', name: 'Techno+', config: { kind: 'hat', noise: 'white', decay: 0.06, hp: 7500, metal: 1, gain: 0.95, model: 1 } },
+    { id: 'lofix', name: 'Lo-fi+', config: { kind: 'hat', noise: 'white', decay: 0.07, hp: 4500, metal: 0, gain: 0.95, model: 1 }, params: { tone: 0.78 } },
   ],
   bass: [
     { id: 'saw', name: 'Saw', config: { kind: 'bass', osc: 'sawtooth', Q: 2, base: 120, octaves: 3, decay: 0.2, sustain: 0.35, release: 0.15 } },
@@ -148,6 +159,9 @@ export const PRESETS: Record<TrackKind, Preset[]> = {
     { id: 'subx', name: 'Sub+', config: { kind: 'bass', osc: 'sine', Q: 0.6, base: 220, octaves: 1.2, decay: 0.4, sustain: 0.8, release: 0.12, model: 1, unison: 1, detune: 5, width: 0, drive: 0.5, sub: 0.8 } },
     { id: 'reesex', name: 'Reese+', config: { kind: 'bass', osc: 'sawtooth', Q: 1.2, base: 260, octaves: 1.6, decay: 0.45, sustain: 0.75, release: 0.16, model: 1, unison: 5, detune: 24, width: 0.8, drive: 0.5, sub: 0.7 } },
     { id: 'acidx', name: 'Acid+', config: { kind: 'bass', osc: 'sawtooth', Q: 11, base: 170, octaves: 4, decay: 0.2, sustain: 0.1, release: 0.06, model: 1, unison: 1, detune: 5, width: 0, drive: 0.75, sub: 0 } },
+    { id: '808x', name: '808 bass', config: { kind: 'bass', osc: 'sine', Q: 0.6, base: 400, octaves: 1, decay: 0.5, sustain: 0.45, release: 0.2, model: 1, unison: 1, detune: 5, width: 0, drive: 0.7, sub: 0 } },
+    { id: 'offbeatx', name: 'Offbeat+', config: { kind: 'bass', osc: 'sawtooth', Q: 1.5, base: 95, octaves: 1.8, decay: 0.14, sustain: 0.06, release: 0.06, model: 1, unison: 1, detune: 6, width: 0, drive: 0.45, sub: 0.8 } },
+    { id: 'ebmx', name: 'EBM+', config: { kind: 'bass', osc: 'square', Q: 4.5, base: 150, octaves: 3.4, decay: 0.11, sustain: 0.15, release: 0.05, model: 1, unison: 2, detune: 8, width: 0.3, drive: 0.8, sub: 0.3 } },
   ],
   lead: [
     { id: 'square', name: 'Square', config: { kind: 'lead', osc: 'square', Q: 3, base: 500, octaves: 3, sustain: 0.5, release: 0.2, portamento: 0.02 } },
