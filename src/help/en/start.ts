@@ -82,7 +82,7 @@ export const start = {
         ['Shift + drag', 'Fine movement of a knob, a slider or a fader'],
         ['Double-click', 'The knob, slider or fader goes back to its default'],
       ),
-      tip('Settings → [[Layout]] can force the computer layout on a tablet with a mouse, or the phone layout on a small laptop.'),
+      tip('Settings → [[Advanced]] → [[Layout]] can force the computer layout on a tablet, or the touch layout on a laptop. A phone always shows the phone interface.'),
     ],
   },
 

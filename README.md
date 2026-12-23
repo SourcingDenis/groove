@@ -224,7 +224,11 @@ Wide screens with a mouse (≥1024 px, `hover: hover`, `pointer: fine`) get a se
 (step grid or piano roll plus automation, the dock height is remembered), and a right inspector with the
 sound panels (presets, Evolve, Voice, devices, sampler). Clicking a clip launches it and shows it in the dock;
 right-click opens the clip menu. The phone layout is untouched; both share one store and engine, and the
-panes are the same components. Override the choice in More → Layout (Auto / Desktop / Mobile).
+panes are the same components. Override the choice in Settings → Advanced → Layout (Auto / Desktop / Mobile).
+
+A phone always gets the phone's interface (`isHandheld` in `src/ui/layout.ts`): the setting is hidden there and an old choice is
+ignored. It is known by its screen, so a browser with "Desktop site" on does not fool it; the page is still drawn tiny then, and
+`ShrunkNote.svelte` says where to turn that off.
 
 ## Visuals (Lumen)
 

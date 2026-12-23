@@ -1,4 +1,5 @@
 import * as Tone from 'tone';
+import { claimSession } from './mic';
 
 let ready = false;
 let watching = false;
@@ -18,10 +19,7 @@ export function setupContext() {
 export async function unlock() {
   setupContext();
   // Safari 17+: without this the iPhone silent switch mutes Web Audio.
-  const nav = navigator as Navigator & { audioSession?: { type: string } };
-  try {
-    if (nav.audioSession) nav.audioSession.type = 'playback';
-  } catch { /* ignore */ }
+  claimSession();
   await Tone.start();
   if (typeof document !== 'undefined' && !watching) {
     watching = true;

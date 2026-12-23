@@ -28,7 +28,7 @@ export const ideas = {
       ),
       tip('Tap the name to rename an idea and add a note with what you heard in your head: “chorus, half as fast, strings”. In a week you will not remember.'),
       fix(
-        ['The microphone does not start', 'Allow it in the browser: the icon at the left of the address bar. On an iPhone it is in the settings of Safari.'],
+        ['The microphone does not start', 'If the browser asks, choose “Allow”. If it does not ask, the microphone is blocked for this site: open the site settings with the icon beside the address, allow it and try again.'],
         ['My ideas are not on my other device', 'They are stored in this browser only. Save the good ones as WAV, or start a project from them and export its file.'],
       ),
     ],

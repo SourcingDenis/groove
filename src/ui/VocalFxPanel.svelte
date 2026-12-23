@@ -2,6 +2,7 @@
   import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import * as Tone from 'tone';
+  import { micSays } from '../engine/mic';
   import { tl } from '../i18n.svelte';
   import { unlock } from '../engine/context';
   import { decodeBlob, newId, peaks, registerSample, startMic } from '../engine/samples';
@@ -64,7 +65,7 @@
   async function toggleRec() {
     error = '';
     if (!recording) {
-      try { mic = await startMic(); recording = true; } catch { error = tl('No access to the microphone'); }
+      try { mic = await startMic(); recording = true; } catch (e) { error = tl(micSays(e)); }
       return;
     }
     recording = false;
