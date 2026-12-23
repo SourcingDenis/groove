@@ -64,7 +64,7 @@ describe('Store presets', () => {
     s.setPreset(3, 'acid');
     expect(s.get().tracks[3]).toMatchObject({ preset: 'acid', params: { tune: 0, decay: 0.5, tone: 1 } });
     s.undo();
-    expect(s.get().tracks[3].preset).toBe('saw');
+    expect(s.get().tracks[3].preset).toBe(DEFAULT_PRESET.bass);
   });
 
   it('applies a kit to kick, snare and hat only, in one undo step', () => {
@@ -73,7 +73,7 @@ describe('Store presets', () => {
     const t = s.get().tracks;
     expect(t.filter((x) => x.preset === 'lofi').map((x) => x.kind)).toEqual(['kick', 'snare', 'hat']);
     expect(t[0].params.tone).toBe(0.6);
-    expect(t[3].preset).toBe('saw'); // bass untouched
+    expect(t[3].preset).toBe(DEFAULT_PRESET.bass); // bass untouched
     s.undo();
     expect(s.get().tracks[0].preset).toBe(DEFAULT_PRESET.kick);
   });

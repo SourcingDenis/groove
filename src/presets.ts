@@ -26,9 +26,41 @@ export interface NoiseCfg {
   /** 1 = the modelled voice (engine/drums.ts), 0 / unset = the plain synth */
   model?: number;
 }
-export interface BassCfg { kind: 'bass'; osc: 'sine' | 'sawtooth' | 'square' | 'fatsawtooth'; Q: number; base: number; octaves: number; decay: number; sustain: number; release: number }
-export interface LeadCfg { kind: 'lead'; osc: 'square' | 'sawtooth' | 'triangle'; Q: number; base: number; octaves: number; sustain: number; release: number; portamento: number }
-export interface ChordCfg { kind: 'chord'; osc: 'sawtooth' | 'triangle' | 'square' | 'fatsawtooth'; attack: number; decay: number; sustain: number; release: number; level: number }
+export interface BassCfg {
+  kind: 'bass'; osc: 'sine' | 'sawtooth' | 'square' | 'fatsawtooth'; Q: number; base: number; octaves: number; decay: number; sustain: number; release: number;
+  /** 1 = the modelled synth (engine/synth.ts), 0 / unset = the plain one. The knobs below belong to it. */
+  model?: number;
+  /** 1..7 detuned copies, `detune` cents apart at the edges, spread over `width` 0..1 of the stereo field */
+  unison?: number; detune?: number; width?: number;
+  /** 0..1 tanh drive */
+  drive?: number;
+  /** 0..1 a sine an octave below */
+  sub?: number;
+}
+export interface LeadCfg {
+  kind: 'lead'; osc: 'square' | 'sawtooth' | 'triangle'; Q: number; base: number; octaves: number; sustain: number; release: number; portamento: number;
+  /** 1 = the modelled synth (engine/synth.ts), 0 / unset = the plain one. The knobs below belong to it. */
+  model?: number;
+  /** 1..7 detuned copies, `detune` cents apart at the edges, spread over `width` 0..1 of the stereo field */
+  unison?: number; detune?: number; width?: number;
+  /** 0..1 tanh drive */
+  drive?: number;
+  /** cents of vibrato, coming in on held notes */
+  vibrato?: number;
+}
+export interface ChordCfg {
+  kind: 'chord'; osc: 'sawtooth' | 'triangle' | 'square' | 'fatsawtooth'; attack: number; decay: number; sustain: number; release: number; level: number;
+  /** 1 = the modelled synth (engine/synth.ts), 0 / unset = the plain one. The knobs below belong to it. */
+  model?: number;
+  /** 1..7 detuned copies, `detune` cents apart at the edges, spread over `width` 0..1 of the stereo field */
+  unison?: number; detune?: number; width?: number;
+  /** 0..1 tanh drive */
+  drive?: number;
+  /** the filter: where it rests (Hz), how far a hit opens it (octaves), its resonance, and its slow drift (octaves) */
+  base?: number; octaves?: number; Q?: number; drift?: number;
+  /** 0..1 a short bell partial at the start of the note (electric piano) */
+  tine?: number;
+}
 export interface BellCfg { kind: 'bell'; harmonicity: number; modulationIndex: number; decay: number; release: number; modulation: 'square' | 'sine' }
 export interface SamplerCfg { kind: 'sampler' }
 
@@ -111,11 +143,19 @@ export const PRESETS: Record<TrackKind, Preset[]> = {
     { id: 'offbeat', name: 'Offbeat', config: { kind: 'bass', osc: 'sawtooth', Q: 1.5, base: 90, octaves: 1.2, decay: 0.1, sustain: 0.05, release: 0.06 } },
     // industrial / EBM: a square with a hard, resonant bite
     { id: 'ebm', name: 'EBM', config: { kind: 'bass', osc: 'square', Q: 7, base: 140, octaves: 3.5, decay: 0.09, sustain: 0.12, release: 0.05 } },
+    // modelled (engine/synth.ts): stereo unison, a sub, and a filter that opens with the strength of the hit
+    { id: 'sawx', name: 'Saw+', config: { kind: 'bass', osc: 'sawtooth', Q: 1.6, base: 130, octaves: 3.4, decay: 0.26, sustain: 0.3, release: 0.09, model: 1, unison: 3, detune: 9, width: 0.45, drive: 0.35, sub: 0.7 } },
+    { id: 'subx', name: 'Sub+', config: { kind: 'bass', osc: 'sine', Q: 0.6, base: 220, octaves: 1.2, decay: 0.4, sustain: 0.8, release: 0.12, model: 1, unison: 1, detune: 5, width: 0, drive: 0.5, sub: 0.8 } },
+    { id: 'reesex', name: 'Reese+', config: { kind: 'bass', osc: 'sawtooth', Q: 1.2, base: 260, octaves: 1.6, decay: 0.45, sustain: 0.75, release: 0.16, model: 1, unison: 5, detune: 24, width: 0.8, drive: 0.5, sub: 0.7 } },
+    { id: 'acidx', name: 'Acid+', config: { kind: 'bass', osc: 'sawtooth', Q: 11, base: 170, octaves: 4, decay: 0.2, sustain: 0.1, release: 0.06, model: 1, unison: 1, detune: 5, width: 0, drive: 0.75, sub: 0 } },
   ],
   lead: [
     { id: 'square', name: 'Square', config: { kind: 'lead', osc: 'square', Q: 3, base: 500, octaves: 3, sustain: 0.5, release: 0.2, portamento: 0.02 } },
     { id: 'saw', name: 'Saw', config: { kind: 'lead', osc: 'sawtooth', Q: 2, base: 800, octaves: 3, sustain: 0.6, release: 0.25, portamento: 0.03 } },
     { id: 'soft', name: 'Soft', config: { kind: 'lead', osc: 'triangle', Q: 1, base: 1200, octaves: 2, sustain: 0.7, release: 0.3, portamento: 0.05 } },
+    { id: 'squarex', name: 'Square+', config: { kind: 'lead', osc: 'square', Q: 1.6, base: 600, octaves: 2.8, sustain: 0.55, release: 0.22, portamento: 0.02, model: 1, unison: 3, detune: 8, width: 0.6, drive: 0.25, vibrato: 14 } },
+    { id: 'sawx', name: 'Supersaw', config: { kind: 'lead', osc: 'sawtooth', Q: 0.8, base: 1100, octaves: 2.8, sustain: 0.7, release: 0.35, portamento: 0.01, model: 1, unison: 7, detune: 26, width: 1, drive: 0.1, vibrato: 0 } },
+    { id: 'softx', name: 'Soft+', config: { kind: 'lead', osc: 'triangle', Q: 0.8, base: 1300, octaves: 1.8, sustain: 0.75, release: 0.4, portamento: 0.06, model: 1, unison: 3, detune: 7, width: 0.7, drive: 0.3, vibrato: 18 } },
   ],
   chord: [
     { id: 'pad', name: 'Pad', config: { kind: 'chord', osc: 'sawtooth', attack: 0.02, decay: 0.3, sustain: 0.4, release: 0.5, level: -8 } },
@@ -123,6 +163,10 @@ export const PRESETS: Record<TrackKind, Preset[]> = {
     { id: 'organ', name: 'Organ', config: { kind: 'chord', osc: 'square', attack: 0.01, decay: 0.05, sustain: 0.8, release: 0.15, level: -12 } },
     // the dub-techno stab: a soft, short chord meant for a long dark delay
     { id: 'stab', name: 'Dub stab', config: { kind: 'chord', osc: 'fatsawtooth', attack: 0.004, decay: 0.14, sustain: 0, release: 0.12, level: -10 }, params: { tone: 0.42 } },
+    { id: 'padx', name: 'Pad+', config: { kind: 'chord', osc: 'sawtooth', attack: 0.06, decay: 0.5, sustain: 0.7, release: 0.7, level: -9, model: 1, unison: 5, detune: 15, width: 0.9, drive: 0.1, base: 650, octaves: 1.7, Q: 0.7, drift: 0.5, tine: 0 } },
+    { id: 'stringsx', name: 'Strings+', config: { kind: 'chord', osc: 'sawtooth', attack: 0.22, decay: 0.6, sustain: 0.85, release: 1, level: -10, model: 1, unison: 7, detune: 19, width: 1, drive: 0, base: 1500, octaves: 1.1, Q: 0.6, drift: 0.25, tine: 0 } },
+    { id: 'epianox', name: 'E-piano', config: { kind: 'chord', osc: 'triangle', attack: 0.004, decay: 0.6, sustain: 0.12, release: 0.35, level: -4, model: 1, unison: 2, detune: 5, width: 0.6, drive: 0.35, base: 700, octaves: 2, Q: 0.6, drift: 0, tine: 0.4 } },
+    { id: 'stabx', name: 'Dub stab+', config: { kind: 'chord', osc: 'sawtooth', attack: 0.003, decay: 0.2, sustain: 0, release: 0.14, level: -4, model: 1, unison: 5, detune: 17, width: 0.8, drive: 0.4, base: 380, octaves: 2.4, Q: 2.2, drift: 0.4, tine: 0 } },
   ],
   bell: [
     { id: 'bell', name: 'Bell', config: { kind: 'bell', harmonicity: 3.01, modulationIndex: 14, decay: 0.8, release: 1.2, modulation: 'square' } },
@@ -160,7 +204,7 @@ export function ringSeconds(cfg: VoiceConfig): number {
     case 'snare':
     case 'hat': return cfg.decay * s * DECAY_RING + 0.1;
     case 'bass': return cfg.decay * s * DECAY_RING + cfg.release;
-    case 'lead': return 0.15 * s * DECAY_RING + cfg.release;
+    case 'lead': return 0.2 * s * DECAY_RING + cfg.release;
     case 'chord': return cfg.decay * s * DECAY_RING + cfg.release * s;
     case 'bell': return cfg.decay * s * DECAY_RING + cfg.release * s;
     case 'sampler': return 0;

@@ -115,6 +115,11 @@ The drums are built to be hit hard, not just to be clean (`src/engine/instrument
 - Starter styles carry their sound: **Dub techno** (soft kick, dub stab into a dark long echo), **Acid techno**, **Hard techno**, **Industrial**, **Breaks**, **Minimal** set a kit, presets and an effect on top of the tempo, key, mood and shapes.
 - Evolve breeds the new knobs too (click, drive, body, bursts, metal, gain). A patch saved before a gene existed keeps its sound: the gene stays absent and the voice reads its own default.
 
+## Synth sounds
+
+- **Modelled synths** (`src/engine/synth.ts` for the maths, `rich` in `src/engine/instruments.ts` for the nodes; `model: 1` in a patch): bass **Saw+**, **Sub+**, **Reese+**, **Acid+**; lead **Square+**, **Supersaw**, **Soft+**; chords **Pad+**, **Strings+**, **E-piano**, **Dub stab+**. New beats start with Saw+, Square+ and Pad+. Every note is its own set of native nodes: up to seven detuned copies with different starting phases spread over the stereo field, a sub that stays in the middle, a 24 dB filter that opens with the strength of the hit and follows the pitch, a drive, and vibrato on held notes or a slow filter drift. Notes are never tuned quite alike, by the same amounts in every render. A bass or lead plays one note at a time; a chord track rings up to 12.
+- **Stereo strips** (`src/engine/strip.ts`): `Tone.Channel` folds a track to mono before panning. The strip keeps that path for the middle, so mono sounds are unchanged at every pan position, and adds the difference between the sides next to it.
+
 ## Deploy
 
 GitHub Actions (`.github/workflows/ci.yml`) runs tests, type checks and the build on every push, and on the default branch publishes `dist/` to GitHub Pages. Pages must be switched on once: repository **Settings → Pages → Source: GitHub Actions**. The build uses relative URLs, so it works at any path.

@@ -7,6 +7,7 @@ import { chainSignature, chainTailSeconds, delaySeconds, SEND_DELAY_TIME } from 
 import { arrangementAt, arrBars, songAt, songMoved, songNext, songStart } from '../arrangement';
 import { previewTimes, type GenHit } from '../lab/generate';
 import { activeValues, storedValue, withAutomation } from '../automation';
+import { Strip } from './strip';
 import { createVoice, type Voice } from './instruments';
 import { clampPatch } from '../lab/genome';
 import { getPreset, ringSeconds, type VoiceConfig } from '../presets';
@@ -83,7 +84,7 @@ export class Engine {
    * a lookahead in advance; a hit played now would land before those notes, which Tone's mono synths refuse.
    */
   private liveVoices: (Voice | null)[] = [];
-  private channels: Tone.Channel[] = [];
+  private channels: Strip[] = [];
   /** per-track entry gain: voices feed this, it feeds the channel (sidechain ducking automates it) */
   private inputs: Tone.Gain[] = [];
   private voicePreset: string[] = [];
@@ -816,8 +817,9 @@ export class Engine {
     this.voicePreset = p.tracks.map(voiceSig);
     this.voiceRing = p.tracks.map(ringOf);
     this.voices.forEach((v) => {
-      const ch = new Tone.Channel({ volume: 0 }).connect(dry);
-      const input = new Tone.Gain(1).connect(ch);
+      const strip = new Strip();
+      const ch = strip.output.connect(dry);
+      const input = new Tone.Gain(1).connect(strip.input);
       const a = new Tone.Gain(0).connect(this.delay);
       const b = new Tone.Gain(0).connect(this.reverb);
       const meter = new Tone.Meter({ smoothing: 0.8 });
@@ -826,7 +828,7 @@ export class Engine {
       ch.connect(a);
       ch.connect(b);
       ch.connect(meter);
-      this.channels.push(ch);
+      this.channels.push(strip);
       this.sendA.push(a);
       this.sendB.push(b);
       this.meters.push(meter);

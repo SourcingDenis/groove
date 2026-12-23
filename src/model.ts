@@ -258,7 +258,7 @@ const PATTERN_NAMES = [
 
 /** What a new track starts with. Saved projects name their presets, so changing one here never changes an old beat. */
 export const DEFAULT_PRESET: Record<TrackKind, string> = {
-  kick: '909x', snare: '909x', hat: '909x', bass: 'saw', lead: 'square', chord: 'pad', bell: 'bell', sampler: 'default',
+  kick: '909x', snare: '909x', hat: '909x', bass: 'sawx', lead: 'squarex', chord: 'padx', bell: 'bell', sampler: 'default',
 };
 
 export const defaultParams = (): SoundParams => ({ tune: 0, decay: 0.5, tone: 1 });
