@@ -1,10 +1,20 @@
 <script lang="ts">
+  /**
+   * The site's header. With `float` (the landing page) there is none: a small glass bar with the same things comes up at
+   * the bottom of the screen after the first scroll.
+   */
   import { i18n, setLang, tl } from '../../i18n.svelte';
   import { APP_HASH } from './route';
   import Logo from '../Logo.svelte';
+
+  let { float = false }: { float?: boolean } = $props();
+  let y = $state(0);
+  const away = $derived(y > 40);
 </script>
 
-<header class="bar">
+<svelte:window bind:scrollY={y} />
+
+{#snippet items()}
   <a class="brand" href="#/" aria-label={tl('Groove — feature map')}>
     <Logo size={28} />
     <span>Groove</span>
@@ -14,7 +24,9 @@
       aria-label={tl('Switch language')}>{i18n.lang === 'uk' ? 'EN' : 'UA'}</button>
     <a class="btn primary" href={APP_HASH}>{tl('Open Groove')}</a>
   </div>
-</header>
+{/snippet}
+
+{#if float}<div class="glass" class:on={away} inert={!away}>{@render items()}</div>{:else}<header class="bar">{@render items()}</header>{/if}
 
 <style>
   .bar {
@@ -30,6 +42,38 @@
     backdrop-filter: blur(8px);
     border-bottom: 1px solid var(--divider);
   }
+
+  /* a drop of glass over the page: what is under it shows through, the edges catch the light */
+  .glass {
+    position: fixed;
+    left: 50%;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: var(--s-4);
+    box-sizing: border-box;
+    max-width: calc(100vw - 24px);
+    padding: 6px 6px 6px 14px;
+    white-space: nowrap;
+    border: 1px solid rgba(255, 255, 255, .16);
+    border-radius: 999px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .03) 45%, rgba(255, 255, 255, .08)), color-mix(in srgb, var(--surface-1) 42%, transparent);
+    -webkit-backdrop-filter: blur(16px) saturate(190%) brightness(1.1);
+    backdrop-filter: blur(16px) saturate(190%) brightness(1.1);
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, .35), inset 0 -1px 1px rgba(255, 255, 255, .12), inset 0 0 14px rgba(255, 255, 255, .06), 0 10px 32px rgba(0, 0, 0, .45);
+    opacity: 0;
+    transform: translate(-50%, 24px) scale(.94);
+    pointer-events: none;
+    transition: opacity .2s ease, transform .45s cubic-bezier(.2, 1.3, .4, 1);
+  }
+  .glass.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  .glass .lang { background: rgba(255, 255, 255, .08); border-color: transparent; border-radius: 999px; }
+  .glass .end .btn { border-radius: 999px; }
+  @media (max-width: 350px) { .glass { gap: 6px; padding-left: 10px; } .glass .end { gap: 6px; } .glass .end .btn { padding: 0 10px; font-size: 13px; } .glass .brand { font-size: 16px; } }
+  @media (prefers-reduced-transparency: reduce) { .glass { background: var(--surface-1); } }
+  @media (prefers-reduced-motion: reduce) { .glass { transition: none; } }
+
   .brand { display: flex; align-items: center; gap: var(--s-2); color: var(--text-1); text-decoration: none; font: 700 18px var(--mono); letter-spacing: -0.02em; }
   .brand :global(.logo) { border-radius: 6px; }
   .end { display: flex; align-items: center; gap: var(--s-2); }

@@ -2,19 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { features, story } from '../src/ui/site/content';
 import { BLOCKS, MELODY, plays, SCENES, SECTIONS, SONG_BARS, TRACKS } from '../src/ui/site/story/beat';
 import { CHAPTERS, H, placeAt, W } from '../src/ui/site/story/place';
-import { advance, chapterAt, REST, rushTo, sceneOpacity, sceneTime, storyProgress } from '../src/ui/site/story/progress';
+import { anchorOf, keyStep, nearest, WheelGesture } from '../src/ui/site/story/gesture';
+import { advance, chapterAt, REST, rushTo, sceneOpacity, sceneTime } from '../src/ui/site/story/progress';
 
 const N = CHAPTERS.length;
 
 describe('story progress', () => {
-  it('runs from 0 to n as the story passes the reading line, and stays inside', () => {
-    expect(storyProgress(500, 8000, 500, N)).toBe(0);
-    expect(storyProgress(-7500, 8000, 500, N)).toBe(N);
-    expect(storyProgress(-3500, 8000, 500, N)).toBe(N / 2);
-    expect(storyProgress(9000, 8000, 500, N)).toBe(0);
-    expect(storyProgress(-99999, 8000, 500, N)).toBe(N);
-    expect(storyProgress(0, 0, 500, N)).toBe(0);
-  });
   it('the ends belong to the first and the last chapter', () => {
     expect([0, 0.99, 1, 7.5, 8].map((p) => chapterAt(p, N))).toEqual([0, 0, 1, 7, 7]);
   });
@@ -52,6 +45,46 @@ describe('story time', () => {
     expect(whole).toBeGreaterThan(3);
     expect(whole).toBeLessThan(7);
     expect(advance(0, 5, rushTo(0, 5), 0.81)).toBe(5);
+  });
+});
+
+describe('story gestures', () => {
+  /** a trackpad swipe: a push that grows, then a tail that fades for more than a second */
+  const swipe = (dir: number, at = 0) => [2, 9, 30, 60, ...Array.from({ length: 80 }, (_, i) => 60 * 0.95 ** i)].map((d, i) => [d * dir, at + i * 16] as const);
+  const steps = (events: (readonly [number, number])[], busy: (t: number) => boolean = () => false) => {
+    const g = new WheelGesture();
+    return events.map(([d, t]) => g.push(d, t, busy(t))).filter((d) => d !== 0);
+  };
+  it('one swipe is one step, tail and all', () => {
+    expect(steps(swipe(1))).toEqual([1]);
+    expect(steps(swipe(-1))).toEqual([-1]);
+  });
+  it('a second swipe counts even while the first one is fading', () => {
+    expect(steps([...swipe(1).slice(0, 60), ...swipe(1, 60 * 16)])).toEqual([1, 1]);
+    expect(steps([...swipe(1).slice(0, 20), ...swipe(-1, 20 * 16)])).toEqual([1, -1]);
+  });
+  it('wheel notches in one go are one step, after a pause another', () => {
+    expect(steps([[100, 0], [100, 60], [100, 120], [100, 500]])).toEqual([1, 1]);
+  });
+  it('a swipe made while the scene plays is spent, its tail turns nothing later', () => {
+    expect(steps(swipe(1), (t) => t < 300)).toEqual([]);
+  });
+  it('a touch too light to mean anything does nothing', () => {
+    expect(steps([[1, 0], [2, 16], [1, 32]])).toEqual([]);
+  });
+  it('every chapter has its own anchor inside the track', () => {
+    for (let c = 0; c < N; c++) {
+      const y = anchorOf(c, N, 4000);
+      expect(y).toBeGreaterThan(0);
+      expect(y).toBeLessThan(4000);
+      expect(nearest(y, N, 4000)).toBe(c);
+    }
+    expect(nearest(0, N, 4000)).toBe(0);
+    expect(nearest(4000, N, 4000)).toBe(N - 1);
+    expect(nearest(0, N, 0)).toBe(0);
+  });
+  it('knows the keys that scroll a page', () => {
+    expect([keyStep('ArrowDown', false), keyStep(' ', false), keyStep(' ', true), keyStep('PageUp', false), keyStep('Tab', false)]).toEqual([1, 1, -1, -1, 0]);
   });
 });
 
