@@ -128,9 +128,11 @@ describe('Store: arrangement', () => {
     s.setLength(32);
     s.toggleStep(0, 0); // a two-bar kick clip in row 4
     s.arrPlace(b(0, 5, 0, 8)); // what was on the timeline goes
+    s.arrSetMarks([{ bar: 1, label: 'Old' }]); // and so do its sections
     const before = s.get().arr;
     expect(s.arrFromScenes([0, 1, 2, 3])).toBe(3); // row 3 is empty and skipped
     const arr = s.get().arr;
+    expect(s.get().marks).toBeUndefined();
     expect(arrBars(arr)).toBe(1 + 1 + 2);
     expect(arr.filter((x) => x.scene === 5)).toEqual([]);
     expect(arr.filter((x) => x.scene === 0).every((x) => x.start === 0 && x.bars === 1)).toBe(true);

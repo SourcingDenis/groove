@@ -62,7 +62,8 @@ export const PHONE_TOUR: TourStep[] = [
   { id: 'p-add', tab: 'create', target: 'simple-add', title: 'Add instruments', body: 'Beat, Synth or Audio adds a column.' },
   { id: 'p-gen', tab: 'create', title: 'Let Groove write it', body: 'Open an empty clip and tap ✨ Generate: a line appears on the roll and plays. Roll again, or press Use: it goes on looping, and the next part is made over it. A clip that has notes shows Develop instead: turn it around or write variations. Beat, bass, chords and lead go in that order.' },
   { id: 'p-play', tab: 'create', target: 'simple-play', title: 'Play', body: 'Start and stop here. Undo and redo sit on the left.' },
-  { id: 'p-more', tab: 'create', target: 'simple-more', title: 'Everything else', body: 'Ideas (hum or record a sound), the song, sharing and export, live play, tempo and key, the mixer, tracks and settings.' },
+  { id: 'p-song', tab: 'create', target: 'simple-sides', title: 'Song', body: 'Song lines your rows up as parts. Tap a scene to add it, tap a cell to switch an instrument on or off, tap a part’s name for its length, a copy or to remove it.' },
+  { id: 'p-more', tab: 'create', target: 'simple-more', title: 'Everything else', body: 'Ideas (hum or record a sound), sharing and export, live play, tempo and key, the mixer, tracks and settings.' },
 ];
 
 const KEY = 'groove.tour';

@@ -8,6 +8,7 @@ import type { Captured } from '../live/capture';
 import type { SongPlan } from '../lab/guide';
 import { requantize, timing } from '../quantize';
 import { arrBars, BAR_STEPS, barOfClip, blocksAt, cleanMarks, emptyScene, eraseRange, fillAll, layering, stopHit, stripDown, MAX_BARS, moveBlock, placeBlock, recordBar, removeBlock, resizeBlock, skeleton, validLoop, type FormId } from '../arrangement';
+import type { SongEdit } from '../parts';
 import { findParam, movePoint, removePoint, setPoint, snapT } from '../automation';
 import { canAddDevice, clampParams, defaultDevice, moveDevice } from '../devices';
 import { contrasts, kickBass, linearDrums, mutate, splitLine, transform, type SplitMode, type TransformOp } from '../variation';
@@ -1033,9 +1034,23 @@ export class Store {
     if (!n) return 0;
     this.edit((p) => {
       p.arr = placed.reduce((arr, blk) => placeBlock(arr, blk), [] as ArrBlock[]);
+      delete p.marks; // the sections of the song that was there
       p.arrLoop = null;
     });
     return n;
+  }
+
+  /** The timeline as an edit of the phone's parts left it (`src/parts.ts`), one undo step. False when a sketch session refuses a removal. */
+  arrSetSong(next: SongEdit, removes = false): boolean {
+    if (removes && this.sketching()) return false;
+    this.edit((p) => {
+      p.arr = next.arr.map((b) => ({ ...b }));
+      if (next.marks.length) p.marks = next.marks.map((m) => ({ ...m }));
+      else delete p.marks;
+      p.arrLoop = p.arr.length && next.arrLoop ? { ...next.arrLoop } : null;
+      if (!p.arr.length) p.mode = 'session';
+    });
+    return true;
   }
 
   /** A planned song (`planSong`): the varied copy of the loop in its scene, the timeline and its sections. One undo step; the timeline plays. */

@@ -50,7 +50,7 @@ export const PHONE_HINTS = {
   /** on the clip grid, until a clip is opened or the card is closed */
   grid: { id: 'p-grid', text: 'Tap a clip to play it, tap it again to edit its notes. Hold a clip for more.' },
   /** once two rows hold clips: they can become a song in one tap */
-  song: { id: 'p-song', text: 'Each row is a part of the song. Line the rows up on a timeline to play it start to finish.', action: 'Make a song' },
+  song: { id: 'p-song', text: 'Each row is a part of the song. Line the rows up under Song to play it start to finish.', action: 'Make a song' },
 } as const satisfies Record<string, PhoneHint>;
 
 /** The hints belong to people who came through the start screen; someone who already had beats here sees nothing new. */
