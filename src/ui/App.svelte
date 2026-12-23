@@ -41,6 +41,10 @@
   import GenerateSheet from './GenerateSheet.svelte';
   import ProjectSheet from './ProjectSheet.svelte';
   import ProjectsHome from './ProjectsHome.svelte';
+  import AccountPanel from './AccountPanel.svelte';
+  import Sheet from './Sheet.svelte';
+  import { account, resumeAccount } from '../connect/account.svelte';
+  import { startCloud } from '../connect/cloud.svelte';
   import SettingsSheet from './SettingsSheet.svelte';
   import Visualizer from './Visualizer.svelte';
   import type { VoiceConfig } from '../presets';
@@ -177,7 +181,7 @@
   // on a narrow screen Create shows one of its parts at a time
   let pane = $state<'clips' | 'steps' | 'sound'>('clips');
   let visuals = $state(false);
-  let sheet = $state<'project' | 'settings' | null>(null);
+  let sheet = $state<'project' | 'settings' | 'account' | null>(null);
   // the generator, opened from Steps or Clips on a track
   let genFor = $state<number | null>(null);
   // Generate makes new clips; a clip that has notes gets Develop, under the steps or the roll
@@ -513,10 +517,21 @@
   };
   $effect(() => keepAwake(playing));
   onMount(() => installRanges(document));
+  // projects follow the account; sync never swaps the open one under someone's hands
+  let libraryReady = $state(false);
+  library.mayReplace = (gone) => !engine.isPlaying && !rec && !busy && !guide && !editing && !welcome && genFor === null && (home || !gone);
+  library.onReplaced = () => { if (!home) notify(tl('Updated from another device')); };
+  $effect(() => {
+    if (libraryReady && account.email) return untrack(() => startCloud(library, store));
+  });
+  onMount(() => void resumeAccount().then((r) => {
+    if (r) notify('error' in r ? r.error : tl('Signed in as {email}', { email: r.email }), 6000);
+  }));
 
   onMount(() => {
     void listUserPresets().then((l) => (userPresets = l));
     void library.start().then(() => {
+      libraryReady = true;
       // nothing saved here before: ask what to start with (the library knows only now)
       if (welcome === 'wait') welcome = welcomeToOffer(welcomeEnv(), library.firstRun) ? 'show' : null;
       return readSharedLink();
@@ -861,7 +876,7 @@
     onStart={guideStart} onRename={(n) => { if (library.current) void library.rename(library.current.id, n); }} onToggle={() => void toggle()}
     onPlayFrom={(b) => void playFrom(b)} onWav={() => void renderSong()} onLink={() => void shareBeatLink()} onExit={guideExit} />
 {:else if home}
-  <ProjectsHome {library} version={libVersion} onOpen={showProject} onGuide={() => openGuide(true)} onSettings={() => (sheet = 'settings')} />
+  <ProjectsHome {library} version={libVersion} onOpen={showProject} onGuide={() => openGuide(true)} onSettings={() => (sheet = 'settings')} onAccount={() => (sheet = 'account')} />
 {:else if desktop}
   <DesktopShell view={section} onView={(v) => { section = v; visuals = false; }} {topBar} {ideasPane} {createPane} {stepsPane} {soundPane} {arrangePane} {mixerPane} {performPane} />
 {:else if phone}
@@ -985,6 +1000,8 @@
   <ProjectSheet {project} {library} {libVersion} onNew={() => openGuide(true)} onGuide={() => openGuide(false)} onAll={showProjects} onClose={() => (sheet = null)} />
 {:else if sheet === 'settings'}
   <SettingsSheet {project} {midi} {midiVersion} onTour={() => { if (home) showProject(); startTour('full'); }} onClose={() => (sheet = null)} />
+{:else if sheet === 'account'}
+  <Sheet title={tl('Account')} onClose={() => (sheet = null)}><AccountPanel /></Sheet>
 {/if}
 
 {#if notice || failure}

@@ -2,6 +2,8 @@
   /** The site's footer: the first beat on top, where to start, a page per feature as a knowledge base, and the project itself. */
   import { i18n, setLang, tl } from '../../i18n.svelte';
   import Logo from '../Logo.svelte';
+  import { signInFirst } from '../../connect/account.svelte';
+  import SignInCta from './SignInCta.svelte';
   import { features, stages } from './content';
   import { APP_HASH, featureHash, HOW_HASH, howHash } from './route';
 
@@ -26,11 +28,12 @@
       <span class="go" aria-hidden="true">→</span>
     </a>
   </div>
+  {#if signInFirst()}<div class="signin"><SignInCta note /></div>{/if}
   <div class="in">
     <nav class="start" aria-labelledby="ft-start">
       <h2 id="ft-start">{tl('Get started')}</h2>
       <ul>
-        <li><a href={APP_HASH}>{tl('Open Groove')}</a></li>
+        {#if !signInFirst()}<li><a href={APP_HASH}>{tl('Open Groove')}</a></li>{/if}
         <li><a href={HOW_HASH}>{tl('How it works')}</a></li>
         <li><a href={howHash('keys')}>{tl('Keyboard shortcuts')}</a></li>
       </ul>
@@ -70,6 +73,7 @@
   footer { border-top: 1px solid var(--divider); background: var(--surface-1); }
   .in, .base { max-width: 1200px; margin: 0 auto; padding: 48px var(--pad) 32px; }
   .in { display: grid; gap: 40px; }
+  .signin { padding: 28px var(--pad) 0; text-align: center; }
 
   /* the way in, above everything else: a light runs round its edge and glows on what is behind */
   @property --run { syntax: '<angle>'; inherits: true; initial-value: 40deg; }

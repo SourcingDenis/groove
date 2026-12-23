@@ -9,6 +9,7 @@
   import { tl } from '../../i18n.svelte';
   import { addStop, type Stop } from './hold';
   import { BEATS, HOLE, SOUNDS, STEP, STEPS } from './ring';
+  import { signInFirst } from '../../connect/account.svelte';
   import { APP_HASH } from './route';
 
   const reduced = new MediaQuery('(prefers-reduced-motion: reduce)', true);
@@ -222,7 +223,7 @@
     <canvas bind:this={canvas} aria-hidden="true"></canvas>
     <h2 id="finale-title">{tl('Ready when you are')}</h2>
     <div class="stage" bind:this={stage} style:--d="{Math.round(r * HOLE * 1.72)}px">
-      <a class="open" href={APP_HASH} bind:this={button}>{tl('Open Groove')}<span aria-hidden="true">→</span></a>
+      <a class="open" href={APP_HASH} bind:this={button}>{tl(signInFirst() ? 'Sign in with Google' : 'Open Groove')}<span aria-hidden="true">→</span></a>
     </div>
   </div>
 </section>

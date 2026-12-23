@@ -5,6 +5,8 @@
   import { SHORTCUTS } from '../live/input';
   import { layout, setLayoutPref } from './layout.svelte';
   import { applyTheme, loadTheme, type Theme } from './theme';
+  import { ACCOUNTS } from '../connect/account.svelte';
+  import AccountPanel from './AccountPanel.svelte';
   import MidiPanel from './MidiPanel.svelte';
   import Sheet from './Sheet.svelte';
   import { Midi } from '../live/midi';
@@ -25,6 +27,13 @@
 </script>
 
 <Sheet title={tl('Settings')} {onClose}>
+  {#if ACCOUNTS}
+    <div class="card">
+      <h3>{tl('Account')}</h3>
+      <AccountPanel />
+    </div>
+  {/if}
+
   <div class="card">
     <h3>{tl('Language')}</h3>
     <div class="seg2" role="group" aria-label={tl('Language')}>

@@ -1,9 +1,10 @@
 <script lang="ts">
   import { onMount, tick, type Component } from 'svelte';
   import { tl } from '../i18n.svelte';
+  import { signInFirst, signInWithGoogle } from '../connect/account.svelte';
   import { FEATURE_IDS, features } from './site/content';
   import { APP_HASH, parseRoute } from './site/route';
-  import { celebrate } from './site/confetti';
+  import { celebrate, opensApp } from './site/confetti';
   import './site/fx.css';
   import Home from './site/Home.svelte';
   import Feature from './site/Feature.svelte';
@@ -17,11 +18,26 @@
   const read = () => parseRoute(location.hash, standalone, FEATURE_IDS);
   let route = $state(read());
 
+  /** Every link into the app goes through Google first; it comes back into the app (account.svelte.ts). */
+  let leaving = false;
+  let signInError = $state('');
+  async function signIn() {
+    if (leaving) return;
+    leaving = true;
+    signInError = await signInWithGoogle();
+    if (signInError) leaving = false; // else the page is on its way
+  }
+
   let site: HTMLElement | undefined = $state();
   $effect(() => {
     const el = site;
     if (!el) return;
-    const onClick = (e: MouseEvent) => celebrate(e, APP_HASH);
+    const onClick = (e: MouseEvent) => {
+      if (signInFirst() && opensApp(e, APP_HASH)) {
+        e.preventDefault();
+        void signIn();
+      } else celebrate(e, APP_HASH);
+    };
     el.addEventListener('click', onClick);
     return () => el.removeEventListener('click', onClick);
   });
@@ -60,20 +76,25 @@
   });
 </script>
 
-<svelte:window onhashchange={onHash} />
+<!-- back from Google with the browser's Back: the page may be restored as it was left -->
+<svelte:window onhashchange={onHash} onpageshow={(e) => { if (e.persisted) leaving = false; }} />
 
 {#if route.name === 'app'}
   {#if App}<App />{:else}<div class="loading" role="status">Groove…</div>{/if}
 {:else}
-  <!-- every "Open Groove" on the site throws confetti; the links work by themselves -->
+  <!-- every link into the app throws confetti; for who is not signed in it leads to Google -->
   <div class="site" bind:this={site}>
     {#if route.name === 'feature'}<Feature id={route.id} />{:else if route.name === 'how'}<HowPage />{:else}<Home />{/if}
     <SiteFooter onSame={() => void toSection()} docked={route.name === 'home'} />
     {#if route.name === 'home'}<SiteBar float onSame={() => void toSection()} />{/if}
+    {#if signInError}
+      <div class="error" role="alert"><span>{signInError}</span><button onclick={() => (signInError = '')}>{tl('OK')}</button></div>
+    {/if}
   </div>
 {/if}
 
 <style>
+  .error { position: fixed; z-index: 20; top: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: var(--s-3); width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; padding: var(--s-3); color: var(--text-1); background: var(--surface-2); border: 1px solid var(--danger); border-radius: 6px; }
   .loading { display: grid; place-items: center; min-height: 100dvh; font: 700 22px var(--mono); color: var(--text-2); }
   .site {
     --pad: 20px;
