@@ -80,7 +80,7 @@
     <canvas bind:this={canvas} aria-hidden="true"></canvas>
     <div class="num" title={tl('Loudness of the last three seconds')}><b>{say(now)}</b><small>LUFS</small></div>
     <div class="num" title={tl('Loudness since the start')}><b>{say(whole)}</b><small>{tl('whole')}</small></div>
-    <Help text={tl('Balance the mix listens to every track alone, sets the faders, cuts lows nobody needs and lets the kick push the bass aside. Undo takes it all back. The curve is the spectrum of the mix, lows on the left. Streaming services play music at about −14 LUFS.')} />
+    <Help text={tl('Balance the mix listens to every track alone, sets the faders, cuts lows nobody needs and lets the kick push the bass aside. Undo takes it all back. The curve is the spectrum of the mix, lows on the left. Streaming services play music at about −14 LUFS.')} article="mixer" />
   </div>
   <p class:bad={verdict === 'boom' || verdict === 'hot'} aria-live="polite">{verdict ? tl(WORDS[verdict]) : tl('Press ▶ to see how loud the mix is and whether the lows are in order.')}</p>
   {#if fresh}<p class="did">{fresh.join(' · ')}</p>{/if}

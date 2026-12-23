@@ -80,7 +80,7 @@
 
   {#if isMelodic(track.kind)}
     <div class="group">
-      <span class="lbl">{tl('Transpose pattern')}<Help text={`${project.key.scale === 'chromatic' ? tl('A step is a semitone.') : tl('A step is a scale degree; notes outside the scale snap to the nearest one.')} ${tl('Drums and sampler stay as they are.')}`} /></span>
+      <span class="lbl">{tl('Transpose pattern')}<Help article="presets" text={`${project.key.scale === 'chromatic' ? tl('A step is a semitone.') : tl('A step is a scale degree; notes outside the scale snap to the nearest one.')} ${tl('Drums and sampler stay as they are.')}`} /></span>
       <div class="tr">
         <button onclick={() => store.transpose(-1, 'octave')}>−8va</button>
         <button onclick={() => store.transpose(-1, 'step')} aria-label={project.key.scale === 'chromatic' ? tl('Semitone down') : tl('Scale step down')}>−1</button>
@@ -132,7 +132,7 @@
           <button class:sel={track.arp === m.id} onclick={() => store.setArp(selected, m.id)} aria-pressed={track.arp === m.id}>{tl(m.label)}</button>
         {/each}
       </div>
-      <Help text={tl('Plays one chord note per step: put a chord on a run of steps to get an arpeggio.')} />
+      <Help article="presets" text={tl('Plays one chord note per step: put a chord on a run of steps to get an arpeggio.')} />
     </div>
   {/if}
 

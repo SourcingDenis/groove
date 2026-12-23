@@ -83,7 +83,7 @@
 </script>
 
 <div class="evolve">
-  <Help text={tl('Tap a tile to hear it, ♥ the ones you like, then Breed: the next generation is made from your favourites.')} />
+  <Help article="evolve" text={tl('Tap a tile to hear it, ♥ the ones you like, then Breed: the next generation is made from your favourites.')} />
 
   {#if track.patch}
     <div class="custom">

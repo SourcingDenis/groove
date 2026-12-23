@@ -199,7 +199,7 @@
 </script>
 
 <div class="acid">
-  <Help text={tl('Rolling a line costs nothing, so the critic does the work: it makes 500, measures each against your kick, tempo and place in the set, and shows the three worth hearing. Use what you like and it learns your taste.')} />
+  <Help article="acid" text={tl('Rolling a line costs nothing, so the critic does the work: it makes 500, measures each against your kick, tempo and place in the set, and shows the three worth hearing. Use what you like and it learns your taste.')} />
   <div class="seg" role="group" aria-label={tl('Place in the set')}>
     {#each POSITIONS as p (p)}
       <button class:sel={position === p} aria-pressed={position === p} onclick={() => (position = p)}>{tl(POSITION_LABEL[p])}</button>
@@ -210,7 +210,7 @@
       <button class:sel={loop === l.id} aria-pressed={loop === l.id} onclick={() => (loop = l.id)}>{l.id === 'auto' ? tl('Auto') : tl('{n} steps', { n: l.label })}</button>
     {/each}
   </div>
-  <Help text={tl('A loop of 3, 5 or 7 steps runs against the 16-step bar: no new notes, but the line keeps shifting against the kick.')} />
+  <Help article="polymeter" text={tl('A loop of 3, 5 or 7 steps runs against the 16-step bar: no new notes, but the line keeps shifting against the kick.')} />
   <div class="seg" role="group" aria-label={tl('Length')}>
     {#each [1, 2] as n}
       <button class:sel={bars === n} aria-pressed={bars === n} disabled={loop !== 16 && loop !== 'auto'} onclick={() => (bars = n)}>{n === 1 ? tl('1 bar') : tl('{n} bars', { n })}</button>

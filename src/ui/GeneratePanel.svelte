@@ -241,20 +241,20 @@
   {:else}
   {#if onGuide}<button class="guide-link" onclick={onGuide}><Icon name="spark" /> {tl('Continue step by step')}</button>{/if}
   <Hint id="generate" text="Roll a line, press ▶ to hear it in your sound, and Use to put it in a new clip. Undo takes it back." />
-  <Help text={tl('Try a line first: it plays over the parts this scene has already. Use puts it in a new clip, never over your notes.')} />
+  <Help article="generate" text={tl('Try a line first: it plays over the parts this scene has already. Use puts it in a new clip, never over your notes.')} />
 
   <div class="seg moods" role="group" aria-label={tl('Mood')}>
     {#each MOODS as md (md.id)}
       <button class:sel={mood === md.id} aria-pressed={mood === md.id} onclick={() => (gen.mood = md.id as MoodId)}>{tl(md.label)}</button>
     {/each}
   </div>
-  <Help text={tl(MOOD_DEFS[mood].hint)} />
+  <Help article="moods" text={tl(MOOD_DEFS[mood].hint)} />
   <div class="seg rhythms" role="group" aria-label={isDrum ? tl('Rhythm') : tl('Shape')}>
     {#each styles as s (s.id)}
       <button class:sel={style === s.id} aria-pressed={style === s.id} onclick={() => setStyle(kind, s.id)}>{tl(s.label)}</button>
     {/each}
   </div>
-  {#if styleHint}<Help text={tl(styleHint)} />{/if}
+  {#if styleHint}<Help article="shapes" text={tl(styleHint)} />{/if}
   <div class="seg" role="group" aria-label={tl('Length')}>
     {#each BARS as n}
       <button class:sel={bars === n} aria-pressed={bars === n} onclick={() => (bars = n)}>{barsText(n)}</button>
@@ -278,7 +278,7 @@
       </select>
     </label>
   {/if}
-  <Help text={tl('Everything fits together in one mood: one progression, the bass plays its roots or holds a pedal, the melody leans on its notes. Shapes set to Auto are picked by the mood and the seed.')} />
+  <Help article="generate-all" text={tl('Everything fits together in one mood: one progression, the bass plays its roots or holds a pedal, the melody leans on its notes. Shapes set to Auto are picked by the mood and the seed.')} />
 
   {#if cand}
     <div class="cand" role="group" aria-label={tl('Candidate')}>

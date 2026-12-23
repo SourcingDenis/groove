@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Help from './Help.svelte';
   import { tl } from '../i18n.svelte';
   import { isMelodic, type Project } from '../model';
   import type { Store } from '../store/store';
@@ -84,7 +85,7 @@
     <p class="hint">{tl('This slot is empty: add some notes first.')}</p>
   {:else}
     <div class="trow">
-      <span class="cap">{tl('Transform')}</span>
+      <span class="cap">{tl('Transform')}</span><Help article="develop" />
       {#each TRANSFORMS.filter((t) => melodic || !t.melodic) as t (t.op)}
         <button onclick={() => store.transformClip(track, scene, t.op)}>{tl(t.label)}</button>
       {/each}

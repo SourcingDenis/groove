@@ -296,7 +296,7 @@
 <section class="ideas" data-tour="ideas">
   <header>
     <h2>{tl('Ideas')}</h2>
-    <Help text={tl('Catch it before it is gone: sing a phrase, spark a random sound, keep the loop that is playing. Good ones become tracks later.')} />
+    <Help article="ideas" text={tl('Catch it before it is gone: sing a phrase, spark a random sound, keep the loop that is playing. Good ones become tracks later.')} />
   </header>
 
   <div class="capture">

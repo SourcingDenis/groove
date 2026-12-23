@@ -1,7 +1,9 @@
 <script lang="ts">
   import { tl } from '../../i18n.svelte';
   import { features, stages } from './content';
-  import { APP_HASH, featureHash } from './route';
+  import { i18n } from '../../i18n.svelte';
+  import { FEATURE_ARTICLES, loadArticles, type Articles } from '../../help';
+  import { APP_HASH, featureHash, helpHash } from './route';
   import Glyph from './Glyph.svelte';
   import { signInFirst } from '../../connect/account.svelte';
   import SignInCta from './SignInCta.svelte';
@@ -17,6 +19,9 @@
   const stage = $derived(stages().find((s) => s.id === f.stage)!);
   const prev = $derived(idx > 0 ? all[idx - 1] : null);
   const next = $derived(idx < all.length - 1 ? all[idx + 1] : null);
+  // the texts of the knowledge base are a file of their own; without them the page is whole, only shorter
+  let articles = $state.raw<Articles | null>(null);
+  $effect(() => { loadArticles(i18n.lang).then((a) => (articles = a), () => {}); });
   const colour = $derived(`var(--track-${idx % 8})`);
 </script>
 
@@ -66,6 +71,17 @@
       </ol>
     </div>
   </section>
+
+  {#if articles}
+    <section class="deep" aria-labelledby="deep">
+      <h2 id="deep">{tl('In detail')}</h2>
+      <ul>
+        {#each FEATURE_ARTICLES[f.id] ?? [] as a (a)}
+          <li><a href={helpHash(a)}><b>{articles[a].title}</b><span>{articles[a].summary}</span></a></li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
   {/key}
 
   <nav class="pager" aria-label={tl('More features')}>
@@ -110,6 +126,13 @@
   .recipe { margin: 0; padding: 0; list-style: none; counter-reset: s; display: grid; gap: var(--s-3); }
   .recipe li { counter-increment: s; display: grid; grid-template-columns: 32px 1fr; align-items: baseline; font-size: 16px; line-height: 1.5; }
   .recipe li::before { content: counter(s); display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--c); color: var(--on-track); font: 700 12px var(--mono); }
+
+  .deep { margin-top: 56px; }
+  .deep ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-3); grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); }
+  .deep a { display: grid; gap: 4px; height: 100%; box-sizing: border-box; padding: var(--s-4); color: var(--text-1); text-decoration: none; background: var(--surface-1); border: 1px solid var(--divider); border-left: 3px solid var(--c); border-radius: 6px; }
+  .deep a:hover { border-color: var(--accent); }
+  .deep b { font: 700 15px/1.3 var(--mono); }
+  .deep span { font-size: 14px; line-height: 1.5; color: var(--text-2); }
 
   .pager { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); margin-top: 72px; }
   .pg { display: grid; gap: 4px; padding: var(--s-4); color: var(--text-1); text-decoration: none; background: var(--surface-1); border: 1px solid var(--divider); border-radius: 6px; transition: border-color .15s ease, transform .15s ease; }

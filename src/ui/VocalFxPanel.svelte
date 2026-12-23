@@ -190,7 +190,7 @@
 </script>
 
 <div class="fx">
-  <Help text={tl('Record your voice (or load a file), shape it with effects, then put it in the sampler. Use headphones when recording over a beat.')} />
+  <Help article="vocal-fx" text={tl('Record your voice (or load a file), shape it with effects, then put it in the sampler. Use headphones when recording over a beat.')} />
 
   <div class="row">
     <label class="btn" class:off={!!busy}>

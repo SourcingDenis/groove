@@ -31,7 +31,7 @@
 </script>
 
 <div class="lfos" role="group" aria-label={tl('Movement (LFO)')}>
-  <span class="lbl">{tl('Movement (LFO)')} · {track.name}<Help text={tl('A slow wave turns a knob for you, in time with the beat. It moves while the music plays, and an export moves the same way.')} /></span>
+  <span class="lbl">{tl('Movement (LFO)')} · {track.name}<Help article="lfo" text={tl('A slow wave turns a knob for you, in time with the beat. It moves while the music plays, and an export moves the same way.')} /></span>
 
   {#each track.lfos ?? [] as l (l.id)}
     <div class="card" class:off={!l.on}>

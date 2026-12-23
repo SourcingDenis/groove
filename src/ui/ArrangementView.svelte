@@ -375,7 +375,7 @@
         <button class="danger" onclick={remove}>{tl('Delete')}</button>
       </div>
     {:else}
-      {#if note}<p class="hint">{note}</p>{/if}<Help text={tl('Tap an empty bar to place the chosen scene’s clip there. Tap a block to edit it, then drag it to move or drag its right edge to stretch it. Tap a bar number to start from there, tap it twice to play at once, drag across the numbers to loop.')} />
+      {#if note}<p class="hint">{note}</p>{/if}<Help article="arrangement" text={tl('Tap an empty bar to place the chosen scene’s clip there. Tap a block to edit it, then drag it to move or drag its right edge to stretch it. Tap a bar number to start from there, tap it twice to play at once, drag across the numbers to loop.')} />
     {/if}
   </div>
 </section>

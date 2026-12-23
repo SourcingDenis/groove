@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { openHelp } from './help/state.svelte';
   import { i18n, setLang, tl } from '../i18n.svelte';
   import type { Project } from '../model';
   import { install, isIos, onPwa, type PwaState } from '../pwa/pwa';
@@ -89,6 +90,8 @@
 
   <div class="card">
     <h3>{tl('Help')}</h3>
+    <p>{tl('Every feature, step by step')}</p>
+    <button onclick={() => { onClose(); openHelp(); }}>{tl('Knowledge base')}</button>
     <p>{tl('A one-minute walk through every part of the app.')}</p>
     <button data-tour="tour-again" onclick={() => { onClose(); onTour(); }}>{tl('Show the tour again')}</button>
     <a class="map" href="#/">{tl('What Groove can do')}</a>

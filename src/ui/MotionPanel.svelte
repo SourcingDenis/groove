@@ -120,7 +120,7 @@
 {#if supported}
   <div class="panel motion" data-tour="motion">
     <span class="lbl">{tl('Motion')}</span>
-    <Help text={tl('Tilt the phone to play the effect above, knock on it (or on the table it lies on) to play the selected instrument, shake it to change its sound.')} />
+    <Help article="perform" text={tl('Tilt the phone to play the effect above, knock on it (or on the table it lies on) to play the selected instrument, shake it to change its sound.')} />
     {#if !on}
       <button class="primary" onclick={enable}>{tl('Turn on motion')}</button>
     {:else}
