@@ -152,7 +152,13 @@ The site's address is **https://groovebox.online/**. The domain is set in **Sett
 | AAAA | `@` | `2606:50c0:8000::153`, `2606:50c0:8001::153`, `2606:50c0:8002::153`, `2606:50c0:8003::153` (four records) |
 | CNAME | `www` | `sourcingdenis.github.io` |
 
-GitHub then redirects `https://sourcingdenis.github.io/groove/` here. The address is also listed in Supabase and in both Google sections below, and in `bridge/src/main.rs`. A browser keeps projects per address: those made at the old one appear here only through an account or a `.groove` file.
+GitHub then redirects `https://sourcingdenis.github.io/groove/` here. The address is also listed in Supabase and in both Google sections below, and in `bridge/src/main.rs`.
+
+### Moving from the old address
+
+A browser keeps saved data per origin, so nothing made at `sourcingdenis.github.io/groove/` shows here by itself, and that page now redirects. **Move my beats** (projects screen until used or closed, and the site's footer; only at groovebox.online) opens a small page that is still on the old origin, `https://sourcingdenis.github.io/groove-move/`. It reads the old database and posts it here: projects, samples, presets, ideas, and settings not set here yet (`src/move.ts`, tested). Nothing is deleted there or written over here, so it can be repeated. The sign-in and the ElevenLabs key are not moved. A Groove installed on an iPhone's home screen keeps its own storage, which that page cannot see.
+
+The page is `move/index.html`, published from a repository of its own: public, named `groove-move`, with the file as `index.html` at the root and **Settings → Pages → Deploy from a branch → main**, without a custom domain. Copy it there again when it changes. The account must not get a `sourcingdenis.github.io` repository with a custom domain, or the old origin is gone.
 
 ## Accounts
 

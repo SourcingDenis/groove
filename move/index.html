@@ -1,0 +1,130 @@
+<!doctype html>
+<!--
+  Published at https://sourcingdenis.github.io/groove-move/ (its own repository, see README, "Moving from the old address").
+  A browser keeps saved data per origin, so only a page there can read what was made at the old address of Groove.
+  https://groovebox.online opens this page in a small window; it hands everything over and closes. It changes nothing here.
+  The other side is src/move.ts.
+-->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Groove</title>
+    <style>
+      body { margin: 0; min-height: 100vh; display: grid; place-content: center; gap: 12px; padding: 24px; box-sizing: border-box; text-align: center; background: #141414; color: #eee; font: 18px/1.4 system-ui, sans-serif; }
+      p { margin: 0; }
+      a { color: #ffb067; }
+    </style>
+  </head>
+  <body>
+    <p id="say" role="status"></p>
+    <p><a href="https://groovebox.online/">groovebox.online</a></p>
+    <script>
+      const SITE = 'https://groovebox.online'; // the only page that is ever sent anything
+      const uk = /^(uk|ru)/i.test(navigator.language);
+      const say = (en, ua) => { document.getElementById('say').textContent = uk ? ua : en; };
+      document.documentElement.lang = uk ? 'uk' : 'en';
+
+      const site = window.opener;
+      const post = (m, transfer = []) => site.postMessage({ groove: 'move', ...m }, SITE, transfer);
+
+      // The site answers "next" when a thing is saved, so big samples do not pile up in memory. A phone may put the
+      // site's tab to sleep behind this one: then no answer comes, and things are sent without waiting.
+      let patience = 3000;
+      let answered = () => {};
+      let stopped = false;
+      addEventListener('message', (e) => {
+        if (e.origin !== SITE || e.source !== site || e.data?.groove !== 'move') return;
+        if (e.data.t === 'stop') stopped = true;
+        answered(true);
+      });
+      const answer = () => new Promise((resolve) => {
+        const t = setTimeout(() => { patience = 100; resolve(false); }, patience);
+        answered = () => { clearTimeout(t); resolve(true); };
+      });
+
+      /** The database as it is; null when there is none (and none is made). */
+      const open = () => new Promise((resolve, reject) => {
+        const r = indexedDB.open('groove');
+        r.onupgradeneeded = () => r.transaction.abort();
+        r.onsuccess = () => resolve(r.result);
+        r.onerror = () => (r.error?.name === 'AbortError' ? resolve(null) : reject(r.error));
+      });
+      const ask = (d, store, f) => new Promise((resolve, reject) => {
+        const r = f(d.transaction(store).objectStore(store));
+        r.onsuccess = () => resolve(r.result);
+        r.onerror = () => reject(r.error);
+      });
+
+      /** Files travel as bytes: not every browser passes a stored Blob to another origin. */
+      async function pack(v, transfer) {
+        if (v instanceof Blob) {
+          const bytes = await v.arrayBuffer();
+          transfer.push(bytes);
+          return { grooveFile: bytes, type: v.type };
+        }
+        if (!v || typeof v !== 'object' || Array.isArray(v)) return v;
+        const out = {};
+        for (const [k, x] of Object.entries(v)) out[k] = x instanceof Blob ? await pack(x, transfer) : x;
+        return out;
+      }
+
+      async function run() {
+        let total = 0;
+        const send = async (store, id, value) => {
+          const transfer = [];
+          const packed = await pack(value, transfer);
+          if (stopped) throw new Error('stopped');
+          total++;
+          const next = answer();
+          post({ t: 'item', store, id, value: packed }, transfer);
+          await next;
+          if (stopped) throw new Error('stopped');
+        };
+
+        const d = await open();
+        let current;
+        if (d) {
+          const has = (s) => d.objectStoreNames.contains(s);
+          // samples first: a project never arrives before its audio
+          for (const store of ['samples', 'presets', 'ideas', 'projects']) {
+            if (!has(store)) continue;
+            for (const id of await ask(d, store, (s) => s.getAllKeys())) await send(store, id, await ask(d, store, (s) => s.get(id)));
+          }
+          if (has('kv')) {
+            current = await ask(d, 'kv', (s) => s.get('currentId'));
+            // saved before Groove had a list of projects, and not opened since
+            const single = await ask(d, 'kv', (s) => s.get('project'));
+            const listed = has('projects') ? await ask(d, 'projects', (s) => s.count()) : 0;
+            if (single && !listed) await send('projects', 'moved', { id: 'moved', name: 'My beat', updated: Date.now(), project: single });
+          }
+          d.close();
+        }
+
+        // settings and learned taste; not the sign-in and not the ElevenLabs key
+        const settings = {};
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k.startsWith('groove.') && !['groove.account', 'groove.after', 'groove.soundKey'].includes(k)) settings[k] = localStorage.getItem(k);
+        }
+        await send('settings', 'settings', settings);
+
+        const end = answer();
+        post({ t: 'end', total, current });
+        await end;
+        say('Done. You can close this window.', 'Готово. Це вікно можна закрити.');
+        if (!stopped) close();
+      }
+
+      if (!site) say('Groove has moved. Open it at its new address:', 'Groove переїхав. Відкрийте його за новою адресою:');
+      else {
+        say('Moving your beats…', 'Переносимо ваші біти…');
+        run().catch((e) => {
+          say('Could not move everything. Nothing was lost: close this window and try again.', 'Не все вдалося перенести. Нічого не втрачено: закрийте це вікно і спробуйте ще раз.');
+          if (!stopped) post({ t: 'failed', why: String(e) });
+        });
+      }
+    </script>
+  </body>
+</html>

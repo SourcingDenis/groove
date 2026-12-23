@@ -5,6 +5,8 @@
   import { showToast } from './toast.svelte';
   import { tl } from '../i18n.svelte';
   import { account, ACCOUNTS } from '../connect/account.svelte';
+  import MoveIn from './MoveIn.svelte';
+  import { moveOffered } from '../move';
   import type { Library } from '../store/library';
   import type { ProjectMeta } from '../store/persist';
   import { pitchClassName, SCALES } from '../notes';
@@ -27,6 +29,7 @@
   let renaming = $state<string | null>(null);
   let newName = $state('');
   let error = $state('');
+  let offerMove = $state(moveOffered());
   let fileInput: HTMLInputElement | undefined = $state();
 
   $effect(() => {
@@ -91,6 +94,7 @@
   </header>
 
   <button class="new" onclick={onGuide}><b>{tl('+ New beat')}</b><small>{tl('Step by step: style, drums, bass, chords, melody, song')}</small></button>
+  {#if offerMove}<MoveIn onClose={() => (offerMove = false)} />{/if}
   {#if error}<p class="err" role="alert">{error}</p>{/if}
 
   <ul>
