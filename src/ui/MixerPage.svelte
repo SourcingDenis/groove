@@ -10,8 +10,9 @@
   import type { Store } from '../store/store';
   import Fader from './Fader.svelte';
   import Slider from './Slider.svelte';
+  import MixHelp from './MixHelp.svelte';
 
-  let { project, store, engine }: { project: Project; store: Store; engine: Engine } = $props();
+  let { project, store, engine, playing }: { project: Project; store: Store; engine: Engine; playing: boolean } = $props();
 
   let levels = $state<number[]>([]);
   let master = $state({ level: 0, reduction: 0 });
@@ -69,6 +70,8 @@
       {/each}
     </div>
   {/if}
+
+  <MixHelp {store} {engine} {playing} />
 
   <div class="board" style:--n={cols.length}>
     {#each cols as i}

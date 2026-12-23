@@ -226,7 +226,7 @@ export const generate = {
       ),
       h('Making it squeal'),
       steps(
-        'Take the preset **Acid+** on the bass.',
+        'Take the preset **Acid 303** on the bass, or **Acid square** for a hollow tone.',
         'Add a **Saturator** and a short **Delay** from [effects](effects).',
         'Put an [LFO](lfo) on the brightness: triangle, 8 bars, depth 40–60%.',
       ),

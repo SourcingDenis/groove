@@ -11,10 +11,30 @@ export const MAX_TRACKS = 16;
 export const KIND_LABEL: Record<TrackKind, string> = {
   kick: 'Kick', snare: 'Snare', hat: 'Hat', bass: 'Bass', lead: 'Lead', chord: 'Chord', bell: 'Bell', sampler: 'Sampler',
 };
-/** What can be added: one entry per kind, plus the clap, which is a snare track that starts on the Clap sound. */
-export type NewTrack = TrackKind | 'clap';
-export const NEW_TRACKS: { id: NewTrack; label: string }[] = (Object.keys(KIND_LABEL) as TrackKind[]).flatMap((k): { id: NewTrack; label: string }[] =>
-  k === 'snare' ? [{ id: k, label: KIND_LABEL[k] }, { id: 'clap', label: 'Clap' }] : [{ id: k, label: KIND_LABEL[k] }]);
+/** The rest of a drum kit: a snare or a hat track that starts on a sound, a name and a level of its own. */
+const PARTS = {
+  clap: { label: 'Clap', kind: 'snare', preset: 'clapx', vol: -8 },
+  rim: { label: 'Rim', kind: 'snare', preset: 'rimx', vol: -9 },
+  tom: { label: 'Tom', kind: 'snare', preset: 'tomx', vol: -8 },
+  conga: { label: 'Conga', kind: 'snare', preset: 'congax', vol: -11 },
+  open: { label: 'Open hat', kind: 'hat', preset: 'openx', vol: -18 },
+  ride: { label: 'Ride', kind: 'hat', preset: 'ridex', vol: -18 },
+  crash: { label: 'Crash', kind: 'hat', preset: 'crashx', vol: -15 },
+  shaker: { label: 'Shaker', kind: 'hat', preset: 'shakerx', vol: -18 },
+  cowbell: { label: 'Cowbell', kind: 'hat', preset: 'cowbellx', vol: -18 },
+} as const satisfies Record<string, { label: string; kind: TrackKind; preset: string; vol: number }>;
+type Part = keyof typeof PARTS;
+/** What can be added: one entry per kind, and every other drum of a kit. */
+export type NewTrack = TrackKind | Part;
+/** The drums, each a channel of its own. */
+export const NEW_DRUMS: { id: NewTrack; label: string }[] = [
+  { id: 'kick', label: 'Kick' }, { id: 'snare', label: 'Snare' }, { id: 'hat', label: 'Hat' },
+  ...(Object.keys(PARTS) as Part[]).map((id) => ({ id, label: PARTS[id].label })),
+];
+export const NEW_TRACKS: { id: NewTrack; label: string }[] = [
+  ...NEW_DRUMS,
+  ...(['bass', 'lead', 'chord', 'bell', 'sampler'] as const).map((k) => ({ id: k, label: KIND_LABEL[k] })),
+];
 /** the drums a new Beat is made of */
 export const BEAT: NewTrack[] = ['kick', 'snare', 'clap', 'hat'];
 /** the level, sends and sidechain a new track of each kind starts with */
@@ -33,10 +53,11 @@ export function uniqueName(p: Project, base: string): string {
 
 export function addTrack(p: Project, what: NewTrack): boolean {
   if (p.tracks.length >= MAX_TRACKS) return false;
-  const kind = what === 'clap' ? 'snare' : what;
+  const part = what in PARTS ? PARTS[what as Part] : null;
+  const kind = part?.kind ?? (what as TrackKind);
   const st = START[kind];
-  const t = track(uniqueName(p, what === 'clap' ? 'Clap' : KIND_LABEL[kind]), kind, st.vol, st.a, st.b, st.duck, p.tracks.length % CLIP_COLORS);
-  t.preset = what === 'clap' ? 'clapx' : DEFAULT_PRESET[kind];
+  const t = track(uniqueName(p, part?.label ?? KIND_LABEL[kind]), kind, part?.vol ?? st.vol, st.a, st.b, st.duck, p.tracks.length % CLIP_COLORS);
+  t.preset = part?.preset ?? DEFAULT_PRESET[kind];
   p.tracks.push(t);
   for (const pt of p.patterns) {
     pt.steps.push(Array.from({ length: Math.max(pt.length, pt.steps[0]?.length ?? 0) }, emptyStep));
@@ -62,6 +83,12 @@ export function addBeat(p: Project): boolean {
 export function kitTracks(tracks: Pick<Project['tracks'][number], 'kind' | 'preset'>[]): number[] {
   const drum = (k: TrackKind) => k === 'kick' || k === 'snare' || k === 'hat';
   return tracks.flatMap((t, i) => (drum(t.kind) && (tracks.findIndex((x) => x.kind === t.kind) === i || KITS.some((k) => k.id === t.preset)) ? [i] : []));
+}
+
+/** The drums a written beat goes to: those of the kit and the clap. A crash on every hat would be no beat. */
+export function beatTracks(tracks: Pick<Project['tracks'][number], 'kind' | 'preset'>[]): number[] {
+  const kit = kitTracks(tracks);
+  return tracks.flatMap((t, i) => (kit.includes(i) || (t.kind === 'snare' && (t.preset === 'clapx' || t.preset === 'clap')) ? [i] : []));
 }
 
 /** Keep the tracks listed in `order` (new index → old index) and carry every per-track structure along. */

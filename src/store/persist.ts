@@ -2,6 +2,7 @@ import { openDB } from 'idb';
 import { migrate, type Key, type Project } from '../model';
 import type { UserPreset } from '../presets';
 import type { Idea } from '../ideas';
+import type { SyncState } from './sync';
 
 const KEY = 'project';
 
@@ -148,6 +149,35 @@ export async function deleteProject(id: string): Promise<void> {
   }
 }
 
+// --- for sync (store/sync.ts): these throw, because "could not read" must not look like "deleted" ---
+
+export async function readAllProjects(): Promise<ProjectRecord[]> {
+  return (await (await db()).getAll('projects')) as ProjectRecord[];
+}
+
+/** Writes (null: deletes) a project if `ok` still agrees with what is stored, in one transaction. */
+export async function swapProject(id: string, next: { name: string; project: Project } | null, ok: (now: ProjectRecord | null) => boolean): Promise<boolean> {
+  const tx = (await db()).transaction('projects', 'readwrite');
+  const same = ok(((await tx.store.get(id)) as ProjectRecord | undefined) ?? null);
+  if (same) await (next ? tx.store.put({ id, ...next, updated: Date.now() } satisfies ProjectRecord, id) : tx.store.delete(id));
+  await tx.done;
+  return same;
+}
+
+const SYNC = 'sync';
+
+/** What was agreed with the server, by user. */
+export async function readSyncStates(): Promise<Record<string, SyncState>> {
+  return ((await (await db()).get('kv', SYNC)) as Record<string, SyncState> | undefined) ?? {};
+}
+
+export async function writeSyncState(uid: string, state: SyncState): Promise<void> {
+  const tx = (await db()).transaction('kv', 'readwrite');
+  const all = ((await tx.store.get(SYNC)) as Record<string, SyncState> | undefined) ?? {};
+  await tx.store.put({ ...all, [uid]: state }, SYNC);
+  await tx.done;
+}
+
 /** Storage can be blocked (private mode); never let that break playback. */
 export async function loadProject(): Promise<Project | null> {
   try {
@@ -244,7 +274,8 @@ export async function deleteIdea(id: string): Promise<void> {
 export function autosave(subscribe: (fn: (p: Project) => void) => () => void, currentId: () => string | null = () => null, delay = 400) {
   let t: ReturnType<typeof setTimeout> | undefined;
   let pending: (() => Promise<void>) | null = null;
-  const write = (id: string | null, p: Project) => (id ? saveProjectTo(id, p) : saveProject(p));
+  let at = Date.now();
+  const write = async (id: string | null, p: Project) => { await (id ? saveProjectTo(id, p) : saveProject(p)); at = Date.now(); };
   const stop = subscribe((p) => {
     clearTimeout(t);
     const id = currentId();
@@ -253,6 +284,8 @@ export function autosave(subscribe: (fn: (p: Project) => void) => () => void, cu
   });
   return {
     stop,
+    /** everything is written, and nothing was since this time (ms); null while a change waits */
+    idleSince: () => (pending ? null : at),
     async flush() {
       clearTimeout(t);
       const w = pending;

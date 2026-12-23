@@ -46,7 +46,7 @@ export const play = {
       steps(
         'Plug the controller in and open Settings → [[MIDI]] → [[Connect MIDI]].',
         'Allow access when the browser asks.',
-        'Keys play the chosen track, channel 10 plays the drums: 36 kick, 38 snare, 42 hat.',
+        'Keys play the chosen track, channel 10 plays the drums: 36 kick, 38 snare, 42 hat. A tom, a ride or a cowbell with its own track answers its usual note.',
         'For a knob press [[Learn]] beside a function and move it.',
       ),
       p('[[Tempo sync]] makes Groove follow another device, or lead it.'),
@@ -64,9 +64,18 @@ export const play = {
   projects: {
     title: 'Projects, sharing and export',
     summary: 'Where beats are kept, how to send one, and how to get a WAV or separate tracks.',
-    keywords: 'save load file link share wav stems export import backup offline install pwa storage daw',
+    keywords: 'save load file link share wav stems export import backup account sign in sync cloud google offline install pwa storage daw',
     blocks: [
-      p('There is no save button: every change is stored at once, in this browser on this device. There is no account and nothing is uploaded. The other side of it: **if you clear the data of the site, the beats are gone**. Export what matters.'),
+      p('There is no save button: every change is stored at once, in this browser on this device. Without an account nothing is uploaded. The other side of it: **if you clear the data of the site, the beats are gone**. Export what matters, or sign in.'),
+      h('The same beats on every device'),
+      p('An account is optional, and Groove works fully without one. If the projects screen has a [[Sign in]] button, you can enter with Google or with a code from an email. From then on your projects follow you to every device where you sign in. If there is no button, this copy of Groove has no accounts: use [[Export file]].'),
+      list(
+        'Projects and their samples are synced. Your own presets, ideas and settings are not.',
+        'It happens by itself a few seconds after a change. Settings → [[Sync now]] does it at once.',
+        'You changed the same beat on two devices? Both versions stay: the second one gets “other device” in its name.',
+        'Samples that are too large stay on their device, and Settings tells you how many.',
+        'After [[Sign out]] the projects also stay in this browser.',
+      ),
       h('Which way to send it'),
       table(
         ['[[Share this beat]]', 'A link that holds the whole beat. Whoever opens it can play it and make their own version. Without samples.'],
@@ -100,7 +109,7 @@ export const play = {
       tip('Export the .groove file together with the final WAV. In a year someone will ask for a version without the melody.'),
       fix(
         ['[[This beat is too big for a link: use Export file instead.]]', 'Send the .groove file.'],
-        ['My beats have disappeared', 'Check that it is the same browser, and not a private window. Data of a site that was cleared cannot be brought back, only imported from a file.'],
+        ['My beats have disappeared', 'Check that it is the same browser, and not a private window. Data of a site that was cleared comes back only from a file, or from your account if you were signed in.'],
         ['The ending is cut off', 'The file goes on for 2.5 seconds after the last bar. If your reverb rings longer, add an [ending](arrangement).'],
         ['One track is not in the stems', 'It is muted, or has no clip in the song.'],
       ),

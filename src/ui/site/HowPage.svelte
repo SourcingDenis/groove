@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tl } from '../../i18n.svelte';
-  import { APP_HASH } from './route';
   import HowItWorks from './HowItWorks.svelte';
+  import SignInCta from './SignInCta.svelte';
   import SiteBar from './SiteBar.svelte';
 </script>
 
@@ -18,7 +18,7 @@
 
   <section class="close">
     <h2>{tl('Ready when you are')}</h2>
-    <a class="btn primary big" href={APP_HASH}>{tl('Open Groove')} →</a>
+    <SignInCta />
   </section>
 </main>
 

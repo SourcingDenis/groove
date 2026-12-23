@@ -71,9 +71,12 @@ export const song = {
   mixer: {
     title: 'Mixer: levels, sends, sidechain, master',
     summary: 'Balance the tracks, give the kick its place, and get a loud, clean master.',
-    keywords: 'mix volume fader pan panning send return sidechain duck pump glue master limiter compressor loudness db headroom mute solo',
+    keywords: 'mix volume fader pan panning send return sidechain duck pump glue master limiter compressor loudness db headroom mute solo automatic auto balance analyser spectrum lufs',
     blocks: [
       p('Most of a good mix is volume. Before you reach for effects, set the faders. If that is right, the rest is polish.'),
+      h('Let Groove do the first pass'),
+      p('[[Balance the mix]] at the top of the mixer listens to every track alone and puts them in balance. It sets the faders, cuts lows that nobody needs, and lets the kick push the bass aside. The sounds themselves stay as they are, and a track that is already near its place is not touched.'),
+      p('Below the button you see what it changed, track by track. One Undo takes all of it back. A fader pulled down to silence stays there. Then finish by ear:'),
       h('Balance in five minutes'),
       steps(
         'Pull all the faders down. Start the fullest scene.',
@@ -92,7 +95,7 @@ export const song = {
         ['[[Delay]] and [[Reverb]]', 'How much of the track goes to the shared echo and the shared room. One room for all makes the tracks sound as if they were in the same place.'],
         ['**Duck**', 'The sidechain, see below.'],
       ),
-      p('On a phone the mixer is a sheet with a fader for each column. [[Pan, sends, sidechain, master]] opens the full one.'),
+      p('On a phone the mixer is a sheet with a fader for each column. Tap the Beat at the top of its strip, and every drum gets a fader of its own. [[Pan, sends, sidechain, master, analyser]] opens the full mixer.'),
       h('Sidechain'),
       p('Kick and bass live in the same range. With a sidechain every kick pushes the other track down for a moment, and the two stop fighting. A new project already has it on the bass and the chords.'),
       table(
@@ -104,6 +107,12 @@ export const song = {
       h('Master and Glue'),
       p('The master has its own fader and a limiter that keeps the peaks below −1 dB, so the file will not clip.'),
       p('[[Glue]] ties the mix together: lows below 130 Hz go to the centre, a gentle compressor holds everything, there is a little tape warmth and the shared reverb becomes a room. New beats start with it on. **GR** shows how much the compressor takes: 1–3 dB is healthy.'),
+      h('Analyser'),
+      p('Beside [[Balance the mix]] is the spectrum of the whole mix, lows on the left. Next to it are two numbers in LUFS, which is loudness as the ear hears it. A line below says when the lows take over or the master is squeezed.'),
+      table(
+        ['LUFS', 'Loudness of the last three seconds.'],
+        ['[[whole]]', 'Loudness since you pressed ▶. Streaming services play music at about −14.'],
+      ),
       h('Example: the house loop'),
       table(
         ['Kick', '−4 dB, centre.'],

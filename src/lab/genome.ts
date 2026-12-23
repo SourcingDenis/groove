@@ -5,7 +5,7 @@ import type { VoiceConfig } from '../presets';
 export type Rng = () => number;
 
 /** `def`: the value of a patch saved before this gene existed (the middle of the range would change its sound) */
-type NumGene = { key: string; min: number; max: number; log?: boolean; digits?: number; def?: number };
+type NumGene = { key: string; min: number; max: number; log?: boolean; digits?: number; def?: number; /** picks the machine, not its sound: evolving never changes it */ fixed?: boolean; /** a built-in sound may go this far beyond `max` */ limit?: number };
 type OptGene = { key: string; options: readonly string[] };
 export type Gene = NumGene | OptGene;
 
@@ -37,14 +37,16 @@ export const GENES: Record<LabKind, Gene[]> = {
     { key: 'gain', min: 0.3, max: 2.5, digits: 2, def: 1 },
     { key: 'wires', min: 0, max: 1, digits: 2, def: 0.5 },
     { key: 'model', min: 0, max: 1, digits: 0, def: 0 },
+    { key: 'type', min: 0, max: 1, digits: 0, def: 0, fixed: true },
   ],
   hat: [
     { key: 'noise', options: noise },
-    { key: 'decay', min: 0.02, max: 0.4, log: true, digits: 3 },
+    { key: 'decay', min: 0.02, max: 0.4, log: true, digits: 3, limit: 2.5 },
     { key: 'hp', min: 3000, max: 10000, log: true, digits: 0 },
     { key: 'metal', min: 0, max: 1, digits: 0, def: 0 },
     { key: 'gain', min: 0.3, max: 2.5, digits: 2, def: 1 },
     { key: 'model', min: 0, max: 1, digits: 0, def: 0 },
+    { key: 'type', min: 0, max: 3, digits: 0, def: 0, fixed: true },
   ],
   bass: [
     { key: 'osc', options: ['sine', 'sawtooth', 'square', 'fatsawtooth'] },
@@ -60,6 +62,10 @@ export const GENES: Record<LabKind, Gene[]> = {
     { key: 'drive', min: 0, max: 1, digits: 2, def: 0 },
     { key: 'sub', min: 0, max: 1, digits: 2, def: 0 },
     { key: 'model', min: 0, max: 1, digits: 0, def: 0 },
+    { key: 'morph', min: 0, max: 1, digits: 2, def: 0 },
+    { key: 'table', min: 0, max: 1, digits: 0, def: 0 },
+    { key: 'acid', min: 0, max: 1, digits: 0, def: 0, fixed: true },
+    { key: 'string', min: 0, max: 1, digits: 0, def: 0, fixed: true },
   ],
   lead: [
     { key: 'osc', options: ['square', 'sawtooth', 'triangle'] },
@@ -75,6 +81,9 @@ export const GENES: Record<LabKind, Gene[]> = {
     { key: 'drive', min: 0, max: 1, digits: 2, def: 0 },
     { key: 'vibrato', min: 0, max: 40, digits: 0, def: 0 },
     { key: 'model', min: 0, max: 1, digits: 0, def: 0 },
+    { key: 'morph', min: 0, max: 1, digits: 2, def: 0 },
+    { key: 'table', min: 0, max: 1, digits: 0, def: 0 },
+    { key: 'string', min: 0, max: 1, digits: 0, def: 0, fixed: true },
   ],
   chord: [
     { key: 'osc', options: ['sawtooth', 'triangle', 'square', 'fatsawtooth'] },
@@ -93,6 +102,7 @@ export const GENES: Record<LabKind, Gene[]> = {
     { key: 'drift', min: 0, max: 1, digits: 2, def: 0 },
     { key: 'tine', min: 0, max: 1, digits: 2, def: 0 },
     { key: 'model', min: 0, max: 1, digits: 0, def: 0 },
+    { key: 'string', min: 0, max: 1, digits: 0, def: 0, fixed: true },
   ],
   bell: [
     { key: 'harmonicity', min: 0.5, max: 8, log: true, digits: 2 },
@@ -100,6 +110,11 @@ export const GENES: Record<LabKind, Gene[]> = {
     { key: 'decay', min: 0.2, max: 2, log: true, digits: 2 },
     { key: 'release', min: 0.3, max: 2.5, log: true, digits: 2 },
     { key: 'modulation', options: ['square', 'sine'] },
+    { key: 'material', min: 0, max: 3, digits: 0, def: 0 },
+    { key: 'bright', min: 0, max: 1, digits: 2, def: 0.5 },
+    { key: 'strike', min: 0, max: 1, digits: 2, def: 0.3 },
+    { key: 'shimmer', min: 0, max: 1, digits: 2, def: 0.4 },
+    { key: 'model', min: 0, max: 1, digits: 0, def: 0 },
   ],
 };
 
@@ -132,7 +147,7 @@ const fromUnit = (g: NumGene, u: number) => {
 export function randomPatch(kind: LabKind, rng: Rng): VoiceConfig {
   const out: Bag = { kind };
   for (const g of GENES[kind]) {
-    out[g.key] = isNum(g) ? fromUnit(g, rng()) : g.options[Math.floor(rng() * g.options.length) % g.options.length];
+    out[g.key] = isNum(g) && g.fixed ? g.def : isNum(g) ? fromUnit(g, rng()) : g.options[Math.floor(rng() * g.options.length) % g.options.length];
   }
   return out as unknown as VoiceConfig;
 }
@@ -148,8 +163,11 @@ export function mutate(cfg: VoiceConfig, amount: number, rng: Rng): VoiceConfig 
   for (const g of GENES[cfg.kind]) {
     if (isNum(g)) {
       const cur = Number(out[g.key] ?? g.def);
+      // stays as it is, absent ones too
+      if (g.fixed || cur > g.max) continue;
       const u = toUnit(g, Number.isFinite(cur) ? Math.min(g.max, Math.max(g.min, cur)) : g.min);
-      out[g.key] = fromUnit(g, u + gauss(rng) * a * 0.35);
+      const v = fromUnit(g, u + gauss(rng) * a * 0.35);
+      if (out[g.key] !== undefined || v !== g.def) out[g.key] = v;
     } else if (rng() < a * 0.2) {
       out[g.key] = g.options[Math.floor(rng() * g.options.length) % g.options.length];
     }
@@ -161,7 +179,7 @@ export function mutate(cfg: VoiceConfig, amount: number, rng: Rng): VoiceConfig 
 export function crossover(a: VoiceConfig, b: VoiceConfig, rng: Rng): VoiceConfig {
   if (a.kind !== b.kind || !canEvolve(a.kind)) return a;
   const out: Bag = { kind: a.kind };
-  for (const g of GENES[a.kind]) out[g.key] = (rng() < 0.5 ? a : b)[g.key as keyof VoiceConfig];
+  for (const g of GENES[a.kind]) out[g.key] = (isNum(g) && g.fixed ? a : rng() < 0.5 ? a : b)[g.key as keyof VoiceConfig];
   return out as unknown as VoiceConfig;
 }
 
@@ -191,7 +209,7 @@ export function clampPatch(cfg: unknown, kind: TrackKind): VoiceConfig | null {
       // a gene added after the patch was saved stays absent: the voice reads its own default
       if (v === undefined && g.def !== undefined) continue;
       const n = typeof v === 'number' && Number.isFinite(v) ? v : (g.min + g.max) / 2;
-      out[g.key] = Math.min(g.max, Math.max(g.min, n));
+      out[g.key] = Math.min(g.limit ?? g.max, Math.max(g.min, n));
     } else {
       out[g.key] = typeof v === 'string' && g.options.includes(v) ? v : g.options[0];
     }

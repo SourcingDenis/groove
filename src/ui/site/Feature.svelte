@@ -5,6 +5,8 @@
   import { FEATURE_ARTICLES, loadArticles, type Articles } from '../../help';
   import { APP_HASH, featureHash, helpHash } from './route';
   import Glyph from './Glyph.svelte';
+  import { signInFirst } from '../../connect/account.svelte';
+  import SignInCta from './SignInCta.svelte';
   import SiteBar from './SiteBar.svelte';
   import { reveal } from './fx';
 
@@ -38,7 +40,7 @@
       <p class="kicker">{stage.n} · {stage.title} · {stage.text}</p>
       <h1>{f.title}</h1>
       <p class="lead">{f.lead}</p>
-      <a class="btn primary big" href={APP_HASH}>{tl('Try it in Groove')} →</a>
+      <SignInCta />
     </div>
     <div class="art"><Glyph id={f.id} big /></div>
   </header>
@@ -85,7 +87,7 @@
   <nav class="pager" aria-label={tl('More features')}>
     {#if prev}<a class="pg" href={featureHash(prev.id)}><small>← {tl('Previous')}</small><span>{prev.title}</span></a>{:else}<span></span>{/if}
     {#if next}<a class="pg nx" href={featureHash(next.id)}><small>{tl('Next')} →</small><span>{next.title}</span></a>
-    {:else}<a class="pg nx" href={APP_HASH}><small>{tl('That is everything')} →</small><span>{tl('Open Groove')}</span></a>{/if}
+    {:else}<a class="pg nx" href={APP_HASH}><small>{tl('That is everything')} →</small><span>{tl(signInFirst() ? 'Sign in with Google' : 'Open Groove')}</span></a>{/if}
   </nav>
 
   <ol class="strip" aria-label={tl('All features')}>

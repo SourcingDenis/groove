@@ -23,6 +23,8 @@ export interface NoiseCfg {
   gain?: number;
   /** modelled snare: 0 = all shell, 1 = all wires; unset = 0.5 */
   wires?: number;
+  /** modelled only. On a snare: 0 = a snare or a clap, 1 = a tom or a conga. On a hat: 0 = a hat, 1 = a shaker, 2 = a cowbell, 3 = a cymbal */
+  type?: number;
   /** 1 = the modelled voice (engine/drums.ts), 0 / unset = the plain synth */
   model?: number;
 }
@@ -36,6 +38,12 @@ export interface BassCfg {
   drive?: number;
   /** 0..1 a sine an octave below */
   sub?: number;
+  /** 1 = the overdriven diode filter of an acid machine (engine/acid.ts) */
+  acid?: number;
+  /** 1 = a plucked string (engine/tones.ts) */
+  string?: number;
+  /** 0..1 how far each note starts from another wave, and which one: 0 = growl, 1 = vowel */
+  morph?: number; table?: number;
 }
 export interface LeadCfg {
   kind: 'lead'; osc: 'square' | 'sawtooth' | 'triangle'; Q: number; base: number; octaves: number; sustain: number; release: number; portamento: number;
@@ -47,6 +55,10 @@ export interface LeadCfg {
   drive?: number;
   /** cents of vibrato, coming in on held notes */
   vibrato?: number;
+  /** 1 = a plucked string (engine/tones.ts) */
+  string?: number;
+  /** 0..1 how far each note starts from another wave, and which one: 0 = growl, 1 = vowel */
+  morph?: number; table?: number;
 }
 export interface ChordCfg {
   kind: 'chord'; osc: 'sawtooth' | 'triangle' | 'square' | 'fatsawtooth'; attack: number; decay: number; sustain: number; release: number; level: number;
@@ -60,8 +72,18 @@ export interface ChordCfg {
   base?: number; octaves?: number; Q?: number; drift?: number;
   /** 0..1 a short bell partial at the start of the note (electric piano) */
   tine?: number;
+  /** 1 = a plucked string (engine/tones.ts) */
+  string?: number;
 }
-export interface BellCfg { kind: 'bell'; harmonicity: number; modulationIndex: number; decay: number; release: number; modulation: 'square' | 'sine' }
+export interface BellCfg {
+  kind: 'bell'; harmonicity: number; modulationIndex: number; decay: number; release: number; modulation: 'square' | 'sine';
+  /** 1 = a struck body (engine/tones.ts), 0 / unset = the plain FM synth. The knobs below belong to it. */
+  model?: number;
+  /** what is struck: 0 = a cast bell, 1 = a wooden bar, 2 = glass, 3 = a metal tongue */
+  material?: number;
+  /** 0..1 upper partials, the knock of the mallet, and how much the two sides beat against each other */
+  bright?: number; strike?: number; shimmer?: number;
+}
 export interface SamplerCfg { kind: 'sampler' }
 
 export type VoiceConfig = KickCfg | NoiseCfg | BassCfg | LeadCfg | ChordCfg | BellCfg | SamplerCfg;
@@ -130,6 +152,8 @@ export const PRESETS: Record<TrackKind, Preset[]> = {
     { id: 'techx', name: 'Techno+', config: { kind: 'snare', noise: 'white', decay: 0.16, hp: 1400, body: 220, wires: 0.6, gain: 0.66, model: 1 } },
     { id: 'rimx', name: 'Rim+', config: { kind: 'snare', noise: 'white', decay: 0.05, hp: 2000, body: 440, wires: 0.25, gain: 0.5, model: 1 } },
     { id: 'lofix', name: 'Lo-fi+', config: { kind: 'snare', noise: 'white', decay: 0.2, hp: 500, body: 190, wires: 0.6, gain: 0.7, model: 1 }, params: { tone: 0.65 } },
+    { id: 'tomx', name: 'Tom', config: { kind: 'snare', noise: 'white', decay: 0.4, hp: 900, body: 105, wires: 0.08, gain: 0.85, type: 1, model: 1 } },
+    { id: 'congax', name: 'Conga', config: { kind: 'snare', noise: 'white', decay: 0.22, hp: 1500, body: 285, wires: 0.16, gain: 0.7, type: 1, model: 1 } },
   ],
   hat: [
     { id: '808', name: '808', config: { kind: 'hat', noise: 'white', decay: 0.05, hp: 8000 } },
@@ -143,6 +167,11 @@ export const PRESETS: Record<TrackKind, Preset[]> = {
     { id: 'openx', name: 'Open+', config: { kind: 'hat', noise: 'white', decay: 0.4, hp: 6000, metal: 0, gain: 0.92, model: 1 } },
     { id: 'techx', name: 'Techno+', config: { kind: 'hat', noise: 'white', decay: 0.06, hp: 7500, metal: 1, gain: 0.95, model: 1 } },
     { id: 'lofix', name: 'Lo-fi+', config: { kind: 'hat', noise: 'white', decay: 0.07, hp: 4500, metal: 0, gain: 0.95, model: 1 }, params: { tone: 0.78 } },
+    // not hats, but played like them: short noises of their own
+    { id: 'shakerx', name: 'Shaker', config: { kind: 'hat', noise: 'white', decay: 0.09, hp: 5200, metal: 0, gain: 0.8, type: 1, model: 1 } },
+    { id: 'cowbellx', name: 'Cowbell', config: { kind: 'hat', noise: 'white', decay: 0.3, hp: 3000, metal: 1, gain: 0.6, type: 2, model: 1 } },
+    { id: 'ridex', name: 'Ride', config: { kind: 'hat', noise: 'white', decay: 1.1, hp: 4200, metal: 1, gain: 0.7, type: 3, model: 1 } },
+    { id: 'crashx', name: 'Crash', config: { kind: 'hat', noise: 'white', decay: 1.9, hp: 3000, metal: 0, gain: 0.7, type: 3, model: 1 } },
   ],
   bass: [
     { id: 'saw', name: 'Saw', config: { kind: 'bass', osc: 'sawtooth', Q: 2, base: 120, octaves: 3, decay: 0.2, sustain: 0.35, release: 0.15 } },
@@ -162,6 +191,13 @@ export const PRESETS: Record<TrackKind, Preset[]> = {
     { id: '808x', name: '808 bass', config: { kind: 'bass', osc: 'sine', Q: 0.6, base: 400, octaves: 1, decay: 0.5, sustain: 0.45, release: 0.2, model: 1, unison: 1, detune: 5, width: 0, drive: 0.7, sub: 0 } },
     { id: 'offbeatx', name: 'Offbeat+', config: { kind: 'bass', osc: 'sawtooth', Q: 1.5, base: 95, octaves: 1.8, decay: 0.14, sustain: 0.06, release: 0.06, model: 1, unison: 1, detune: 6, width: 0, drive: 0.45, sub: 0.8 } },
     { id: 'ebmx', name: 'EBM+', config: { kind: 'bass', osc: 'square', Q: 4.5, base: 150, octaves: 3.4, decay: 0.11, sustain: 0.15, release: 0.05, model: 1, unison: 2, detune: 8, width: 0.3, drive: 0.8, sub: 0.3 } },
+    // the filter drives itself (engine/acid.ts): play it with slides and accents
+    { id: 'acid303', name: 'Acid 303', config: { kind: 'bass', osc: 'sawtooth', Q: 10.5, base: 300, octaves: 3.7, decay: 0.32, sustain: 0.1, release: 0.05, model: 1, unison: 1, detune: 5, width: 0, drive: 0.45, sub: 0, acid: 1 } },
+    { id: 'acidsq', name: 'Acid square', config: { kind: 'bass', osc: 'square', Q: 9.5, base: 210, octaves: 3.8, decay: 0.24, sustain: 0.1, release: 0.05, model: 1, unison: 1, detune: 5, width: 0, drive: 0.7, sub: 0, acid: 1 } },
+    // every note moves from one wave into another
+    { id: 'growlx', name: 'Growl', config: { kind: 'bass', osc: 'sawtooth', Q: 1.4, base: 420, octaves: 2.4, decay: 0.34, sustain: 0.5, release: 0.1, model: 1, unison: 2, detune: 10, width: 0.4, drive: 0.6, sub: 0.7, morph: 0.9, table: 0 } },
+    { id: 'vowelx', name: 'Vowel', config: { kind: 'bass', osc: 'square', Q: 1.2, base: 600, octaves: 1.8, decay: 0.42, sustain: 0.6, release: 0.12, model: 1, unison: 1, detune: 6, width: 0, drive: 0.4, sub: 0.6, morph: 1, table: 1 } },
+    { id: 'pickx', name: 'Picked', config: { kind: 'bass', osc: 'sawtooth', Q: 1, base: 600, octaves: 1.8, decay: 0.4, sustain: 0.3, release: 0.1, model: 1, unison: 1, detune: 5, width: 0, drive: 0, sub: 0, string: 1 } },
   ],
   lead: [
     { id: 'square', name: 'Square', config: { kind: 'lead', osc: 'square', Q: 3, base: 500, octaves: 3, sustain: 0.5, release: 0.2, portamento: 0.02 } },
@@ -170,6 +206,8 @@ export const PRESETS: Record<TrackKind, Preset[]> = {
     { id: 'squarex', name: 'Square+', config: { kind: 'lead', osc: 'square', Q: 1.6, base: 600, octaves: 2.8, sustain: 0.55, release: 0.22, portamento: 0.02, model: 1, unison: 3, detune: 8, width: 0.6, drive: 0.25, vibrato: 14 } },
     { id: 'sawx', name: 'Supersaw', config: { kind: 'lead', osc: 'sawtooth', Q: 0.8, base: 1100, octaves: 2.8, sustain: 0.7, release: 0.35, portamento: 0.01, model: 1, unison: 7, detune: 26, width: 1, drive: 0.1, vibrato: 0 } },
     { id: 'softx', name: 'Soft+', config: { kind: 'lead', osc: 'triangle', Q: 0.8, base: 1300, octaves: 1.8, sustain: 0.75, release: 0.4, portamento: 0.06, model: 1, unison: 3, detune: 7, width: 0.7, drive: 0.3, vibrato: 18 } },
+    { id: 'pluckx', name: 'Pluck', config: { kind: 'lead', osc: 'sawtooth', Q: 1, base: 1500, octaves: 2, sustain: 0.2, release: 0.3, portamento: 0, model: 1, unison: 1, detune: 6, width: 0.7, drive: 0, vibrato: 0, string: 1 } },
+    { id: 'digitalx', name: 'Digital', config: { kind: 'lead', osc: 'square', Q: 1, base: 1300, octaves: 2, sustain: 0.55, release: 0.25, portamento: 0.01, model: 1, unison: 3, detune: 9, width: 0.7, drive: 0.15, vibrato: 8, morph: 0.8, table: 0 } },
   ],
   chord: [
     { id: 'pad', name: 'Pad', config: { kind: 'chord', osc: 'sawtooth', attack: 0.02, decay: 0.3, sustain: 0.4, release: 0.5, level: -8 } },
@@ -181,11 +219,20 @@ export const PRESETS: Record<TrackKind, Preset[]> = {
     { id: 'stringsx', name: 'Strings+', config: { kind: 'chord', osc: 'sawtooth', attack: 0.22, decay: 0.6, sustain: 0.85, release: 1, level: -10, model: 1, unison: 7, detune: 19, width: 1, drive: 0, base: 1500, octaves: 1.1, Q: 0.6, drift: 0.25, tine: 0 } },
     { id: 'epianox', name: 'E-piano', config: { kind: 'chord', osc: 'triangle', attack: 0.004, decay: 0.6, sustain: 0.12, release: 0.35, level: -4, model: 1, unison: 2, detune: 5, width: 0.6, drive: 0.35, base: 700, octaves: 2, Q: 0.6, drift: 0, tine: 0.4 } },
     { id: 'stabx', name: 'Dub stab+', config: { kind: 'chord', osc: 'sawtooth', attack: 0.003, decay: 0.2, sustain: 0, release: 0.14, level: -4, model: 1, unison: 5, detune: 17, width: 0.8, drive: 0.4, base: 380, octaves: 2.4, Q: 2.2, drift: 0.4, tine: 0 } },
+    // plucked strings (engine/tones.ts)
+    { id: 'harpx', name: 'Harp', config: { kind: 'chord', osc: 'triangle', attack: 0.004, decay: 0.6, sustain: 0, release: 0.5, level: -8, model: 1, base: 1300, octaves: 1.6, Q: 0.7, width: 0.8, string: 1 } },
+    { id: 'guitarx', name: 'Nylon', config: { kind: 'chord', osc: 'triangle', attack: 0.003, decay: 0.4, sustain: 0, release: 0.3, level: -8, model: 1, base: 800, octaves: 1.8, Q: 0.7, width: 0.5, string: 1 } },
+    { id: 'pizzx', name: 'Pizzicato', config: { kind: 'chord', osc: 'triangle', attack: 0.003, decay: 0.12, sustain: 0, release: 0.12, level: -6, model: 1, base: 900, octaves: 1.4, Q: 0.7, width: 0.9, string: 1 } },
   ],
   bell: [
     { id: 'bell', name: 'Bell', config: { kind: 'bell', harmonicity: 3.01, modulationIndex: 14, decay: 0.8, release: 1.2, modulation: 'square' } },
     { id: 'marimba', name: 'Marimba', config: { kind: 'bell', harmonicity: 5, modulationIndex: 4, decay: 0.35, release: 0.4, modulation: 'sine' } },
     { id: 'glass', name: 'Glass', config: { kind: 'bell', harmonicity: 1.5, modulationIndex: 8, decay: 1.4, release: 1.8, modulation: 'sine' } },
+    // struck bodies (engine/tones.ts)
+    { id: 'bellx', name: 'Bell+', config: { kind: 'bell', harmonicity: 3.01, modulationIndex: 14, decay: 1.1, release: 1.2, modulation: 'square', model: 1, material: 0, bright: 0.5, strike: 0.25, shimmer: 0.6 } },
+    { id: 'marimbax', name: 'Marimba+', config: { kind: 'bell', harmonicity: 5, modulationIndex: 4, decay: 0.42, release: 0.4, modulation: 'sine', model: 1, material: 1, bright: 0.45, strike: 0.45, shimmer: 0.2 } },
+    { id: 'glassx', name: 'Glass+', config: { kind: 'bell', harmonicity: 1.5, modulationIndex: 8, decay: 1.3, release: 1.8, modulation: 'sine', model: 1, material: 2, bright: 0.4, strike: 0.1, shimmer: 0.8 } },
+    { id: 'kalimbax', name: 'Kalimba', config: { kind: 'bell', harmonicity: 6, modulationIndex: 3, decay: 0.6, release: 0.5, modulation: 'sine', model: 1, material: 3, bright: 0.45, strike: 0.5, shimmer: 0.3 } },
   ],
   sampler: [{ id: 'default', name: 'Sampler', config: { kind: 'sampler' } }],
 };
@@ -212,6 +259,8 @@ export const DECAY_RING = 1.2;
  * An old voice is freed only after this, so swapping a preset never cuts the previous sound's tail.
  */
 export function ringSeconds(cfg: VoiceConfig): number {
+  // a struck or plucked note rings to its own end (MAX_TONE in engine/tones.ts)
+  if (('string' in cfg && cfg.string) || (cfg.kind === 'bell' && cfg.model)) return 4;
   const s = MAX_DECAY_STRETCH;
   switch (cfg.kind) {
     case 'kick': return cfg.decay * s * DECAY_RING + 0.1;

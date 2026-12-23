@@ -12,6 +12,8 @@ export type DrumCfg = KickCfg | NoiseCfg;
 export const VEL_LAYERS = 5;
 /** Takes of every layer, played in turn, so that repeats are never the same sample twice. */
 export const VARIANTS = 4;
+/** A cymbal is twenty times as long as a hat, and seldom hit twice running. */
+export const takesOf = (c: DrumCfg) => (c.kind === 'hat' && c.type === 3 ? 1 : VARIANTS);
 
 /** Which layer a velocity plays, 0 (soft) .. VEL_LAYERS - 1 (hard). */
 export const velLayer = (vel: number) => Math.min(VEL_LAYERS - 1, Math.max(0, Math.round(vel * (VEL_LAYERS - 1))));
@@ -135,6 +137,70 @@ function clap(c: NoiseCfg, decay: number, vel: number, rnd: () => number, sr: nu
   }
 }
 
+/** A tom or a conga: a skin that drops in pitch, a second mode above it, and a stick or a hand. */
+function tom(c: NoiseCfg, decay: number, vel: number, rnd: () => number, sr: number, out: Float32Array) {
+  const f = Math.max(60, c.body ?? 110) * (1 + (rnd() - 0.5) * 0.01);
+  const bp = biquad('bp', c.hp, 0.8, sr);
+  const slap = c.wires ?? 0.1;
+  let p1 = 0, p2 = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / sr;
+    const bend = 1 + (0.12 + 0.3 * vel) * Math.exp(-t / 0.035);
+    p1 += (f * bend) / sr;
+    p2 += (f * 1.59 * bend) / sr;
+    const skin = Math.sin(TAU * p1) * Math.exp((-FALL * t) / decay) + 0.35 * vel * Math.sin(TAU * p2) * Math.exp((-FALL * t) / (decay * 0.4));
+    const n = bp(rnd() * 2 - 1);
+    out[i] = Math.tanh(1.3 * (skin + n * slap * 5 * (vel * Math.exp(-t / 0.006) + 0.12 * Math.exp((-FALL * t) / (decay * 0.5))))) * Math.min(1, t / 0.0006);
+  }
+}
+
+/** Beads: noise that swells for a moment before it stops, and rattles a little. */
+function shaker(c: NoiseCfg, decay: number, vel: number, rnd: () => number, sr: number, out: Float32Array) {
+  const hp = biquad('hp', c.hp, 0.8, sr);
+  const lp = biquad('lp', 9000 + 6000 * vel, 0.7, sr);
+  const swell = 0.022 - 0.014 * vel;
+  let grain = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / sr;
+    if (rnd() < 900 / sr) grain = 1;
+    grain *= 0.992;
+    const env = t < swell ? (t / swell) ** 2 : Math.exp((-FALL * (t - swell)) / decay);
+    out[i] = lp(hp((rnd() * 2 - 1) * (0.45 + 0.9 * grain))) * env;
+  }
+}
+
+/** Two squares a rough fifth apart through a narrow filter. */
+function cowbell(c: NoiseCfg, decay: number, vel: number, rnd: () => number, sr: number, out: Float32Array) {
+  const tune = 1 + (rnd() - 0.5) * 0.004;
+  const a = square(540 * tune, rnd(), sr), b = square(800 * tune, rnd(), sr);
+  const bp = biquad('bp', 1100 + 500 * vel, 0.7, sr);
+  const hp = biquad('hp', 500, 0.7, sr);
+  for (let i = 0; i < out.length; i++) {
+    const t = i / sr;
+    out[i] = Math.tanh(1.5 * hp(bp(a() + b()))) * (0.55 * Math.exp(-t / 0.012) + 0.45 * Math.exp((-FALL * t) / decay)) * Math.min(1, t / 0.0004);
+  }
+}
+
+/** A ride (`metal` 1: a stick's ping over a quiet wash) or a crash (all wash, and it opens after the hit). */
+function cymbal(c: NoiseCfg, decay: number, vel: number, rnd: () => number, sr: number, out: Float32Array) {
+  const ride = (c.metal ?? 0) >= 0.5;
+  const osc = [1, 1.483, 1.932, 2.546, 2.63, 3.897].map((r) => square(317 * r * (1 + (rnd() - 0.5) * 0.004), rnd(), sr));
+  const hp1 = biquad('hp', c.hp, 0.7, sr), hp2 = biquad('hp', c.hp * 0.7, 0.7, sr);
+  const lp = biquad('lp', 9000 + 8000 * vel, 0.6, sr);
+  const dark = biquad('lp', 5200, 0.6, sr);
+  const ping = [3140, 4710, 6890].map((f) => (TAU * f * (1 + (rnd() - 0.5) * 0.006)) / sr);
+  for (let i = 0; i < out.length; i++) {
+    const t = i / sr;
+    const [a, b, d, e, f, g] = osc.map((o) => o());
+    const ring = (a * d + b * e + f * g) / 3 + 0.4 * (a * g + b * f) / 2;
+    const x = hp2(hp1(ring * 0.9 + (rnd() * 2 - 1) * (ride ? 0.35 : 0.7)));
+    // the top goes first: what is left after a second is the dark part
+    const wash = lp(x) * Math.exp((-FALL * t) / (decay * 0.45)) + dark(x) * 0.8 * Math.exp((-FALL * t) / decay);
+    const bell = ride ? ping.reduce((s, w, k) => s + (Math.sin(w * i) * Math.exp((-FALL * t) / (decay * (0.4 - 0.1 * k)))) * (k ? 0.25 + 0.5 * vel : 1 - 0.3 * vel), 0) : 0;
+    out[i] = (ride ? wash * 0.55 + bell * 0.22 : wash * Math.min(1, 0.6 + t / 0.03)) * Math.min(1, t / 0.0003);
+  }
+}
+
 /** The 808's six oscillators (Hz). */
 const METAL = [205.3, 304.4, 369.6, 522.7, 540, 800];
 
@@ -170,6 +236,8 @@ export function renderDrum(c: DrumCfg, stretch: number, layer: number, variant: 
   const rnd = prng(layer * 131 + variant * 7919 + 17);
   const vel = layer / (VEL_LAYERS - 1);
   if (c.kind === 'kick') kick(c, decay, vel, rnd, sr, out);
+  else if (c.kind === 'snare' && c.type === 1) tom(c, decay, vel, rnd, sr, out);
+  else if (c.kind === 'hat' && c.type) (c.type === 1 ? shaker : c.type === 2 ? cowbell : cymbal)(c, decay, vel, rnd, sr, out);
   else if (c.kind === 'hat') hat(c, decay, vel, rnd, sr, out);
   else if ((c.bursts ?? 0) >= 2) clap(c, decay, vel, rnd, sr, out);
   else snare(c, decay, vel, rnd, sr, out);

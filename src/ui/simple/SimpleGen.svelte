@@ -1,5 +1,6 @@
 <script lang="ts">
   import Help from '../Help.svelte';
+  import { beatTracks } from '../../tracks';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { tl } from '../../i18n.svelte';
   import type { Engine } from '../../engine/engine';
@@ -117,7 +118,7 @@
     if (!best) return;
     const { seed, part: res } = best;
     const parts: Ghost['parts'] = role === 'beat'
-      ? col.tracks.flatMap((t) => { const k = project.tracks[t].kind as keyof DrumHits; return (res as DrumHits)[k]?.length ? [{ track: t, hits: (res as DrumHits)[k] }] : []; })
+      ? col.tracks.filter((t) => beatTracks(project.tracks).includes(t)).flatMap((t) => { const k = project.tracks[t].kind as keyof DrumHits; return (res as DrumHits)[k]?.length ? [{ track: t, hits: (res as DrumHits)[k] }] : []; })
       : [{ track: col.tracks[0], hits: res as GenHit[] }];
     const c: Cand = { id: ++counter, seed, bars, mood: gen.mood, parts, from: ctx.from, part: res, features: best.features, good: best.scored.good, taught: false, qid: queue!.id, mode };
     history = [c, ...history].slice(0, 12);

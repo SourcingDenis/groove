@@ -39,6 +39,7 @@ export const clips = {
       p('Follow actions work in the clip grid. In [Arrangement](arrangement) the timeline decides what plays.'),
       h('Tracks'),
       p('Open [[Tracks]] above the grid to rename, reorder, remove or add one, up to 16. On a phone it is ⋯ → [[Tracks]].'),
+      p('Every drum can be a track of its own, with its own steps, sound, fader and effects: clap, rim, tom, conga, open hat, ride, crash, shaker, cowbell. On a phone add one with [[Drum]] beside the grid; it joins the [[Beat]] column. A beat generated on the phone goes to the kick, snare, hat and clap; the others are yours to write. Only a kick pushes the bass aside with the [sidechain](mixer).'),
       tip('Keep a scene for one idea, and duplicate a clip before you change it. An old version one row above costs nothing.'),
       fix(
         ['Tracks stop when I launch a scene', 'They have no clip in that row, so the scene switches them off. Copy their clip down with [[Duplicate down]].'],

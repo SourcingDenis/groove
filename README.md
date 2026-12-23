@@ -123,6 +123,7 @@ The drums are built to be hit hard, not just to be clean (`src/engine/instrument
 - **Hat** — plain filtered noise, or `metal`: the 808 recipe of six square oscillators (205–800 Hz) through a band-pass and a high-pass. The **Open** preset is the same hat with a long decay: give it a track of its own on the off-beat.
 - These per-hit sources (metal hat, clap) are created and freed per hit like the sampler's, so an open hat can ring over the next closed one. They are freed only in live playback: freeing them inside `Tone.Offline` empties the render.
 - **808+ / 909+** (and **Clap+**, **Open+**) — modelled drums (`src/engine/drums.ts`, `model: 1` in a patch), what new beats start with. Each hit is computed sample by sample into a short buffer: five strengths (a harder hit is brighter, snappier and bends more, not just louder) and four takes of each, played in turn, so repeats are never identical. The kick has a two-stage pitch drop and a click, and a new hit takes over from the last one's tail; the snare has two shell modes under its wires (`wires`: the balance). Hits are rendered ahead, one per task, and cached (~24 MB at most), so a hit costs one buffer source. Projects made before keep the sounds they name.
+- **Every drum as a channel** (`NEW_DRUMS` in `src/tracks.ts`): kick, snare, hat, clap, rim, tom, conga, open hat, ride, crash, shaker and cowbell can each be a track with its own steps, sound, fader and effects. They are of the kind snare or hat, so only a kick ducks the bass. On a phone: + Drum beside the grid; tap Beat in the mixer to unfold it. Kits and written beats leave them alone (`kitTracks`, `beatTracks`), and a MIDI kit plays them by their General MIDI notes.
 - Drum kits swap kick, snare and hat together: 808+, 909+, **Techno+**, **Lo-fi+**, 808, 909, Lo-fi, **Techno**. Bass gained **Offbeat** and **EBM**, chords a **Dub stab**.
 - Every starter style carries its own sound (`Genre.sound` in `src/lab/starter.ts`): a kit, a preset per instrument, levels, sidechain and macros (`mix`), and effects. **Techno+** and **Lo-fi+** kits, the **Hard+** and **Deep+** kicks, **Rim+**, and the basses **808 bass**, **Offbeat+** and **EBM+** were made for them. E.g. Lo-fi is an E-piano through a slow chorus with the top rolled off, Trap a long 808 bass behind a short kick, Dub techno a stab into a long dark echo. Levels were set by measuring each part alone (kick first, bass just under it); a style's effects have fixed ids, so a seed still makes the same project.
 - Evolve breeds the new knobs too (click, drive, body, bursts, metal, gain). A patch saved before a gene existed keeps its sound: the gene stays absent and the voice reads its own default.
@@ -130,11 +131,35 @@ The drums are built to be hit hard, not just to be clean (`src/engine/instrument
 ## Synth sounds
 
 - **Modelled synths** (`src/engine/synth.ts` for the maths, `rich` in `src/engine/instruments.ts` for the nodes; `model: 1` in a patch): bass **Saw+**, **Sub+**, **Reese+**, **Acid+**; lead **Square+**, **Supersaw**, **Soft+**; chords **Pad+**, **Strings+**, **E-piano**, **Dub stab+**. New beats start with Saw+, Square+ and Pad+. Every note is its own set of native nodes: up to seven detuned copies with different starting phases spread over the stereo field, a sub that stays in the middle, a 24 dB filter that opens with the strength of the hit and follows the pitch, a drive, and vibrato on held notes or a slow filter drift. Notes are never tuned quite alike, by the same amounts in every render. A bass or lead plays one note at a time; a chord track rings up to 12.
+- **Struck and plucked** (`src/engine/tones.ts`): Bell+, Marimba+, Glass+ and Kalimba are bodies with their own partials; Harp, Nylon, Pizzicato, Pluck and Picked are Karplus–Strong strings. A note is a short buffer made every three semitones and played a little faster or slower in between.
+- **Acid 303 / Acid square** (`src/engine/acid.ts`): a diode ladder whose resonance is overdriven inside its loop. It is computed note by note, ahead of time, so it needs no worklet; a slide goes on from the saved state of the note before it.
+- **Growl, Vowel, Digital**: every note starts from another wave (`morph`, `table`) and travels to its own.
 - **Stereo strips** (`src/engine/strip.ts`): `Tone.Channel` folds a track to mono before panning. The strip keeps that path for the middle, so mono sounds are unchanged at every pan position, and adds the difference between the sides next to it.
 
 ## Deploy
 
 GitHub Actions (`.github/workflows/ci.yml`) runs tests, type checks and the build on every push, and on the default branch publishes `dist/` to GitHub Pages. Pages must be switched on once: repository **Settings → Pages → Source: GitHub Actions**. The build uses relative URLs, so it works at any path.
+
+## Accounts
+
+Optional sign-in with **Google** or with an **email** (a one-time code or link, no passwords), on [Supabase Auth](https://supabase.com/docs/guides/auth): the button on the projects screen and a card in Settings (`src/connect/account.svelte.ts`, `src/ui/AccountPanel.svelte`). The first sign-in creates the user. On the site every way into the app is **Sign in with Google** until someone is signed in, then **Open Groove** (`src/ui/site/SignInCta.svelte`); the app itself, at `#/app`, also opens without an account. Set up once:
+
+1. [Supabase](https://supabase.com/dashboard): **New project**. **Project URL** and the **publishable key** (`sb_publishable_…`, Settings → API Keys) go into `.env` as `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`; commit them, they are public. Never the secret key. While they are empty, accounts are hidden.
+2. **Authentication → URL Configuration**: Site URL `https://<user>.github.io/groove/`; Redirect URLs: the same address and `http://localhost:5173/`.
+3. **Google**: in [Google Cloud Console](https://console.cloud.google.com/auth/clients) create a **Web application** client; authorized origin `https://<user>.github.io` (and `http://localhost:5173`), redirect URI `https://<project-ref>.supabase.co/auth/v1/callback`. Put its client ID and secret into Supabase, **Authentication → Providers → Google**. In Google Auth Platform → **Audience**, publish the app, or only test users can sign in.
+4. **Email**: Supabase's built-in mail only writes to members of your Supabase team, 2 letters an hour. For everyone else connect an SMTP service (Resend, Brevo…) in **Authentication → SMTP**. Then add `{{ .Token }}` to the templates **Magic link or OTP** and **Confirm sign up**: without it the letter has only the link, which works only in the browser that asked for it (not in the installed app on an iPhone).
+
+5. **Sync**: SQL Editor → paste [`supabase/setup.sql`](supabase/setup.sql) → **Run**. It makes the `projects` table and the private `samples` bucket, both with Row Level Security: a user reaches only their own rows and files.
+
+**Project sync** (`src/store/sync.ts`, `src/connect/cloud.svelte.ts`, tested) runs while someone is signed in: 4 s after the last change, when the tab is hidden, shown or back online. Each round compares every project here, on the server and as both had it last time:
+
+- changed in one place: the other follows. Changed in both: the one here stays, the other becomes “… (other device)”. An edit wins over a delete.
+- the server numbers the revisions and takes a change only over the one the browser has seen, so two devices can't overwrite each other.
+- the open project is not swapped while it plays, records or is being edited in a sheet.
+- Sampler audio goes along; a file over the bucket's limit (50 MB on the free plan) stays on its device. Files are not deleted from the bucket with the project, as a copy may use them.
+- the untouched first project is not sent, nor are projects of another account used in the same browser. Own presets, ideas and settings are not synced.
+
+Anything else stored in the database needs Row Level Security too: the publishable key is open to everyone.
 
 ## Google Drive samples
 
@@ -154,12 +179,12 @@ src/model.ts          project / pattern / track types and the default project
 src/notes.ts          note names, chord shapes
 src/presets.ts        instrument presets, drum kits
 src/engine/           sequencer.ts (pure: pattern + position -> triggers, polymeter, slide / fill / locks, ratchet / probability / nudge / arp expansion, live-hit quantising), instruments.ts, engine.ts (Tone), samples.ts, context.ts
-src/connect/          drive.ts (Google sign-in, file picker, downloads)
+src/connect/          drive.ts (Google sign-in, file picker, downloads), account.svelte.ts (accounts on Supabase), cloud.svelte.ts (their projects on Supabase)
 src/live/             perform.ts (pads, keys and MIDI -> sound + recording), capture.ts (pure: what was just played -> loops), input.ts (pure keyboard and MIDI parsing), midimap.ts (pure CC mapping, clock follower), midi.ts (Web MIDI: learn, clock in / out)
 src/projects.ts       beat links (#beat=) and .groove files
 src/pwa/              pwa.ts (service worker registration, update prompt, install, wake lock), sw-template.js; sw-plugin.ts writes sw.js at build time
 src/export/           wav.ts (encoder), render.ts (Tone.Offline render, stems), stems.ts (which tracks, file names), zip.ts (store-only ZIP)
-src/store/            store.ts (commands + undo), persist.ts (IndexedDB: projects, samples, presets), library.ts (switching projects)
+src/store/            store.ts (commands + undo), persist.ts (IndexedDB: projects, samples, presets), library.ts (switching projects), sync.ts (what to do when two devices differ)
 src/ui/               Svelte components
 tests/                vitest
 ```
@@ -175,6 +200,8 @@ tests/                vitest
 - **Effects** (`src/devices.ts` describes them, `src/engine/devices.ts` builds them): the Reverb has computed spaces beside the classic noise (Room, Hall, Plate: `spaceImpulse` in `room.ts`, levelled to the classic one), the Delay has a ping-pong path and a Tape amount (wobble in the time, soft saturation in the loop), and there are a Bitcrusher (sampling by a pulse train, no worklet), a Phaser and Stereo width (what Spread adds cancels in mono). A setting added later has `def` = what old projects sounded like (`migrate` fills it in) and `fresh` = what a new device starts with.
 - **Movement (LFO)** (`src/lfo.ts`, tested; Sound → Movement): up to two waves per track on the brightness, volume, pan or a Filter's cutoff, from 8 bars to 1/16 per cycle. It is a pure function of the song's step drawn as ramps two steps at a time (`runLfos`), so it follows the bar and the tempo and an export moves exactly as heard. It adds to the parameter, so knobs and automation keep working under it.
 - **Barriers** (`src/engine/barrier.ts`): the audio library under Tone walks every path to the speakers on every connect, looking for loops, and each split and join multiplies the paths. A zero delay between the parts of the graph ends the walk and does not change a sample. Keep one after anything that splits and joins the signal.
+- **Balance the mix** (Mixer; `src/automix.ts`, `src/loudness.ts`, tested): every track is rendered alone in one offline pass (`renderTracks`, two output channels per track, up to 4 bars per scene), measured in LUFS over its strongest moments, and brought within ±3 LU of its place against the kick. Lows are cut (a high-pass device with the id `mixcut`) only where they get close to the kick and the bass, and the bass gets a sidechain. One undo step; a fader at −∞ is left alone.
+- **Analyser** (Mixer; `src/engine/scope.ts`): the spectrum of the finished mix, loudness of the last 3 s and since ▶ (BS.1770), and a line of advice when the lows take over or the master is squeezed. Its nodes hang beside the output and are made when the mixer first opens.
 - The shared delay and the delay devices follow the tempo, also when it changes while playing (`delaySeconds` in `src/devices.ts`).
 - A kick silenced only by another track's solo still drives the sidechain (`duckSources`), so solo, stems and Freeze keep the pumping of the mix. Muting the kick removes it.
 - Sidechain is gain automation on a per-track input gain, scheduled from the kick's own hit time, so it is sample-accurate and renders offline identically.
