@@ -4,7 +4,7 @@
    * already playing over the parts accepted before it, and has one main button that goes on. What is accepted is written
    * to the project at once, so leaving half way loses nothing. The rules are in lab/guide.ts.
    */
-  import { typing } from '../live/input';
+  import { byKeyboard, keyScope } from './keys';
   import { kitTracks } from '../tracks';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { barsText, tl } from '../i18n.svelte';
@@ -296,7 +296,8 @@
   }
   function onKey(e: KeyboardEvent) {
     const el = e.target as HTMLElement | null;
-    if (e.code !== 'Space' || e.repeat || typing(el) || el?.closest?.('dialog') || !started || stage === 'style') return;
+    if (e.code !== 'Space' || e.repeat || keyScope(el, byKeyboard(), true) === 'none' || el?.closest?.('dialog') || !started || stage === 'style') return;
+    if (keyScope(el) === 'space') el?.blur();
     e.preventDefault();
     spaceDown = true;
     if (stage === 'song') playSong();

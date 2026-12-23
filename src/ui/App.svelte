@@ -61,7 +61,8 @@
   import { countLaunch, markWelcomeSeen, phoneHintsOn, phoneProject, PHONE_HINTS, welcomeLikely, welcomeToOffer, type WelcomeEnv } from '../welcome';
   import { starterProject, type Genre } from '../lab/starter';
   import { Performer } from '../live/perform';
-  import { keyAction, noteTarget, notesFor, typing } from '../live/input';
+  import { keyAction, noteTarget, notesFor } from '../live/input';
+  import { byKeyboard, installFocusWatch, keyScope } from './keys';
   import { Link } from '../live/link';
   import { Midi } from '../live/midi';
   import { arrBars, loopBetween, validLoop } from '../arrangement';
@@ -283,6 +284,7 @@
     if (kind && OCTAVE[kind] !== undefined) playOctave = OCTAVE[kind];
   }
   // --- computer keyboard ---
+  onMount(() => installFocusWatch(document));
   /** Space went down as Play: the button that has the focus must not be pressed by its release */
   let spaceDown = false;
   function onKeyUp(e: KeyboardEvent) {
@@ -291,12 +293,15 @@
   }
   function onKey(e: KeyboardEvent) {
     const el = e.target as HTMLElement | null;
-    if (typing(el)) return;
     if (home || guide || editing || touring || help.open !== null || sheet === 'project' || sheet === 'account') return; // the step editor, the tour and these sheets have their own keys
     const a = keyAction(e);
     if (!a) return;
     // the settings, the generator or a list has the focus: letters are not notes there, but play and undo always work
     const over = sheet !== null || genFor !== null;
+    const scope = keyScope(el, byKeyboard(), over);
+    if (scope === 'none' || (scope === 'space' && a.type !== 'play')) return;
+    // a number just typed counts before the track starts
+    if (scope === 'space') el?.blur();
     if ((over || el?.tagName === 'SELECT') && a.type !== 'play' && a.type !== 'undo' && a.type !== 'redo') return;
     if (!over && el?.closest?.('dialog')) return;
     if (a.type === 'play') spaceDown = true;
