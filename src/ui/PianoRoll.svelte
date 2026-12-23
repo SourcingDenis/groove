@@ -16,7 +16,8 @@
   import { canSlide } from '../engine/sequencer';
   import { DEFAULT_NOTES, isPoly, type Project, type Step } from '../model';
   import { isBlackKey, noteName } from '../notes';
-  import { addNote, clampLen, clippedByLoop, gridLevel, noteAt, type NoteRect, rects, rowsFor, rulerLabel, soundingLen, windowFor } from '../pianoroll';
+  import { editorKey } from './keys';
+  import { addNote, clampLen, clippedByLoop, gridLevel, noteAt, type NoteRect, rects, rowsFor, rulerLabel, soundingLen } from '../pianoroll';
   import { clampVel, copyNotes, drawVel, has, inBox, moveNotes, type Note, pasteNotes, removeNotes, resizeNotes, scaleVel, stepsOf, toggle } from '../rolledit';
   import type { Store } from '../store/store';
   import Slider from './Slider.svelte';
@@ -72,8 +73,13 @@
   let tip = $state<{ step: number; pitch: number; len: number } | null>(null);
 
   let fold = $state(true);
-  let lo = $state(48);
-  let hi = $state(83);
+  /** every pitch there is has a row; the view scrolls over them */
+  const LO = 0, HI = 127;
+  let viewH = $state(0);
+  /** the pitch in the middle of the view and where its row's top is in it: what stays put when rows come and go */
+  let anchor = { pitch: 60, y: 0 };
+  /** highest and lowest pitch in view, for the map */
+  let seen = $state.raw<[number, number]>([60, 60]);
   let lastLen = $state(1);
   let sel = $state.raw<Note[]>([]);
   /** taps and drags select instead of drawing (a mouse can also hold Shift) */
@@ -86,19 +92,13 @@
   /** the row as the store has it: a plain object, which edits never change in place */
   const raw = (): Step[] => store.get().patterns[store.get().current].steps[track];
 
-  // the pitch window starts around the notes already there
-  function resetWindow() {
-    const [l, h] = windowFor(row, trackLen, DEFAULT_NOTES[kind]?.[0] ?? 60);
-    lo = l;
-    hi = h;
-    sel = [];
-  }
   let shownTrack = -1;
+  const visible = $derived(viewH > 0);
   $effect(() => {
-    if (shownTrack === track) return;
+    if (!visible || shownTrack === track) return;
     shownTrack = track;
-    untrack(resetWindow);
-    void tick().then(() => { if (scroller) reveal(); });
+    sel = [];
+    void tick().then(reveal);
   });
   // another scene: other notes (`project` is a new object after every edit, so the number itself is compared)
   const scene = $derived(project.current);
@@ -106,22 +106,45 @@
     void scene;
     untrack(() => (sel = []));
   });
-  /** Scrolls to the highest note. */
-  function reveal() {
-    const top = bars.length ? Math.max(...bars.map((b) => b.pitch)) : hi - 12;
-    const r = rows.indexOf(top);
-    if (r > 0) scroller.scrollTop = Math.max(0, (r - 1) * ROW);
+  /** height of the rows in view: the ruler and the volumes stay over them */
+  const room = () => Math.max(ROW, scroller.clientHeight - RULER_H - LANE_H);
+  /** the row of a pitch, or of the nearest one below it when the scale leaves it out */
+  const nearRow = (pitch: number) => { const r = rows.findIndex((p) => p <= pitch); return r < 0 ? rows.length - 1 : r; };
+  function scrolled() {
+    if (!scroller) return;
+    const at = (y: number) => rows[Math.max(0, Math.min(rows.length - 1, Math.floor((scroller.scrollTop + y) / ROW)))];
+    const pitch = at(room() / 2);
+    anchor = { pitch, y: nearRow(pitch) * ROW - scroller.scrollTop };
+    seen = [at(room() - 1), at(0)];
   }
-  onMount(reveal);
+  function scrollRows(top: number) {
+    scroller.scrollTop = top;
+    scrolled();
+  }
+  /** Brings pitches into view: all of them in the middle, or the highest ones when they don't fit. */
+  function show(pitches: number[]) {
+    const a = nearRow(Math.max(...pitches)), b = nearRow(Math.min(...pitches));
+    const h = (b - a + 1) * ROW;
+    scrollRows(h <= room() ? a * ROW - (room() - h) / 2 : (a - 1) * ROW);
+  }
+  /** Scrolls to the notes, or to the instrument's own register. */
+  function reveal() {
+    if (scroller) show(bars.length ? bars.map((b) => b.pitch) : DEFAULT_NOTES[kind] ?? [60]);
+  }
 
-  const rows = $derived(rowsFor(project.key, fold, lo, hi, heldPitches ?? bars.map((b) => b.pitch)));
+  const rows = $derived(rowsFor(project.key, fold, LO, HI, heldPitches ?? bars.map((b) => b.pitch)));
   const rowOf = (pitch: number) => rows.indexOf(pitch);
+  // rows came or went (the scale, a note outside it): the view stays on the pitches it was on
+  $effect(() => {
+    void rows;
+    void tick().then(() => { if (scroller && viewH) scrollRows(nearRow(anchor.pitch) * ROW - anchor.y); });
+  });
   const selBars = $derived(bars.filter((b) => has(sel, b)));
   const selBar = $derived(selBars[0] ?? null);
   const selStep = $derived(selBar ? row[selBar.step] : null);
   const many = $derived(selBars.length > 1);
   /** every pitch there is, high to low: notes can be moved beyond the rows in view */
-  const ladder = () => rowsFor(project.key, fold, 0, 127, bars.map((b) => b.pitch));
+  const ladder = () => rowsFor(project.key, fold, LO, HI, bars.map((b) => b.pitch));
 
   // --- gestures on the surface ---
   type Drag = {
@@ -307,7 +330,7 @@
       sel = e.sel;
       // pasted notes may be outside the rows in view
       const pitches = e.sel.map((n) => n.pitch);
-      if (Math.min(...pitches) < lo || Math.max(...pitches) > hi) [lo, hi] = windowFor(e.row, trackLen, pitches[0]);
+      if (Math.min(...pitches) < seen[0] || Math.max(...pitches) > seen[1]) void tick().then(() => show(pitches));
       scroller.scrollLeft = Math.min(scroller.scrollLeft, to * CELL);
       if ((to + 1) * CELL > scroller.scrollLeft + scroller.clientWidth - KEYS_W) scroller.scrollLeft = to * CELL;
     }
@@ -345,8 +368,9 @@
     if (steps.length) store.setRow(track, raw().map((s, i) => (steps.includes(i) ? { ...s, ...p } : s)), key);
   };
   const topVel = $derived(selBars.length ? Math.max(...selBars.map((b) => row[b.step].vel ?? 0.9)) : 0.9);
+  let section: HTMLElement;
   function key(e: KeyboardEvent) {
-    if ((e.target as HTMLElement).tagName === 'INPUT') return;
+    if (!editorKey(e, section)) return;
     const mod = e.ctrlKey || e.metaKey;
     // letters by position, so they work on any layout
     const keys: Record<string, () => void> = mod
@@ -364,8 +388,7 @@
   }
 
   function octave(d: number) {
-    lo = Math.max(0, Math.min(96, lo + d * 12));
-    hi = lo + 36 - 1;
+    scrollRows(nearRow(Math.max(LO, Math.min(HI, anchor.pitch + d * 12))) * ROW - anchor.y);
   }
 
   // follow the playhead horizontally while playing and nothing is being touched
@@ -385,7 +408,9 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions, a11y_no_noninteractive_element_interactions -->
-<section class="roll" class:dense data-tour="grid" onkeydown={key}>
+<svelte:window onkeydown={key} />
+
+<section class="roll" class:dense data-tour="grid" bind:this={section}>
   {#if !lead}
   <div class="bar">
     <div class="chips" role="tablist" aria-label={tl('Track')}>
@@ -415,12 +440,12 @@
   </div>
 
   <div class="map" aria-hidden="true" title={tl('Visible range')}>
-    <i class="win" style:left={`${(lo / 128) * 100}%`} style:width={`${((hi - lo + 1) / 128) * 100}%`}></i>
+    <i class="win" style:left={`${(seen[0] / 128) * 100}%`} style:width={`${((seen[1] - seen[0] + 1) / 128) * 100}%`}></i>
     {#each bars as b}<i class="dot" style:left={`${(b.pitch / 128) * 100}%`}></i>{/each}
   </div>
 
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-  <div class="scroller" bind:this={scroller} bind:clientWidth={viewW} tabindex="0" role="application" aria-label={tl('Piano roll')}>
+  <div class="scroller" bind:this={scroller} bind:clientWidth={viewW} bind:clientHeight={viewH} onscroll={scrolled} tabindex="0" role="application" aria-label={tl('Piano roll')}>
     <div class="inner" style:width={`${KEYS_W + total * CELL}px`} style:height={`${RULER_H + rows.length * ROW + LANE_H}px`}>
       <div class="ruler" style:height={`${RULER_H}px`}>
         {#each rulerSteps as i}

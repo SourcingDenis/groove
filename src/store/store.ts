@@ -127,6 +127,22 @@ export class Store {
     this.emit();
   }
 
+  /** a hand is on the screen: 'fresh' until it changes a knob, then the entry for this gesture is there */
+  private hand: 'off' | 'fresh' | 'moved' = 'off';
+
+  /** A press or a key begins (or ends) what may move a knob. Knobs moved by MIDI, Link or a generator are not steps of undo. */
+  setHand(on: boolean) { this.hand = on ? 'fresh' : 'off'; }
+
+  /** Before a knob changes: the first change of a gesture is an undo entry, the rest of it joins. */
+  private knob() {
+    if (this.hand !== 'fresh') return;
+    this.hand = 'moved';
+    this.past.push(this.project);
+    if (this.past.length > HISTORY_LIMIT) this.past.shift();
+    this.future = [];
+    this.lastKey = '';
+  }
+
   /** How many times a whole project was put in: tells opening one from editing one. */
   loads = 0;
 
@@ -931,11 +947,13 @@ export class Store {
   // --- sound / mixer: continuous controls, so no undo entry per drag tick ---
 
   setParam(track: number, key: keyof SoundParams, value: number) {
+    this.knob();
     this.editShallow((p) => { p.tracks[track].params[key] = value; });
     this.paramHook?.(track, key, value);
   }
 
   setMaster(db: number) {
+    this.knob();
     this.editShallow((p) => { p.master = Math.max(-60, Math.min(6, db)); });
   }
 
@@ -950,6 +968,7 @@ export class Store {
   }
 
   setMix(track: number, key: 'vol' | 'pan' | 'sendA' | 'sendB', value: number) {
+    this.knob();
     this.editShallow((p) => { p.tracks[track][key] = value; });
     this.paramHook?.(track, key, value);
   }
@@ -1010,14 +1029,17 @@ export class Store {
   }
 
   setDuck(track: number, amount: number) {
+    this.knob();
     this.editShallow((p) => { p.tracks[track].duck = Math.min(1, Math.max(0, amount)); });
   }
 
   setDuckRelease(seconds: number) {
+    this.knob();
     this.editShallow((p) => { p.duckRelease = Math.min(0.5, Math.max(0.05, seconds)); });
   }
 
   setSwing(amount: number) {
+    this.knob();
     this.editShallow((p) => { p.swing = Math.min(0.6, Math.max(0, amount)); });
   }
 

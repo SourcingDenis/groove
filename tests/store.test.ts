@@ -80,6 +80,27 @@ describe('Store: sound, sampler', () => {
 import { noteName } from '../src/notes';
 
 describe('Store: step properties', () => {
+  it('a knob moved by hand is one undo step, other knob moves join none', () => {
+    const s = new Store(plainProject());
+    const v = s.get().tracks[0].vol;
+    s.toggleStep(0, 1);
+    s.setHand(true);
+    s.setMix(0, 'vol', -5);
+    s.setMix(0, 'vol', -9);
+    s.setHand(false);
+    s.setMix(0, 'pan', 0.5); // MIDI
+    s.undo();
+    expect(s.get().tracks[0].vol).toBe(v);
+    s.redo();
+    expect(s.get().tracks[0].vol).toBe(-9);
+    s.undo();
+    s.undo();
+    expect(s.canUndo).toBe(false);
+    s.setHand(true); // a press that moves nothing
+    s.setHand(false);
+    expect(s.canUndo).toBe(false);
+  });
+
   it('sets step notes, switching the step on, and undoes in one go', () => {
     const s = new Store(plainProject());
     s.setStepNotes(3, 1, [43]);
