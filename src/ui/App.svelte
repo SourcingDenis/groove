@@ -61,6 +61,7 @@
   import { starterProject, type Genre } from '../lab/starter';
   import { Performer } from '../live/perform';
   import { keyAction, noteTarget, notesFor } from '../live/input';
+  import { Link } from '../live/link';
   import { Midi } from '../live/midi';
   import { arrBars, loopBetween, validLoop } from '../arrangement';
   import { blobToWav, renderProject, renderSeconds, renderStems } from '../export/render';
@@ -308,7 +309,11 @@
   // --- Web MIDI (Chrome, Edge, Android; not iOS): notes, mapped knobs, clock ---
   const midi = new Midi({ store, engine, performer, playTarget: () => playTarget, selTrack: () => soundTrack });
   let midiVersion = $state(0);
-  midi.onChange = () => midiVersion++;
+  // --- Ableton Link through the Groove Link program; following a MIDI clock as well would be two masters ---
+  const link = new Link({ store, engine });
+  let linkVersion = $state(0);
+  midi.onChange = () => { midiVersion++; if (midi.sync === 'follow') link.disable(); };
+  link.onChange = () => { linkVersion++; if (link.on && midi.sync === 'follow') midi.setSync('internal'); };
 
   function setRec(on: boolean) {
     rec = on;
@@ -1001,7 +1006,7 @@
 {#if sheet === 'project'}
   <ProjectSheet {project} {library} {libVersion} onNew={() => openGuide(true)} onGuide={() => openGuide(false)} onAll={showProjects} onClose={() => (sheet = null)} />
 {:else if sheet === 'settings'}
-  <SettingsSheet {project} {midi} {midiVersion} onTour={() => { if (home) showProject(); startTour('full'); }} onClose={() => (sheet = null)} />
+  <SettingsSheet {project} {midi} {midiVersion} {link} {linkVersion} onTour={() => { if (home) showProject(); startTour('full'); }} onClose={() => (sheet = null)} />
 {:else if sheet === 'account'}
   <Sheet title={tl('Account')} onClose={() => (sheet = null)}><AccountPanel /></Sheet>
 {/if}

@@ -8,12 +8,14 @@
   import { applyTheme, loadTheme, type Theme } from './theme';
   import { ACCOUNTS } from '../connect/account.svelte';
   import AccountPanel from './AccountPanel.svelte';
+  import LinkPanel from './LinkPanel.svelte';
   import MidiPanel from './MidiPanel.svelte';
   import Sheet from './Sheet.svelte';
+  import type { Link } from '../live/link';
   import { Midi } from '../live/midi';
 
-  interface Props { project: Project; midi: Midi; midiVersion: number; onTour: () => void; onClose: () => void }
-  let { project, midi, midiVersion, onTour, onClose }: Props = $props();
+  interface Props { project: Project; midi: Midi; midiVersion: number; link: Link; linkVersion: number; onTour: () => void; onClose: () => void }
+  let { project, midi, midiVersion, link, linkVersion, onTour, onClose }: Props = $props();
 
   let pwa = $state<PwaState>({ update: false, canInstall: false, installed: false });
   $effect(() => onPwa((s) => (pwa = s)));
@@ -53,6 +55,11 @@
 
   {#if Midi.supported}
     <MidiPanel {midi} version={midiVersion} {project} />
+  {/if}
+
+  <!-- the program it needs runs on a computer -->
+  {#if finePointer}
+    <LinkPanel {link} version={linkVersion} />
   {/if}
 
   {#if finePointer}

@@ -468,6 +468,17 @@ export const UK: Record<string, string> = {
   "Press Play and launch clips in Clips: they are written here bar by bar, from bar 1.": "Натисни Play і запускай кліпи в «Кліпах»: вони запишуться сюди такт за тактом, з 1-го такту.",
   "Bar {bar}: tap to start here, drag to set the loop": "Такт {bar}: торкнись, щоб почати звідси, проведи, щоб задати цикл",
   "Tap an empty bar to place the chosen scene’s clip there. Tap a block to edit it, then drag it to move or drag its right edge to stretch it. Tap a bar number to start from there, tap it twice to play at once, drag across the numbers to loop.": "Торкнись порожнього такту, щоб поставити туди кліп обраної сцени. Торкнись блока, щоб редагувати; потім тягни його, щоб пересунути, або тягни правий край, щоб розтягнути. Торкнись номера такту, щоб почати звідти, двічі — щоб одразу заграло, проведи по номерах — цикл.",
+  // Ableton Link
+  "Ableton Link": "Ableton Link",
+  "Playing in time with other apps: {n}": "Грає в такт з іншими програмами: {n}",
+  "Connected. No other Link app yet: turn on Link in Ableton Live.": "Під’єднано. Інших програм із Link поки немає: увімкни Link в Ableton Live.",
+  "Start and stop together": "Старт і стоп разом",
+  "Shift Groove, ms": "Зсув Groove, мс",
+  "If Groove sounds early, raise the number; if late, lower it.": "Якщо Groove звучить зарано, збільш число, якщо запізно — зменш.",
+  "Play in time with Ableton Live and other Link apps: one tempo, one bar. Needs Groove Link, a small program running on this computer.": "Грай у такт з Ableton Live та іншими програмами з Link: один темп, один такт. Потрібна Groove Link — маленька програма, запущена на цьому комп’ютері.",
+  "Looking for Groove Link… Start it on this computer. If the browser asks about access to the local network, allow it.": "Шукаю Groove Link… Запусти її на цьому комп’ютері. Якщо браузер запитає про доступ до локальної мережі, дозволь.",
+  "Connect": "Під’єднати",
+  "Download Groove Link": "Завантажити Groove Link",
   // MIDI control and sync
   "Selected track: {what}": "Обрана доріжка: {what}",
   "{name}: {what}": "{name}: {what}",

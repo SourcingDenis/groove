@@ -127,7 +127,11 @@ export class Store {
     this.emit();
   }
 
+  /** How many times a whole project was put in: tells opening one from editing one. */
+  loads = 0;
+
   replace(p: Project) {
+    this.loads++;
     this.project = p;
     this.past = [];
     this.future = [];
