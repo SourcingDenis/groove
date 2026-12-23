@@ -5,6 +5,7 @@
    */
   import { tl } from '../../i18n.svelte';
   import { signInFirst } from '../../connect/account.svelte';
+  import { byEmail } from './email.svelte';
   import { APP_HASH } from './route';
 
   /** `note`: with a line on what signing in is good for. `small`: for the header */
@@ -24,6 +25,7 @@
       <span class="long">{tl('Sign in with Google')}</span>
       {#if small}<span class="short">{tl('Sign in')}</span>{/if}
     </a>
+    {#if !small}<button class="mail" onclick={() => (byEmail.open = true)}>{tl('or by email')}</button>{/if}
     {#if note}<span class="note">{tl('Free. Your beats on every device you sign in on.')}</span>{/if}
   </span>
 {:else}
@@ -37,5 +39,7 @@
   .signin .btn.google:hover { background: #f2f2f2; border-color: #747775; }
   .short { display: none; }
   @media (max-width: 519px) { .small .long { display: none; } .small .short { display: inline; } }
+  .mail { min-height: 32px; padding: 0 var(--s-3); font-size: 14px; color: var(--text-1); background: none; border: 0; text-decoration: underline; text-underline-offset: 4px; }
+  .mail:hover { color: var(--accent); }
   .note { font-size: 14px; color: var(--text-2); text-align: center; }
 </style>

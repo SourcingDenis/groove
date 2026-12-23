@@ -146,7 +146,7 @@
   .hero { position: relative; width: 100vw; margin-inline: calc(50% - 50vw); height: 100svh; min-height: 300px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: var(--s-2); padding: 0 var(--pad) max(16px, env(safe-area-inset-bottom)); box-sizing: border-box; user-select: none; -webkit-user-select: none; }
   /* the wall goes dark towards the buttons */
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; mask: linear-gradient(#000 62%, rgba(0, 0, 0, .25) 88%, transparent); -webkit-mask: linear-gradient(#000 62%, rgba(0, 0, 0, .25) 88%, transparent); }
-  .cta { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-3); animation: up .5s ease-out .9s both; }
+  .cta { position: relative; display: flex; flex-wrap: wrap; justify-content: center; align-items: start; gap: var(--s-3); animation: up .5s ease-out .9s both; }
   .cta :global(.btn) { white-space: nowrap; }
   .how { background: color-mix(in srgb, var(--surface-1) 60%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
   .down { position: relative; display: inline-flex; align-items: center; gap: var(--s-2); min-height: 44px; padding: 0 var(--s-4); font: 600 13px var(--mono); color: var(--text-1); background: none; border: 0; animation: up .5s ease-out 1.2s both; }

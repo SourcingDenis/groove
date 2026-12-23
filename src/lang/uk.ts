@@ -1615,4 +1615,7 @@ export const UK: Record<string, string> = {
   "From loops to a finished track": "Від петель до готового треку",
   "Play and export": "Гра й експорт",
   "Pads, MIDI, files and links": "Педи, MIDI, файли й посилання",
+  "or by email": "або поштою",
+  "Sign in by email": "Вхід поштою",
+  "We will send a letter with a code or a link. No password needed.": "Надішлемо лист із кодом або посиланням. Пароль не потрібен.",
 };
