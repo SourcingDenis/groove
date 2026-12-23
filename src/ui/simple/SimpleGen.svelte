@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Help from '../Help.svelte';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { tl } from '../../i18n.svelte';
   import type { Engine } from '../../engine/engine';
@@ -380,6 +381,7 @@
           <button class:sel={gen.density === d.v} aria-pressed={gen.density === d.v} onclick={() => setDensity(d.v)}>{tl(d.label)}</button>
         {/each}
       </div>
+      <Help article="generate-phone" />
     </div>
     </div>
     {/if}

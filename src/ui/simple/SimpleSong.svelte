@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { openHelp } from '../help/state.svelte';
   import { tick } from 'svelte';
   import { tl } from '../../i18n.svelte';
   import { arrBars, layering, validLoop } from '../../arrangement';
@@ -380,6 +381,7 @@
     <span class="lbl">{tl('More')}</span>
     <button class="mi two" onclick={() => { menu = false; onTimeline(); }}><b>{tl('Detailed timeline')}</b><small>{tl('Every bar and block, loops, recording launches')}</small></button>
     {#if list.length}<button class="mi danger" onclick={clear}>{tl('Clear the song')}</button>{/if}
+    <button class="mi two" onclick={() => { menu = false; openHelp('arrangement'); }}><b>{tl('Read more')}</b><small>{tl('How a song is put together')}</small></button>
   </Sheet>
 {/if}
 

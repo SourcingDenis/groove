@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts">
+  import { openHelp } from '../help/state.svelte';
   import { onMount, type Snippet } from 'svelte';
   import { tl } from '../../i18n.svelte';
   import Icon from '../Icon.svelte';
@@ -544,6 +545,7 @@
       <button class="mi big" onclick={() => openPage(pg.id)}><b>{tl(pg.label)}</b><small>{tl(pg.hint)}</small></button>
     {/each}
     <button class="mi big" onclick={() => { more = false; p.onSettings(); }}><b>{tl('Settings')}</b><small>{tl('Language, theme, MIDI, help')}</small></button>
+    <button class="mi big" onclick={() => { more = false; openHelp(); }}><b>{tl('Knowledge base')}</b><small>{tl('Every feature, step by step')}</small></button>
   </Sheet>
 {/if}
 

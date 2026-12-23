@@ -8,13 +8,14 @@
   import Home from './site/Home.svelte';
   import Feature from './site/Feature.svelte';
   import HowPage from './site/HowPage.svelte';
+  import { ARTICLE_IDS } from '../help';
   import SiteBar from './site/SiteBar.svelte';
   import SiteFooter from './site/SiteFooter.svelte';
 
   // an installed app opens straight into the groovebox; the web opens the feature map
   const standalone = (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches)
     || (navigator as Navigator & { standalone?: boolean }).standalone === true;
-  const read = () => parseRoute(location.hash, standalone, FEATURE_IDS);
+  const read = () => parseRoute(location.hash, standalone, FEATURE_IDS, ARTICLE_IDS);
   let route = $state(read());
 
   let site: HTMLElement | undefined = $state();
@@ -31,6 +32,15 @@
   $effect(() => {
     if (route.name === 'app' && !App) void import('./App.svelte').then((m) => (App = m.default));
   });
+
+  // so does the knowledge base, with everything its articles are built from
+  let HelpPage = $state<Component<{ id: string | null }> | null>(null);
+  let helpFailed = $state(false);
+  function loadHelp() {
+    helpFailed = false;
+    import('./help/HelpPage.svelte').then((m) => (HelpPage = m.default), () => (helpFailed = true));
+  }
+  $effect(() => { if (route.name === 'help' && !HelpPage) loadHelp(); });
 
   function onHash() {
     const next = read();
@@ -56,6 +66,7 @@
       const f = features().find((x) => x.id === id);
       document.title = f ? `${f.title} · Groove` : base;
     } else if (route.name === 'how') document.title = `${tl('How it works')} · Groove`;
+    else if (route.name === 'help') { if (!route.id) document.title = `${tl('Knowledge base')} · Groove`; } // an article sets its own (HelpBrowser)
     else document.title = base;
   });
 </script>
@@ -67,7 +78,11 @@
 {:else}
   <!-- every "Open Groove" on the site throws confetti; the links work by themselves -->
   <div class="site" bind:this={site}>
-    {#if route.name === 'feature'}<Feature id={route.id} />{:else if route.name === 'how'}<HowPage />{:else}<Home />{/if}
+    {#if route.name === 'feature'}<Feature id={route.id} />{:else if route.name === 'how'}<HowPage />{:else if route.name === 'help'}
+      {#if HelpPage}<HelpPage id={route.id ?? null} />
+      {:else if helpFailed}<div class="loading" role="alert"><p>{tl('The articles did not load. Check the connection.')}</p><button onclick={loadHelp}>{tl('Try again')}</button></div>
+      {:else}<div class="loading" role="status">Groove…</div>{/if}
+    {:else}<Home />{/if}
     <SiteFooter onSame={() => void toSection()} docked={route.name === 'home'} />
     {#if route.name === 'home'}<SiteBar float onSame={() => void toSection()} />{/if}
   </div>

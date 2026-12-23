@@ -85,6 +85,16 @@ The bottom bar is only undo, redo, the tempo (tap: Tempo and key), the **mixer**
 - **Link preview** — `index.html` carries the Open Graph and Twitter Card tags (title, description, a 1200×630 `og-image.png` rendered from the vector source `og-image.svg`, locale, alt text) and schema.org `WebApplication` JSON-LD, so a pasted link shows a card in Telegram, Slack, X, Facebook, LinkedIn, iMessage and WhatsApp. Crawlers need absolute URLs: `%SITE_URL%` is filled in at build time from the `SITE_URL` env var (default `https://sourcingdenis.github.io/groove/`; set it for a custom domain, e.g. `SITE_URL=https://example.com/ npm run build`). The card is not cached offline. The card is an SVG: the logo, the headline and the landing page's beat on a step grid (`scripts/make-og.mjs` generates `public/og-image.svg`; social networks don't accept SVG, so the same script rasterises it to `public/og-image.png`). To change it, edit that script, run `node scripts/make-og.mjs` (the PNG step needs Playwright with Chromium; it is not a project dependency; `--svg-only` skips it) and commit both files. Social networks cache previews for a long time: after a deploy, re-scrape in the Facebook Sharing Debugger / LinkedIn Post Inspector; Telegram refreshes via @WebpageBot.
 - **Share** (More → Share Groove) — opens the system share sheet with the app's link (no query or hash); where the browser has none (most desktops) it copies the link and says so, and if even that is refused it shows the link to copy by hand. What people then see in the chat is the Open Graph card from *Link preview*.
 
+## Knowledge base
+
+Articles for people who use Groove, in English and Ukrainian: on the site at `#/help` (`#/help/<id>` for one), and in the app as a sheet that does not stop the music (**?** → *Read more* in a panel, Settings → *Knowledge base*, ⋯ on a phone). The texts load only when the base is opened and work offline after the first visit.
+
+- `src/help/index.ts` — the list of articles: order, group, where each thing is on a computer and on a phone, what to read next, and which articles a feature page of the site links to.
+- `src/help/en/`, `src/help/uk/` — the texts, a file per group, built from the blocks in `src/help/types.ts`. `[[Roll again]]` is a control of the app: write its English source string, and it is shown as the interface names it; `[words](article-id)` is a link.
+- `src/ui/help/` — how it looks. `openHelp('lfo')` opens an article in the app; `<Help text={…} article="lfo" />` adds it to a "?".
+
+To add an article: a line in `ARTICLES`, the same blocks in both languages, and `article="…"` in its panel. A new effect, setting, mood, shape or wave needs a note in both languages. `tests/help.test.ts` fails when one is missing, when a named control is no longer in the interface, or when the two languages differ in structure.
+
 ## From "Making Music"
 
 Tools after Dennis DeSantis's *Making Music: 74 Creative Strategies for Electronic Music Producers* (Ableton, 2015). It is a book of problems and solutions for beginning, progressing and finishing a track; Groove already had several (moods built on motifs, 3+3+2, ghost notes, polymeter, voice leading, Ideas as a scrap box, Start from a style for tempo by genre). These cover the middle and the end. In brackets: the strategy each one comes from.

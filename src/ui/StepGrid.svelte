@@ -197,7 +197,7 @@
   <details class="tools" data-tour="step-tools">
     <summary>{tl('Tools')} · {tracks[tt]?.name}</summary>
     <div class="trow">
-      <span class="cap">{tl('Rotate')}</span>
+      <Help article="polymeter" /><span class="cap">{tl('Rotate')}</span>
       <button aria-label={tl('Rotate left')} onclick={() => onRow(tt, (r, n) => rotate(r, n, -1))}><Icon name="left" /></button>
       <button aria-label={tl('Rotate right')} onclick={() => onRow(tt, (r, n) => rotate(r, n, 1))}><Icon name="right" /></button>
       <button onclick={() => onRow(tt, (r, n) => rotate(r, n, 4))}>+4</button>
@@ -278,7 +278,7 @@
       </div>
     </div>
   {/each}
-  <Help text={tl('Tap to toggle a step · hold to edit its note and properties')} />
+  <Help article="steps" text={tl('Tap to toggle a step · hold to edit its note and properties')} />
 </section>
 
 <style>

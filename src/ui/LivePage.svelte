@@ -144,7 +144,7 @@
     {#if !phone}{@render quantize()}{/if}
     <PlaySurface compact={phone} {project} {performer} target={playTarget} onTarget={onPlayTarget} octave={playOctave} onOctave={onPlayOctave} />
     {#if phone}{@render quantize()}{/if}
-    <Help text={tl('● REC writes what you play into the pattern, each note as long as you hold it. If nothing is playing, one bar is counted in first. Quantize pulls the notes to the grid: 100% puts them on it, 0% leaves them as you played. Your own timing is kept, so you can change it after recording too, here or in the clip.')} />
+    <Help article="perform" text={tl('● REC writes what you play into the pattern, each note as long as you hold it. If nothing is playing, one bar is counted in first. Quantize pulls the notes to the grid: 100% puts them on it, 0% leaves them as you played. Your own timing is kept, so you can change it after recording too, here or in the clip.')} />
   </div>
   {/if}
 
@@ -212,7 +212,7 @@
         >{sc ? i + 1 : '+'}</button>
       {/each}
     </div>
-    <Help text={tl('Empty — save the current mutes · full — apply from the next bar · hold — erase.')} />
+    <Help article="perform" text={tl('Empty — save the current mutes · full — apply from the next bar · hold — erase.')} />
   </div>
 
   <div class="panel">

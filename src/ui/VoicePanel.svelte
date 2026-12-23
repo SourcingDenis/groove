@@ -89,7 +89,7 @@
 </script>
 
 <div class="voice">
-  <Help text={tl('Use headphones: the click would otherwise get into the microphone. Beatbox: “boom” for kick, “pff” for snare, “tss” for hat. Hum: one note at a time.')} />
+  <Help article="voice" text={tl('Use headphones: the click would otherwise get into the microphone. Beatbox: “boom” for kick, “pff” for snare, “tss” for hat. Hum: one note at a time.')} />
 
   <div class="seg" role="group" aria-label={tl('Voice')}>
     <button class:sel={mode === 'beat'} aria-pressed={mode === 'beat'} disabled={phase === 'count' || phase === 'rec'} onclick={() => (mode = 'beat')}>{tl('Beatbox')}</button>

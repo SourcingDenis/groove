@@ -8,13 +8,18 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
-  /** Explanatory text that used to sit in the panel: now one tap away. `text` is already translated. */
-  let { text }: { text: string } = $props();
+  import { openHelp } from './help/state.svelte';
+  import type { ArticleId } from '../help';
+  /**
+   * Explanatory text that used to sit in the panel: now one tap away. `text` is already translated.
+   * `article` adds the way to the knowledge base; without a text the button opens the article itself.
+   */
+  let { text = '', article }: { text?: string; article?: ArticleId } = $props();
   let open = $state(false);
   const id = $props.id();
 </script>
 
-{#if text}
+{#if text || article}
   <span class="help">
     <button
       class="q"
@@ -22,12 +27,13 @@
       type="button"
       aria-label={tl('Help')}
       title={tl('Help')}
-      aria-expanded={open}
-      aria-controls={id}
-      onclick={() => { open = !open; if (open) learn(); }}
+      aria-expanded={text ? open : undefined}
+      aria-controls={text ? id : undefined}
+      aria-haspopup={text ? undefined : 'dialog'}
+      onclick={() => { if (!text) { learn(); openHelp(article!); return; } open = !open; if (open) learn(); }}
       onkeydown={(e) => { if (e.key === 'Escape' && open) { open = false; e.stopPropagation(); } }}
     ><Icon name="help" size={14} /></button>
-    {#if open}<span class="tip" {id} role="note">{text}</span>{/if}
+    {#if open}<span class="tip" {id} role="note">{text}{#if article} <button class="more" type="button" onclick={() => openHelp(article)}>{tl('Read more')} ›</button>{/if}</span>{/if}
   </span>
 {/if}
 
@@ -51,5 +57,6 @@
     .q.glow::after { animation: none; display: none; }
   }
 
+  .more { display: block; min-height: var(--ctl); margin: 4px 0 -4px; padding: 0; border: 0; background: none; color: var(--accent); font-size: inherit; }
   .tip { display: block; margin-top: 4px; padding: 8px 10px; border-radius: 8px; background: var(--surface-2); color: var(--text-1); line-height: 1.4; }
 </style>

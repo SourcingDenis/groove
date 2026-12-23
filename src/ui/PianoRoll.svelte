@@ -518,7 +518,7 @@
         </div>
       {/if}
     </div>
-    <Help text={tl('Tap — note · drag a note — move it · drag its right edge — length · tap the selected note again — delete. Shift + drag or Select — several notes at once · Alt + drag — a copy. The bars below are volume: drag across them to draw.')} />
+    <Help article="piano-roll" text={tl('Tap — note · drag a note — move it · drag its right edge — length · tap the selected note again — delete. Shift + drag or Select — several notes at once · Alt + drag — a copy. The bars below are volume: drag across them to draw.')} />
   </div>
 </section>
 

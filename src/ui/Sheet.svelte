@@ -6,8 +6,8 @@
   import { layout } from './layout.svelte';
   import { sheetOpened } from './sheets';
 
-  interface Props { title: string; onClose: () => void; children: Snippet }
-  let { title, onClose, children }: Props = $props();
+  interface Props { title: string; /** for reading: wider and taller */ wide?: boolean; onClose: () => void; children: Snippet }
+  let { title, wide = false, onClose, children }: Props = $props();
   let dlg: HTMLDialogElement | undefined = $state();
 
   // On a phone the sheet sits at the bottom, where the thumb is, and a pull on its top edge closes it.
@@ -45,7 +45,7 @@
 
 <!-- the native dialog gives a focus trap, Escape and a backdrop -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<dialog bind:this={dlg} class="sheet" class:dragging={drag !== null} style:transform={dy ? `translateY(${dy}px)` : undefined} aria-label={title} onclose={onClose} onpointerdown={(e) => (pressed = e.target === dlg)} onclick={backdrop}>
+<dialog bind:this={dlg} class="sheet" class:wide class:dragging={drag !== null} style:transform={dy ? `translateY(${dy}px)` : undefined} aria-label={title} onclose={onClose} onpointerdown={(e) => (pressed = e.target === dlg)} onclick={backdrop}>
   <!-- the pull is a shortcut: the cross and the backdrop close the sheet for everyone else -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <header onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
@@ -60,6 +60,7 @@
     padding: 0; border: 1px solid var(--border); border-radius: var(--r-panel); background: var(--surface-0); color: var(--text-1);
     width: min(560px, 100vw - 16px); max-height: calc(100dvh - 16px); margin: auto;
   }
+  .sheet.wide { width: min(760px, 100vw - 16px); height: min(860px, 100dvh - 32px); }
   .sheet::backdrop { background: var(--scrim); }
   .sheet[open] { display: flex; flex-direction: column; }
   header { display: flex; align-items: center; justify-content: space-between; padding: 6px 6px 6px 14px; background: var(--surface-1); border-bottom: 1px solid var(--border); flex: 0 0 auto; }
@@ -74,6 +75,7 @@
       border-radius: var(--r-panel) var(--r-panel) 0 0; border-bottom: 0;
       transition: transform .18s ease-out; animation: rise .2s ease-out;
     }
+    .sheet.wide { width: 100%; max-width: 100%; height: 92dvh; max-height: 92dvh; }
     .sheet.dragging { transition: none; }
     header { position: relative; padding-top: 16px; touch-action: none; }
     header::before { content: ''; position: absolute; top: 6px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--text-3); }

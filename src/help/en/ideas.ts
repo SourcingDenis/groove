@@ -1,0 +1,99 @@
+import { fix, h, list, p, set, steps, table, tip } from '../types';
+
+export const ideas = {
+  ideas: {
+    title: 'Ideas: catch it before it is gone',
+    summary: 'Record a phrase, spark a random line or keep the loop that is playing. Sort it out later.',
+    keywords: 'sketchbook notebook voice memo record spark random inspiration favourite',
+    blocks: [
+      p('The Ideas page is a notebook, not a project. Nothing there changes the track you are working on until you ask it to. Every idea keeps its own audio, so it sounds the same a month later even if the project has changed.'),
+      h('Three ways to catch one'),
+      table(
+        ['[[Record]]', 'One tap starts the microphone, one tap stops it. A melody, a rhythm on the table, a sound from the street. Up to 2 minutes.'],
+        ['[[Spark]]', 'A random line with a random sound, in the key and tempo of the open project. Choose what to spark in the row below: a melody, a bass, a beat, or [[Anything]].'],
+        ['[[Keep this loop]]', 'Saves the sound of the scene you are in, together with a copy of the whole project. Press it before a risky change.'],
+      ),
+      h('Working with a spark'),
+      list(
+        '[[Another]] rolls new notes and a new sound.',
+        '[[Same notes, new sound]] keeps the line and changes the instrument.',
+        '[[Keep it]] puts it in the list. Until then it is not saved.',
+      ),
+      h('From an idea to a track'),
+      table(
+        ['[[Into this project]]', 'For sparks: notes and sound go to a matching track, in the first scene where the slot is free. A missing track is added.'],
+        ['[[Into the sampler]]', 'For recordings and loops: the audio lands on a sampler track, ready to be sliced. See [Sampler](sampler).'],
+        ['[[Start a project]]', 'A new project that begins with this idea, at the tempo it was caught at.'],
+        ['WAV', 'Saves the audio as a file.'],
+      ),
+      tip('Tap the name to rename an idea and add a note with what you heard in your head: “chorus, half as fast, strings”. In a week you will not remember.'),
+      fix(
+        ['The microphone does not start', 'Allow it in the browser: the icon at the left of the address bar. On an iPhone it is in the settings of Safari.'],
+        ['My ideas are not on my other device', 'They are stored in this browser only. Save the good ones as WAV, or start a project from them and export its file.'],
+      ),
+    ],
+  },
+
+  voice: {
+    title: 'Beatbox and hum',
+    summary: 'Your voice becomes drum steps or notes in the key of the project.',
+    keywords: 'beatbox hum sing voice to midi microphone pitch detection melody from voice',
+    blocks: [
+      p('This does not put a recording of your voice into the track. Groove listens to the take and writes **notes**, which the track then plays with its own sound. If you want the voice itself, go to [Vocal FX](vocal-fx) or the [sampler](sampler).'),
+      h('Three modes'),
+      table(
+        ['[[Beatbox]]', '“Boom” is a kick, “pff” a snare, “tss” a hat. Sounds are sorted from dark to bright, so what matters is that the three differ.'],
+        ['[[Hum]]', 'A melody for the selected track. One note at a time, on “da” or “na”: a clear start makes a clear note.'],
+        ['[[Hum → drums]]', 'The rhythm of a tune becomes a beat: low notes kick, middle ones snare, high ones hat.'],
+      ),
+      h('How to record'),
+      steps(
+        'Put on headphones. Otherwise the click gets into the microphone and turns into extra hits.',
+        'For [[Hum]] select the melodic track first: the notes are folded into its range.',
+        'Stop playback, choose the mode and 1, 2 or 4 bars, and press [[Record]].',
+        'One bar is counted in. Then perform to the click.',
+        'Look at the steps that were found. [[Put in scene]] writes them, [[Discard]] throws them away.',
+      ),
+      p('The delay of your microphone is estimated and taken out: the line “Shifted … ms” tells you by how much.'),
+      tip('Do not aim for a perfect take. Get the rhythm right, then fix two wrong notes in the [piano roll](piano-roll). It is faster than a tenth attempt.'),
+      fix(
+        ['It replaced my drums', 'The take replaces what these tracks hold in the current scene. Undo brings it back. Next time go to an empty scene first.'],
+        ['Kick and snare are mixed up', 'Make them more different: a deep, short “boom” and a sharp “ka”. A whispered beatbox has little bass to go by.'],
+        ['The notes are in the wrong key', 'They are snapped to the project key. Set [[Key]] to the one you sing in before recording.'],
+        ['Chords come out as nonsense', 'Only one note at a time is recognised. Hum the top line and generate chords under it.'],
+      ),
+    ],
+  },
+
+  'vocal-fx': {
+    title: 'Vocal FX: vocoder, robot, radio',
+    summary: 'Record your voice, run it through eight effects and put the result in the sampler.',
+    keywords: 'vocoder autotune robot voice pitch chipmunk radio telephone vocal effects reverb echo',
+    blocks: [
+      steps(
+        'Press [[Record]] and say or sing something, or [[Load]] a file. Up to 30 seconds.',
+        'Pick a ready-made look under [[Look]]. That is a whole chain of effects at once.',
+        'Compare [[Original]] and [[With effects]].',
+        'Switch single effects on and off and turn their knobs.',
+        'Press [[Put in sampler]]. The voice is now a sample: slice it and place it on steps.',
+      ),
+      h('What each effect does'),
+      p('They always run in this order, top to bottom.'),
+      set('vocal', {
+        pitch: 'A few semitones down give weight, an octave up gives a cartoon.',
+        vocoder: 'Set the note to the root of your key. More bands make the words clearer, more sibilance brings back “s” and “t”.',
+        robot: 'Below 100 Hz it growls, higher up it rings like metal.',
+        drive: 'A little makes a voice sit in front of a dense beat.',
+        filter: 'A band-pass around 1.8 kHz is a telephone. Wobble moves the cutoff by itself.',
+        chorus: 'Doubles a thin voice.',
+        delay: 'The time is in milliseconds. At 120 BPM an eighth note is 250 ms.',
+        reverb: 'Keep the mix under 30% if the words must be understood.',
+      }),
+      tip('One word is enough. Chop it into 8 slices and play them as a rhythm: that is how most vocal hooks in club music are made.'),
+      fix(
+        ['The result went to a new track', 'If the project has no sampler track, one is added. Look for it at the end of the track list.'],
+        ['The voice is drowned in noise', 'Move closer to the microphone and record without the beat in the speakers.'],
+      ),
+    ],
+  },
+};

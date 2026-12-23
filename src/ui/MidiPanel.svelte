@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Help from './Help.svelte';
   import { showToast } from './toast.svelte';
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
@@ -42,7 +43,7 @@
 </script>
 
 <div class="card">
-  <h3>{tl('MIDI')}</h3>
+  <h3>{tl('MIDI')}<Help article="perform" /></h3>
   <Hint id="midi" text="Pick Learn, then move a knob on your controller to bind it to a control." />
   {#if st.state === 'on'}
     <p>{st.inputs.length ? tl('Connected: {names}', { names: st.inputs.join(', ') }) : tl('Access granted, but no device found — plug one in and it will appear.')}</p>
@@ -95,7 +96,7 @@
 
 <style>
   .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 10px; display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
-  h3 { margin: 0; font-size: var(--fs-body); }
+  h3 { display: flex; align-items: center; gap: 4px; margin: 0; font-size: var(--fs-body); }
   h4 { margin: 4px 0 0; font-size: var(--fs-body); }
   p { margin: 0; font-size: var(--fs-body); color: var(--text-2); }
   .seg { display: flex; gap: 4px; flex-wrap: wrap; }

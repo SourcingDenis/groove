@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { help } from './help/state.svelte';
   import Toast from './Toast.svelte';
   import { notify, notifyUndo, revalidateToast, showToast } from './toast.svelte';
   import Icon from './Icon.svelte';
@@ -276,7 +277,7 @@
   function onKey(e: KeyboardEvent) {
     const el = e.target as HTMLElement | null;
     if (el && (el.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName))) return;
-    if (home || guide || editing || touring || sheet || genFor !== null) return; // the step editor, the tour and the sheets have their own keys
+    if (home || guide || editing || touring || sheet || genFor !== null || help.open !== null) return; // the step editor, the tour and the sheets have their own keys
     const a = keyAction(e);
     if (!a) return;
     if (e.repeat && a.type !== 'undo' && a.type !== 'redo') { e.preventDefault(); return; }
@@ -996,6 +997,11 @@
 
 {#if genFor !== null}
   <GenerateSheet {project} {store} {engine} track={genFor} onTrack={(t) => { gridTrack = t; soundTrack = t; }} onDevelop={develop} onGuide={() => openGuide(false)} onClose={() => (genFor = null)} />
+{/if}
+
+<!-- the knowledge base is a file of its own: it loads when it is first opened, and comes up over whatever sheet is open -->
+{#if help.open !== null}
+  {#await import('./help/HelpSheet.svelte') then m}<m.default />{:catch}<div class="update" role="alert"><span>{tl('The articles did not load. Check the connection.')}</span><button onclick={() => (help.open = null)}>{tl('OK')}</button></div>{/await}
 {/if}
 
 <Toast />

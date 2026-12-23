@@ -185,7 +185,7 @@
         <button aria-label={tl('Reset: {name}', { name: d.label })} disabled={v === undefined} onclick={() => onLock(d.key, undefined)}><Icon name="reset" /></button>
       </div>
     {/each}
-    <Help text={tl('Moving a slider locks the value for this step only. ↺ goes back to the track’s sound.')} />
+    <Help article="steps" text={tl('Moving a slider locks the value for this step only. ↺ goes back to the track’s sound.')} />
   </details>
 
   <button class="clear danger" onclick={() => { onClear(); onClose(); }}>{tl('Clear step')}</button>

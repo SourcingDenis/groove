@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Help from './Help.svelte';
   import { notifyUndo } from './toast.svelte';
   import Icon from './Icon.svelte';
   import SpectralPad from './SpectralPad.svelte';
@@ -28,7 +29,7 @@
 </script>
 
 <div class="chain" data-tour="devices" aria-label={tl('Device chain: {name}', { name: track.name })}>
-  <span class="lbl">{tl('Devices')} · {track.name}</span>
+  <span class="lbl">{tl('Devices')} · {track.name}<Help article="effects" /></span>
   <p class="flow">{tl('Instrument')}{#each track.devices as d}<i><Icon name="arrow-right" size={12} /></i>{defOf(d.kind).name}{/each}<i><Icon name="arrow-right" size={12} /></i>{tl('Mixer')}</p>
 
   {#each track.devices as d, k (d.id)}
@@ -97,7 +98,7 @@
 
 <style>
   .chain { display: flex; flex-direction: column; gap: 6px; }
-  .lbl { font-size: var(--fs-body); color: var(--text-2); }
+  .lbl { display: flex; align-items: center; gap: 4px; font-size: var(--fs-body); color: var(--text-2); }
   .flow { margin: 0; font-size: var(--fs-label); color: var(--text-2); line-height: 1.5; overflow-wrap: anywhere; }
   .flow i { font-style: normal; margin: 0 4px; }
   .card { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); }

@@ -1,9 +1,10 @@
 <script lang="ts">
-  /** The site's footer: the first beat on top, where to start, a page per feature as a knowledge base, and the project itself. */
+  /** The site's footer: the first beat on top, where to start, the knowledge base, a page per feature, and the project itself. */
   import { i18n, setLang, tl } from '../../i18n.svelte';
   import Logo from '../Logo.svelte';
   import { features, stages } from './content';
-  import { APP_HASH, featureHash, HOW_HASH, howHash } from './route';
+  import { groups as helpGroups, ARTICLES } from '../../help';
+  import { APP_HASH, featureHash, HELP_HASH, helpHash, HOW_HASH, howHash } from './route';
 
   const REPO = 'https://github.com/SourcingDenis/groove';
   /** `onSame`: a link to the page that is already open changes no hash, so the site has to be told to scroll */
@@ -36,7 +37,13 @@
       </ul>
     </nav>
     <nav class="kb" aria-labelledby="ft-kb">
-      <h2 id="ft-kb">{tl('Knowledge base')}</h2>
+      <h2 id="ft-kb"><a href={HELP_HASH}>{tl('Knowledge base')} <span aria-hidden="true">→</span></a></h2>
+      <ul class="topics">
+        {#each helpGroups() as g (g.id)}<li><a href={helpHash(ARTICLES.find((a) => a.group === g.id)!.id)}>{g.title}</a></li>{/each}
+      </ul>
+    </nav>
+    <nav class="kb" aria-labelledby="ft-map">
+      <h2 id="ft-map">{tl('What Groove can do')}</h2>
       <div class="groups">
         {#each groups as g (g.id)}
           <div>
@@ -88,6 +95,8 @@
   ul { list-style: none; margin: 0; padding: 0; }
   li a { display: inline-block; padding: 6px 0; font-size: 15px; line-height: 1.35; color: var(--text-2); text-decoration: none; }
   li a:hover { color: var(--text-1); text-decoration: underline; text-underline-offset: 4px; }
+  h2 a { color: inherit; text-decoration: none; }
+  h2 a:hover { color: var(--accent); }
   .groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s-6); }
   .base { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-6); padding-block: var(--s-4); border-top: 1px solid var(--divider); }
   .brand { display: flex; align-items: center; gap: var(--s-2); font: 700 16px var(--mono); color: var(--text-1); text-decoration: none; }
@@ -97,5 +106,5 @@
   @media (min-width: 700px) { .dock p { display: none; } }
   .base p { margin: 0; flex: 1 1 200px; font-size: 14px; color: var(--text-2); }
   .base button { min-height: 40px; padding: 0 var(--s-3); }
-  @media (min-width: 900px) { .in { grid-template-columns: 1.1fr 2.6fr 1fr; } }
+  @media (min-width: 900px) { .in { grid-template-columns: 1fr 1fr 2.4fr 1fr; } }
 </style>

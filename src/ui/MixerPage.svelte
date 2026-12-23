@@ -113,7 +113,7 @@
     <Slider label={tl('Sidechain: release')} value={project.duckRelease} reset={DUCK_RELEASE_DEFAULT} min={0.05} max={0.5} step={0.01} format={ms} onChange={(v) => store.setDuckRelease(v)} />
   </div>
   {/if}
-  <Help text={tl('The number over a fader is its highest peak in dB: tap it to start over. Double-click a fader, or tap the number under it, to return it to 0 dB. Double-click a slider for its default; hold Shift for fine moves.')} />
+  <Help article="mixer" text={tl('The number over a fader is its highest peak in dB: tap it to start over. Double-click a fader, or tap the number under it, to return it to 0 dB. Double-click a slider for its default; hold Shift for fine moves.')} />
 </section>
 
 <style>

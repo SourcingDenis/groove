@@ -135,7 +135,7 @@
       >{i + 1}</button>
     {/each}
   </div>
-  <Help text={tl('Pick a slice and tap steps — the slice is written into the step.')} />
+  <Help article="sampler" text={tl('Pick a slice and tap steps — the slice is written into the step.')} />
 </section>
 
 {#if drive}

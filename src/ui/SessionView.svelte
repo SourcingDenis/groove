@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Help from './Help.svelte';
   import { notifyUndo } from './toast.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import { GEN_KINDS } from './GenerateSheet.svelte';
@@ -148,6 +149,7 @@
       <button class="gen" data-tour="gen-clips" onclick={() => onGenerate(selTrack >= 0 ? selTrack : 0)}><Icon name="spark" /> {tl('Generate')}</button>
     {/if}
     <button class="stopall" disabled={!playing} onclick={() => engine.stopAll()} aria-label={tl('Stop all clips')}><Icon name="stop" />&nbsp;{tl('All')}</button>
+    <Help article="clips" />
   </div>
 
   <details class="mgr" data-tour="tracks">

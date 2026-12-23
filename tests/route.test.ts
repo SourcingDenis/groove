@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { HOW_SECTIONS, howHash, parseRoute } from '../src/ui/site/route';
+import { ARTICLE_IDS } from '../src/help';
+import { helpHash, HOW_SECTIONS, howHash, parseRoute } from '../src/ui/site/route';
 import { FEATURE_IDS } from '../src/ui/site/content';
 
 describe('site routes', () => {
@@ -26,5 +27,12 @@ describe('site routes', () => {
     for (const id of FEATURE_IDS) expect(parseRoute(`#/f/${id}`, false, FEATURE_IDS)).toEqual({ name: 'feature', id });
     expect(parseRoute('#/f/nope', false, FEATURE_IDS)).toEqual({ name: 'home' });
     expect(parseRoute('#/whatever')).toEqual({ name: 'home' });
+  });
+  it('opens the knowledge base, its articles, and its contents for an article it does not have', () => {
+    expect(parseRoute(helpHash())).toEqual({ name: 'help' });
+    expect(parseRoute(helpHash(), true)).toEqual({ name: 'help' });
+    for (const id of ARTICLE_IDS) expect(parseRoute(helpHash(id), false, FEATURE_IDS, ARTICLE_IDS)).toEqual({ name: 'help', id });
+    for (const h of ['#/help/', '#/help/nope', '#/help/lfo/x']) expect(parseRoute(h, false, FEATURE_IDS, ARTICLE_IDS)).toEqual({ name: 'help' });
+    expect(parseRoute('#/helpful')).toEqual({ name: 'home' });
   });
 });

@@ -127,7 +127,7 @@
     <button onclick={() => fileInput?.click()}>{tl('Import file')}</button>
     <input bind:this={fileInput} type="file" accept=".groove,application/json" hidden onchange={importFile} />
   </div>
-  <Help text={tl('A link carries the whole beat; a .groove file also keeps your samples.')} />
+  <Help article="projects" text={tl('A link carries the whole beat; a .groove file also keeps your samples.')} />
   {#if note}<p class="note" role="status">{note}</p>{/if}
   {#if error}<p class="err" role="alert">{error}</p>{/if}
   {#if link}<input class="url" readonly value={link} aria-label={tl('Link')} onfocus={(e) => e.currentTarget.select()} />{/if}

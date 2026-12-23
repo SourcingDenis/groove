@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Help from './Help.svelte';
   import { notifyUndo } from './toast.svelte';
   import { tl } from '../i18n.svelte';
   import type { Project } from '../model';
@@ -136,7 +137,7 @@
 <section class="lane" aria-label={tl('Automation')} data-tour="automation">
   <header>
     <label class="pick">
-      <span class="cap">{tl('Automation')}</span>
+      <span class="cap">{tl('Automation')}<Help article="automation" /></span>
       <select
         value={paramId}
         onchange={(e) => { chosen = { ...chosen, [track]: e.currentTarget.value }; selT = null; }}
@@ -218,7 +219,7 @@
   .lane { margin-top: 12px; padding: 8px; background: var(--surface-1); border-radius: var(--r-panel); display: grid; gap: 8px; }
   header { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
   .pick { display: grid; gap: 2px; flex: 1 1 180px; min-width: 0; }
-  .cap { font-size: var(--fs-label); color: var(--text-2); }
+  .cap { display: flex; align-items: center; gap: 4px; font-size: var(--fs-label); color: var(--text-2); }
   select { min-height: var(--ctl); font-size: var(--fs-title); background: var(--surface-2); color: var(--text-1); border: 1px solid var(--border); border-radius: var(--r-ctl); padding: 0 8px; width: 100%; }
   .pages { display: flex; gap: 4px; }
   .pages button, .btns button { min-height: var(--ctl); min-width: var(--ctl); font-size: var(--fs-body); background: var(--surface-2); color: var(--text-1); border: 1px solid var(--border); border-radius: var(--r-ctl); }
