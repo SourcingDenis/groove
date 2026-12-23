@@ -98,7 +98,7 @@ export function features(): Feature[] {
         { t: tl('Polymeter'), d: tl('Patterns of 16, 32, 64 or 128 steps, and every track can have its own length — a 12-step hat against a 16-step bar.') },
         { t: tl('Automation'), d: tl('Draw a curve for any fader, knob or effect under the clip, or record it by moving controls while playing.') },
         { t: tl('Quantize, even later'), d: tl('Recorded notes remember how you played them: pull them to the grid by 0–100 %, before or after the take, and back again.') },
-        { t: tl('Develop'), d: tl('Invert, play backwards, twice as slow or fast; four or eight variations that each change one thing; kick and bass as one line, one drum at a time, a melody split between two instruments.') },
+        { t: tl('Develop'), d: tl('Invert, play backwards, twice as slow or fast; four or eight variations as different as they can be; kick and bass as one line, one drum at a time, a melody split between two instruments.') },
         { t: tl('Freeze to audio'), d: tl('Render a clip onto a sampler track and mute the original: commit and move on.') },
       ],
       where: [tl('Create'), tl('Steps')],

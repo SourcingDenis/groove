@@ -1,7 +1,7 @@
 import { getPreset, KITS, presetParams, type UserPreset, type VoiceConfig } from '../presets';
 import { clampPatch } from '../lab/genome';
 import { addBeat, addTrack, BEAT, kitTracks, MAX_TRACKS, moveTrack, removeTrack, renameTrack, type NewTrack } from '../tracks';
-import { transposeInScale } from '../notes';
+import { guessKey, transposeInScale } from '../notes';
 import { clipsOf, MAX_EVERY, trackLength } from '../engine/sequencer';
 import { clampLen } from '../pianoroll';
 import type { Captured } from '../live/capture';
@@ -10,7 +10,7 @@ import { requantize, timing } from '../quantize';
 import { arrBars, BAR_STEPS, barOfClip, blocksAt, cleanMarks, emptyScene, eraseRange, fillAll, layering, stopHit, stripDown, MAX_BARS, moveBlock, placeBlock, recordBar, removeBlock, resizeBlock, skeleton, validLoop, type FormId } from '../arrangement';
 import { findParam, movePoint, removePoint, setPoint, snapT } from '../automation';
 import { canAddDevice, clampParams, defaultDevice, moveDevice } from '../devices';
-import { clones, generations, kickBass, linearDrums, mutate, splitLine, transform, type SplitMode, type TransformOp } from '../variation';
+import { contrasts, kickBass, linearDrums, mutate, splitLine, transform, type SplitMode, type TransformOp } from '../variation';
 import { mulberry32 } from '../lab/generate';
 import { type ArpMode, type ArrBlock, type ArrLoop, type Mark, type DeviceKind, type Follow, isMelodic, isPoly, type Key, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, LENGTHS, type Project, type SoundParams, type Step, type StepLocks } from '../model';
 
@@ -769,8 +769,8 @@ export class Store {
   }
 
   /**
-   * Variations of a clip written into the next empty scenes of its column: 'clones' are each one change
-   * away from the clip, 'chain' each one change from the one before. Returns the scenes written (may be
+   * Variations of a clip written into the next empty scenes of its column: each as different from the clip
+   * and from the others as possible. 'clones' are written from the clip, 'chain' from the one before. Returns the scenes written (may be
    * fewer than `count` when the column fills up).
    */
   variationsBelow(track: number, scene: number, mode: 'clones' | 'chain', count: number, seed: number): number[] {
@@ -784,13 +784,16 @@ export class Store {
       const src = p.patterns[scene];
       const n = src.trackLen[track] ?? src.length;
       const rng = mulberry32(seed);
-      const melodic = isMelodic(p.tracks[track].kind);
-      const vs = (mode === 'clones' ? clones : generations)(src.steps[track], n, to.length, rng, p.key, melodic);
+      // without a key set, new notes follow the key heard in the scene, or they would be any semitone
+      const heard = (t: number) => src.steps[t].slice(0, src.trackLen[t] ?? src.length).flatMap((s) => (s.on ? s.notes : []));
+      const tonal = p.tracks.flatMap((t, i) => (src.has[i] && isMelodic(t.kind) ? [i] : [])).sort((a, b) => +(p.tracks[b].kind === 'bass') - +(p.tracks[a].kind === 'bass'));
+      const key = p.key.scale === 'chromatic' ? guessKey(tonal.flatMap(heard), p.key) : p.key;
+      const vs = contrasts(src.steps[track], n, to.length, rng, key, p.tracks[track].kind, mode === 'chain');
       to.forEach((s, k) => {
         const dst = p.patterns[s];
         if (dst.length < src.length) growTo(dst, src.length);
         dst.has[track] = true;
-        dst.steps[track] = fitRow(vs[k].row, dst.length);
+        dst.steps[track] = fitRow(vs[k], dst.length);
         dst.trackLen[track] = Math.min(n, dst.length);
       });
     });

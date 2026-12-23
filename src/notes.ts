@@ -79,6 +79,26 @@ export function transposeInScale(midi: number, degrees: number, key: Key): numbe
   return key.root + o * 12 + steps[i];
 }
 
+/**
+ * The major or minor key that fits the notes best: the one that holds most of them, then the one whose root
+ * and fifth are heard most, then minor on the first note. For writing new notes in a project set to "All notes".
+ */
+export function guessKey(notes: number[], fallback: Key): Key {
+  if (!notes.length) return fallback;
+  const first = notes[0];
+  const share = (pc: number) => notes.filter((n) => pcOf(n) === pcOf(pc)).length / notes.length;
+  let best: Key = { root: first, scale: 'minor' };
+  let top = -1;
+  for (let i = 0; i < 12; i++) {
+    for (const scale of ['minor', 'major'] as const) {
+      const key: Key = { root: pcOf(first + i), scale };
+      const score = notes.filter((n) => inScale(n, key)).length / notes.length + 0.3 * share(key.root) + 0.15 * share(key.root + 7);
+      if (score > top + 1e-9) { top = score; best = key; }
+    }
+  }
+  return best;
+}
+
 /** Triad built on `root` from the key's own notes (1-3-5 by degree). */
 export function diatonicTriad(root: number, key: Key): number[] {
   const r = snapToScale(root, key);

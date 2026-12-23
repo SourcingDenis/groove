@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Store } from '../src/store/store';
+import { guessKey, inScale } from '../src/notes';
 import { plainProject } from './fixtures';
 
 const ons = (r: { on: boolean }[], n = r.length) => r.slice(0, n).flatMap((s, i) => (s.on ? [i] : []));
@@ -43,6 +44,19 @@ describe('store: developing material', () => {
     // skips filled slots
     s.duplicateClip(3, 0);
     expect(s.variationsBelow(3, 0, 'chain', 2, 1)).toEqual([2, 3]);
+  });
+
+  it('variations keep to the key heard in the scene when none is set', () => {
+    const p = plainProject();
+    for (const i of [0, 6, 10]) p.patterns[0].steps[3][i].notes = [33]; // A under Am and F
+    expect(p.key.scale).toBe('chromatic');
+    expect(guessKey([33, 33, 57, 60, 64, 53, 57, 60], p.key)).toEqual({ root: 9, scale: 'minor' });
+    for (const track of [3, 5]) for (let seed = 1; seed <= 30; seed++) {
+      const s = new Store(structuredClone(p));
+      for (const to of s.variationsBelow(track, 0, 'clones', 4, seed)) {
+        for (const st of s.get().patterns[to].steps[track]) if (st.on) for (const m of st.notes) expect(inScale(m, { root: 9, scale: 'minor' })).toBe(true);
+      }
+    }
   });
 
   it('kick + bass, linear drums and split line are one step each', () => {

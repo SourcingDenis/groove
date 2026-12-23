@@ -211,7 +211,7 @@
     menu = null;
     if (to >= 0) notifyUndo(tl('Clip duplicated'), p.store);
   }
-  /** Four variations of a one-instrument clip, one change each, into the empty scenes below (variation.ts). */
+  /** Four variations of a one-instrument clip, as different as possible, into the empty scenes below (variation.ts). */
   function vary() {
     if (!menu || !menuCol || menuCol.tracks.length !== 1) return;
     const to = p.store.variationsBelow(menuCol.tracks[0], menu.scene, 'clones', 4, newSeed());

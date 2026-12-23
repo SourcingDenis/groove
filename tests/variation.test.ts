@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { emptyStep, hit, type Key, type Step } from '../src/model';
+import { emptyStep, hit, isMelodic, type Key, type Step, type TrackKind } from '../src/model';
 import { mulberry32 } from '../src/lab/generate';
 import { inScale } from '../src/notes';
-import { clones, generations, kickBass, linearDrums, mutate, MUTATIONS, splitLine, transform, TRANSFORMS, type MutationKind } from '../src/variation';
+import { contrasts, difference, generations, kickBass, linearDrums, mutate, MUTATIONS, splitLine, transform, TRANSFORMS, type MutationKind } from '../src/variation';
 
 const C_MINOR: Key = { root: 48, scale: 'minor' };
 const melody = (notes: [number, number, number?][], n = 16): Step[] => {
@@ -87,15 +87,49 @@ describe('mutate', () => {
       expect(changed(d, m.row).length).toBeGreaterThan(0);
     }
   });
-  it('clones are one change from the original, generations one from the one before; both deterministic', () => {
-    const c = clones(line, 16, 6, mulberry32(7), C_MINOR, true);
-    expect(c.length).toBe(6);
-    expect(new Set(c.map((v) => v.kind)).size).toBe(6);
-    for (const v of c) expect(changed(line, v.row).length).toBeGreaterThan(0);
+  it('generations are one change from the one before; deterministic', () => {
     const g = generations(line, 16, 4, mulberry32(7), C_MINOR, true);
     let prev = line;
     for (const v of g) { expect(changed(prev, v.row).length).toBeGreaterThan(0); expect(changed(prev, v.row).length).toBeLessThanOrEqual(2); prev = v.row; }
-    expect(JSON.stringify(clones(line, 16, 6, mulberry32(7), C_MINOR, true))).toBe(JSON.stringify(c));
+    expect(JSON.stringify(generations(line, 16, 4, mulberry32(7), C_MINOR, true))).toBe(JSON.stringify(g));
+  });
+});
+
+describe('contrasts', () => {
+  const eight = (r: Step[]) => Array.from({ length: 8 }, () => r).flat();
+  const chords = Array.from({ length: 16 }, (_, i) => (i === 0 ? { ...hit([48, 51, 55]), len: 8 } : i === 8 ? { ...hit([44, 48, 51]), len: 8 } : emptyStep()));
+  const clips: [string, TrackKind, Step[]][] = [
+    ['melody', 'lead', line], ['one-note bass', 'bass', melody([[0, 36], [6, 36], [10, 36]])], ['chords', 'chord', chords],
+    ['kick', 'kick', drums([0, 4, 8, 12])], ['snare', 'snare', drums([4, 12])], ['hat', 'hat', drums([0, 2, 4, 6, 8, 10, 12, 14])],
+    ['slices', 'sampler', melody([[0, 0], [4, 1], [8, 2], [12, 3]])],
+  ];
+  for (const [name, kind, bar] of clips) {
+    it(`${name}: every variation is far from the clip and from the others`, () => {
+      for (const row of [bar, eight(bar)]) for (const chain of [false, true]) for (let seed = 1; seed <= 40; seed++) {
+        const n = row.length;
+        const vs = [row, ...contrasts(row, n, 4, mulberry32(seed), C_MINOR, kind, chain)];
+        expect(vs.length).toBe(5);
+        for (let a = 0; a < vs.length; a++) for (let b = 0; b < a; b++) expect(difference(vs[a], vs[b], n, isMelodic(kind))).toBeGreaterThanOrEqual(0.4);
+      }
+    });
+  }
+  it('stays in the key and near the register, never overlaps, and leaves steps past the clip alone', () => {
+    const long = [...line, ...melody([[3, 71]])];
+    for (let seed = 1; seed <= 40; seed++) for (const v of contrasts(long, 16, 8, mulberry32(seed), C_MINOR, 'lead')) {
+      const on = ons(v, 16);
+      on.forEach((i, k) => {
+        expect(i + (v[i].len ?? 1)).toBeLessThanOrEqual(on[k + 1] ?? 16);
+        for (const m of v[i].notes) { expect(inScale(m, C_MINOR)).toBe(true); expect(m).toBeGreaterThanOrEqual(53); expect(m).toBeLessThanOrEqual(79); }
+      });
+      expect(v[19].notes).toEqual([71]);
+    }
+  });
+  it('is deterministic, differs between seeds, and copes with empty and tiny clips', () => {
+    const take = (seed: number) => JSON.stringify(contrasts(line, 16, 4, mulberry32(seed), C_MINOR, 'lead'));
+    expect(take(3)).toBe(take(3));
+    expect(take(3)).not.toBe(take(4));
+    expect(contrasts(drums([]), 16, 4, mulberry32(1), C_MINOR, 'kick').every((r) => !ons(r).length)).toBe(true);
+    for (const n of [1, 3, 12]) for (const r of contrasts(drums([0]), n, 8, mulberry32(1), C_MINOR, 'kick')) expect(ons(r, n).length).toBeGreaterThan(0);
   });
 });
 
