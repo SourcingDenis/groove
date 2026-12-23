@@ -11,7 +11,7 @@
 
   /**
    * Ways to develop a clip, after "Making Music" (D. DeSantis): note transformations, variations that
-   * each make one change (mutation of clones / over generations), kick and bass as one line, linear
+   * rewrite the clip as differently as possible (from the clip / each from the last), kick and bass as one line, linear
    * drumming, and a melody split between two instruments (hocket / sound-colour melody).
    */
   interface Props { project: Project; store: Store; track: number; open?: boolean; /** the phone's bar: always open, buttons only */ bare?: boolean }
@@ -98,7 +98,7 @@
       <button onclick={() => variations(4)}>×4</button>
       <button onclick={() => variations(8)}>×8</button>
     </div>
-    <p class="hint">{tl('Each variation changes one thing (rhythm, a pitch, a length, an accent, one note more or less, the ending) and goes into the empty scenes below. Keep the ones you like.')}</p>
+    <p class="hint">{tl('Each variation is a new part from the same material: its own rhythm, density and melody, as far from the others as possible. They go into the empty scenes below. Keep the ones you like.')}</p>
     <div class="trow">
       <span class="cap">{tl('Commit')}</span>
       <button disabled={freezing} onclick={freeze}>{freezing ? tl('Rendering…') : tl('Freeze to audio')}</button>

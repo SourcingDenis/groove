@@ -1,10 +1,10 @@
-import { emptyStep, MAX_STEPS, type Key, type Step } from './model';
+import { emptyStep, isMelodic, MAX_STEPS, type Key, type Step, type TrackKind } from './model';
 import { SCALES, snapToScale, transposeInScale } from './notes';
 import { rotate } from './stepops';
 
 /**
- * Developing material: rule-based transformations of a clip, variations that each make one change,
- * and whole-beat tools (kick and bass as one line, linear drums, a melody split between two tracks).
+ * Developing material: rule-based transformations of a clip, small mutations (one change), variations
+ * that rewrite the clip as differently as they can, and whole-beat tools (kick and bass as one line, linear drums, a melody split between two tracks).
  * Every function is pure and works on the first `n` steps of a row (the clip length); with an rng it
  * is deterministic for a given seed.
  */
@@ -131,7 +131,7 @@ export function transform(row: Step[], n: number, op: TransformOp, key: Key, mel
   return { row: out, n };
 }
 
-// --- variations: one meaningful change at a time ---
+// --- mutations: one meaningful change at a time ---
 
 export type MutationKind = 'rhythm' | 'pitch' | 'length' | 'accent' | 'density' | 'ending';
 export const MUTATIONS: MutationKind[] = ['rhythm', 'pitch', 'length', 'accent', 'density', 'ending'];
@@ -247,22 +247,202 @@ function shuffle<T>(xs: T[], rng: () => number): T[] {
   return a;
 }
 
-export interface Variation { row: Step[]; kind: MutationKind | null }
-
-/** `count` variations of the original, each one change away from it, cycling through the kinds that fit. */
-export function clones(row: Step[], n: number, count: number, rng: () => number, key: Key, melodic: boolean): Variation[] {
-  const kinds = shuffle(mutationsFor(melodic), rng);
-  return Array.from({ length: count }, (_, i) => mutate(row, n, kinds[i % kinds.length], rng, key, melodic));
-}
+export interface Mutation { row: Step[]; kind: MutationKind | null }
 
 /** `count` generations: each one change away from the one before. */
-export function generations(row: Step[], n: number, count: number, rng: () => number, key: Key, melodic: boolean): Variation[] {
-  const out: Variation[] = [];
+export function generations(row: Step[], n: number, count: number, rng: () => number, key: Key, melodic: boolean): Mutation[] {
+  const out: Mutation[] = [];
   let cur = row;
   for (let i = 0; i < count; i++) {
     const v = mutate(cur, n, 'any', rng, key, melodic);
     out.push(v);
     cur = v.row;
+  }
+  return out;
+}
+
+// --- variations: the same material, rewritten as differently as possible ---
+
+/** How a melodic variation moves over the clip's own notes: 0..3 = root, third, fifth, octave above the anchor; 4 = the octave's third… */
+type Contour = number[] | 'walk';
+/** One way to rewrite a clip. `cells` are one-bar rhythms (16 steps) to choose from. */
+interface Character { id: string; cells: number[][]; contour?: Contour[]; hold?: 'short' | 'mid' | 'long' }
+
+const EVERY2 = [0, 2, 4, 6, 8, 10, 12, 14];
+const ALL16 = Array.from({ length: 16 }, (_, i) => i);
+
+const MELODIC: Character[] = [
+  { id: 'sparse', cells: [[0, 10], [0, 6], [0, 11], [4, 12]], contour: [[0, 2], [2, 0], [3, 1]], hold: 'long' },
+  { id: 'running', cells: [ALL16, ALL16.filter((i) => i % 4 !== 3), ALL16.filter((i) => i % 8 !== 0)], contour: [[0, 1, 2, 3], [3, 2, 1, 0], [0, 2, 1, 3, 2, 4]], hold: 'short' },
+  { id: 'threes', cells: [[0, 3, 6, 9, 12, 14], [0, 3, 6, 8, 11, 14], [0, 3, 6, 10, 12]], contour: ['walk', [0, 1, 2]], hold: 'mid' },
+  { id: 'offbeat', cells: [[2, 6, 10, 14], [2, 6, 7, 10, 14, 15], [2, 5, 10, 13]], contour: [[2, 1, 0, 1], [0, 0, 2, 3]], hold: 'short' },
+  { id: 'gallop', cells: [[0, 2, 3, 4, 6, 7, 8, 10, 11, 12, 14, 15], [0, 1, 4, 5, 8, 9, 12, 13], [0, 3, 4, 7, 8, 11, 12, 15]], contour: [[0, 0, 3], [0, 3], [0, -1, 0, 2]], hold: 'short' },
+  { id: 'call', cells: [[0, 1, 3, 5, 6], [0, 2, 3, 6, 7], [8, 9, 11, 13, 14]], contour: ['walk', [3, 2, 0, 1]], hold: 'mid' },
+  { id: 'pulse', cells: [[0, 4, 8, 12], EVERY2, [0, 4, 6, 8, 12, 14]], contour: [[0, 0, 2, 0, 3, 0, 1, 0], [0, 2, 3, 2]], hold: 'mid' },
+  { id: 'late', cells: [[1, 4, 7, 11, 13], [3, 7, 9, 12, 15], [1, 5, 7, 10, 15]], contour: [[3, 2, 1, 0, -1], 'walk'], hold: 'long' },
+];
+
+const KICK: Character[] = [
+  { id: 'four', cells: [[0, 4, 8, 12]] },
+  { id: 'broken', cells: [[0, 3, 10], [0, 7, 10], [0, 5, 10, 11]] },
+  { id: 'threes', cells: [[0, 3, 6, 9, 12, 14], [0, 3, 6, 10, 13]] },
+  { id: 'half', cells: [[0], [0, 14], [0, 11]] },
+  { id: 'busy', cells: [[0, 1, 4, 6, 7, 9, 12, 14, 15], [0, 2, 3, 6, 8, 9, 11, 14]] },
+  { id: 'offbeat', cells: [[0, 2, 6, 10, 14], [2, 6, 9, 14]] },
+  { id: 'pairs', cells: [[0, 1, 8, 9], [0, 2, 8, 10], [0, 1, 6, 7, 12, 13]] },
+  { id: 'late', cells: [[0, 7, 9, 13, 15], [0, 5, 7, 13]] },
+];
+const SNARE: Character[] = [
+  { id: 'back', cells: [[4, 12]] },
+  { id: 'half', cells: [[8], [8, 15]] },
+  { id: 'ghosts', cells: [[1, 4, 7, 9, 12, 15], [2, 4, 7, 9, 10, 12]] },
+  { id: 'threes', cells: [[3, 6, 11, 14], [3, 6, 9, 12, 14]] },
+  { id: 'broken', cells: [[4, 10, 15], [2, 7, 10], [6, 13]] },
+  { id: 'roll', cells: [[4, 8, 10, 12, 13, 14, 15], [0, 2, 4, 6, 8, 10, 12, 13, 14, 15]] },
+  { id: 'offbeat', cells: [[2, 6, 10, 14], [2, 10]] },
+  { id: 'late', cells: [[5, 13], [5, 7, 13]] },
+];
+const HAT: Character[] = [
+  { id: 'offbeat', cells: [[2, 6, 10, 14]] },
+  { id: 'eighths', cells: [EVERY2] },
+  { id: 'sixteenths', cells: [ALL16, ALL16.filter((i) => i % 4 !== 0)] },
+  { id: 'threes', cells: [[0, 3, 6, 9, 12, 15], [0, 3, 6, 8, 11, 14]] },
+  { id: 'gallop', cells: [[0, 2, 3, 4, 6, 7, 8, 10, 11, 12, 14, 15], [2, 3, 6, 7, 10, 11, 14, 15]] },
+  { id: 'sparse', cells: [[4, 12], [0, 8], [6, 14]] },
+  { id: 'odd', cells: [[1, 3, 5, 7, 9, 11, 13, 15], [1, 5, 9, 13]] },
+  { id: 'broken', cells: [[0, 1, 5, 7, 10, 13], [1, 4, 5, 9, 10, 14]] },
+];
+
+const charactersFor = (kind: TrackKind): Character[] => (kind === 'kick' ? KICK : kind === 'snare' ? SNARE : kind === 'hat' ? HAT : MELODIC);
+
+/** The note `tone` chord tones above (or below) `base`, stacked in thirds of the key. */
+function chordTone(base: number, tone: number, key: Key): number {
+  const size = SCALES[key.scale].steps.length;
+  const idx = ((tone % 3) + 3) % 3;
+  const oct = Math.floor(tone / 3);
+  const deg = size === 12 ? [0, 3, 7] : size === 7 ? [0, 2, 4] : size === 6 ? [0, 1, 4] : [0, 1, 3];
+  return transposeInScale(base, deg[idx], key) + oct * 12;
+}
+
+/** One rewrite of the row in the given character. */
+function rewrite(row: Step[], len: number, c: Character, rng: () => number, key: Key, kind: TrackKind): Step[] {
+  const hits = ons(row, len);
+  const melodic = isMelodic(kind);
+  const base = pick(rng, c.cells);
+  // the second bar answers the first with one hit moved or added; the last bar of every four ends on a fill
+  const answer = (cell: number[]) => {
+    const set = new Set(cell);
+    if (set.size > 2 && rng() < 0.5) set.delete(pick(rng, cell.slice(1)));
+    const free = ALL16.filter((i) => i > 4 && !set.has(i));
+    if (free.length) set.add(pick(rng, free));
+    return set;
+  };
+  const bars = [new Set(base), answer(base), new Set(base), new Set([...base.filter((i) => i < 12), ...pick(rng, [[12, 14, 15], [13, 14], [12, 13, 14, 15], [13, 15]])])];
+  const steps = Array.from({ length: len }, (_, i) => i).filter((i) => bars[Math.floor(i / 16) % 4].has(i % 16));
+  if (!steps.length) steps.push(0);
+
+  const at = (i: number) => row[[...hits].reverse().find((h) => h <= i) ?? hits[0]];
+  const all = hits.flatMap((i) => row[i].notes);
+  const lo = Math.max(LO, Math.min(...all) - 7);
+  const hi = Math.min(HI, Math.max(...all) + 12);
+  const fold = (m: number) => {
+    let x = m;
+    while (x > hi) x -= 12;
+    while (x < lo) x += 12;
+    return x;
+  };
+  const contour = pick(rng, c.contour ?? [[0]]);
+  const slices = [...new Set(all)];
+  const loud = Math.max(...hits.map((i) => row[i].vel));
+  let walk = 0;
+  const out = row.map((s, i) => (i < len ? emptyStep() : clone(s)));
+  steps.forEach((i, k) => {
+    const src = at(i);
+    const beat = i % 4 === 0;
+    const s: Step = { ...clone(src), on: true, prob: 1, ratchet: 1, nudge: 0, played: undefined, cond: undefined, every: undefined, len: undefined };
+    s.vel = Math.round(clamp(loud * (beat ? 1 : i % 2 === 0 ? 0.85 : 0.65), 0.15, 1) * 100) / 100;
+    if (melodic && src.notes.length) {
+      if (contour === 'walk') walk = clamp(walk + pick(rng, [-2, -1, 1, 1, 2]), -4, 6);
+      const tone = contour === 'walk' ? 0 : contour[k % contour.length];
+      if (src.notes.length > 1) {
+        // a chord keeps its place in the harmony: it turns over (inversions), and in between borrows a neighbour
+        const turn = ((contour === 'walk' ? walk : tone) % 3 + 3) % 3;
+        const sorted = [...src.notes].sort((a, b) => a - b);
+        const notes = beat || rng() < 0.6 ? sorted : sorted.map((m) => transposeInScale(m, pick(rng, [-2, 2]), key));
+        s.notes = [...new Set(notes.map((m, j) => fold(j < turn ? m + 12 : m)))].sort((a, b) => a - b);
+      } else {
+        // the note that opens the bar anchors it, so the line still follows the clip's harmony
+        const anchor = at(i - (i % 16)).notes[0] ?? src.notes[0];
+        s.notes = [fold(contour === 'walk' ? transposeInScale(anchor, walk, key) : chordTone(anchor, tone, key))];
+      }
+      const gap = (steps[k + 1] ?? len) - i;
+      const l = c.hold === 'long' ? gap : c.hold === 'mid' ? Math.min(gap, 2) : 1;
+      if (l > 1) s.len = l;
+    } else if (slices.length > 1) {
+      s.notes = [pick(rng, slices)];
+    }
+    out[i] = s;
+  });
+  return out;
+}
+
+/**
+ * How different two rows sound, 0 (the same) to 1: half or more is where the hits fall, the rest (melodic
+ * rows) is which notes sound at each step.
+ */
+export function difference(a: Step[], b: Step[], n: number, melodic: boolean): number {
+  let both = 0;
+  let any = 0;
+  let sounding = 0;
+  let other = 0;
+  const ring = (row: Step[]) => {
+    const out: string[] = Array.from({ length: n }, () => '');
+    for (const i of ons(row, n)) for (let k = i; k < Math.min(n, i + noteLen(row[i])); k++) out[k] = row[i].notes.join();
+    return out;
+  };
+  const ra = ring(a);
+  const rb = ring(b);
+  for (let i = 0; i < n; i++) {
+    if (a[i]?.on || b[i]?.on) any++;
+    if (a[i]?.on && b[i]?.on) both++;
+    if (ra[i] || rb[i]) { sounding++; if (ra[i] !== rb[i]) other++; }
+  }
+  const rhythm = any ? 1 - both / any : 0;
+  return melodic ? 0.6 * rhythm + 0.4 * (sounding ? other / sounding : 0) : rhythm;
+}
+
+/** Rewrites tried for each character; the one furthest from everything so far is kept. */
+const TAKES = 12;
+/** A character whose best rewrite is closer than this to something already there waits until the others are used. */
+const FAR = 0.45;
+
+/**
+ * `count` variations that differ from the clip and from each other as much as possible: each has its own
+ * character (sparse, running, off the beat, in threes…), so rhythm, density and contour all change, while
+ * the key, the harmony, the register and the sound stay the clip's. With `chain` each is written from the
+ * one before instead of from the clip, so the notes drift further away.
+ */
+export function contrasts(row: Step[], n: number, count: number, rng: () => number, key: Key, kind: TrackKind, chain = false): Step[][] {
+  const len = Math.min(n, row.length);
+  if (!ons(row, len).length) return Array.from({ length: count }, () => row.map(clone));
+  const melodic = isMelodic(kind);
+  const out: Step[][] = [];
+  let left: Character[] = [];
+  while (out.length < count) {
+    if (!left.length) left = shuffle(charactersFor(kind), rng);
+    const src = chain && out.length ? out[out.length - 1] : row;
+    let best: { c: Character; row: Step[]; d: number } | null = null;
+    for (const c of left) {
+      for (let t = 0; t < TAKES; t++) {
+        const r = rewrite(src, len, c, rng, key, kind);
+        const d = Math.min(...[row, ...out].map((x) => difference(x, r, len, melodic)));
+        if (!best || d > best.d) best = { c, row: r, d };
+      }
+      // the order is shuffled, so taking the first that is far enough keeps every press fresh
+      if (best!.d >= FAR) break;
+    }
+    out.push(best!.row);
+    left = left.filter((c) => c !== best!.c);
   }
   return out;
 }
