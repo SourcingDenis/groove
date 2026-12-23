@@ -50,6 +50,15 @@ export const play = {
         'For a knob press [[Learn]] beside a function and move it.',
       ),
       p('[[Tempo sync]] makes Groove follow another device, or lead it.'),
+      h('Ableton Link'),
+      p('Groove and Ableton Live play at one tempo and from one bar. A browser cannot use Link by itself, so a small program, Groove Link, runs beside it on the same computer. Use Chrome or Edge.'),
+      steps(
+        'Open Settings → [[Ableton Link]], press [[Download Groove Link]] and start the program.',
+        'Press [[Connect]] and allow access to the local network if the browser asks.',
+        'In Live open Settings → Link, Tempo & MIDI and turn on Link. To start and stop together, turn on Start Stop Sync there too.',
+        'Press Play. Groove comes in at the start of the next bar.',
+      ),
+      p('Whoever changes the tempo changes it for all. If Groove is a little early or late, correct it with [[Shift Groove, ms]].'),
       h('Visuals'),
       p('[[Open visuals]] draws a picture that follows the sound. Choose the scene, the palette and the intensity, and switch to [[Full screen]] for a projector or for recording a video.'),
       fix(

@@ -1,0 +1,81 @@
+# Groove Link (bridge/): the program that lets Groove join an Ableton Link session.
+# Built for every change to it; on the default branch the files go to the "link-bridge" release Groove links to.
+name: Groove Link
+
+on:
+  push:
+    paths: ['bridge/**', '.github/workflows/bridge.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: bridge
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          # Intel: the arm64 machines were not to be had twice in a row; the file is built for both processors anyway
+          - { os: macos-15-intel, name: mac }
+          - { os: windows-latest, name: windows }
+          - { os: ubuntu-22.04, name: linux }
+    runs-on: ${{ matrix.os }}
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '11.0'
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo test --locked
+      - if: matrix.name == 'mac'
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          cargo build --release --locked --target aarch64-apple-darwin --target x86_64-apple-darwin
+          mkdir -p out
+          lipo -create -output out/groove-link target/{aarch64,x86_64}-apple-darwin/release/groove-link
+          codesign --force --sign - out/groove-link
+          lipo -info out/groove-link
+          tar -czf groove-link-mac.tar.gz -C out groove-link
+      - if: matrix.name == 'linux'
+        run: |
+          cargo build --release --locked
+          tar -czf groove-link-linux.tar.gz -C target/release groove-link
+      - if: matrix.name == 'windows'
+        env:
+          # no separate Visual C++ runtime to install
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          cargo build --release --locked
+          cp target/release/groove-link.exe groove-link-windows.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: groove-link-${{ matrix.name }}
+          path: bridge/groove-link-*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: bridge/files
+          merge-multiple: true
+      - run: |
+          gh release view link-bridge >/dev/null 2>&1 || gh release create link-bridge --latest=false --title "Groove Link" --notes "Plays Groove in time with Ableton Live. How to start it: https://github.com/$GH_REPO/tree/main/bridge"
+          gh release upload link-bridge files/* --clobber

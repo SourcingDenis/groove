@@ -50,6 +50,8 @@ export interface LiveNote { notes: number[]; voice: Voice | null; up: boolean }
 
 /** steps of count-in before a recording that starts from a stop */
 export const COUNT_IN = 16;
+/** seconds from Play to the first step */
+const START_DELAY = 0.05;
 
 export type PerfMode = 'filter' | 'delay' | 'reverb';
 
@@ -79,6 +81,23 @@ const voiceSig = (t: Project['tracks'][number]) => {
   const s = voiceSpec(t);
   return typeof s === 'string' ? s : `${t.preset}|${JSON.stringify(s)}`;
 };
+
+/** Someone else's tempo and bars to play along with (Ableton Link). Times are on the performance.now() clock, as heard. */
+export interface Lead {
+  /** exact tempo; null: nobody to follow now */
+  readonly bpm: number | null;
+  /** playback is about to start, not before `earliest` */
+  prepare(earliest: number): Promise<void>;
+  /** when, not before `ms`, their bar is at `phase` beats */
+  next(ms: number, phase: number): number;
+  /** beats they are ahead of a sound `beat` beats into our bars, heard at `ms`; -2 to 2 */
+  ahead(ms: number, beat: number): number;
+  stopped(): void;
+}
+/** Further apart than this (in beats) is not drift: playback waits for its place in the bar instead of catching up. */
+const LEAD_LOST = 0.25;
+/** The most the tempo bends to catch up. */
+const LEAD_BEND = 0.05;
 
 export class Engine {
   private voices: Voice[] = [];
@@ -172,6 +191,13 @@ export class Engine {
   onStep: ((time: number, stepSec: number, g: number) => void) | null = null;
   /** the transport stopped (for MIDI clock out) */
   onStopped: (() => void) | null = null;
+  lead: Lead | null = null;
+  /** how much the tempo is bent now to stay with the lead */
+  private bend = 1;
+  /** seconds behind the lead, smoothed */
+  private behind = 0;
+  /** checks in a row that found it far off */
+  private lost = 0;
   /** the XY pad's last effect, so a MIDI knob moves the same one */
   perfMode: PerfMode = 'filter';
 
@@ -211,14 +237,80 @@ export class Engine {
     await this.ensureBuilt();
     // the song was asked for: a take that was looping makes way for it
     if (this.previewing) { this.stopPreview(); this.onPreviewEnd?.(); }
+    await this.lead?.prepare(this.audioToPerf(Tone.now() + START_DELAY));
     const project = this.store.get();
     this.resetPosition(project, from);
     this.countLeft = countIn ? COUNT_IN : 0;
+    this.meetLead();
     this.scheduleTicks();
-    this.transport.start('+0.05');
+    this.transport.start(this.startTime(0));
     this.running = true;
     this.run++;
     if (this.arrRec) this.setArrangementRecord(true);
+  }
+
+  /** Audio time to start at: as soon as possible, or when the lead's bar is at `phase` beats. */
+  private startTime(phase: number): number {
+    const at = Tone.now() + START_DELAY;
+    if (!this.lead || this.lead.bpm === null) return at;
+    const heard = this.audioToPerf(at);
+    return at + (this.lead.next(heard, phase) - heard) / 1000;
+  }
+
+  /** The tempo to play at: the lead's exact one, else the project's. */
+  private tempo() { return (this.offline ? null : this.lead?.bpm) ?? this.store.get().bpm; }
+
+  /** Starts over with keeping up: nothing is known about being late. */
+  private meetLead() {
+    this.bend = 1;
+    this.behind = 0;
+    this.lost = 0;
+    this.retune();
+  }
+
+  /** The lead's tempo changed, or it is gone. */
+  retune() {
+    if (!this.built || this.offline) return;
+    if (this.lead?.bpm == null) this.bend = 1;
+    const bpm = this.tempo() * this.bend;
+    if (Math.abs(this.transport.bpm.value - bpm) > 0.002) this.transport.bpm.value = bpm;
+    this.tuneDelay(this.tempo());
+  }
+
+  /** The shared delay stays in time with the beat. */
+  private tuneDelay(bpm: number) {
+    if (Math.abs(bpm - this.delayBpm) < 0.005) return;
+    this.delayBpm = bpm;
+    this.delay.delayTime.rampTo(delaySeconds(SEND_DELAY_TIME, bpm), 0.05);
+  }
+
+  /**
+   * Step `g` is about to be scheduled at `time`: compares it with the lead's beat and bends the tempo a little to
+   * close the gap (two clocks never run equally fast). False: they are too far apart, and playback pauses until the
+   * lead's bar comes to this step, which then plays.
+   */
+  private keepUp(time: number, g: number): boolean {
+    if (!this.lead || this.lead.bpm === null) return true;
+    const beats = this.lead.ahead(this.audioToPerf(time), (g % 16) / 4);
+    if (Math.abs(beats) > LEAD_LOST) {
+      if (++this.lost < 2) return true;
+      this.unscheduleTicks();
+      const run = this.run;
+      // not from inside the transport's own callback
+      setTimeout(() => {
+        if (!this.running || this.run !== run) return;
+        this.transport.stop();
+        this.meetLead();
+        this.scheduleTicks();
+        this.transport.start(this.startTime((g % 16) / 4));
+      }, 0);
+      return false;
+    }
+    this.lost = 0;
+    this.behind += (beats * (60 / this.lead.bpm) - this.behind) * 0.25;
+    this.bend = 1 + Math.max(-LEAD_BEND, Math.min(LEAD_BEND, this.behind / 2));
+    this.retune();
+    return true;
   }
 
   /** the transport event that calls `tick` */
@@ -248,7 +340,7 @@ export class Engine {
   }
 
   stop() {
-    if (this.running && !this.offline) this.onStopped?.();
+    if (this.running && !this.offline) { this.onStopped?.(); this.lead?.stopped(); }
     const now = Tone.now();
     this.voices.forEach((v) => v.releaseHeld?.(now));
     this.transport.stop();
@@ -389,10 +481,11 @@ export class Engine {
     this.pending = null;
   }
 
-  /** Milliseconds on the performance.now() clock at which audio time `time` is heard (for timestamped MIDI out). */
+  /** Milliseconds on the performance.now() clock at which audio time `time` is heard (for MIDI clock out and Link). */
   audioToPerf(time: number): number {
-    const raw = Tone.getContext().rawContext as AudioContext;
-    const latency = (raw.outputLatency ?? 0) + (raw.baseLatency ?? 0);
+    const raw = Tone.getContext().rawContext as AudioContext & { _nativeAudioContext?: AudioContext };
+    // the audio library under Tone does not pass outputLatency on, and it is most of the delay
+    const latency = ((raw._nativeAudioContext ?? raw).outputLatency ?? 0) + (raw.baseLatency ?? 0);
     return performance.now() + (time - raw.currentTime + latency) * 1000;
   }
 
@@ -734,7 +827,7 @@ export class Engine {
     const cur = this.store.get().current;
     if (!this.marks.length && this.startsAt !== null) {
       // still counting in: only a hit that leans into the first beat belongs to it
-      const step = 60 / this.store.get().bpm / 4;
+      const step = this.stepSec();
       if (this.startsAt - heard > step / 2) return null;
       return quantizeHit(heard, [{ time: this.startsAt - step, pattern: this.launch[track]?.clip ?? cur, pos: -1 - (this.launch[track]?.started ?? 0) }], step);
     }
@@ -742,7 +835,7 @@ export class Engine {
       const scene = m.scenes[track];
       return scene === null || scene === undefined ? { time: m.time, pattern: cur, pos: m.g } : { time: m.time, pattern: scene, pos: m.pos[track] };
     });
-    return quantizeHit(heard, marks, 60 / this.store.get().bpm / 4);
+    return quantizeHit(heard, marks, this.stepSec());
   }
 
   /** After recording into a step that hasn't played yet, don't play it again this time round. */
@@ -950,11 +1043,10 @@ export class Engine {
 
   private sync(p: Project) {
     if (!this.built) return;
-    this.transport.bpm.value = p.bpm;
-    if (p.bpm !== this.delayBpm) {
-      this.delayBpm = p.bpm;
-      this.delay.delayTime.rampTo(delaySeconds(SEND_DELAY_TIME, p.bpm), 0.05);
-    }
+    if (this.offline || this.lead?.bpm == null) {
+      this.transport.bpm.value = p.bpm;
+      this.tuneDelay(p.bpm);
+    } else this.retune();
     this.transport.swing = p.swing;
     this.transport.swingSubdivision = '16n';
     this.retimePreview?.(p.bpm, p.swing);
@@ -1103,7 +1195,7 @@ export class Engine {
     if (ramp !== undefined) target.linearRampToValueAtTime(param === 'vol' && ramp <= -60 ? -Infinity : ramp, at + this.stepSec());
   }
 
-  private stepSec() { return 60 / this.store.get().bpm / 4; }
+  private stepSec() { return 60 / this.tempo() / 4; }
 
   /** Curves of the clips playing now: ramps for the mixer, direct sets for macros and devices; what lost its curve goes back. */
   private runAutomation(project: Project, launch: TrackLaunch[], posOf: number[], time: number) {
@@ -1199,7 +1291,7 @@ export class Engine {
   private countStep(time: number) {
     const at = COUNT_IN - this.countLeft;
     // even steps only: swing delays the odd ones
-    if (at % 2 === 0) this.startsAt = time + (this.countLeft * 60) / this.store.get().bpm / 4;
+    if (at % 2 === 0) this.startsAt = time + this.countLeft * this.stepSec();
     if (at % 4 === 0) {
       this.click?.triggerAttackRelease(at === 0 ? 1600 : 1000, 0.02, time, 0.6);
       // a stop in between must not bring the number back
@@ -1212,7 +1304,8 @@ export class Engine {
     let project = this.store.get();
     if (this.countLeft > 0) { this.countStep(time); return; }
     const arrOn = project.mode === 'arrangement' && project.arr.length > 0;
-    if (this.jumping) {
+    // with a lead the song moves on its bar line, or the bars would part
+    if (this.jumping && (this.offline || this.lead?.bpm == null || this.g % 16 === 0)) {
       this.jumping = false;
       if (arrOn) {
         // counted from zero again, like a new Play: bars, the metronome and whatever follows the MIDI clock start with the bar
@@ -1227,11 +1320,13 @@ export class Engine {
       }
     }
     const g = this.g;
+    // swing moves the odd steps, so only the even ones tell the time
+    if (!this.offline && g % 2 === 0 && !this.keepUp(time, g)) return;
     if (this.startsAt !== null) {
       this.startsAt = null;
       Tone.getDraw().schedule(() => this.onCount(null), time);
     }
-    if (!this.offline) this.onStep?.(time, 60 / project.bpm / 4, g);
+    if (!this.offline) this.onStep?.(time, this.stepSec(), g);
     if (g % 16 === 0 && this.sceneQueued !== null) {
       const idx = this.sceneQueued;
       this.sceneQueued = null;
@@ -1294,7 +1389,7 @@ export class Engine {
       this.repeatCount++;
     }
 
-    const stepSeconds = 60 / project.bpm / 4;
+    const stepSeconds = this.stepSec();
     const floor = this.transport.context.currentTime + 0.002; // a rushed hit can't land in the past
     const audible = audibleTracks(project);
     // a kick silenced by a solo still pulls the others down, without sounding itself
