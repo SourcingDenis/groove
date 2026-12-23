@@ -2,6 +2,7 @@
   // Sign in with Google or with a one-time code by email; once signed in, who it is and the way out.
   import { tl } from '../i18n.svelte';
   import { account, enterCode, sendCode, signInWithGoogle, signOut } from '../connect/account.svelte';
+  import { inApp } from './site/inapp';
   import { cloud, syncNow } from '../connect/cloud.svelte';
 
   /** `emailOnly`: opened from the site, where the Google button is already on the page */
@@ -10,6 +11,11 @@
   let code = $state('');
   let busy = $state(false);
   let error = $state('');
+  const site = location.origin + location.pathname;
+  let copied = $state(false);
+  async function copy() {
+    try { await navigator.clipboard.writeText(site); copied = true; } catch { copied = false; } // the address itself is there to select
+  }
 
   async function go(ask: () => Promise<string>, leaves = false) {
     if (busy) return;
@@ -57,11 +63,17 @@
     </form>
     <button onclick={() => { account.codeFor = null; code = ''; error = ''; }} disabled={busy}>{tl('Another email')}</button>
   {:else}
+    {#if inApp}
+      <div class="hint">
+        <p>{tl('Google does not sign in inside this app. Get a code by email, or open Groove in your browser: the ⋯ menu above, then “Open in browser”.')}</p>
+        <div class="row"><span class="url">{site}</span><button class="copy" onclick={copy}>{copied ? tl('Copied') : tl('Copy link')}</button></div>
+      </div>
+    {/if}
     {#if emailOnly}
       <p>{tl('We will send a letter with a code or a link. No password needed.')}</p>
     {:else}
       <p>{tl('An account is optional. With it your projects are on every device you sign in on.')}</p>
-      <button class="main" onclick={() => void go(signInWithGoogle, true)} disabled={busy}>{tl('Sign in with Google')}</button>
+      {#if !inApp}<button class="main" onclick={() => void go(signInWithGoogle, true)} disabled={busy}>{tl('Sign in with Google')}</button>{/if}
     {/if}
     <form onsubmit={submitEmail}>
       <input bind:value={email} required type="email" autocomplete="email" placeholder={tl('Email')} aria-label={tl('Email')} />
@@ -74,6 +86,10 @@
 <style>
   .panel { width: 100%; display: flex; flex-direction: column; gap: 8px; }
   p { margin: 0; font-size: var(--fs-body); color: var(--text-2); overflow-wrap: anywhere; }
+  .hint { display: grid; gap: 8px; padding: 10px 12px; background: var(--surface-2); border-left: 3px solid var(--accent); border-radius: var(--r-ctl); }
+  .hint p { color: var(--text-1); }
+  .url { flex: 1; min-width: 0; align-self: center; font-size: var(--fs-label); color: var(--text-2); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+  .row .copy { flex: none; }
   .err { color: var(--danger); }
   form, .row { display: flex; gap: 6px; }
   .row button { flex: 1; }

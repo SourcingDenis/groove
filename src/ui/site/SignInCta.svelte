@@ -1,11 +1,13 @@
 <script lang="ts">
   /**
    * The way into the app: "Sign in with Google" until someone is signed in, then (or where accounts are not set up) a plain
-   * link. Either way it is a link to the app; Root.svelte sends the click to Google first.
+   * link. Either way it is a link to the app; Root.svelte sends the click to Google first, or to the email form where Google
+   * does not sign in (inapp.ts).
    */
   import { tl } from '../../i18n.svelte';
   import { signInFirst } from '../../connect/account.svelte';
   import { byEmail } from './email.svelte';
+  import { inApp } from './inapp';
   import { APP_HASH } from './route';
 
   /** `note`: with a line on what signing in is good for. `small`: for the header */
@@ -14,6 +16,9 @@
 
 {#if signInFirst()}
   <span class="signin">
+    {#if inApp}
+    <a class="btn primary" class:big={!small} href={APP_HASH}>{tl(small ? 'Sign in' : 'Sign in by email')}</a>
+    {:else}
     <!-- colours and mark by Google's rules for this button -->
     <a class="btn google" class:big={!small} class:small href={APP_HASH}>
       <svg viewBox="0 0 48 48" width={small ? 18 : 20} height={small ? 18 : 20} aria-hidden="true">
@@ -25,7 +30,8 @@
       <span class="long">{tl('Sign in with Google')}</span>
       {#if small}<span class="short">{tl('Sign in')}</span>{/if}
     </a>
-    {#if !small}<button class="mail" onclick={() => (byEmail.open = true)}>{tl('or by email')}</button>{/if}
+    {#if !small}<button class="mail" onclick={() => { byEmail.to = APP_HASH; byEmail.open = true; }}>{tl('or by email')}</button>{/if}
+    {/if}
     {#if note}<span class="note">{tl('Free. Your beats on every device you sign in on.')}</span>{/if}
   </span>
 {:else}
