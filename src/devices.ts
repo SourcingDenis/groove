@@ -7,7 +7,10 @@ export interface ParamDef {
   min: number;
   max: number;
   step: number;
+  /** what a project saved without this setting gets: it must sound as it did before the setting existed */
   def: number;
+  /** what a newly added device starts with, when that is not `def` */
+  fresh?: number;
   unit?: 'dB' | 'Hz' | '%' | 's' | 'x' | 'ms';
   /** the slider moves logarithmically (frequencies) */
   log?: boolean;
@@ -51,6 +54,11 @@ export const DEVICE_DEFS: DeviceDef[] = [
     { key: 'out', label: 'Level', min: -12, max: 6, step: 0.5, def: 0, unit: 'dB' },
     { ...MIX, def: 1 },
   ] },
+  { kind: 'crush', name: 'Bitcrusher', params: [
+    { key: 'bits', label: 'Bits', min: 3, max: 12, step: 1, def: 8 },
+    { key: 'rate', label: 'Sample rate', min: 1500, max: 16000, step: 1, def: 9000, unit: 'Hz', log: true },
+    { ...MIX, def: 0.6 },
+  ] },
   { kind: 'delay', name: 'Delay', params: [
     { key: 'time', label: 'Time', min: 0, max: 5, step: 1, def: 2, options: ['1/16', '1/8', '1/8.', '1/4', '1/4.', '1/2'] },
     { key: 'feedback', label: 'Repeats', min: 0, max: 0.9, step: 0.01, def: 0.4, unit: '%' },
@@ -62,9 +70,13 @@ export const DEVICE_DEFS: DeviceDef[] = [
     { key: 'focus', label: 'Echo focus', min: 0, max: 12, step: 0.5, def: 0, unit: 'dB' },
     // the colour slowly drifts up and down by this many octaves, so the repeats sweep
     { key: 'drift', label: 'Colour drift', min: 0, max: 2, step: 0.05, def: 0, unit: 'x' },
+    { key: 'mode', label: 'Echo path', min: 0, max: 1, step: 1, def: 0, options: ['In place', 'Ping-pong'] },
+    // tape: the repeats waver in pitch and soften a little more each time round
+    { key: 'tape', label: 'Tape', min: 0, max: 1, step: 0.01, def: 0, fresh: 0.25, unit: '%' },
     MIX,
   ] },
   { kind: 'reverb', name: 'Reverb', params: [
+    { key: 'type', label: 'Reverb type', min: 0, max: 3, step: 1, def: 0, fresh: 1, options: ['Classic', 'Room', 'Hall', 'Plate'] },
     { key: 'decay', label: 'Tail', min: 0.3, max: 8, step: 0.1, def: 2.5, unit: 's' },
     { key: 'predelay', label: 'Pre-delay', min: 0, max: 0.25, step: 0.005, def: 0.01, unit: 's' },
     // spectral: shape the tail itself, the way you would EQ a send
@@ -79,6 +91,18 @@ export const DEVICE_DEFS: DeviceDef[] = [
     { key: 'depth', label: 'Depth', min: 0, max: 1, step: 0.01, def: 0.5, unit: '%' },
     { ...MIX, def: 0.5 },
   ] },
+  { kind: 'phaser', name: 'Phaser', params: [
+    { key: 'rate', label: 'Rate', min: 0.02, max: 6, step: 0.01, def: 0.2, unit: 'Hz', log: true },
+    { key: 'depth', label: 'Sweep', min: 0.5, max: 5, step: 0.1, def: 3, unit: 'x' },
+    { key: 'base', label: 'Lowest', min: 80, max: 2000, step: 1, def: 250, unit: 'Hz', log: true },
+    { ...MIX, def: 0.5 },
+  ] },
+  { kind: 'width', name: 'Stereo width', params: [
+    { key: 'width', label: 'Width', min: 0, max: 2, step: 0.01, def: 1.2, unit: '%' },
+    // for a sound that has no width of its own; what it adds cancels out in mono
+    { key: 'spread', label: 'Spread', min: 0, max: 1, step: 0.01, def: 0.35, unit: '%' },
+    { key: 'mono', label: 'Mono below', min: 20, max: 500, step: 1, def: 150, unit: 'Hz', log: true },
+  ] },
 ];
 
 export const defOf = (kind: DeviceKind): DeviceDef => DEVICE_DEFS.find((d) => d.kind === kind)!;
@@ -91,8 +115,17 @@ export function newDeviceId(): string {
 
 export function defaultDevice(kind: DeviceKind, id = newDeviceId()): Device {
   const params: Record<string, number> = {};
-  for (const p of defOf(kind).params) params[p.key] = p.def;
+  for (const p of defOf(kind).params) params[p.key] = p.fresh ?? p.def;
   return { id, kind, on: true, params };
+}
+
+export const isDeviceKind = (kind: string): kind is DeviceKind => DEVICE_DEFS.some((d) => d.kind === kind);
+
+/** Adds the settings a saved device lacks; the ones it has are not touched. */
+export function fillParams(kind: DeviceKind, params: Record<string, number> | undefined): Record<string, number> {
+  const out = { ...params };
+  for (const p of defOf(kind).params) if (!Number.isFinite(out[p.key])) out[p.key] = p.def;
+  return out;
 }
 
 /** Clamps each value to its range, snaps to its step, fills missing keys with defaults and drops unknown ones. */

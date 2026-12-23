@@ -18,11 +18,13 @@
     engine: Engine;
     performer: Performer;
     col: Column;
+    /** open on this drum's knobs */
+    track?: number;
     userPresets: UserPreset[];
     /** the full sound page: macros, effects, evolve, sampler */
     onMore: () => void;
   }
-  let { project, store, engine, performer, col, userPresets, onMore }: Props = $props();
+  let { project, store, engine, performer, col, track, userPresets, onMore }: Props = $props();
 
   const first = $derived(col.tracks[0]);
   const kind = $derived(project.tracks[first].kind);
@@ -88,7 +90,8 @@
   const color = $derived(`var(--clip-${col.color % 14})`);
 
   // --- knobs: the sound's macros and the track's mix, a row of four per drum on the beat ---
-  let tab = $state<'presets' | 'knobs'>('presets');
+  // svelte-ignore state_referenced_locally
+  let tab = $state<'presets' | 'knobs'>(track === undefined ? 'presets' : 'knobs');
   interface K { id: string; label: string; value: number; min: number; max: number; step: number; reset: number; origin?: number; format: (v: number) => string; set: (v: number) => void }
   const pct = (v: number) => `${Math.round(v * 100)}%`;
   const panTxt = (v: number) => (Math.abs(v) < 0.05 ? 'C' : v < 0 ? `L${Math.round(-v * 100)}` : `R${Math.round(v * 100)}`);
@@ -114,7 +117,8 @@
     ];
   }
   // on the beat one drum at a time: its four knobs fit the screen, so nothing has to be scrolled past a dial
-  let drum = $state(0);
+  // svelte-ignore state_referenced_locally
+  let drum = $state(track === undefined ? 0 : Math.max(0, col.tracks.indexOf(track)));
   const knobTrack = $derived(col.kind === 'beat' ? (col.tracks[drum] ?? first) : first);
   const knobs = $derived(knobsOf(knobTrack, col.kind !== 'beat'));
 </script>
@@ -138,6 +142,12 @@
           <button class:sel={t === knobTrack} aria-pressed={t === knobTrack} onclick={() => { drum = i; performer.hit(t); }}>{project.tracks[t].name}</button>
         {/each}
       </div>
+      <label class="own">{tl('Sound')}
+        <select value={project.tracks[knobTrack].patch ? '' : project.tracks[knobTrack].preset} onchange={(e) => { store.setPreset(knobTrack, e.currentTarget.value); void engine.audition(knobTrack, []); }}>
+          {#if project.tracks[knobTrack].patch}<option value="">{tl('Evolved')}</option>{/if}
+          {#each PRESETS[project.tracks[knobTrack].kind] as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+        </select>
+      </label>
     {/if}
     <div class="knobs">
       {#key knobTrack}
@@ -189,6 +199,8 @@
   .tabs svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
   .knobs { flex: 1 1 0; overflow: auto; min-height: 120px; background: #000; padding: 12px 6px; display: flex; flex-direction: column; gap: 10px; }
   .drums { flex: 0 0 auto; display: flex; gap: 4px; padding: 6px 8px; overflow-x: auto; scrollbar-width: none; background: var(--surface-1); }
+  .own { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 0 12px 6px; background: var(--surface-1); color: var(--text-2); font-size: var(--fs-label); }
+  .own select { flex: 1; min-height: var(--ctl); }
   .drums::-webkit-scrollbar { display: none; }
   .drums button { flex: 1 0 auto; border-radius: 999px; background: var(--surface-2); border-color: transparent; }
   .drums button.sel { background: var(--c); color: var(--on-track); }

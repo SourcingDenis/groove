@@ -10,10 +10,11 @@ import { requantize, timing } from '../quantize';
 import { arrBars, BAR_STEPS, barOfClip, blocksAt, cleanMarks, emptyScene, eraseRange, fillAll, layering, stopHit, stripDown, MAX_BARS, moveBlock, placeBlock, recordBar, removeBlock, resizeBlock, skeleton, validLoop, type FormId } from '../arrangement';
 import type { SongEdit } from '../parts';
 import { findParam, movePoint, removePoint, setPoint, snapT } from '../automation';
-import { canAddDevice, clampParams, defaultDevice, moveDevice } from '../devices';
+import { canAddDevice, clampParams, defaultDevice, moveDevice, newDeviceId } from '../devices';
+import { canAddLfo, cleanLfo, defaultLfo } from '../lfo';
 import { contrasts, kickBass, linearDrums, mutate, splitLine, transform, type SplitMode, type TransformOp } from '../variation';
 import { mulberry32 } from '../lab/generate';
-import { type ArpMode, type ArrBlock, type ArrLoop, type Mark, type DeviceKind, type Follow, isMelodic, isPoly, type Key, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, LENGTHS, type Project, type SoundParams, type Step, type StepLocks } from '../model';
+import { type ArpMode, type ArrBlock, type ArrLoop, type Mark, type DeviceKind, type Follow, isMelodic, isPoly, type Key, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, LENGTHS, type Lfo, type Project, type SoundParams, type Step, type StepLocks, type Track } from '../model';
 
 type Listener = (p: Project) => void;
 const MAX_CLIP = Math.max(...LENGTHS);
@@ -23,6 +24,12 @@ function growTo(pt: Project['patterns'][number], n: number) {
   if (pt.length >= L) return;
   pt.length = L;
   ensureRows(pt, L);
+}
+/** An empty list is left out, like in a project that never had one. */
+function dropLfos(t: Track, gone: (l: Lfo) => boolean) {
+  const left = t.lfos?.filter((l) => !gone(l));
+  if (left?.length) t.lfos = left;
+  else delete t.lfos;
 }
 /** A row of exactly `len` steps. */
 const fitRow = (row: Step[], len: number): Step[] => Array.from({ length: len }, (_, i) => row[i] ?? emptyStep());
@@ -648,7 +655,40 @@ export class Store {
 
   removeDevice(track: number, id: string) {
     if (this.sketching()) return;
-    this.edit((p) => { p.tracks[track].devices = p.tracks[track].devices.filter((d) => d.id !== id); });
+    this.edit((p) => {
+      const t = p.tracks[track];
+      t.devices = t.devices.filter((d) => d.id !== id);
+      dropLfos(t, (l) => l.target.startsWith(`d:${id}.`));
+    });
+  }
+
+  // --- LFOs ---
+
+  /** Returns the new one's id, or null when the track has all it can. */
+  addLfo(track: number, set: Partial<Omit<Lfo, 'id'>> = {}, id: string = newDeviceId()): string | null {
+    if (!canAddLfo(this.project.tracks[track])) return null;
+    this.edit((p) => {
+      const t = p.tracks[track];
+      t.lfos = [...(t.lfos ?? []), { ...defaultLfo(t, id), ...set }];
+    });
+    return id;
+  }
+
+  removeLfo(track: number, id: string) {
+    if (this.sketching()) return;
+    this.edit((p) => { dropLfos(p.tracks[track], (l) => l.id === id); });
+  }
+
+  /** Changes some of its settings; a drag of the depth is one undo step. */
+  setLfo(track: number, id: string, set: Partial<Omit<Lfo, 'id'>>) {
+    this.edit(
+      (p) => {
+        const t = p.tracks[track];
+        t.lfos = t.lfos?.map((l) => (l.id === id ? cleanLfo(t, { ...l, ...set }) ?? l : l));
+      },
+      true,
+      'depth' in set ? `lfo:${track}:${id}` : '',
+    );
   }
 
   moveDevice(track: number, id: string, delta: number) {
@@ -891,6 +931,11 @@ export class Store {
   /** The warm master bus on or off; one undo step. */
   setGlue(on: boolean) {
     this.edit((p) => { if (on) p.glue = true; else delete p.glue; });
+  }
+
+  /** The automatic mix (automix.ts): every fader, low cut and sidechain in one undo step. */
+  mixdown(write: (p: Project) => void) {
+    this.edit(write);
   }
 
   setMix(track: number, key: 'vol' | 'pan' | 'sendA' | 'sendB', value: number) {

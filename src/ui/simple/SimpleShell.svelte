@@ -19,7 +19,7 @@
   import type { UserPreset } from '../../presets';
   import { columns, hasClip, isDrum, usedScenes, type Column } from '../../simple';
   import type { Store } from '../../store/store';
-  import { MAX_TRACKS } from '../../tracks';
+  import { MAX_TRACKS, type NewTrack } from '../../tracks';
   import Hint from '../Hint.svelte';
   import { dismissHint, hintSeen } from '../../tour';
   import { autoGenerateLeft, INSTALL_HINT, installOffer, PHONE_HINTS, usedAutoGenerate, type InstallEnv } from '../../welcome';
@@ -103,7 +103,7 @@
   }
 
   // --- screens: a stack, mirrored in the browser history so Back (and the iOS swipe) goes back ---
-  type Screen = { kind: 'grid' } | { kind: 'clip'; col: string; scene: number } | { kind: 'sound'; col: string } | { kind: 'page'; page: MorePage };
+  type Screen = { kind: 'grid' } | { kind: 'clip'; col: string; scene: number } | { kind: 'sound'; col: string; /** the drum to show first */ track?: number } | { kind: 'page'; page: MorePage };
   let stack = $state<Screen[]>([{ kind: 'grid' }]);
   const top = $derived(stack[stack.length - 1]);
   const mark = (simple: number) => ({ ...(history.state ?? {}), simple });
@@ -194,8 +194,8 @@
       gen.open = true;
     }
   }
-  function openSound(c: Column) {
-    push({ kind: 'sound', col: c.id });
+  function openSound(c: Column, track?: number) {
+    push({ kind: 'sound', col: c.id, track });
   }
   function openPage(page: MorePage) {
     more = false;
@@ -212,14 +212,15 @@
 
   // --- adding instruments ---
   const canAdd = $derived(p.project.tracks.length < MAX_TRACKS);
-  function add(kind: TrackKind | 'beat') {
+  function add(kind: NewTrack | 'beat') {
     const before = p.project.tracks.length;
     if (kind === 'beat') {
       p.store.addBeat();
     } else p.store.addTrack(kind);
     if (p.project.tracks.length === before) return;
     const added = columns(p.store.get()).find((c) => c.tracks.includes(before));
-    if (added) openSound(added);
+    // a single drum: its own knobs and sounds, not the kits
+    if (added) openSound(added, added.kind === 'beat' && kind !== 'beat' ? before : undefined);
   }
 
   // --- the clip menu (hold a clip) ---
@@ -388,7 +389,7 @@
         </div>
       {/if}
       <SimpleGrid project={p.project} engine={p.engine} pos={p.pos} playing={p.playing} {cols} {canAdd}
-        onOpen={openClip} onMenu={(c, s) => { menu = { col: c.id, scene: s }; if (p.hints) { dismissHint(PHONE_HINTS.grid.id); hintTick++; } }} onSound={openSound} onAdd={add} />
+        onOpen={openClip} onMenu={(c, s) => { menu = { col: c.id, scene: s }; if (p.hints) { dismissHint(PHONE_HINTS.grid.id); hintTick++; } }} onSound={(c) => openSound(c)} onAdd={add} />
     {:else if top.kind === 'clip'}
       {@const cur = colById(top.col)}
       {#if cur}
@@ -405,7 +406,7 @@
     {:else if top.kind === 'sound'}
       {@const cur = colById(top.col)}
       {#if cur}
-        <SimpleSound project={p.project} store={p.store} engine={p.engine} performer={p.performer} col={cur} userPresets={p.userPresets}
+        <SimpleSound project={p.project} store={p.store} engine={p.engine} performer={p.performer} col={cur} track={top.track} userPresets={p.userPresets}
           onMore={() => { p.onSoundTrack(cur.tracks[0]); openPage('sound'); }} />
       {/if}
     {:else if top.page === 'mixer'}

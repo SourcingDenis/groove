@@ -1,4 +1,5 @@
 import * as Tone from 'tone';
+import { barrier } from './barrier';
 
 /** What the two sides of `from` do not share, as a stereo signal (L - R on the left, R - L on the right) at `level`. */
 export function sideOf(from: Tone.Gain, level: number) {
@@ -27,13 +28,16 @@ export function sideOf(from: Tone.Gain, level: number) {
  */
 export class Strip {
   readonly input: Tone.Gain;
-  readonly output: Tone.Volume;
+  readonly output: Tone.ToneAudioNode;
+  private level: Tone.Volume;
   readonly pan: Tone.Signal<'audioRange'>;
   private nodes: Tone.ToneAudioNode[];
 
   constructor() {
     this.input = new Tone.Gain(1);
-    this.output = new Tone.Volume(0);
+    this.level = new Tone.Volume(0);
+    this.output = barrier();
+    this.level.connect(this.output);
     this.pan = new Tone.Signal({ value: 0, units: 'audioRange' });
     const mid = new Tone.Panner({ pan: 0, channelCount: 1 });
     const side = new Tone.Panner({ pan: 0, channelCount: 2 });
@@ -42,12 +46,12 @@ export class Strip {
     const diff = sideOf(this.input, Math.SQRT1_2 / 2);
     this.input.connect(mid);
     diff.output.connect(side);
-    mid.connect(this.output);
-    side.connect(this.output);
-    this.nodes = [this.input, this.output, this.pan, mid, side, ...diff.nodes];
+    mid.connect(this.level);
+    side.connect(this.level);
+    this.nodes = [this.input, this.level, this.output, this.pan, mid, side, ...diff.nodes];
   }
 
-  get volume() { return this.output.volume; }
+  get volume() { return this.level.volume; }
 
   dispose() { this.nodes.forEach((n) => n.dispose()); }
 }
