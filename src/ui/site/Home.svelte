@@ -18,7 +18,7 @@
   const colour = (id: string) => `var(--track-${all.findIndex((f) => f.id === id) % 8})`;
 </script>
 
-<SiteBar />
+<SiteBar float />
 
 <main class="home">
   <section class="hero">
@@ -88,7 +88,7 @@
   .sub { margin: var(--s-4) 0 0; font-size: 17px; line-height: 1.6; color: var(--text-2); max-width: 640px; }
   .cta { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-6); }
 
-  .map { padding-top: 48px; scroll-margin-top: 72px; }
+  .map { padding-top: 48px; scroll-margin-top: 8px; }
   .maphead { display: grid; gap: var(--s-2); margin-bottom: var(--s-8); max-width: 720px; }
   h2 { margin: 0; font: 700 clamp(22px, 3vw, 32px)/1.15 var(--mono); letter-spacing: -0.02em; }
   .maphead p { margin: 0; color: var(--text-2); font-size: 16px; line-height: 1.6; }

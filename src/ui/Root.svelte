@@ -54,7 +54,7 @@
 {#if route.name === 'app'}
   {#if App}<App />{:else}<div class="loading" role="status">Groove…</div>{/if}
 {:else}
-  <div class="site">
+  <div class="site" class:floats={route.name === 'home'}>
     {#if route.name === 'feature'}<Feature id={route.id} />{:else if route.name === 'how'}<HowPage />{:else}<Home />{/if}
     <SiteFooter onSame={() => void toSection()} />
   </div>
@@ -73,6 +73,8 @@
       radial-gradient(circle, color-mix(in srgb, var(--text-3) 35%, transparent) 1px, transparent 1px) 0 0 / 24px 24px,
       var(--surface-0);
   }
+  /* the landing page's glass bar must not cover the last line */
+  .site.floats :global(footer) { padding-bottom: calc(64px + max(12px, env(safe-area-inset-bottom))); }
   @media (min-width: 700px) { .site { --pad: 40px; } }
   .site :global(.btn) {
     display: inline-flex;

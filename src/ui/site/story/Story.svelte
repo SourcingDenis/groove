@@ -265,7 +265,7 @@
 </section>
 
 <style>
-  .story { position: relative; padding-top: 32px; scroll-margin-top: 56px; }
+  .story { position: relative; padding-top: 32px; scroll-margin-top: 0; }
   h2 { margin: 0; font: 700 clamp(22px, 3vw, 32px)/1.15 var(--mono); letter-spacing: -0.02em; text-wrap: balance; }
   ol { list-style: none; margin: 0; padding: 0; }
   .n { margin: 0 0 var(--s-2); font: 600 12px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
@@ -276,8 +276,9 @@
   .links a:hover { color: var(--accent); }
 
   /* the pinned screen, and below it enough track to catch any fling before it runs past the story */
-  .track { --bar: 65px; height: calc(100svh - var(--bar) + var(--n) * 60svh); }
-  .pin { position: sticky; top: var(--bar); height: calc(100svh - var(--bar)); display: flex; flex-direction: column; justify-content: center; gap: var(--s-4); padding: var(--s-3) 0; box-sizing: border-box; }
+  /* --bar: the room the site's glass bar takes at the bottom */
+  .track { --bar: calc(60px + max(12px, env(safe-area-inset-bottom))); height: calc(100svh + var(--n) * 60svh); }
+  .pin { position: sticky; top: 0; height: 100svh; display: flex; flex-direction: column; justify-content: center; gap: var(--s-4); padding: var(--s-3) 0 var(--bar); box-sizing: border-box; }
 
   /* eight chapters, eight steps */
   .steps { flex: none; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 6px; }
@@ -312,7 +313,7 @@
   .stills li { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); align-items: center; }
 
   @media (max-width: 899px) and (max-height: 720px) {
-    .pin { gap: var(--s-2); padding-bottom: 0; }
+    .pin { gap: var(--s-2); }
     h3 { font-size: 20px; }
     .t { margin-top: var(--s-2); font-size: 15px; line-height: 1.45; }
     .texts .links { display: none; }
@@ -337,7 +338,7 @@
     .texts .n { display: none; }
   }
   @media (orientation: landscape) and (max-height: 500px) {
-    .pin { gap: var(--s-2); padding: var(--s-1) 0; }
+    .pin { gap: var(--s-2); padding-top: var(--s-2); }
     .next { align-self: flex-start; padding-left: 0; }
     .stage { --w: min(55vw, (100svh - 125px) * 1.5 - 60px); }
     h3 { font-size: 19px; } .t { font-size: 13px; line-height: 1.4; margin-top: var(--s-2); } .n { margin-bottom: var(--s-1); }
