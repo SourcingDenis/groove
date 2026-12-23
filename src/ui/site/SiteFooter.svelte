@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** The site's footer: where to start, a page per feature as a knowledge base, and the project itself. */
+  /** The site's footer: the first beat on top, where to start, a page per feature as a knowledge base, and the project itself. */
   import { i18n, setLang, tl } from '../../i18n.svelte';
   import Logo from '../Logo.svelte';
   import { features, stages } from './content';
@@ -19,12 +19,18 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <footer onclick={click}>
+  <div class="first">
+    <a href={howHash('first-beat')}>
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
+      <span>{tl('Your first beat in five minutes')}</span>
+      <span class="go" aria-hidden="true">→</span>
+    </a>
+  </div>
   <div class="in">
     <nav class="start" aria-labelledby="ft-start">
       <h2 id="ft-start">{tl('Get started')}</h2>
       <ul>
         <li><a href={APP_HASH}>{tl('Open Groove')}</a></li>
-        <li><a href={howHash('first-beat')}>{tl('Your first beat in five minutes')}</a></li>
         <li><a href={HOW_HASH}>{tl('How it works')}</a></li>
         <li><a href={howHash('keys')}>{tl('Keyboard shortcuts')}</a></li>
       </ul>
@@ -64,6 +70,19 @@
   footer { border-top: 1px solid var(--divider); background: var(--surface-1); }
   .in, .base { max-width: 1200px; margin: 0 auto; padding: 48px var(--pad) 32px; }
   .in { display: grid; gap: 40px; }
+
+  /* the way in, above everything else: a light runs round its edge and glows on what is behind */
+  @property --run { syntax: '<angle>'; inherits: true; initial-value: 40deg; }
+  .first { --light: conic-gradient(from var(--run), var(--accent), var(--track-1) 12%, transparent 30%, transparent 48%, var(--track-3) 60%, var(--track-0) 70%, transparent 84%, var(--accent)); position: relative; isolation: isolate; max-width: 640px; margin: 0 auto; padding: 48px var(--pad) 0; animation: run 5s linear infinite; }
+  .first::before { content: ''; position: absolute; z-index: -1; inset: 48px var(--pad) 0; border-radius: 18px; background: var(--light); filter: blur(22px); animation: glow 2.5s ease-in-out infinite alternate; }
+  .first a { display: flex; align-items: center; gap: var(--s-3); min-height: 72px; padding: var(--s-3) var(--s-6); box-sizing: border-box; font: 700 clamp(16px, 2.4vw, 22px)/1.25 var(--mono); letter-spacing: -0.02em; color: var(--text-1); text-decoration: none; border: 2px solid transparent; border-radius: 16px; background: linear-gradient(var(--surface-0), var(--surface-0)) padding-box, var(--light) border-box, linear-gradient(var(--divider), var(--divider)) border-box; }
+  .first svg { flex: none; fill: var(--accent); }
+  .first .go { margin-left: auto; color: var(--accent); transition: transform .2s ease; }
+  .first a:hover { background: linear-gradient(var(--surface-2), var(--surface-2)) padding-box, var(--light) border-box, linear-gradient(var(--divider), var(--divider)) border-box; }
+  .first a:hover .go { transform: translateX(4px); }
+  @keyframes run { to { --run: 400deg; } }
+  @keyframes glow { from { opacity: .4; } to { opacity: .85; } }
+  @media (prefers-reduced-motion: reduce) { .first, .first::before { animation: none; } }
   h2 { margin: 0 0 var(--s-3); font: 700 16px var(--mono); }
   h3 { margin: 0 0 var(--s-1); font: 600 13px var(--mono); color: var(--accent); }
   ul { list-style: none; margin: 0; padding: 0; }
