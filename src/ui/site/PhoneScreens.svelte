@@ -45,26 +45,17 @@
   const touch = new MediaQuery('(pointer: coarse)');
   const calm = $derived(reduced.current || !roomy.current);
 
-  /** ms a screen is on show before the next gesture counts */
-  const LOOK = 700;
   let cur = $state(0);
-  let ready = $state(false);
   let track: HTMLElement | undefined = $state();
   let pin: HTMLElement | undefined = $state();
   let stop: Stop | undefined = $state.raw();
   const n = $derived(screens.length);
   $effect(() => {
     if (calm || !track || !pin) return;
-    const s: Stop = { track, pin, sideways: true, get n() { return n; }, get cur() { return cur; }, set cur(i) { cur = i; }, get ready() { return ready; } };
+    const s: Stop = { track, pin, sideways: true, get n() { return n; }, get cur() { return cur; }, set cur(i) { cur = i; } };
     const drop = untrack(() => addStop(s));
     stop = s;
     return drop;
-  });
-  $effect(() => {
-    void cur;
-    ready = false;
-    const t = setTimeout(() => (ready = true), LOOK);
-    return () => clearTimeout(t);
   });
 </script>
 
@@ -165,7 +156,7 @@
         <nav class="dots" aria-label={tl('On a phone')}>
           {#each screens as s, i (s.id)}<button class:cur={i === cur} aria-current={i === cur ? 'step' : undefined} aria-label={s.title} onclick={() => stop && go(stop, i)}><i></i></button>{/each}
         </nav>
-        <button class="next" class:on={ready} aria-disabled={!ready} onclick={() => stop && next(stop)}>
+        <button class="next" onclick={() => stop && next(stop)}>
           {#if cur === n - 1}{tl('Further down the page')}{:else if touch.current}{tl('Swipe left')}{:else}{tl('Scroll on')}{/if}
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" class:side={cur < n - 1}><path d={cur < n - 1 ? (touch.current ? 'M10 3l-5 5 5 5' : 'M6 3l5 5-5 5') : touch.current ? 'M3 10l5-5 5 5' : 'M3 6l5 5 5-5'} /></svg>
         </button>
@@ -203,8 +194,7 @@
   .dots button { display: grid; place-items: center; min-width: 32px; min-height: 24px; padding: 0; background: none; border: 0; }
   .dots i { display: block; width: 100%; height: 5px; border-radius: 2px; background: var(--surface-3); transition: background .3s ease; }
   .dots .cur i { background: var(--accent); }
-  .next { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 36px; padding: 0 var(--s-4); font: 600 13px var(--mono); color: var(--text-1); background: none; border: 0; opacity: 0; pointer-events: none; transition: opacity .15s ease; }
-  .next.on { opacity: 1; pointer-events: auto; transition: opacity .4s ease; }
+  .next { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 36px; padding: 0 var(--s-4); font: 600 13px var(--mono); color: var(--text-1); background: none; border: 0; }
   .next svg { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; animation: nudge 1.4s ease-in-out infinite; }
   .next svg.side { animation-name: nudge-side; }
   @keyframes nudge { 0%, 100% { transform: translateY(-2px); } 50% { transform: translateY(3px); } }

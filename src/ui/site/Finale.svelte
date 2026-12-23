@@ -27,12 +27,9 @@
   let sound = $state(false);
   let kit: Kit | null = null;
 
-  /** ms the wheel is on show before the next gesture counts */
-  const LOOK = 900;
-  let since = 0;
   $effect(() => {
     if (!holds || !track || !pin) return;
-    const s: Stop = { track, pin, n: 1, cur: 0, get ready() { return performance.now() - since > LOOK; } };
+    const s: Stop = { track, pin, n: 1, cur: 0 };
     return untrack(() => addStop(s));
   });
 
@@ -213,7 +210,6 @@
       if (!shown) return void kit?.ctx.suspend();
       // every time it comes on screen it is wound up again
       t0 = performance.now();
-      since = t0;
       last = 0;
       step = -1;
       sent = 0;

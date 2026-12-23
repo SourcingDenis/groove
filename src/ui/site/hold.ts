@@ -1,6 +1,7 @@
 /**
  * The landing page moves by stops: the first screen, the chapters of the story, the phone's screens. One gesture is one
- * step. While a stop is on screen the page is held at the anchor of its step; a gesture past its first or last step
+ * step. While a stop is on screen the page is held at the anchor of its step. Nothing has to be waited for: a gesture made in
+ * the middle of a scene or a glide goes straight on to the next anchor. A gesture past its first or last step
  * glides to the neighbour, and past the last stop the page scrolls as usual. One set of listeners serves all the stops.
  */
 import { anchorOf, keyStep, nearest, SWIPE, WheelGesture } from './story/gesture';
@@ -11,8 +12,6 @@ export interface Stop {
   pin: HTMLElement;
   readonly n: number;
   cur: number;
-  /** the step has been shown long enough: the next gesture counts */
-  readonly ready: boolean;
   /** its steps lie side by side: a sideways gesture turns them too */
   sideways?: boolean;
 }
@@ -105,18 +104,31 @@ export function go(s: Stop, i: number) {
 export const aimed = (s: Stop | undefined) => !!s && aim?.stop === s;
 
 /** the gesture leaves the last stop: the page scrolls by itself from here */
-const leaves = (dir: number) => !!at && dir > 0 && at.ready && at.cur === at.n - 1 && !below();
+const leaves = (dir: number) => !!at && dir > 0 && at.cur === at.n - 1 && !below();
 
 function turn(dir: number, sideways = false) {
-  if (!at?.ready) return;
+  if (!at) return;
   const i = at.cur + dir;
   if (i >= 0 && i < at.n) go(at, i);
   else if (!sideways) glide(dir);
 }
 
+/** One gesture. A glide it interrupts lands at once, and the gesture counts from there. */
+function step(dir: number, sideways = false) {
+  if (busy() && aim) {
+    const { stop, i } = aim;
+    at = stop;
+    stop.cur = i;
+    exit = aim = null;
+    anchor(stop);
+  }
+  gliding = 0;
+  if (at) turn(dir, sideways);
+  else glide(dir);
+}
+
 /** The hint's button: what the next gesture would do. */
 export function next(s: Stop) {
-  if (!s.ready) return;
   if (at !== s) return go(s, Math.min(s.n - 1, s.cur + 1));
   if (!leaves(1)) return turn(1);
   release(1);
@@ -130,10 +142,10 @@ function onWheel(e: WheelEvent) {
   aim = busy() ? aim : null;
   passing = false;
   const d = (across ? e.deltaX : e.deltaY) * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
-  const dir = wheel.push(d, e.timeStamp, busy() || (at ? !at.ready : !between()));
+  const dir = wheel.push(d, e.timeStamp, !(at || busy() || between()));
   if (busy() || between()) {
     if (e.cancelable) e.preventDefault();
-    if (dir) glide(dir);
+    if (dir) step(dir);
     return;
   }
   if (!at) {
@@ -143,7 +155,7 @@ function onWheel(e: WheelEvent) {
   if (!across && dir && leaves(dir)) return release(dir);
   pushed = true;
   if (e.cancelable) e.preventDefault();
-  if (dir) turn(dir, across);
+  if (dir) step(dir, across);
 }
 
 let x0 = 0;
@@ -155,7 +167,7 @@ function onStart(e: TouchEvent) {
   x0 = e.touches[0].clientX;
   y0 = e.touches[0].clientY;
   // a finger that brings a stop in does not turn it as well
-  spent = !(at || between()) || busy() || e.touches.length > 1;
+  spent = !(at || between() || busy()) || e.touches.length > 1;
 }
 function onMove(e: TouchEvent) {
   if (e.touches.length > 1) return;
@@ -173,8 +185,7 @@ function onMove(e: TouchEvent) {
   const d = across ? dx : dy;
   if (spent || Math.abs(d) < SWIPE) return;
   spent = true;
-  if (gap) glide(Math.sign(d));
-  else turn(Math.sign(d), across);
+  step(Math.sign(d), across);
 }
 
 const onMouse = () => { pushed = false; };
@@ -188,13 +199,12 @@ function onKey(e: KeyboardEvent) {
   const across = !!at?.sideways && (e.key === 'ArrowRight' || e.key === 'ArrowLeft');
   const dir = across ? (e.key === 'ArrowRight' ? 1 : -1) : keyStep(e.key, e.shiftKey);
   if (dir) passing = false;
-  if (!(at || between()) || !dir || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!(at || between() || busy()) || !dir || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === ' ' && (e.target as Element).closest?.('a, button')) return;
   if (!across && !e.repeat && leaves(dir)) return release(dir);
   e.preventDefault();
   if (e.repeat) return;
-  if (at) turn(dir, across);
-  else glide(dir);
+  step(dir, across);
 }
 
 function listen(on: boolean) {
