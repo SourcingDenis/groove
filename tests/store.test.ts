@@ -21,11 +21,12 @@ describe('Store', () => {
     expect(s.get().patterns[0].steps[3][1].notes.length).toBe(1);
   });
 
-  it('does not record bpm / mute in undo history', () => {
+  it('records bpm in undo history, not mute', () => {
     const s = new Store(plainProject());
-    s.setBpm(140);
     s.toggleMute(0);
     expect(s.canUndo).toBe(false);
+    s.setBpm(140);
+    expect(s.canUndo).toBe(true);
   });
 
   it('clamps bpm', () => {
@@ -67,12 +68,16 @@ describe('Store: sound, sampler', () => {
     expect(s.get().patterns[0].steps[7][2]).toMatchObject({ on: true, notes: [5] });
   });
 
-  it('edits params and mix without undo entries', () => {
+  it('edits params and mix, each knob an undo entry', () => {
     const s = new Store(plainProject());
     s.setParam(0, 'tune', 3);
     s.setMix(1, 'sendB', 0.7);
     expect(s.get().tracks[0].params.tune).toBe(3);
     expect(s.get().tracks[1].sendB).toBe(0.7);
+    s.undo();
+    expect(s.get().tracks[1].sendB).not.toBe(0.7);
+    expect(s.get().tracks[0].params.tune).toBe(3);
+    s.undo();
     expect(s.canUndo).toBe(false);
   });
 });
@@ -80,27 +85,6 @@ describe('Store: sound, sampler', () => {
 import { noteName } from '../src/notes';
 
 describe('Store: step properties', () => {
-  it('a knob moved by hand is one undo step, other knob moves join none', () => {
-    const s = new Store(plainProject());
-    const v = s.get().tracks[0].vol;
-    s.toggleStep(0, 1);
-    s.setHand(true);
-    s.setMix(0, 'vol', -5);
-    s.setMix(0, 'vol', -9);
-    s.setHand(false);
-    s.setMix(0, 'pan', 0.5); // MIDI
-    s.undo();
-    expect(s.get().tracks[0].vol).toBe(v);
-    s.redo();
-    expect(s.get().tracks[0].vol).toBe(-9);
-    s.undo();
-    s.undo();
-    expect(s.canUndo).toBe(false);
-    s.setHand(true); // a press that moves nothing
-    s.setHand(false);
-    expect(s.canUndo).toBe(false);
-  });
-
   it('sets step notes, switching the step on, and undoes in one go', () => {
     const s = new Store(plainProject());
     s.setStepNotes(3, 1, [43]);
@@ -206,7 +190,7 @@ describe('Store: sidechain, swing', () => {
     ]);
   });
 
-  it('sets and clamps duck, release and swing without undo entries', () => {
+  it('sets and clamps duck, release and swing, an undo entry each', () => {
     const s = new Store(plainProject());
     s.setDuck(3, 2);
     expect(s.get().tracks[3].duck).toBe(1);
@@ -220,6 +204,7 @@ describe('Store: sidechain, swing', () => {
     expect(s.get().swing).toBe(0.6);
     s.setSwing(-1);
     expect(s.get().swing).toBe(0);
+    s.undo(); s.undo(); s.undo();
     expect(s.canUndo).toBe(false);
   });
 });

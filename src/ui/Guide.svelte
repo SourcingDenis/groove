@@ -4,6 +4,7 @@
    * already playing over the parts accepted before it, and has one main button that goes on. What is accepted is written
    * to the project at once, so leaving half way loses nothing. The rules are in lab/guide.ts.
    */
+  import { byKeyboard, keyScope } from './keys';
   import { kitTracks } from '../tracks';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { barsText, tl } from '../i18n.svelte';
@@ -22,7 +23,6 @@
   import { KITS, PRESETS } from '../presets';
   import type { Store } from '../store/store';
   import { passedOver, tasteOf, wrote } from './critic.svelte';
-  import { byKeyboard, keyScope } from './keys';
   import Icon from './Icon.svelte';
   import KindIcon from './simple/KindIcon.svelte';
   import { DENSITY, gen, genFromStyle } from './simple/gen.svelte';
@@ -289,11 +289,17 @@
   });
   onDestroy(() => untrack(() => engine.stopPreview()));
 
+  // the button that has the focus must not be pressed by the release of the key
+  let spaceDown = false;
+  function onKeyUp(e: KeyboardEvent) {
+    if (e.code === 'Space' && spaceDown) { spaceDown = false; e.preventDefault(); }
+  }
   function onKey(e: KeyboardEvent) {
     const el = e.target as HTMLElement | null;
-    if (e.code !== 'Space' || e.repeat || keyScope(el, byKeyboard(), true) === 'none' || !started || stage === 'style') return;
-    e.preventDefault();
+    if (e.code !== 'Space' || e.repeat || keyScope(el, byKeyboard(), true) === 'none' || el?.closest?.('dialog') || !started || stage === 'style') return;
     if (keyScope(el) === 'space') el?.blur();
+    e.preventDefault();
+    spaceDown = true;
     if (stage === 'song') playSong();
     else if (listening) hush();
     else void listen();
@@ -322,7 +328,7 @@
   const nameOf = (s: Stage) => tl(LABEL[s]);
 </script>
 
-<svelte:window onkeydown={onKey} />
+<svelte:window onkeydowncapture={onKey} onkeyupcapture={onKeyUp} />
 
 {#snippet shapes()}
   {#if role}

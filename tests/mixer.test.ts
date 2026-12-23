@@ -28,12 +28,14 @@ describe('fader law', () => {
 });
 
 describe('master', () => {
-  it('is set, clamped and not an undo step', () => {
+  it('is set, clamped, and a drag is one undo step', () => {
     const s = new Store();
     s.setMaster(-3);
     expect(s.get().master).toBe(-3);
     s.setMaster(40);
     expect(s.get().master).toBe(6);
+    s.undo();
+    expect(s.get().master).toBe(0);
     expect(s.canUndo).toBe(false);
   });
   it('defaults for a project saved before it existed', () => {

@@ -8,14 +8,15 @@
   import { holdsNotes } from '../engine/sequencer';
   import { genTracks } from '../lab/build';
   import { settleCritic } from './critic.svelte';
-  import { Engine, NO_POSITION, type PlayPosition } from '../engine/engine';
+  import { Engine, NO_POSITION, SLOW_OUTPUT, type PlayPosition } from '../engine/engine';
   import { Store } from '../store/store';
   import { newId } from '../engine/samples';
   import { deleteUserPreset, listUserPresets, saveUserPreset } from '../store/persist';
   import { Library } from '../store/library';
   import { decodeShare, SHARE_PREFIX } from '../projects';
   import type { Project } from '../model';
-  import { LENGTHS } from '../model';
+  import type { Take } from './ownsound';
+  import { DEFAULT_PRESET, defaultParams, isSampled, LENGTHS } from '../model';
   import type { UserPreset } from '../presets';
   import LivePage from './LivePage.svelte';
   import IdeasPage from './IdeasPage.svelte';
@@ -56,7 +57,7 @@
   import { SignalTracker } from '../visual/signal';
   import DesktopShell from './desktop/DesktopShell.svelte';
   import { isDesktop, layout } from './layout.svelte';
-  import { dismissHint, markTourSeen, PHONE_TOUR, tourSeenVersion, tourSteps, tourToOffer, type TourMode, type TourStep } from '../tour';
+  import { dismissHint, hintSeen, markTourSeen, PHONE_TOUR, tourSeenVersion, tourSteps, tourToOffer, type TourMode, type TourStep } from '../tour';
   import { countLaunch, markWelcomeSeen, phoneHintsOn, phoneProject, PHONE_HINTS, welcomeLikely, welcomeToOffer, type WelcomeEnv } from '../welcome';
   import { starterProject, type Genre } from '../lab/starter';
   import { Performer } from '../live/perform';
@@ -80,11 +81,12 @@
   const tracker = new SignalTracker();
   engine.onHit = (t, v) => tracker.hit(t, v, store.get().tracks[t]?.kind === 'kick');
   store.paramHook = (t, p, v) => performer.move(t, p, v);
+  store.takeKey = () => performer.takeKey();
   const library = new Library(store);
   let libVersion = $state(0);
   library.onChange = () => libVersion++;
   library.beforeSwitch = () => { performer.forget(); setSongFrom(null); if (engine.isPlaying) engine.stop(); playing = false; editing = null; };
-  library.onSamples = () => sampleVersion++;
+  library.onSamples = () => { sampleVersion++; engine.samplesReady(); };
   // a beat link (#beat=…) offers to open the beat as a new project
   let shared = $state<Project | null>(null);
   let sharedError = $state(false);
@@ -109,6 +111,7 @@
     pane = 'clips';
     visuals = false;
     window.scrollTo(0, 0);
+    void engine.warmUp().catch(() => {});
   }
   function showProjects() {
     if (engine.isPlaying) engine.stop();
@@ -282,36 +285,32 @@
   }
   // --- computer keyboard ---
   onMount(() => installFocusWatch(document));
-  // a slider moved by hand is one step of undo; while recording, its movement is already one as automation
-  let handOff: ReturnType<typeof setTimeout> | undefined;
-  function hand(on: boolean) {
-    clearTimeout(handOff);
-    if (on) store.setHand(!rec);
-    // the click and the double tap's reset come after the finger is up
-    else handOff = setTimeout(() => store.setHand(false), 50);
-  }
-  /** the step in the editor went away with an undo */
-  function closeLost() {
-    if (editing && !store.get().patterns[store.get().current].steps[editing.track]?.[editing.step]) editing = null;
+  /** Space went down as Play: the button that has the focus must not be pressed by its release */
+  let spaceDown = false;
+  function onKeyUp(e: KeyboardEvent) {
+    if (e.code === 'Space' && spaceDown) { spaceDown = false; e.preventDefault(); }
+    performer.up(`key:${e.code}`);
   }
   function onKey(e: KeyboardEvent) {
     const el = e.target as HTMLElement | null;
-    if (home || guide || touring || welcome) return; // they have their own keys
-    // over an open sheet the track can still be started and stopped; undo only where its result is in sight
-    const over = editing !== null || sheet !== null || genFor !== null || help.open !== null;
-    const scope = keyScope(el, byKeyboard(), over);
-    const a = scope === 'none' ? null : keyAction(e);
+    if (home || guide || editing || touring || help.open !== null || sheet === 'project' || sheet === 'account') return; // the step editor, the tour and these sheets have their own keys
+    const a = keyAction(e);
     if (!a) return;
-    const undoes = a.type === 'undo' || a.type === 'redo';
-    if (a.type !== 'play' && (undoes ? scope === 'space' || (over && !editing) : scope !== 'all' || over)) return;
+    // the settings, the generator or a list has the focus: letters are not notes there, but play and undo always work
+    const over = sheet !== null || genFor !== null;
+    const scope = keyScope(el, byKeyboard(), over);
+    if (scope === 'none' || (scope === 'space' && a.type !== 'play')) return;
     // a number just typed counts before the track starts
     if (scope === 'space') el?.blur();
+    if ((over || el?.tagName === 'SELECT') && a.type !== 'play' && a.type !== 'undo' && a.type !== 'redo') return;
+    if (!over && el?.closest?.('dialog')) return;
+    if (a.type === 'play') spaceDown = true;
     if (e.repeat && a.type !== 'undo' && a.type !== 'redo') { e.preventDefault(); return; }
     e.preventDefault();
     switch (a.type) {
       case 'play': void toggle(); break;
-      case 'undo': store.undo(); closeLost(); break;
-      case 'redo': store.redo(); closeLost(); break;
+      case 'undo': store.undo(); break;
+      case 'redo': store.redo(); break;
       case 'rec': void toggleRec(); break;
       case 'capture': capture(); break;
       case 'octave': playOctave = Math.min(7, Math.max(0, playOctave + a.delta)); break;
@@ -568,14 +567,27 @@
     return () => { clearTimeout(giveUp); library.stop(); };
   });
 
+  let starting = false;
   async function toggle() {
+    if (starting) return; // the sound is still being built: a second press must not start it twice
     if (engine.isPlaying) {
       engine.stop();
       playing = false;
     } else {
-      await engine.play();
+      starting = true;
+      try { await engine.play(); } finally { starting = false; }
       playing = true;
+      tellLatency();
     }
+  }
+  /** Once: headphones without a wire are late, and nothing here can change that. The browser knows only after a while of playing. */
+  function tellLatency() {
+    if (hintSeen('bluetooth')) return;
+    setTimeout(() => {
+      if (!engine.isPlaying || engine.outputLatency() < SLOW_OUTPUT || hintSeen('bluetooth')) return;
+      dismissHint('bluetooth');
+      notify(tl('Your sound arrives {n} ms late: that is the output, most likely Bluetooth. To play by hand, use a wire or the speakers.', { n: Math.round(engine.outputLatency() * 1000) }), 12000);
+    }, 2500);
   }
 
   // --- the bar the song starts from, chosen on the timeline ---
@@ -613,7 +625,14 @@
   async function saveUser(name: string, config?: VoiceConfig) {
     const t = project.tracks[soundTrack];
     const cfg = config ?? t.patch;
-    await saveUserPreset({ id: newId(), kind: t.kind, name, preset: t.preset, params: { ...t.params }, arp: t.arp, ...(cfg ? { config: $state.snapshot(cfg) } : {}) });
+    await saveUserPreset({ id: newId(), kind: t.kind, name, preset: t.preset, params: { ...t.params }, arp: t.arp, ...(cfg ? { config: $state.snapshot(cfg) } : {}),
+      ...(isSampled(t) && !config ? { sample: t.sample!, root: t.root, loop: t.loop } : {}) });
+    userPresets = await listUserPresets();
+  }
+
+  async function saveTake(t: Take) {
+    const preset = DEFAULT_PRESET[t.kind];
+    await saveUserPreset({ id: newId(), kind: t.kind, name: t.name, preset, params: defaultParams(), arp: 'off', sample: t.id, root: t.root, loop: t.loop });
     userPresets = await listUserPresets();
   }
 
@@ -715,10 +734,7 @@
   const playingPattern = $derived(playing ? pos.pattern : -1);
 </script>
 
-<!-- captured at the window: the sliders' own handlers on the document already change values -->
-<svelte:window onpointerdowncapture={() => hand(true)} onpointerupcapture={() => hand(false)} onpointercancelcapture={() => hand(false)}
-  onkeydowncapture={(e) => { if (!e.repeat && /^(Arrow|Page|Home|End)/.test(e.key)) hand(true); }} onkeyupcapture={() => hand(false)}
-  onkeydown={onKey} onkeyup={(e) => performer.up(`key:${e.code}`)} onblur={() => performer.upAll()} />
+<svelte:window onkeydowncapture={onKey} onkeyupcapture={onKeyUp} onblur={() => performer.upAll()} />
 
 {#snippet clipsPane()}
     <SessionView {project} {store} {engine} {pos} {playing} onEdit={editClip} onGenerate={desktop ? undefined : (t) => (genFor = t)} onDevelop={develop} onSelect={desktop ? editClip : undefined} selTrack={gridTrack} />
@@ -781,6 +797,7 @@
       />
     {:else}
     <StepGrid
+      {store}
       scene={project.current}
       tracks={project.tracks}
       steps={project.patterns[project.current].steps}
@@ -825,6 +842,7 @@
       {userPresets}
       {playing}
       onSaveUser={saveUser}
+      onSaveTake={saveTake}
       onDeleteUser={deleteUser}
       onDevelop={develop}
     />
@@ -1030,7 +1048,7 @@
 {#if sheet === 'project'}
   <ProjectSheet {project} {library} {libVersion} onNew={() => openGuide(true)} onGuide={() => openGuide(false)} onAll={showProjects} onClose={() => (sheet = null)} />
 {:else if sheet === 'settings'}
-  <SettingsSheet {project} {midi} {midiVersion} {link} {linkVersion} onTour={() => { if (home) showProject(); startTour('full'); }} onClose={() => (sheet = null)} />
+  <SettingsSheet {project} {engine} {midi} {midiVersion} {link} {linkVersion} onTour={() => { if (home) showProject(); startTour('full'); }} onClose={() => (sheet = null)} />
 {:else if sheet === 'account'}
   <Sheet title={tl('Account')} onClose={() => (sheet = null)}><AccountPanel /></Sheet>
 {/if}

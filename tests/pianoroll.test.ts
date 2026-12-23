@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultProject, emptyStep, hit } from '../src/model';
 import { noteGate, triggerForTrack } from '../src/engine/sequencer';
-import { addNote, clampLen, clippedByLoop, gridLevel, noteAt, rects, removePitch, rowsFor, rulerLabel, shiftPitch, soundingLen } from '../src/pianoroll';
+import { addNote, clampLen, clippedByLoop, gridLevel, noteAt, rects, removePitch, rowsFor, rulerLabel, shiftPitch, soundingLen, edgePull, HIGHEST, LOWEST, nearestRow } from '../src/pianoroll';
 import { Store } from '../src/store/store';
 import { plainProject } from './fixtures';
 
@@ -123,5 +123,20 @@ describe('store: length and move', () => {
     const r = s.get().patterns[0].steps[3];
     expect(r[4].on).toBe(false);
     expect(r[8]).toMatchObject({ on: true, notes: [40], len: 3, accent: true });
+  });
+});
+
+describe('the whole range in one scroll', () => {
+  it('has a row for every note, and folded to a key none is out of reach', () => {
+    expect(rowsFor({ root: 0, scale: 'minor' }, false, LOWEST, HIGHEST)).toHaveLength(128);
+    const folded = rowsFor({ root: 9, scale: 'minor' }, true, LOWEST, HIGHEST);
+    expect(folded).toContain(24); // C1
+    expect(folded[nearestRow(folded, 61)]).toBeOneOf([60, 62]);
+  });
+  it('pulls the view only near its edges, faster further out', () => {
+    expect(edgePull(200, 100, 400)).toBe(0);
+    expect(edgePull(110, 100, 400)).toBeLessThan(0);
+    expect(edgePull(395, 100, 400)).toBeGreaterThan(0);
+    expect(edgePull(1000, 100, 400)).toBe(16);
   });
 });

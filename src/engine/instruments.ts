@@ -1,8 +1,9 @@
 import * as Tone from 'tone';
-import { defaultParams, type SoundParams, type TrackKind } from '../model';
+import { defaultParams, NO_ROOT, type SoundParams, type TrackKind } from '../model';
 import { acidState, renderAcid, SNAP, type AcidSpec, type AcidState } from './acid';
 import { isTone, renderTone, ROOT_STEP, rootOf, TONE_LAYERS, toneLayer, type ToneCfg } from './tones';
 import { renderDrum, takesOf, VEL_LAYERS, velLayer, type DrumCfg } from './drums';
+import { loopReady, soundStart } from '../lab/root';
 import { cutoffs, envAt, harmonics, synthSpec, unisonVoices, type Env, type SynthCfg, type SynthSpec } from './synth';
 import { getPreset, type VoiceConfig, type BassCfg, type BellCfg, type ChordCfg, type KickCfg, type LeadCfg, type NoiseCfg } from '../presets';
 
@@ -30,6 +31,8 @@ export interface Voice {
   releaseHeld?(time: number): void;
   /** ends hits that would ring on by themselves: a long sample */
   cut?(time: number): void;
+  /** Stop was pressed: hits that could ring for many seconds fade out */
+  hush?(time: number): void;
   setParams(p: SoundParams): void;
   dispose(): void;
 }
@@ -49,7 +52,7 @@ interface Single {
 const GLIDE = 0.06;
 
 export interface SamplerSource {
-  (): { buffer: AudioBuffer | null; slices: number };
+  (): { buffer: AudioBuffer | null; slices: number; root?: number; loop?: boolean };
 }
 
 /** a 16th at 120 BPM: how long the last note of a slide rings before its release */
@@ -220,6 +223,161 @@ function sampler(source: SamplerSource): Voice {
     },
     dispose: () => filter.dispose(),
   };
+}
+
+/** What is worked out once per sample: its loudness evened out, where it begins, and a version that goes round. */
+interface Ready { gain: number; start: number; loop?: { buf: AudioBuffer; from: number; to: number } }
+const readied = new WeakMap<AudioBuffer, Ready>();
+function readySample(buf: AudioBuffer, loop: boolean): Ready {
+  let r = readied.get(buf);
+  const sides = () => Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c));
+  if (!r) {
+    let peak = 0;
+    let start = Infinity;
+    for (const x of sides()) {
+      for (const v of x) peak = Math.max(peak, Math.abs(v));
+      start = Math.min(start, soundStart(x, buf.sampleRate));
+    }
+    r = { gain: Math.min(8, 0.7 / Math.max(peak, 0.01)), start };
+    readied.set(buf, r);
+  }
+  if (loop && !r.loop) {
+    const l = loopReady(sides(), buf.sampleRate);
+    const made = new AudioBuffer({ length: l.sides[0].length, numberOfChannels: l.sides.length, sampleRate: buf.sampleRate });
+    l.sides.forEach((x, c) => made.copyToChannel(x, c));
+    r.loop = { buf: made, from: l.from, to: l.to };
+  }
+  return r;
+}
+
+/** Notes of one track that may sound together; the oldest gives way. */
+const SAMPLED_MAX = 24;
+
+/**
+ * A sample as an instrument: a melodic track plays it faster or slower than `root` for every other note, a drum plays it
+ * as it is, one hit cutting the one before. A bass and a lead have one note at a time and slide.
+ */
+export function sampled(kind: TrackKind, source: SamplerSource): Voice {
+  const filter = new Tone.Filter(toneHz(1), 'lowpass');
+  const ctx = filter.context;
+  const drum = kind === 'kick' || kind === 'snare' || kind === 'hat';
+  const mono = drum || kind === 'bass' || kind === 'lead';
+  interface Note { src: AudioBufferSourceNode; gate: GainNode; root: number; level: number }
+  const sounding = new Set<Note>();
+  const down = new Map<number, Note>();
+  let base = defaultParams();
+  let held: Note | null = null;
+
+  const end = (n: Note, time: number, seconds: number) => {
+    const at = Math.max(time, ctx.currentTime);
+    n.gate.gain.setTargetAtTime(0, at, seconds / 4);
+    n.src.stop(at + seconds * 1.6);
+  };
+  const release = (p: SoundParams) => (0.04 + p.decay * p.decay * 1.2) * (kind === 'bell' ? 3 : 1);
+  const play = (time: number, vel: number, midi: number, p: SoundParams): Note | null => {
+    const { buffer, root = NO_ROOT, loop = false } = source();
+    if (!buffer) return null;
+    const goes = loop && !drum;
+    const r = readySample(buffer, goes);
+    const at = Math.max(time, ctx.currentTime);
+    const src = ctx.createBufferSource();
+    src.buffer = goes ? r.loop!.buf : buffer;
+    src.playbackRate.value = Math.pow(2, (drum ? p.tune : midi - root) / 12);
+    const gate = ctx.createGain();
+    const level = r.gain * vel;
+    gate.gain.setValueAtTime(0, at);
+    gate.gain.linearRampToValueAtTime(level, at + 0.002);
+    src.connect(gate);
+    Tone.connect(gate, filter);
+    if (goes) {
+      src.loop = true;
+      src.loopStart = r.loop!.from;
+      src.loopEnd = r.loop!.to;
+      src.start(at);
+    } else src.start(at, r.start);
+    const n: Note = { src, gate, root, level };
+    sounding.add(n);
+    src.onended = () => { sounding.delete(n); gate.disconnect(); };
+    if (sounding.size > SAMPLED_MAX) { const old = sounding.values().next().value!; sounding.delete(old); end(old, at, 0.02); }
+    return n;
+  };
+  const takeOver = (time: number) => {
+    if (!mono) return;
+    sounding.forEach((n) => end(n, time, 0.012));
+    sounding.clear();
+    held = null;
+    down.clear();
+  };
+  const lift = (time: number, notes: number[]) => notes.forEach((m) => {
+    const n = down.get(m);
+    if (n) end(n, time, release(base));
+    down.delete(m);
+  });
+  const releaseHeld = (time: number) => {
+    if (held) end(held, time, release(base));
+    held = null;
+    lift(time, [...down.keys()]);
+  };
+
+  const voice: Voice = {
+    node: filter,
+    trigger(time, vel, notes, o = {}) {
+      const p = o.params ?? base;
+      filter.frequency.setValueAtTime(toneHz(p.tone), time);
+      if (drum) {
+        takeOver(time);
+        const n = play(time, vel, 0, p);
+        // the decay knob shortens the hit; from the middle up it plays whole
+        if (n && p.decay < 0.5) end(n, time + n.src.buffer!.duration * p.decay * 0.6 / n.src.playbackRate.value, 0.03 + p.decay * 0.3);
+        return;
+      }
+      if (!notes.length) return;
+      const gate = o.gate ?? filter.toSeconds(mono ? '16n' : '8n');
+      if (mono && o.slide && held) {
+        const rate = held.src.playbackRate;
+        const to = Math.pow(2, (notes[0] + p.tune - held.root) / 12);
+        rate.cancelScheduledValues(time);
+        rate.setTargetAtTime(to, time, GLIDE / 4);
+        rate.setValueAtTime(to, time + GLIDE * 2);
+        if (!o.hold) { end(held, time + (o.gate ?? GATE_16TH), release(p)); held = null; }
+        return;
+      }
+      takeOver(time);
+      const made = (mono ? notes.slice(0, 1) : notes).map((n) => play(time, vel, n + p.tune, p));
+      if (mono && o.hold) held = made[0];
+      else made.forEach((n) => { if (n) end(n, time + gate, release(p)); });
+    },
+    releaseHeld,
+    hush(time) {
+      sounding.forEach((n) => end(n, time, 0.4));
+      sounding.clear();
+    },
+    cut(time) {
+      sounding.forEach((n) => end(n, time, 0.02));
+      sounding.clear();
+      held = null;
+      down.clear();
+    },
+    setParams(p) {
+      base = p;
+      filter.frequency.value = toneHz(p.tone);
+    },
+    dispose() {
+      sounding.forEach((n) => { try { n.src.stop(); } catch { /* it has not started */ } n.gate.disconnect(); });
+      sounding.clear();
+      filter.dispose();
+    },
+  };
+  if (!drum) {
+    voice.press = (time, vel, notes) => {
+      if (mono) takeOver(time);
+      else lift(time, notes);
+      filter.frequency.setValueAtTime(toneHz(base.tone), time);
+      (mono ? notes.slice(0, 1) : notes).forEach((m) => { const n = play(time, vel, m + base.tune, base); if (n) down.set(m, n); });
+    };
+    voice.lift = lift;
+  }
+  return voice;
 }
 
 /** Rendered hits by patch, decay, layer, take and rate: shared by the sequencer's voice, the live one and renders. */
@@ -886,7 +1044,7 @@ function struck(c: ToneCfg): Voice {
       // a string under one finger: the new note stops the old one
       if (mono) { sounding.forEach((n) => end(n, time, 0.02)); sounding = []; }
       for (const m of mono ? notes.slice(0, 1) : notes) {
-        const midi = Math.min(108, Math.max(21, m + p.tune));
+        const midi = Math.min(114, Math.max(12, m + p.tune));
         const root = rootOf(midi);
         const buf = note(root, toneLayer(vel), d);
         while (sounding.length >= MAX_NOTES) end(sounding.shift()!, time, 0.03);
@@ -960,7 +1118,7 @@ function acid(c: BassCfg): Voice {
     trigger(time, vel, notes, o = {}) {
       const p = o.params ?? base;
       filter.frequency.setValueAtTime(toneHz(Math.min(1, p.tone + 0.25)), time);
-      const midi = Math.min(84, Math.max(16, (notes[0] ?? 36) + p.tune));
+      const midi = Math.min(108, Math.max(12, (notes[0] ?? 36) + p.tune));
       go(time, midi, vel * vel, specOf(p), o.hold ? (o.gate ? o.gate * 1.1 : pressing ? ACID_KEY : ACID_HOLD) : o.gate ?? GATE_16TH, !!o.slide && !!now?.open, o.hold);
     },
     press(time, vel, notes) {

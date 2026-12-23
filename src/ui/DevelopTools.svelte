@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { MAX_TRACKS } from '../tracks';
   import Help from './Help.svelte';
   import { tl } from '../i18n.svelte';
   import { isMelodic, type Project } from '../model';
@@ -56,7 +57,7 @@
   let freezing = $state(false);
   async function freeze() {
     if (freezing) return;
-    if (project.tracks.length >= 16) { notify(tl('Up to {n} tracks.', { n: 16 })); return; }
+    if (project.tracks.length >= MAX_TRACKS) { notify(tl('Up to {n} tracks.', { n: MAX_TRACKS })); return; }
     freezing = true;
     try {
       const { wav, bars } = await renderClipLoop($state.snapshot(project) as Project, track, scene);

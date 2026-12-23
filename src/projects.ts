@@ -106,7 +106,8 @@ const canDeflate = () => typeof CompressionStream !== 'undefined' && typeof Deco
 export async function encodeShare(p: Project): Promise<string> {
   const plain = JSON.parse(JSON.stringify(p)) as Project;
   // sampler audio lives in this browser only; the link keeps the steps and the name of the sample
-  for (const t of plain.tracks) t.sample = null;
+  // (a track that played a sound of its own goes back to its preset)
+  for (const t of plain.tracks) { t.sample = null; delete t.root; delete t.loop; }
   const json = new TextEncoder().encode(JSON.stringify(compact(plain)));
   if (!canDeflate()) return 'j' + toUrl(bytesToBase64(json));
   return 'z' + toUrl(bytesToBase64(await pipe(json, new CompressionStream('deflate-raw'))));

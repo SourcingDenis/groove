@@ -38,7 +38,7 @@ export const clips = {
       ),
       p('Follow actions work in the clip grid. In [Arrangement](arrangement) the timeline decides what plays.'),
       h('Tracks'),
-      p('Open [[Tracks]] above the grid to rename, reorder, remove or add one, up to 16. On a phone it is ⋯ → [[Tracks]].'),
+      p('Open [[Tracks]] above the grid to rename, reorder, remove or add one, up to 64. On a phone it is ⋯ → [[Tracks]].'),
       p('Every drum is a track of its own, with its own clips, sound, fader and effects. A new project has six: kick, closed hat, open hat, snare, clap and tom. A generated beat is spread over them. Rim, conga, ride, crash, shaker and cowbell are added with [[Drum]] beside the grid on a phone; they are yours to write. The editor of a drum shows the whole kit, the open drum on top: tap the name of another one to go on with it. Only a kick pushes the bass aside with the [sidechain](mixer).'),
       p('[[Fold drums]] (on a phone [[Fold]], next to [[Clips]] and [[Song]]) puts all drums into one column: a tap launches them together, and copying, deleting or colouring a clip does it to the whole kit. On a phone its editor has a row for every drum. [[Unfold drums]] gives each a column again. Only the view changes: notes, sounds and levels stay as they are, and your device remembers the choice.'),
       tip('Keep a scene for one idea, and duplicate a clip before you change it. An old version one row above costs nothing.'),
@@ -58,8 +58,16 @@ export const clips = {
       p('One bar is 16 steps. Four of them are a beat, and the darker cells help to count.'),
       steps(
         'Tap a cell to add or remove a step.',
-        'Press and drag across cells to paint a row.',
+        'Press on an empty cell and drag to paint a row.',
         'Hold a step for a moment to open its editor. With a keyboard: Shift + Enter.',
+      ),
+      h('Moving and deleting with a mouse'),
+      table(
+        ['Drag a step', 'Moves it. With Alt a copy stays behind.'],
+        ['Right click', 'Deletes the step. Hold and sweep to rub out several.'],
+        ['Shift + drag', 'Chooses several steps of a row. Shift + click adds one.'],
+        ['Ctrl or ⌘ + A, C, X, V, D', 'Choose the whole row, copy, cut, paste, duplicate.'],
+        ['← → and Delete', 'Move or delete what is chosen.'],
       ),
       h('A plain beat to start from'),
       list(
@@ -110,7 +118,8 @@ export const clips = {
         ['Tap an empty cell', 'Adds a note. Keep dragging right to make it longer.'],
         ['Drag a note', 'Moves it in time and pitch.'],
         ['Drag its right edge', 'Changes the length.'],
-        ['Tap a selected note', 'Deletes it.'],
+        ['Right click, double click or Delete', 'Deletes it. Hold the right button and sweep to rub out several.'],
+        ['On a touch screen: tap a selected note', 'Deletes it.'],
       ),
       h('With many notes'),
       table(
@@ -120,6 +129,8 @@ export const clips = {
         ['Ctrl or ⌘ + A, C, X, V, D', 'Select all, copy, cut, paste, duplicate. You can paste into another clip or another track.'],
         ['The bars at the bottom', 'The volume of each step. Drag across them to draw a curve. Pull a selected bar to change the whole selection in proportion.'],
       ),
+      h('How low and how high'),
+      p('The roll holds every note from C-1 to G9: scroll, or press **−8va** and **+8va**. It opens on the notes of the clip. Two families of sounds stop a little earlier, because they go out of tune beyond that: strings and struck bells play C0 to F♯8, the acid bass C0 to C8.'),
       h('On a phone'),
       list(
         'A tap adds or removes a note, dragging right makes it longer, a swipe scrolls.',
