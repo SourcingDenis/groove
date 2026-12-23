@@ -13,7 +13,7 @@ A browser cannot join an [Ableton Link](https://www.ableton.com/en/link/) sessio
 
 Or build it: `cargo run --release` here. It needs Rust, CMake, a C++ compiler and libclang.
 
-`--allow https://…` lets a Groove hosted elsewhere connect. Only `sourcingdenis.github.io` and pages served from this computer may by default.
+`--allow https://…` lets a Groove hosted elsewhere connect. Only `groovebox.online`, its old address `sourcingdenis.github.io` and pages served from this computer may by default.
 
 ## Messages
 
