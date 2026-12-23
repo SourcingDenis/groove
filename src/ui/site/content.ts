@@ -80,7 +80,7 @@ export function features(): Feature[] {
         { t: tl('Launch on the beat'), d: tl('Clips start on the next beat, bar or 2–4 bars, so changes always land in time.') },
         { t: tl('Scenes'), d: tl('A row of clips is a scene: launch it in one tap, sixteen of them per project.') },
         { t: tl('Follow actions'), d: tl('After a few bars a track can move on by itself — to the next, a random or another clip — with a chance you set.') },
-        { t: tl('Up to 16 tracks'), d: tl('Kick, snare, clap, hat, bass, lead, chord pad, FM bell and sampler, renamed and reordered as you like. On a phone the drums share one Beat column.') },
+        { t: tl('Up to 16 tracks'), d: tl('Kick, closed and open hat, snare, clap and tom on channels of their own, bass, lead, chord pad, FM bell and sampler, renamed and reordered as you like.') },
       ],
       where: [tl('Create'), tl('Clips')],
       phone: [tl('Clips (the first screen)')],
@@ -148,7 +148,7 @@ export function features(): Feature[] {
       lead: tl('Channel strips in track colours, with faders in dB, pan, delay and reverb sends, and sidechain ducking from the kick. A master strip with its own compressor holds it together.'),
       items: [
         { t: tl('Faders in dB'), d: tl('0 dB at three quarters of the travel, +6 at the top; tap the number to return to 0.') },
-        { t: tl('A fader per instrument'), d: tl('On a phone: one tall fader per column with mute and solo. The Beat fader moves every drum together and keeps their balance; double-tap for 0 dB.') },
+        { t: tl('A fader per instrument'), d: tl('On a phone: one tall fader per instrument, every drum of the kit included, with mute and solo; double-tap for 0 dB.') },
         { t: tl('Sends'), d: tl('Shared delay and reverb returns, so every track sits in the same space.') },
         { t: tl('Sidechain'), d: tl('Duck any track from the kick for a pumping groove, with an adjustable release.') },
         { t: tl('Master'), d: tl('Output meter, compressor gain reduction, swing, and a metronome that never ends up in a recording.') },

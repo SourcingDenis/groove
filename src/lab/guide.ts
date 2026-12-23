@@ -6,6 +6,7 @@ import { generations } from '../variation';
 import { barsFor, genTracks, type Bars, ORDER, orderFor, ROLE_KIND, sceneContext, type PartOptions, type Role, type SceneContext } from './build';
 import { rankPart, type Part, type PartTaste, type RankedPart } from './critic';
 import { mulberry32, newSeed, type DrumHits, type GenHit } from './generate';
+import { spreadBeat } from './kit';
 import { applyGenre, type Genre } from './starter';
 
 /**
@@ -65,12 +66,8 @@ export function takesFor(p: Project, role: Role, scene: number, o: TakeSettings,
 
 /** What a take writes, track by track; a drum it leaves out is not listed. */
 export function takeWrites(p: Project, role: Role, part: Part): { track: number; hits: GenHit[] }[] {
-  const tracks = roleTracks(p, role);
-  if (role !== 'beat') return tracks.slice(0, 1).map((track) => ({ track, hits: part as GenHit[] }));
-  return tracks.flatMap((track) => {
-    const hits = (part as DrumHits)[p.tracks[track].kind as keyof DrumHits];
-    return hits?.length ? [{ track, hits }] : [];
-  });
+  if (role !== 'beat') return roleTracks(p, role).slice(0, 1).map((track) => ({ track, hits: part as GenHit[] }));
+  return spreadBeat(p, part as DrumHits);
 }
 
 /** Puts a take in the scene in place of the part that was there: one undo step. */

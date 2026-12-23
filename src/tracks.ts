@@ -9,7 +9,7 @@ import { KITS } from './presets';
 
 export const MAX_TRACKS = 16;
 export const KIND_LABEL: Record<TrackKind, string> = {
-  kick: 'Kick', snare: 'Snare', hat: 'Hat', bass: 'Bass', lead: 'Lead', chord: 'Chord', bell: 'Bell', sampler: 'Sampler',
+  kick: 'Kick', snare: 'Snare', hat: 'Closed hat', bass: 'Bass', lead: 'Lead', chord: 'Chord', bell: 'Bell', sampler: 'Sampler',
 };
 /** The rest of a drum kit: a snare or a hat track that starts on a sound, a name and a level of its own. */
 const PARTS = {
@@ -28,15 +28,16 @@ type Part = keyof typeof PARTS;
 export type NewTrack = TrackKind | Part;
 /** The drums, each a channel of its own. */
 export const NEW_DRUMS: { id: NewTrack; label: string }[] = [
-  { id: 'kick', label: 'Kick' }, { id: 'snare', label: 'Snare' }, { id: 'hat', label: 'Hat' },
-  ...(Object.keys(PARTS) as Part[]).map((id) => ({ id, label: PARTS[id].label })),
+  ...(['kick', 'hat', 'open', 'snare', 'clap', 'tom', 'rim', 'conga', 'ride', 'crash', 'shaker', 'cowbell'] as const).map((id) => ({
+    id, label: id === 'kick' || id === 'snare' || id === 'hat' ? KIND_LABEL[id] : PARTS[id].label,
+  })),
 ];
 export const NEW_TRACKS: { id: NewTrack; label: string }[] = [
   ...NEW_DRUMS,
   ...(['bass', 'lead', 'chord', 'bell', 'sampler'] as const).map((k) => ({ id: k, label: KIND_LABEL[k] })),
 ];
-/** the drums a new Beat is made of */
-export const BEAT: NewTrack[] = ['kick', 'snare', 'clap', 'hat'];
+/** the drums a whole kit is made of, each a channel of its own */
+export const BEAT: NewTrack[] = ['kick', 'hat', 'open', 'snare', 'clap', 'tom'];
 /** the level, sends and sidechain a new track of each kind starts with */
 export const START: Record<TrackKind, { vol: number; a: number; b: number; duck: number }> = {
   kick: { vol: -4, a: 0, b: 0, duck: 0 }, snare: { vol: -8, a: 0.1, b: 0.15, duck: 0 }, hat: { vol: -18, a: 0.15, b: 0, duck: 0 },
@@ -69,7 +70,7 @@ export function addTrack(p: Project, what: NewTrack): boolean {
   return true;
 }
 
-/** Adds a whole Beat, or nothing when there is no room for all of it. */
+/** Adds a whole drum kit, or nothing when there is no room for all of it. */
 export function addBeat(p: Project): boolean {
   if (p.tracks.length + BEAT.length > MAX_TRACKS) return false;
   for (const d of BEAT) addTrack(p, d);
@@ -85,11 +86,39 @@ export function kitTracks(tracks: Pick<Project['tracks'][number], 'kind' | 'pres
   return tracks.flatMap((t, i) => (drum(t.kind) && (tracks.findIndex((x) => x.kind === t.kind) === i || KITS.some((k) => k.id === t.preset)) ? [i] : []));
 }
 
-/** The drums a written beat goes to: those of the kit and the clap. A crash on every hat would be no beat. */
-export function beatTracks(tracks: Pick<Project['tracks'][number], 'kind' | 'preset'>[]): number[] {
-  const kit = kitTracks(tracks);
-  return tracks.flatMap((t, i) => (kit.includes(i) || (t.kind === 'snare' && (t.preset === 'clapx' || t.preset === 'clap')) ? [i] : []));
+/** The channels of a kit. */
+export type KitPart = 'kick' | 'closed' | 'open' | 'snare' | 'clap' | 'tom';
+/** snare and hat tracks that are not the kit's snare and closed hat */
+const OTHER = /^(clap|rim|tom|conga|open|ride|crash|shaker|cowbell)/;
+
+/**
+ * Which track is which drum of the kit, by its sound, else by its name. A project with one snare or hat has it as
+ * the snare or the closed hat, whatever it sounds like; a drum the project lacks is not listed.
+ */
+export function kitParts(tracks: Pick<Project['tracks'][number], 'kind' | 'preset' | 'name'>[]): Partial<Record<KitPart, number>> {
+  const out: Partial<Record<KitPart, number>> = {};
+  const put = (part: KitPart, i: number) => { if (i >= 0) out[part] = i; };
+  const first = (kind: TrackKind, ok: (t: (typeof tracks)[number]) => boolean = () => true) =>
+    tracks.findIndex((t, i) => t.kind === kind && !Object.values(out).includes(i) && ok(t));
+  const main = (kind: TrackKind) => {
+    const i = first(kind, (t) => !OTHER.test(t.preset) && !OTHER.test(t.name.toLowerCase()));
+    return i >= 0 ? i : first(kind);
+  };
+  const special = (kind: TrackKind, sound: string, name: string) => {
+    const i = first(kind, (t) => t.preset.startsWith(sound));
+    return i >= 0 ? i : first(kind, (t) => t.name.toLowerCase().startsWith(name));
+  };
+  put('kick', first('kick'));
+  put('closed', main('hat'));
+  put('snare', main('snare'));
+  put('open', special('hat', 'open', 'open hat'));
+  put('clap', special('snare', 'clap', 'clap'));
+  put('tom', special('snare', 'tom', 'tom'));
+  return out;
 }
+
+/** The drums a written beat goes to: the kit's. A crash on every hat would be no beat. */
+export const beatTracks = (tracks: Parameters<typeof kitParts>[0]): number[] => Object.values(kitParts(tracks)).sort((a, b) => a - b);
 
 /** Keep the tracks listed in `order` (new index → old index) and carry every per-track structure along. */
 function reorder(p: Project, order: number[]) {

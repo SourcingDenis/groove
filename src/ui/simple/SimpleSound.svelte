@@ -8,7 +8,7 @@
   import { dbToFader, faderToDb, formatDb, snapDb } from '../../mixer';
   import Knob from './Knob.svelte';
   import { KITS, macroDefaults, PRESETS, type UserPreset } from '../../presets';
-  import { noteLabel, padNotes, type Column } from '../../simple';
+  import { drumTracks, isDrum, noteLabel, padNotes, type Column } from '../../simple';
   import type { Store } from '../../store/store';
   import KindIcon from './KindIcon.svelte';
 
@@ -18,37 +18,41 @@
     engine: Engine;
     performer: Performer;
     col: Column;
-    /** open on this drum's knobs */
-    track?: number;
     userPresets: UserPreset[];
     /** the full sound page: macros, effects, evolve, sampler */
     onMore: () => void;
   }
-  let { project, store, engine, performer, col, track, userPresets, onMore }: Props = $props();
+  let { project, store, engine, performer, col, userPresets, onMore }: Props = $props();
 
   const first = $derived(col.tracks[0]);
   const kind = $derived(project.tracks[first].kind);
+  const drum = $derived(isDrum(kind));
   let query = $state('');
+  let tab = $state<'presets' | 'knobs' | 'kits'>('presets');
 
   interface Item { id: string; name: string; user?: UserPreset }
   const items = $derived.by<Item[]>(() => {
-    const base: Item[] = col.kind === 'beat'
+    const base: Item[] = tab === 'kits'
       ? KITS.map((k) => ({ id: k.id, name: k.name }))
       : [...PRESETS[kind].map((p) => ({ id: p.id, name: p.name })), ...userPresets.filter((u) => u.kind === kind).map((u) => ({ id: `u:${u.id}`, name: u.name, user: u }))];
     const q = query.trim().toLowerCase();
     return q ? base.filter((i) => i.name.toLowerCase().includes(q)) : base;
   });
+  /** the kit every drum of it is on; '' when they differ */
+  const kitNow = $derived.by(() => {
+    const on = kitTracks(project.tracks).map((t) => project.tracks[t]);
+    return on.length && on.every((t) => t.preset === on[0].preset && !t.patch) ? on[0].preset : '';
+  });
   const current = $derived(
-    col.kind === 'beat'
-      ? (kitTracks(project.tracks).every((t) => project.tracks[t].preset === project.tracks[first].preset && !project.tracks[t].patch) ? project.tracks[first].preset : '')
+    tab === 'kits' ? kitNow
       : project.tracks[first].preset,
   );
-  const isSel = (i: Item) => !i.user && i.id === current && !project.tracks[first].patch;
+  const isSel = (i: Item) => !i.user && i.id === current && (tab === 'kits' || !project.tracks[first].patch);
 
   function pick(i: Item) {
-    if (col.kind === 'beat') {
+    if (tab === 'kits') {
       store.applyKit(i.id);
-      void engine.audition(col.tracks[0], []);
+      void engine.audition(kitTracks(project.tracks)[0], []);
       return;
     }
     if (i.user) store.applySound(first, i.user);
@@ -56,16 +60,16 @@
     void engine.audition(first, padNotes(project, first, 4));
   }
 
-  // pads to hear the sound: one per drum on the beat, notes of the key on a synth, slices on audio
+  // pads to hear the sound: this drum first and the rest of the kit, notes of the key on a synth, slices on audio
   interface Pad { track: number; notes: number[]; label: string }
   const pads = $derived.by<Pad[]>(() => {
-    if (col.kind === 'beat') return col.tracks.map((t) => ({ track: t, notes: [], label: project.tracks[t].name }));
+    if (drum) return [first, ...drumTracks(project).filter((t) => t !== first)].map((t) => ({ track: t, notes: [], label: tl(project.tracks[t].name) }));
     if (kind === 'sampler') return Array.from({ length: Math.max(1, project.tracks[first].slices) }, (_, i) => ({ track: first, notes: [i], label: String(i + 1) }));
     return Array.from({ length: 16 }, (_, i) => { const notes = padNotes(project, first, i); return { track: first, notes, label: notes.length ? noteLabel(notes[0]) : '' }; });
   });
   // bottom-left is the lowest, like a pad controller
   const ordered = $derived.by(() => {
-    if (pads.length <= 4) return pads;
+    if (drum || pads.length <= 4) return pads;
     const rows: Pad[][] = [];
     for (let i = 0; i < pads.length; i += 4) rows.push(pads.slice(i, i + 4));
     return rows.reverse().flat();
@@ -87,15 +91,18 @@
     lit = i;
     setTimeout(() => { if (lit === i) lit = -1; }, 140);
   }
+  // the sound that is on is in sight when a list opens
+  let list: HTMLUListElement | undefined = $state();
+  $effect(() => {
+    if (tab !== 'knobs') list?.querySelector('.sel')?.scrollIntoView?.({ block: 'center' });
+  });
   const color = $derived(`var(--clip-${col.color % 14})`);
 
-  // --- knobs: the sound's macros and the track's mix, a row of four per drum on the beat ---
-  // svelte-ignore state_referenced_locally
-  let tab = $state<'presets' | 'knobs'>(track === undefined ? 'presets' : 'knobs');
+  // --- knobs: the sound's macros and the track's mix ---
   interface K { id: string; label: string; value: number; min: number; max: number; step: number; reset: number; origin?: number; format: (v: number) => string; set: (v: number) => void }
   const pct = (v: number) => `${Math.round(v * 100)}%`;
   const panTxt = (v: number) => (Math.abs(v) < 0.05 ? 'C' : v < 0 ? `L${Math.round(-v * 100)}` : `R${Math.round(v * 100)}`);
-  function knobsOf(t: number, withSends: boolean): K[] {
+  function knobsOf(t: number): K[] {
     const tr = project.tracks[t];
     const macro: K[] = MACROS[tr.kind].map((m) => ({
       id: m.key, label: tl(m.label), value: tr.params[m.key], min: m.min, max: m.max, step: m.step,
@@ -107,7 +114,6 @@
       id: 'vol', label: tl('Volume'), value: dbToFader(tr.vol), min: 0, max: 1, step: 0.005, reset: dbToFader(0),
       format: (f: number) => formatDb(faderToDb(f)), set: (f: number) => store.setMix(t, 'vol', snapDb(faderToDb(f))),
     };
-    if (!withSends) return [vol, ...macro];
     return [
       ...macro, vol,
       { id: 'pan', label: tl('Pan'), value: tr.pan, min: -1, max: 1, step: 0.02, reset: 0, origin: 0, format: panTxt, set: (v: number) => store.setMix(t, 'pan', v) },
@@ -116,11 +122,7 @@
       { id: 'duck', label: tl('Sidechain'), value: tr.duck, min: 0, max: 1, step: 0.01, reset: 0, format: pct, set: (v: number) => store.setDuck(t, v) },
     ];
   }
-  // on the beat one drum at a time: its four knobs fit the screen, so nothing has to be scrolled past a dial
-  // svelte-ignore state_referenced_locally
-  let drum = $state(track === undefined ? 0 : Math.max(0, col.tracks.indexOf(track)));
-  const knobTrack = $derived(col.kind === 'beat' ? (col.tracks[drum] ?? first) : first);
-  const knobs = $derived(knobsOf(knobTrack, col.kind !== 'beat'));
+  const knobs = $derived(knobsOf(first));
 </script>
 
 <svelte:window onpointerup={lift} onpointercancel={lift} />
@@ -128,29 +130,19 @@
 <div class="sound" style:--c={color}>
   <div class="tabs" role="tablist" aria-label={tl('Sound')}>
     <button role="tab" aria-selected={tab === 'presets'} class:sel={tab === 'presets'} onclick={() => (tab = 'presets')}>
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg>{col.kind === 'beat' ? tl('Kits') : tl('Presets')}
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg>{tl('Presets')}
     </button>
     <button role="tab" aria-selected={tab === 'knobs'} class:sel={tab === 'knobs'} onclick={() => (tab = 'knobs')}>
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7 18.5a8 8 0 1 1 10 0M12 12l3-4" /></svg>{tl('Knobs')}
     </button>
+    {#if drum}
+      <button role="tab" aria-selected={tab === 'kits'} class:sel={tab === 'kits'} onclick={() => (tab = 'kits')}><KindIcon kind="beat" size={20} />{tl('Kits')}</button>
+    {/if}
   </div>
 
   {#if tab === 'knobs'}
-    {#if col.kind === 'beat'}
-      <div class="drums" role="group" aria-label={tl('Drum')}>
-        {#each col.tracks as t, i (t)}
-          <button class:sel={t === knobTrack} aria-pressed={t === knobTrack} onclick={() => { drum = i; performer.hit(t); }}>{project.tracks[t].name}</button>
-        {/each}
-      </div>
-      <label class="own">{tl('Sound')}
-        <select value={project.tracks[knobTrack].patch ? '' : project.tracks[knobTrack].preset} onchange={(e) => { store.setPreset(knobTrack, e.currentTarget.value); void engine.audition(knobTrack, []); }}>
-          {#if project.tracks[knobTrack].patch}<option value="">{tl('Evolved')}</option>{/if}
-          {#each PRESETS[project.tracks[knobTrack].kind] as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
-        </select>
-      </label>
-    {/if}
     <div class="knobs">
-      {#key knobTrack}
+      {#key first}
         <div class="kgrid">
           {#each knobs as k (k.id)}
             <Knob label={k.label} value={k.value} min={k.min} max={k.max} step={k.step} reset={k.reset} origin={k.origin} format={k.format} {color} onChange={k.set} />
@@ -165,11 +157,11 @@
     <input type="search" placeholder={tl('Search')} bind:value={query} aria-label={tl('Search sounds')} />
   </label>
 
-  <ul class="list" aria-label={col.kind === 'beat' ? tl('Drum kits') : tl('Sounds')}>
+  <ul class="list" bind:this={list} aria-label={tab === 'kits' ? tl('Drum kits') : tl('Sounds')}>
     {#each items as i (i.id)}
       <li>
         <button class:sel={isSel(i)} aria-pressed={isSel(i)} onclick={() => pick(i)}>
-          <KindIcon kind={col.kind} size={22} />
+          <KindIcon kind={tab === 'kits' ? 'beat' : kind} preset={i.id} size={22} />
           <span>{i.name}</span>
           {#if i.user}<small>{tl('Mine')}</small>{/if}
         </button>
@@ -181,7 +173,7 @@
   </ul>
   {/if}
 
-  <div class="pads" class:few={pads.length <= 4} class:low={tab === 'knobs' || kind !== 'sampler'} style:--n={Math.min(4, pads.length)}>
+  <div class="pads" class:few={pads.length <= 4} class:low={tab === 'knobs' || kind !== 'sampler'} style:--n={drum && [5, 6, 9].includes(pads.length) ? 3 : Math.min(4, pads.length)}>
     {#each ordered as p, i}
       <button class="pad" class:lit={lit === i} onpointerdown={(e) => press(e, p, i)} onpointerleave={lift} oncontextmenu={(e) => e.preventDefault()} onclick={(e) => { if (e.detail === 0) hit(p, i); }} aria-label={p.label || tl('Pad {n}', { n: i + 1 })}>
         {#if p.label}<span>{p.label}</span>{/if}
@@ -198,12 +190,6 @@
   .tabs button.sel { color: var(--c); background: var(--surface-0); }
   .tabs svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
   .knobs { flex: 1 1 0; overflow: auto; min-height: 120px; background: #000; padding: 12px 6px; display: flex; flex-direction: column; gap: 10px; }
-  .drums { flex: 0 0 auto; display: flex; gap: 4px; padding: 6px 8px; overflow-x: auto; scrollbar-width: none; background: var(--surface-1); }
-  .own { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 0 12px 6px; background: var(--surface-1); color: var(--text-2); font-size: var(--fs-label); }
-  .own select { flex: 1; min-height: var(--ctl); }
-  .drums::-webkit-scrollbar { display: none; }
-  .drums button { flex: 1 0 auto; border-radius: 999px; background: var(--surface-2); border-color: transparent; }
-  .drums button.sel { background: var(--c); color: var(--on-track); }
   .kgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 4px; }
   .knobs .more { margin-top: auto; min-height: 44px; background: transparent; border-color: transparent; color: var(--text-2); }
   .search { display: flex; align-items: center; gap: 8px; padding: 0 14px; min-height: 52px; background: var(--surface-1); border-bottom: 1px solid var(--surface-0); color: var(--text-2); }

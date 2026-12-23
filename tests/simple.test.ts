@@ -5,46 +5,40 @@ import { Store } from '../src/store/store';
 import { plainProject } from './fixtures';
 
 describe('simple interface: columns', () => {
-  it('folds the drum tracks into one Beat column and keeps the rest in order', () => {
+  it('gives every track a column of its own, the drums too', () => {
     const p = plainProject();
     const cols = columns(p);
-    expect(cols.map((c) => c.kind)).toEqual(['beat', 'bass', 'lead', 'chord', 'bell', 'sampler']);
-    expect(cols[0].tracks).toEqual([0, 1, 2]);
-    expect(columnOf(cols, 2)?.id).toBe('beat');
-    expect(columnOf(cols, 3)?.tracks).toEqual([3]);
+    expect(cols.map((c) => c.kind)).toEqual(['kick', 'snare', 'hat', 'bass', 'lead', 'chord', 'bell', 'sampler']);
+    expect(cols.map((c) => c.tracks)).toEqual(p.tracks.map((_, i) => [i]));
+    expect(columnOf(cols, 2)?.id).toBe('t2');
   });
 
-  it('a drum track added later joins the Beat column', () => {
+  it('a drum track added later is one more column', () => {
     const p = plainProject();
     p.tracks.push(track('Hat 2', 'hat', -18));
-    expect(columns(p)[0].tracks).toEqual([0, 1, 2, 8]);
+    expect(columns(p)[8]).toMatchObject({ kind: 'hat', tracks: [8], name: 'Hat 2' });
   });
 
-  it('a project with no drums has no Beat column', () => {
+  it('a drum has a clip when it holds one itself, whatever the other drums do', () => {
     const p = plainProject();
-    p.tracks = p.tracks.filter((t) => !['kick', 'snare', 'hat'].includes(t.kind));
-    expect(columns(p).some((c) => c.kind === 'beat')).toBe(false);
-  });
-
-  it('Beat has a clip when any drum does', () => {
-    const p = plainProject();
-    const beat = columns(p)[0];
-    expect(hasClip(p, beat, 0)).toBe(true);
-    expect(hasClip(p, beat, 1)).toBe(false);
+    const [kick, , hat] = columns(p);
+    expect(hasClip(p, kick, 0)).toBe(true);
     p.patterns[1].has[2] = true;
-    expect(hasClip(p, beat, 1)).toBe(true);
+    expect(hasClip(p, hat, 1)).toBe(true);
+    expect(hasClip(p, kick, 1)).toBe(false);
   });
 });
 
 describe('simple interface: roll and thumbnails', () => {
-  it('Beat rows are the drums, hat on top', () => {
+  it('a drum opens with the whole kit, itself on top', () => {
     const p = plainProject();
-    expect(rollRows(p, columns(p)[0], 0, true).map((r) => r.label)).toEqual(['Hat', 'Snare', 'Kick']);
+    expect(rollRows(p, columns(p)[0], 0, true).map((r) => r.label)).toEqual(['Kick', 'Snare', 'Hat']);
+    expect(rollRows(p, columns(p)[2], 0, true).map((r) => r.label)).toEqual(['Hat', 'Kick', 'Snare']);
   });
 
   it('melodic rows run high to low and include the clip notes', () => {
     const p = plainProject();
-    const bass = columns(p)[1];
+    const bass = columns(p)[3];
     const rows = rollRows(p, bass, 0, true);
     expect(rows[0].note!).toBeGreaterThan(rows[rows.length - 1].note!);
     const fit = fitRows(p, rows, 0);
@@ -60,7 +54,7 @@ describe('simple interface: roll and thumbnails', () => {
       expect(b.y).toBeGreaterThanOrEqual(0);
       expect(b.y).toBeLessThanOrEqual(1);
     }
-    expect(thumb(p, columns(p)[0], 0).length).toBe(4 + 2 + 8);
+    expect(columns(p).slice(0, 3).map((c) => thumb(p, c, 0).length)).toEqual([4, 2, 8]);
   });
 
   it('pads play notes on melodic tracks and nothing on drums', () => {
@@ -73,9 +67,9 @@ describe('simple interface: roll and thumbnails', () => {
 });
 
 describe('simple interface: store groups', () => {
-  it('creates, duplicates and deletes the Beat clip as one undo step each', () => {
+  it('creates, duplicates and deletes the clips of a group as one undo step each', () => {
     const s = new Store(plainProject());
-    const beat = columns(s.get())[0];
+    const beat = { ...columns(s.get())[0], tracks: [0, 1, 2] };
     s.createClips(beat.tracks, 2);
     expect(beat.tracks.every((t) => s.get().patterns[2].has[t])).toBe(true);
     s.undo();
@@ -90,26 +84,13 @@ describe('simple interface: store groups', () => {
 
   it('a longer clip grows the scene, and the scene shrinks back', () => {
     const s = new Store(plainProject());
-    const bass = columns(s.get())[1];
+    const bass = columns(s.get())[3];
     s.setClipLen(bass.tracks, 0, 32);
     expect(s.get().patterns[0].length).toBe(32);
     expect(clipLen(s.get(), bass, 0)).toBe(32);
     expect(s.get().patterns[0].trackLen[0]).toBe(16);
     s.setClipLen(bass.tracks, 0, 16);
     expect(s.get().patterns[0].length).toBe(16);
-  });
-});
-
-describe('simple interface: mixer', () => {
-  it('a column fader moves every drum by the same amount', async () => {
-    const { shiftVols, columnVol } = await import('../src/simple');
-    const p = plainProject();
-    expect(columnVol(p, columns(p)[0])).toBe(-4);
-    expect(shiftVols([-4, -8, -18], -4, -1)).toEqual([-1, -5, -15]);
-    expect(shiftVols([-4, -8], -4, 10)).toEqual([6, 6]);
-    expect(shiftVols([-4, -8], -4, -60)).toEqual([-60, -60]);
-    // up from silence: the tracks come back together
-    expect(shiftVols([-60, -60], -60, -20)).toEqual([-20, -20]);
   });
 });
 

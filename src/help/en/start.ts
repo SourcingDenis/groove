@@ -22,7 +22,7 @@ export const start = {
       steps(
         'On the first run tap a style. Its beat starts at once.',
         'Tap a clip to start it, tap it again ([[Edit ›]]) to see its notes.',
-        'Tap the grid to add or remove notes. On [[Beat]] each row is a drum.',
+        'Tap the grid to add or remove notes. On a drum the rows are the whole kit, a row for each.',
         'Open an empty clip and tap [[Generate]]. Roll with 🎲, keep with [[Use]]. The button [[Next: {part}]] leads to the next instrument.',
         'With two rows filled switch to [[Song]] at the top and tap [[Make a song from the rows]].',
         'Open ⋯ → [[Share and export]] and send a link.',
@@ -64,7 +64,7 @@ export const start = {
       ),
       h('Phone: three screens and ⋯'),
       list(
-        '**Clips.** Columns are instruments, rows are scenes. All the drums share one [[Beat]] column. The switch at the top turns the screen into [[Song]].',
+        '**Clips.** Columns are instruments, rows are scenes. Every drum of the kit has a column of its own. The switch at the top turns the screen into [[Song]].',
         '**Notes.** Opens when you tap a clip twice. One roll for every instrument, with [[Generate]] or [[Develop]] in the bottom bar.',
         '**Sound.** Opens from the instrument icon at the top of a column: [[Presets]] and [[Knobs]]. The button [[Effects, Evolve, sampler]] opens the full sound page.',
         '**⋯** holds everything else: Ideas, sharing, live playing, tempo and key, mixer, tracks, settings.',

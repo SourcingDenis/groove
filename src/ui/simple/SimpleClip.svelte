@@ -3,11 +3,12 @@
   import type { Engine, PlayPosition } from '../../engine/engine';
   import { isPoly, LENGTHS, type Project } from '../../model';
   import { addNote, clampLen, gridLevel, noteAt, rects, removePitch, rulerLabel } from '../../pianoroll';
-  import { frameRows, canStretch, clipLen, fitRows, followPage, hasClip, nextZoom, rollRows, stepWidth, type Column, type RollRow, type RollZoom } from '../../simple';
+  import { frameRows, canStretch, clipLen, drumTracks, fitRows, followPage, hasClip, isDrum, nextZoom, rollRows, stepWidth, type Column, type RollRow, type RollZoom } from '../../simple';
   import type { Store } from '../../store/store';
   import { onMount, tick, untrack } from 'svelte';
   import Icon from '../Icon.svelte';
   import QuantizeSlider from '../QuantizeSlider.svelte';
+  import KindIcon from './KindIcon.svelte';
   import { gen, type Ghost } from './gen.svelte';
   import { pieceOf } from '../../lab/similar';
   import { notifyUndo } from '../toast.svelte';
@@ -24,16 +25,24 @@
     onStep: (track: number, step: number) => void;
     /** a generated take, drawn dashed over the clip until it is kept or dropped */
     ghost?: Ghost | null;
+    /** a tap on the name of another drum: go on with that one */
+    onDrum: (track: number) => void;
   }
-  let { project, store, engine, pos, playing, col, scene, onStep, ghost = null }: Props = $props();
+  let { project, store, engine, pos, playing, col, scene, onStep, ghost = null, onDrum }: Props = $props();
 
   const ROW = 44;
-  const LABEL_W = 44;
+  /** a drum's clip shows the whole kit around it: this drum on top, the others to write against */
+  const drum = $derived(isDrum(col.kind));
+  const LABEL_W = $derived(drum ? 60 : 44);
   const RULER_H = 30;
 
   const pt = $derived(project.patterns[scene]);
-  // a take longer than the clip shows at its own length until it is written
-  const total = $derived(Math.max(clipLen(project, col, scene), (ghost?.bars ?? 0) * 16));
+  const own = $derived(clipLen(project, col, scene));
+  // a take longer than the clip shows at its own length until it is written; so do the other drums
+  const kit = $derived(drum ? drumTracks(project).filter((t) => project.patterns[scene].has[t]).map((t) => Math.min(pt.trackLen[t] ?? pt.length, pt.length)) : []);
+  const total = $derived(Math.max(own, ...kit, (ghost?.bars ?? 0) * 16));
+  /** the length on the buttons: the take's, else this clip's */
+  const shownLen = $derived(ghost ? total : own);
   let zoom = $state<RollZoom>('bar');
   const fit = $derived(zoom === 'fit');
   // the pitch window moves by octaves; it starts around the notes already there
@@ -58,8 +67,9 @@
     if (!idx.length || allRows[0]?.note === null || (!ghost && !hasClip(project, col, scene))) return allRows;
     return allRows.slice(Math.max(0, Math.min(...idx) - 1), Math.min(allRows.length, Math.max(...idx) + 2));
   });
+  const colorOf = (t: number) => `var(--clip-${project.tracks[t].color % 14})`;
   const lenOf = (t: number) => Math.max(1, Math.min(pt.trackLen[t] ?? pt.length, pt.length));
-  const melodic = $derived(col.kind !== 'beat' && project.tracks[col.tracks[0]].kind !== 'sampler');
+  const melodic = $derived(!drum && project.tracks[col.tracks[0]].kind !== 'sampler');
 
   // cells fill the screen width for one bar; longer clips scroll sideways
   let width = $state(360);
@@ -137,7 +147,7 @@
   });
   const head = $derived.by(() => {
     if (!playing) return -1;
-    const st = col.tracks.map((t) => pos.tracks[t]).find((x) => x?.clip === scene);
+    const st = [...col.tracks, ...(drum ? drumTracks(project) : [])].map((t) => pos.tracks[t]).find((x) => x?.clip === scene);
     return st && st.pos >= 0 ? st.pos % total : -1;
   });
 
@@ -312,11 +322,11 @@
   }
 </script>
 
-<div class="clip" bind:clientWidth={width}>
+<div class="clip" bind:clientWidth={width} style:--lw={`${LABEL_W}px`}>
   <div class="tools">
     <div class="seg" role="group" aria-label={tl('Clip length')}>
       {#each LENGTHS as n}
-        <button class:sel={total === n} aria-pressed={total === n} aria-label={barsLabel(n)} onclick={() => setLen(n)}>{total === n ? barsLabel(n) : n / 16}</button>
+        <button class:sel={shownLen === n} aria-pressed={shownLen === n} aria-label={barsLabel(n)} onclick={() => setLen(n)}>{shownLen === n ? barsLabel(n) : n / 16}</button>
       {/each}
     </div>
     {#if melodic && !fit}
@@ -337,7 +347,7 @@
     <div class="empty">
       <span>{tl('Tap the grid to add notes.')}</span>
       <!-- the quickest way to a first line: let the generator write one (it has no say over audio tracks) -->
-      {#if (col.kind === 'beat' || melodic) && !gen.open}
+      {#if (drum || melodic) && !gen.open}
         <button class="make" onclick={() => (gen.open = true)}><Icon name="spark" size={18} /> {tl('Generate for me')}</button>
       {/if}
     </div>
@@ -364,8 +374,13 @@
       </div>
       <div class="body">
         <div class="labels">
-          {#each rows as r}
+          {#each rows as r, i}
+            {#if drum}
+              <button class="lab drum" class:own={i === 0} style:--c={colorOf(r.track)} aria-pressed={i === 0} disabled={i === 0 || !!ghost}
+                aria-label={tl(r.label)} onclick={() => { void engine.audition(r.track, []); onDrum(r.track); }}><KindIcon kind={project.tracks[r.track].kind} preset={project.tracks[r.track].preset} size={16} /><small>{tl(r.label)}</small></button>
+            {:else}
             <span class="lab" class:root={r.note !== null && melodic && ((r.note - project.key.root) % 12 + 12) % 12 === 0}>{r.label}</span>
+            {/if}
           {/each}
         </div>
         <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -384,7 +399,7 @@
           oncontextmenu={(e) => e.preventDefault()}
         >
           {#each rows as r, i}
-            <div class="lane" style:top={`${i * ROW_H}px`}>
+            <div class="lane" class:own={drum && i === 0} style:top={`${i * ROW_H}px`}>
               {#if !ghost && lenOf(r.track) < total}<i class="off" style:left={`${lenOf(r.track) * cellW}px`}></i>{/if}
             </div>
           {/each}
@@ -392,10 +407,10 @@
             {#if i > 0}<i class="vline {gridLevel(i)}" style:left={`${i * cellW}px`}></i>{/if}
           {/each}
           {#each ghostBars as b}
-            <i class="ghost" style:left={`${b.step * cellW + 1}px`} style:top={`${b.row * ROW_H + 2}px`} style:width={`${b.len * cellW - 2}px`} style:opacity={0.6 + b.vel * 0.4}></i>
+            <i class="ghost" style:--c={colorOf(rows[b.row].track)} style:left={`${b.step * cellW + 1}px`} style:top={`${b.row * ROW_H + 2}px`} style:width={`${b.len * cellW - 2}px`} style:opacity={0.6 + b.vel * 0.4}></i>
           {/each}
           {#each bars as b}
-            <i class="note" class:under={!!ghost} style:left={`${b.step * cellW + 1}px`} style:top={`${b.row * ROW_H + 2}px`} style:width={`${b.len * cellW - 2}px`} style:opacity={0.55 + b.vel * 0.45}></i>
+            <i class="note" class:under={!!ghost} class:side={drum && b.row > 0} style:--c={colorOf(rows[b.row].track)} style:left={`${b.step * cellW + 1}px`} style:top={`${b.row * ROW_H + 2}px`} style:width={`${b.len * cellW - 2}px`} style:opacity={0.55 + b.vel * 0.45}></i>
           {/each}
           {#if gen.piece}
             <!-- outside the piece is kept: it is shaded -->
@@ -421,7 +436,7 @@
   .sel { background: var(--selected) !important; color: var(--on-selected); }
   .ic { min-width: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-2); border-color: transparent; }
   .ic svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-  .bars { flex: 0 0 auto; display: flex; gap: 2px; padding: 0 8px 4px 44px; background: var(--surface-1); }
+  .bars { flex: 0 0 auto; display: flex; gap: 2px; padding: 0 8px 4px var(--lw); background: var(--surface-1); }
   .bars button { flex: 1; min-width: 0; padding: 0; background: var(--surface-2); border-color: transparent; color: var(--text-2); font-variant-numeric: tabular-nums; }
   .bars .here { background: var(--surface-3); color: var(--text-1); font-weight: 700; }
   .bars .live { box-shadow: inset 0 -3px 0 var(--accent); }
@@ -432,12 +447,18 @@
   .scroll { flex: 1 1 auto; overflow: auto; min-height: 0; overscroll-behavior: contain; background: var(--surface-0); }
   .inner { position: relative; }
   .ruler { position: sticky; top: 0; z-index: 3; display: flex; background: var(--surface-1); border-bottom: 1px solid var(--surface-0); }
-  .corner { position: sticky; left: 0; flex: 0 0 44px; background: var(--surface-1); z-index: 1; }
+  .corner { position: sticky; left: 0; flex: 0 0 var(--lw); background: var(--surface-1); z-index: 1; }
   .tick { flex: 0 0 var(--cw); font-size: 11px; color: var(--text-2); line-height: 30px; padding-left: 2px; white-space: nowrap; overflow: visible; font-variant-numeric: tabular-nums; }
   .tick.step { color: transparent; }
   .body { display: flex; }
-  .labels { position: sticky; left: 0; z-index: 2; flex: 0 0 44px; background: var(--surface-1); }
+  .labels { position: sticky; left: 0; z-index: 2; flex: 0 0 var(--lw); background: var(--surface-1); }
   .lab { display: flex; align-items: center; justify-content: center; height: var(--rh); font-size: 12px; color: var(--text-2); border-bottom: 1px solid var(--surface-0); overflow: hidden; white-space: nowrap; }
+  /* the kit's names switch the drum; the one being written is lit */
+  .lab.drum { width: 100%; min-height: 0; flex-direction: column; gap: 1px; padding: 0 2px; border: 0; border-bottom: 1px solid var(--surface-0); border-radius: 0; background: transparent; opacity: 1; }
+  .lab.drum small { max-width: 100%; font-size: 11px; line-height: 1.05; white-space: normal; text-align: center; }
+  .lab.drum.own { color: var(--c); background: var(--surface-3); font-weight: 700; }
+  .lane.own { background: var(--surface-3) !important; }
+  .note.side { opacity: .55 !important; }
   .lab.root { color: var(--text-1); font-weight: 700; }
   .surface { position: relative; flex: 0 0 auto; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   .surface.wide { touch-action: pan-x pan-y; }

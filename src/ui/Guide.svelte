@@ -4,6 +4,7 @@
    * already playing over the parts accepted before it, and has one main button that goes on. What is accepted is written
    * to the project at once, so leaving half way loses nothing. The rules are in lab/guide.ts.
    */
+  import { kitTracks } from '../tracks';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { barsText, tl } from '../i18n.svelte';
   import type { Engine, PlayPosition } from '../engine/engine';
@@ -239,7 +240,7 @@
   }
   const sounds = $derived(role === 'beat' ? KITS.map((k) => ({ id: k.id as string, name: k.name as string }))
     : role && mine.length ? PRESETS[project.tracks[mine[0]].kind].map((x) => ({ id: x.id, name: x.name })) : []);
-  const sound = $derived(!mine.length ? '' : role === 'beat' && !mine.every((t) => project.tracks[t].preset === project.tracks[mine[0]].preset) ? '' : project.tracks[mine[0]].preset);
+  const sound = $derived(!mine.length ? '' : role === 'beat' && !kitTracks(project.tracks).every((t) => project.tracks[t].preset === project.tracks[mine[0]].preset) ? '' : project.tracks[mine[0]].preset);
   function setSound(id: string) {
     if (role === 'beat') store.applyKit(id);
     else if (mine.length) store.setPreset(mine[0], id);

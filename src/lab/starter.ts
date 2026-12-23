@@ -2,6 +2,8 @@ import { defaultProject, emptyPattern, LENGTHS, NEW_BARS, type DeviceKind, type 
 import { Store } from '../store/store';
 import { generateScene, newSeed, type MoodId, type PartKind } from './generate';
 import { RANGE } from './phrase';
+import { kitParts } from '../tracks';
+import { spreadBeat } from './kit';
 
 /** A style to start a project from: tempo, key, a mood and the shape of each part. */
 export interface Genre {
@@ -228,8 +230,17 @@ export function applyGenre(store: Store, genre: Genre) {
   store.setSwing(genre.swing);
   store.setKey({ ...genre.key });
   const { kit, presets, mix = {}, fx = [], lfos = [] } = genre.sound;
-  const at = (kind: TrackKind) => store.get().tracks.findIndex((t) => t.kind === kind);
+  const parts = kitParts(store.get().tracks);
+  // a style whose snare is a clap has it on the clap's channel, and the kit's snare under it
+  const clapped = !!presets.snare?.startsWith('clap') && parts.clap !== undefined && parts.clap !== parts.snare;
+  const at = (kind: TrackKind) => (kind === 'snare' && clapped ? parts.clap!
+    : kind === 'snare' ? parts.snare : kind === 'hat' ? parts.closed : undefined) ?? store.get().tracks.findIndex((t) => t.kind === kind);
   store.applyKit(kit);
+  if (parts.clap !== undefined && parts.snare !== undefined && parts.clap !== parts.snare) {
+    // one of the two leads the backbeat, the other only thickens it
+    if (clapped) store.setMix(parts.snare, 'vol', -13);
+    else store.setMix(parts.clap, 'vol', -13);
+  }
   for (const [kind, preset] of Object.entries(presets) as [TrackKind, string][]) {
     const i = at(kind);
     if (i >= 0) store.setPreset(i, preset);
@@ -242,6 +253,7 @@ export function applyGenre(store: Store, genre: Genre) {
       if (key === 'duck') store.setDuck(i, v);
       else if (key === 'tone' || key === 'decay') store.setParam(i, key, v);
       else store.setMix(i, key, v);
+      if (kind === 'hat' && key === 'vol' && parts.open !== undefined) store.setMix(parts.open, 'vol', v);
     }
   }
   fx.forEach((d, n) => {
@@ -274,7 +286,7 @@ export function starterProject(genre: Genre, seed = newSeed(), bars = NEW_BARS):
     genre.styles,
   );
   const writes = [
-    ...(r.drums ? ([['kick', r.drums.kick], ['snare', r.drums.snare], ['hat', r.drums.hat]] as const).map(([k, hits]) => ({ track: idx([k]), hits })) : []),
+    ...(r.drums ? spreadBeat(base, r.drums) : []),
     { track: idx(['chord']), hits: r.chords },
     { track: idx(['bass']), hits: r.bass },
     { track: idx(['lead']), hits: r.melody },

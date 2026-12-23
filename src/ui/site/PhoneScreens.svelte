@@ -10,7 +10,7 @@
   import { reveal } from './fx';
   import { addStop, go, next, type Stop } from './hold';
 
-  // clips: [column, row, colour] — column 0 is the Beat
+  // clips: [column, row, colour] — column 0 is the kick
   const CLIPS: [number, number][] = [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [0, 2], [2, 2], [1, 3]];
   const has = (c: number, r: number) => CLIPS.some(([x, y]) => x === c && y === r);
   const COLS = ['var(--track-0)', 'var(--track-1)', 'var(--track-3)'];
@@ -35,7 +35,7 @@
 
   const screens = $derived([
     { id: 'clips', title: tl('Clips'), text: tl('Columns are instruments, rows are parts of the song, and ▶ by a row number plays the whole row. Tap + to start a clip, tap a clip to play it, tap again to edit.') },
-    { id: 'roll', title: tl('Notes'), text: tl('One roll for every instrument: notes in the key for synths, a row per drum on the Beat. Tap, drag right for longer.') },
+    { id: 'roll', title: tl('Notes'), text: tl('One roll for every instrument: notes in the key for synths, a row per drum of the kit. Tap, drag right for longer.') },
     { id: 'sound', title: tl('Sounds'), text: tl('Presets and kits with search, eight knobs, and pads to hear the sound right away.') },
     { id: 'mix', title: tl('Mixer'), text: tl('One tall fader per instrument with mute and solo. Everything else waits under ⋯.') },
   ]);
@@ -63,7 +63,7 @@
   <div class="phone" aria-hidden="true">
     <div class="bar">
       {#if s.id === 'clips'}<i class="b-l">‹</i><b>My beat</b><i class="b-r">⋯</i>
-      {:else if s.id === 'roll'}<i class="b-l">‹</i><span class="tabs"><b style="color:var(--track-0)">Beat</b><b class="on" style="color:var(--track-1)">Bass</b><b style="color:var(--track-3)">Lead</b></span>
+      {:else if s.id === 'roll'}<i class="b-l">‹</i><span class="tabs"><b style="color:var(--track-0)">Kick</b><b class="on" style="color:var(--track-1)">Bass</b><b style="color:var(--track-3)">Lead</b></span>
       {:else if s.id === 'sound'}<i class="b-l">‹</i><b>Bass</b><i class="b-r small">Done</i>
       {:else}<i class="b-l">‹</i><b>Mixer</b><i class="b-r"></i>{/if}
     </div>
@@ -73,14 +73,14 @@
         <div class="grid">
           <span class="rh">■</span>
           {#each [0, 1, 2] as c}
-            <span class="ch" style="color:{COLS[c]}"><b>{c === 0 ? '▦' : c === 1 ? '∿' : '≋'}</b><small>{[tl('Beat'), tl('Bass'), tl('Lead')][c]}</small></span>
+            <span class="ch" style="color:{COLS[c]}"><b>{c === 0 ? '◉' : c === 1 ? '∿' : '≋'}</b><small>{[tl('Kick'), tl('Bass'), tl('Lead')][c]}</small></span>
           {/each}
           {#each [0, 1, 2, 3, 4] as r}
             <span class="rl" class:live={r === 0}>{r + 1}<small>▶</small></span>
             {#each [0, 1, 2] as c}
               {#if has(c, r)}
                 <span class="clip" class:live={r === 0} style="--c:{COLS[c]}">
-                  {#each Array.from({ length: c === 0 ? 8 : 4 }, (_, k) => k) as k}<i style="left:{6 + k * (c === 0 ? 11 : 21)}%;top:{c === 0 ? 30 + (k % 3) * 18 : 25 + ((k * 37 + r * 13) % 50)}%"></i>{/each}
+                  {#each Array.from({ length: c === 0 ? 8 : 4 }, (_, k) => k) as k}<i style="left:{6 + (c === 0 ? k % 4 : k) * 21}%;top:{c === 0 ? 34 + (k >> 2) * 26 : 25 + ((k * 37 + r * 13) % 50)}%"></i>{/each}
                   {#if r === 0}<em></em>{/if}
                 </span>
               {:else}

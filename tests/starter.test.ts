@@ -26,7 +26,10 @@ describe('starter projects', () => {
   it.each(GENRES.map((g) => [g.id, g] as const))('%s: names real sounds and settings, and they reach the project', (_, g) => {
     expect(KITS.some((k) => k.id === g.sound.kit)).toBe(true);
     const p = starterProject(g, 1);
-    const of = (kind: string) => p.tracks.find((t) => t.kind === kind)!;
+    // a style whose snare is a clap plays it on the clap's channel
+    const clapped = g.sound.presets.snare === 'clapx';
+    const of = (kind: string) => p.tracks.find((t) => (kind === 'snare' && clapped ? t.name === 'Clap' : t.kind === kind))!;
+    if (clapped) expect(p.tracks.find((t) => t.name === 'Snare')!.preset).toBe(g.sound.kit);
     for (const [kind, id] of Object.entries(g.sound.presets)) {
       expect(PRESETS[kind as keyof typeof PRESETS].some((x) => x.id === id), `${kind}/${id}`).toBe(true);
       expect(of(kind).preset).toBe(id);

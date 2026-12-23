@@ -329,7 +329,7 @@
   .grid.wide .tools[open] { flex-basis: 100%; order: 1; }
   .label.pick { min-height: var(--ctl); padding: 0 4px; border-color: transparent; background: transparent; text-align: left; }
   .label.pick.sel { color: var(--text-1); font-weight: 600; background: var(--surface-3); }
-  .grid.wide .tools summary { padding: 2px; }
+  .grid.wide .tools summary { padding: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .grid.wide { container-type: inline-size; }
   .grid.wide .head { gap: 3px; }
   .grid.wide .rollbtn { padding: 0 6px; }

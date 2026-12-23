@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { routeMidi } from '../src/live/input';
 import { getPreset } from '../src/presets';
-import { columns, strips } from '../src/simple';
+import { columns, rollRows } from '../src/simple';
 import { Store } from '../src/store/store';
 import { beatTracks, NEW_DRUMS } from '../src/tracks';
 import { plainProject } from './fixtures';
 
 describe('drums as channels of their own', () => {
-  it('every drum can be added, starts on its own sound, and belongs to the Beat', () => {
+  it('every drum can be added, starts on its own sound, and has a column of its own', () => {
     for (const d of NEW_DRUMS) {
       const s = new Store(plainProject());
       s.addTrack(d.id);
@@ -16,7 +16,7 @@ describe('drums as channels of their own', () => {
       expect(['kick', 'snare', 'hat']).toContain(t.kind);
       // only a real kick may trigger the sidechain
       if (d.id !== 'kick') expect(t.kind).not.toBe('kick');
-      expect(columns(s.get())[0].tracks).toContain(8);
+      expect(columns(s.get())[8].tracks).toEqual([8]);
     }
   });
 
@@ -28,18 +28,20 @@ describe('drums as channels of their own', () => {
     expect(s.get().tracks.slice(8).map((t) => t.preset)).toEqual(['tomx', 'crashx']);
   });
 
-  it('the phone mixer unfolds the Beat into its drums', () => {
+  it('a drum opens with the rest of the kit under it', () => {
     const s = new Store(plainProject());
     s.addTrack('tom');
-    const cols = columns(s.get());
-    expect(strips(s.get(), cols, false)).toEqual(cols);
-    expect(strips(s.get(), cols, true).slice(0, 5).map((c) => c.tracks)).toEqual([[0, 1, 2, 8], [0], [1], [2], [8]]);
+    const at = (c: number) => rollRows(s.get(), columns(s.get())[c], 0, true).map((r) => r.track);
+    expect(at(0)).toEqual([0, 1, 2, 8]);
+    expect(at(8)).toEqual([8, 0, 1, 2]);
+    // a synth keeps to itself
+    expect(new Set(at(3))).toEqual(new Set([3]));
   });
 
-  it('a written beat goes to the kit and the clap, not to the crash', () => {
+  it('a written beat goes to one of each drum of the kit, not to the crash', () => {
     const s = new Store(plainProject());
     (['clap', 'open', 'crash', 'hat'] as const).forEach((d) => s.addTrack(d));
-    expect(beatTracks(s.get().tracks)).toEqual([0, 1, 2, 8, 11]);
+    expect(beatTracks(s.get().tracks)).toEqual([0, 1, 2, 8, 9]);
   });
 
   it('a MIDI kit plays the drum that has a channel, else its nearest relative', () => {

@@ -22,7 +22,7 @@ export const sound = {
       ),
       h('Which preset for what'),
       list(
-        '**Kit.** [[Kit (all drums)]] changes kick, snare and hat together. Kits with a + are heavier. 808 suits trap and electro, 909 house and techno, Lo-fi hip-hop.',
+        '**Kit.** [[Kit (all drums)]] changes kick, snare and closed hat together; on a phone it is the tab [[Kits]] in the sound of any drum. The open hat, the clap and the tom keep their sounds. Kits with a + are heavier. 808 suits trap and electro, 909 house and techno, Lo-fi hip-hop.',
         '**Bass.** Sub lies under everything and is almost inaudible on a phone speaker. Reese and Growl are characters in their own right, and Vowel almost speaks. Acid 303 and Acid square come alive with slides and accents. Offbeat and EBM are made for short notes.',
         '**Lead.** Supersaw is wide and loud, Soft leaves room for a voice. Pluck is a string, Digital changes its wave inside every note.',
         '**Chords.** Pad and Strings for long notes, E-piano and Organ for playing, Dub stab for short hits with a delay. Harp, Nylon and Pizzicato are plucked strings.',

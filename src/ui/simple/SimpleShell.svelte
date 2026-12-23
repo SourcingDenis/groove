@@ -18,7 +18,7 @@
   import { pitchClassName, SCALES } from '../../notes';
   import { tapTempo } from '../../tempo';
   import type { UserPreset } from '../../presets';
-  import { columns, hasClip, isDrum, usedScenes, type Column } from '../../simple';
+  import { columns, drumTracks, hasClip, isDrum, usedScenes, type Column } from '../../simple';
   import type { Store } from '../../store/store';
   import { MAX_TRACKS, type NewTrack } from '../../tracks';
   import Hint from '../Hint.svelte';
@@ -104,7 +104,7 @@
   }
 
   // --- screens: a stack, mirrored in the browser history so Back (and the iOS swipe) goes back ---
-  type Screen = { kind: 'grid' } | { kind: 'clip'; col: string; scene: number } | { kind: 'sound'; col: string; /** the drum to show first */ track?: number } | { kind: 'page'; page: MorePage };
+  type Screen = { kind: 'grid' } | { kind: 'clip'; col: string; scene: number } | { kind: 'sound'; col: string; } | { kind: 'page'; page: MorePage };
   let stack = $state<Screen[]>([{ kind: 'grid' }]);
   const top = $derived(stack[stack.length - 1]);
   const mark = (simple: number) => ({ ...(history.state ?? {}), simple });
@@ -190,13 +190,13 @@
     dismissHint(PHONE_HINTS.grid.id); // the gesture the card teaches has just been used
     hintTick++;
     // a newcomer's first empty clips open with the generator already holding a take: a line to hear beats a blank roll
-    if (c.kind !== 'sampler' && !hasClip(p.project, c, scene) && autoGenerateLeft(storage())) {
+    if (c.kind !== 'sampler' && !hasClip(p.project, c, scene) && !(isDrum(c.kind) && drumTracks(p.project).some((t) => p.project.patterns[scene].has[t])) && autoGenerateLeft(storage())) {
       usedAutoGenerate(storage());
       gen.open = true;
     }
   }
-  function openSound(c: Column, track?: number) {
-    push({ kind: 'sound', col: c.id, track });
+  function openSound(c: Column) {
+    push({ kind: 'sound', col: c.id });
   }
   function openPage(page: MorePage) {
     more = false;
@@ -220,8 +220,7 @@
     } else p.store.addTrack(kind);
     if (p.project.tracks.length === before) return;
     const added = columns(p.store.get()).find((c) => c.tracks.includes(before));
-    // a single drum: its own knobs and sounds, not the kits
-    if (added) openSound(added, added.kind === 'beat' && kind !== 'beat' ? before : undefined);
+    if (added) openSound(added);
   }
 
   // --- the clip menu (hold a clip) ---
@@ -233,9 +232,9 @@
     menu = null;
     if (to >= 0) notifyUndo(tl('Clip duplicated'), p.store);
   }
-  /** Four variations of a one-instrument clip, as different as possible, into the empty scenes below (variation.ts). */
+  /** Four variations of a clip, as different as possible, into the empty scenes below (variation.ts). */
   function vary() {
-    if (!menu || !menuCol || menuCol.tracks.length !== 1) return;
+    if (!menu || !menuCol ) return;
     const to = p.store.variationsBelow(menuCol.tracks[0], menu.scene, 'clones', 4, newSeed());
     menu = null;
     if (to.length) notifyUndo(tl('Variations in scenes {a}–{b}', { a: to[0] + 1, b: to[to.length - 1] + 1 }), p.store);
@@ -287,7 +286,8 @@
   function gotoRole(role: Role) {
     const t = top;
     if (t.kind !== 'clip') return;
-    let c = cols.find((x) => roleOf(x.kind) === role);
+    // the beat opens on its kick
+    let c = cols.find((x) => x.kind === (role === 'beat' ? 'kick' : ROLE_KIND[role])) ?? cols.find((x) => roleOf(x.kind) === role);
     if (!c) {
       const kind = ROLE_KIND[role];
       const before = p.project.tracks.length;
@@ -301,6 +301,12 @@
     p.store.selectPattern(t.scene);
     swap({ kind: 'clip', col: c.id, scene: t.scene });
   }
+
+  // the kit alone fills the tabs: the open one is kept in sight
+  let tabsEl: HTMLDivElement | undefined = $state();
+  $effect(() => {
+    if (top.kind === 'clip' && top.col) tabsEl?.querySelector('.sel')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+  });
 
   let more = $state(false);
   const PAGES: { id: MorePage; label: string; hint: string }[] = [
@@ -350,13 +356,13 @@
       {@const cur = colById(top.col)}
       {@const scene = top.scene}
       <button class="ic" onclick={back} aria-label={tl('Back')}><Icon name="left" size={20} /></button>
-      <div class="tabs" role="tablist" aria-label={tl('Clips of this scene')}>
+      <div class="tabs" role="tablist" aria-label={tl('Clips of this scene')} bind:this={tabsEl}>
         {#each cols as c (c.id)}
           <button role="tab" aria-selected={c.id === top.col} class:sel={c.id === top.col} style:color={color(c)}
             onclick={() => swap({ kind: 'clip', col: c.id, scene })}>{colName(c)}</button>
         {/each}
       </div>
-      {#if cur}<button class="ic" style:color={color(cur)} onclick={() => openSound(cur)} aria-label={tl('Sound of {name}', { name: colName(cur) })}><KindIcon kind={cur.kind} /></button>{/if}
+      {#if cur}<button class="ic" style:color={color(cur)} onclick={() => openSound(cur)} aria-label={tl('Sound of {name}', { name: colName(cur) })}><KindIcon kind={cur.kind} preset={p.project.tracks[cur.tracks[0]].preset} /></button>{/if}
     {:else if top.kind === 'sound'}
       {@const cur = colById(top.col)}
       <button class="ic" onclick={back} aria-label={tl('Back')}><Icon name="left" size={20} /></button>
@@ -397,7 +403,8 @@
         {#key `${top.col}:${top.scene}`}
           <!-- the roll, and under it the generator; sideways, side by side -->
           <div class="edit">
-            <SimpleClip project={p.project} store={p.store} engine={p.engine} pos={p.pos} playing={p.playing} col={cur} scene={top.scene} onStep={p.onStep} {ghost} />
+            <SimpleClip project={p.project} store={p.store} engine={p.engine} pos={p.pos} playing={p.playing} col={cur} scene={top.scene} onStep={p.onStep} {ghost}
+              onDrum={(t) => { const c = cols.find((x) => x.tracks.includes(t)); if (c) swap({ kind: 'clip', col: c.id, scene: top.kind === 'clip' ? top.scene : 0 }); }} />
             {#if gen.open}
               <SimpleGen project={p.project} store={p.store} engine={p.engine} {cols} col={cur} scene={top.scene} {canAdd} bind:ghost onGoto={gotoRole} onScene={gotoScene} />
             {/if}
@@ -407,7 +414,7 @@
     {:else if top.kind === 'sound'}
       {@const cur = colById(top.col)}
       {#if cur}
-        <SimpleSound project={p.project} store={p.store} engine={p.engine} performer={p.performer} col={cur} track={top.track} userPresets={p.userPresets}
+        <SimpleSound project={p.project} store={p.store} engine={p.engine} performer={p.performer} col={cur} userPresets={p.userPresets}
           onMore={() => { p.onSoundTrack(cur.tracks[0]); openPage('sound'); }} />
       {/if}
     {:else if top.page === 'mixer'}
@@ -481,7 +488,7 @@
               <li style:--c={`var(--clip-${t.color % 14})`}>
                 <i class="dot" aria-hidden="true"></i>
                 <input value={t.name} aria-label={tl('Track name')} onchange={(e) => p.store.renameTrack(i, e.currentTarget.value)} />
-                {#if isDrum(t.kind)}<small>{tl('Beat')}</small>{/if}
+                {#if isDrum(t.kind)}<small>{tl('Drum')}</small>{/if}
                 <button onclick={() => p.store.moveTrack(i, i - 1)} disabled={i === 0} aria-label={tl('Move up')}><Icon name="arrow-up" size={16} /></button>
                 <button onclick={() => p.store.moveTrack(i, i + 1)} disabled={i === p.project.tracks.length - 1} aria-label={tl('Move down')}><Icon name="arrow-down" size={16} /></button>
                 <button class="danger" onclick={() => { p.store.removeTrack(i); notifyUndo(tl('Track removed'), p.store); }} disabled={p.project.tracks.length <= 1} aria-label={tl('Remove {name}', { name: t.name })}><Icon name="close" size={16} /></button>
@@ -528,9 +535,7 @@
     <button class="mi" onclick={() => { menu = null; openClip(c, m.scene); }}><Icon name="pencil" /> {tl('Edit notes')}</button>
     <button class="mi" onclick={() => { menu = null; generate(c, m.scene); }}><Icon name="spark" /> {written(c, m.scene) ? tl('Develop') : tl('Generate')}</button>
     <button class="mi" onclick={duplicate} disabled={!p.project.patterns.some((pt, i) => i > m.scene && c.tracks.every((t) => !pt.has[t]))}><Icon name="arrow-down" /> {tl('Duplicate below')}</button>
-    {#if c.tracks.length === 1}
-      <button class="mi" onclick={vary} disabled={!p.project.patterns.some((pt, i) => i > m.scene && !pt.has[c.tracks[0]])}><Icon name="spark" /> {tl('4 variations below')}</button>
-    {/if}
+    <button class="mi" onclick={vary} disabled={!p.project.patterns.some((pt, i) => i > m.scene && !pt.has[c.tracks[0]])}><Icon name="spark" /> {tl('4 variations below')}</button>
     <div class="colors" role="group" aria-label={tl('Colour')}>
       {#each Array.from({ length: 8 }, (_, i) => i) as ci}
         <button style:background={`var(--clip-${ci})`} class:sel={c.color % 8 === ci && c.color < CLIP_COLORS} aria-label={tl('Colour {n}', { n: ci + 1 })} onclick={() => recolor(ci)}></button>

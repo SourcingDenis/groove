@@ -22,7 +22,7 @@ export const clips = {
         'Tap a clip to start it, tap it again to edit it.',
         '▶ beside a row number plays the row, ■ at the top stops everything.',
         'Hold a clip, or tap its ⋯, to edit, duplicate, vary, recolour or delete it.',
-        '[[Beat]], [[Synth]] and [[Audio]] on the right add an instrument.',
+        '[[Drum]], [[Synth]] and [[Audio]] on the right add an instrument.',
       ),
       h('When a clip starts'),
       p('[[Launch]] sets how long a clip waits: [[None]], 1/4, 1/2, 1, 2 or 4 bars. For jamming one bar is right. For changing whole sections take four. For stutters and cuts take 1/4.'),
@@ -39,7 +39,7 @@ export const clips = {
       p('Follow actions work in the clip grid. In [Arrangement](arrangement) the timeline decides what plays.'),
       h('Tracks'),
       p('Open [[Tracks]] above the grid to rename, reorder, remove or add one, up to 16. On a phone it is ⋯ → [[Tracks]].'),
-      p('Every drum can be a track of its own, with its own steps, sound, fader and effects: clap, rim, tom, conga, open hat, ride, crash, shaker, cowbell. On a phone add one with [[Drum]] beside the grid; it joins the [[Beat]] column. A beat generated on the phone goes to the kick, snare, hat and clap; the others are yours to write. Only a kick pushes the bass aside with the [sidechain](mixer).'),
+      p('Every drum is a track of its own, with its own clips, sound, fader and effects. A new project has six: kick, closed hat, open hat, snare, clap and tom. A generated beat is spread over them. Rim, conga, ride, crash, shaker and cowbell are added with [[Drum]] beside the grid on a phone; they are yours to write. The editor of a drum shows the whole kit, the open drum on top: tap the name of another one to go on with it. Only a kick pushes the bass aside with the [sidechain](mixer).'),
       tip('Keep a scene for one idea, and duplicate a clip before you change it. An old version one row above costs nothing.'),
       fix(
         ['Tracks stop when I launch a scene', 'They have no clip in that row, so the scene switches them off. Copy their clip down with [[Duplicate down]].'],
