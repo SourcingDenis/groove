@@ -5,7 +5,7 @@
    * on the way: at the end it comes to rest in the footer and unfolds into its last line.
    */
   import { i18n, setLang, tl } from '../../i18n.svelte';
-  import { APP_HASH } from './route';
+  import SignInCta from './SignInCta.svelte';
   import Logo from '../Logo.svelte';
 
   /** `onSame`: the brand's link to the page that is already open goes to its top */
@@ -27,7 +27,7 @@
   <div class="end">
     <button class="lang" onclick={() => setLang(i18n.lang === 'uk' ? 'en' : 'uk')}
       aria-label={tl('Switch language')}>{i18n.lang === 'uk' ? 'EN' : 'UA'}</button>
-    <a class="btn primary" href={APP_HASH}>{tl('Open Groove')}</a>
+    <SignInCta small />
   </div>
 {/snippet}
 
@@ -78,8 +78,8 @@
   .docked .free { opacity: 1; transition: opacity .35s ease .2s; }
   @media (max-width: 699px) { .free { display: none; } }
   .glass .lang { background: rgba(255, 255, 255, .08); border-color: transparent; border-radius: 999px; }
-  .glass .end .btn { border-radius: 999px; }
-  @media (max-width: 350px) { .float { padding: 0 var(--s-2); } .glass { gap: 6px; padding-left: 10px; } .glass .end { gap: 6px; } .glass .end .btn { padding: 0 10px; font-size: 13px; } .glass .brand { font-size: 16px; } }
+  .glass .end :global(.btn) { border-radius: 999px; }
+  @media (max-width: 350px) { .float { padding: 0 var(--s-2); } .glass { gap: 6px; padding-left: 10px; } .glass .end { gap: 6px; } .glass .end :global(.btn) { padding: 0 10px; font-size: 13px; } .glass .brand { font-size: 16px; } }
   @media (prefers-reduced-transparency: reduce) { .glass { background: var(--surface-1); } }
   @media (prefers-reduced-motion: reduce) { .glass, .free { transition: none; } }
 

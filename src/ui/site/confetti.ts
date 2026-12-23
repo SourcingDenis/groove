@@ -68,11 +68,16 @@ export function confetti(x: number, y: number) {
   });
 }
 
-/** For a click on a link that opens the app in this tab: a throw from the finger, or from the link when it came from the keyboard. */
-export function celebrate(e: MouseEvent, hash: string) {
+/** A plain click on a link that opens the app in this tab. */
+export function opensApp(e: MouseEvent, hash: string): boolean {
   const a = (e.target as Element).closest?.('a');
-  if (a?.getAttribute('href') !== hash || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-  const r = a.getBoundingClientRect();
+  return a?.getAttribute('href') === hash && !e.button && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey;
+}
+
+/** For such a click: a throw from the finger, or from the link when it came from the keyboard. */
+export function celebrate(e: MouseEvent, hash: string) {
+  if (!opensApp(e, hash)) return;
+  const r = (e.target as Element).closest('a')!.getBoundingClientRect();
   if (e.detail) confetti(e.clientX, e.clientY);
   else confetti(r.left + r.width / 2, r.top + r.height / 2);
 }

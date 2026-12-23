@@ -3,6 +3,7 @@
   import { features, stages } from './content';
   import { APP_HASH, featureHash } from './route';
   import Glyph from './Glyph.svelte';
+  import { signInFirst } from '../../connect/account.svelte';
   import SignInCta from './SignInCta.svelte';
   import SiteBar from './SiteBar.svelte';
   import { reveal } from './fx';
@@ -34,10 +35,7 @@
       <p class="kicker">{stage.n} · {stage.title} · {stage.text}</p>
       <h1>{f.title}</h1>
       <p class="lead">{f.lead}</p>
-      <div class="try">
-        <a class="btn primary big" href={APP_HASH}>{tl('Try it in Groove')} →</a>
-        <SignInCta />
-      </div>
+      <SignInCta />
     </div>
     <div class="art"><Glyph id={f.id} big /></div>
   </header>
@@ -73,7 +71,7 @@
   <nav class="pager" aria-label={tl('More features')}>
     {#if prev}<a class="pg" href={featureHash(prev.id)}><small>← {tl('Previous')}</small><span>{prev.title}</span></a>{:else}<span></span>{/if}
     {#if next}<a class="pg nx" href={featureHash(next.id)}><small>{tl('Next')} →</small><span>{next.title}</span></a>
-    {:else}<a class="pg nx" href={APP_HASH}><small>{tl('That is everything')} →</small><span>{tl('Open Groove')}</span></a>{/if}
+    {:else}<a class="pg nx" href={APP_HASH}><small>{tl('That is everything')} →</small><span>{tl(signInFirst() ? 'Sign in with Google' : 'Open Groove')}</span></a>{/if}
   </nav>
 
   <ol class="strip" aria-label={tl('All features')}>
@@ -93,7 +91,6 @@
   .kicker { margin: 0 0 var(--s-3); font: 600 12px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--c); }
   h1 { margin: 0; font: 700 clamp(32px, 5vw, 56px)/1.05 var(--mono); letter-spacing: -0.03em; }
   .lead { margin: var(--s-6) 0 var(--s-8); font-size: 18px; line-height: 1.65; color: var(--text-2); max-width: 620px; }
-  .try { display: flex; flex-wrap: wrap; align-items: start; gap: var(--s-3); }
   .art { padding: var(--s-6); background: var(--surface-1); border: 1px solid var(--divider); border-top: 3px solid var(--c); border-radius: 6px; align-self: start; }
 
   h2 { margin: 0 0 var(--s-4); font: 700 13px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--text-2); }

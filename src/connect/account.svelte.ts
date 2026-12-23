@@ -30,6 +30,9 @@ function readEmail(): string | null {
 /** `email`: who is signed in. `codeFor`: the address a code was just sent to; it outlives the sheet, as people leave it to read their mail. */
 export const account = $state<{ email: string | null; codeFor: string | null }>({ email: ACCOUNTS ? readEmail() : null, codeFor: null });
 
+/** The site leads into the app through a sign-in: true until someone is signed in. */
+export const signInFirst = () => ACCOUNTS && !account.email;
+
 let client: Promise<SupabaseClient> | null = null;
 export function supabase(): Promise<SupabaseClient> {
   client ??= import('@supabase/supabase-js').then(({ createClient }) => {
