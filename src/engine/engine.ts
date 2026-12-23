@@ -1049,7 +1049,7 @@ export class Engine {
   private makeVoice(i: number, track: Project['tracks'][number]): Voice {
     const source = () => {
       const tr = this.store.get().tracks[i];
-      return { buffer: getSample(tr?.sample ?? null), slices: tr?.slices ?? 1, root: tr?.root, loop: tr?.loop };
+      return { buffer: getSample(tr?.sample ?? null), slices: tr?.slices ?? 1, cuts: tr?.cuts, root: tr?.root, loop: tr?.loop };
     };
     return ownSound(track) ? sampled(track.kind, source) : createVoice(track.kind, voiceSpec(track), source);
   }

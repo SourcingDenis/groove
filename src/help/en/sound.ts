@@ -52,6 +52,7 @@ export const sound = {
         'Select a sampler track. If there is none, add it under [[Tracks]].',
         'Drop an audio file on the panel, press [[Load]] for a file, [[Record]] for the microphone, or take one from Google Drive. The limit is 60 seconds.',
         'Choose the number of [[Slices]]: 1, 4, 8 or 16. The lines on the waveform show the cuts.',
+        'To cut by ear, drag a line on the waveform. Double-click to add a cut or to remove one, or use [[Cut in two]] and [[Join with next]]. Steps already written keep their sound.',
         'Tap a slice to select it, then tap steps. The slice is written into them.',
         '[[Remove sample]] empties the track. The steps stay, and Undo brings the sound back.',
       ),

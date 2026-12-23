@@ -1,3 +1,4 @@
+import { sliceAt } from '../slices';
 import * as Tone from 'tone';
 import { defaultParams, NO_ROOT, type SoundParams, type TrackKind } from '../model';
 import { acidState, renderAcid, SNAP, type AcidSpec, type AcidState } from './acid';
@@ -52,7 +53,7 @@ interface Single {
 const GLIDE = 0.06;
 
 export interface SamplerSource {
-  (): { buffer: AudioBuffer | null; slices: number; root?: number; loop?: boolean };
+  (): { buffer: AudioBuffer | null; slices: number; cuts?: number[]; root?: number; loop?: boolean };
 }
 
 /** a 16th at 120 BPM: how long the last note of a slide rings before its release */
@@ -195,13 +196,12 @@ function sampler(source: SamplerSource): Voice {
       sounding.clear();
     },
     trigger(time, vel, notes, o = {}) {
-      const { buffer, slices } = source();
+      const { buffer, ...cut } = source();
       const p = o.params ?? base;
       filter.frequency.setValueAtTime(toneHz(p.tone), time);
       if (!buffer) return;
-      const n = Math.max(1, slices);
-      const idx = Math.min(n - 1, Math.max(0, notes[0] ?? 0));
-      const sliceDur = buffer.duration / n;
+      const [from, to] = sliceAt(cut, notes[0] ?? 0);
+      const sliceDur = buffer.duration * (to - from);
       const gate = Math.min(1, 0.1 + p.decay * 1.8) * sliceDur;
       // Tone.Offline restores the global context once rendering starts, so a source created
       // inside a transport callback must be told which context it belongs to.
@@ -215,7 +215,7 @@ function sampler(source: SamplerSource): Voice {
       });
       sounding.add(src);
       src.connect(filter);
-      src.start(time, idx * sliceDur, gate, vel);
+      src.start(time, from * buffer.duration, gate, vel);
     },
     setParams(next) {
       base = next;

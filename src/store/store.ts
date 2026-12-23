@@ -1,5 +1,6 @@
 import { getPreset, KITS, presetParams, type UserPreset, type VoiceConfig } from '../presets';
 import { clampPatch } from '../lab/genome';
+import { canCut, cutsOf, moveCut, renumber, sliceOf } from '../slices';
 import { addBeat, addTrack, BEAT, kitTracks, MAX_TRACKS, moveTrack, removeTrack, renameTrack, type NewTrack } from '../tracks';
 import { guessKey, transposeInScale } from '../notes';
 import { clipsOf, MAX_EVERY, trackLength } from '../engine/sequencer';
@@ -123,7 +124,7 @@ export class Store {
     const now = Date.now();
     // a recording take (key `rec:` / `autorec:` / `arrrec:` + pass) or a piano-roll gesture (`roll:` + its number) stays one entry however long it runs;
     // other keys (knob drags) only join edits that follow within COALESCE_MS
-    const take = /^(rec|autorec|arrrec|roll):/.test(key);
+    const take = /^(rec|autorec|arrrec|roll|cut):/.test(key);
     const coalesce = key !== '' && key === this.lastKey && (take || now - this.lastAt < COALESCE_MS) && this.past.length > 0;
     if (!coalesce) {
       this.past.push(this.project);
@@ -1053,11 +1054,13 @@ export class Store {
     this.editShallow((p) => { p.swing = Math.min(0.6, Math.max(0, amount)); }, 'knob:swing');
   }
 
+  /** Another sample, or none (null). Cuts made by hand belonged to the old one. */
   setSample(track: number, id: string | null, name: string) {
     this.edit((p) => {
       const t = p.tracks[track];
       t.sample = id;
       t.sampleName = name;
+      delete t.cuts;
       if (!id) { delete t.root; delete t.loop; }
     });
   }
@@ -1068,7 +1071,7 @@ export class Store {
     this.edit((p) => {
       const t = p.tracks[track];
       dropSample(t);
-      if (t.kind === 'sampler') { t.sample = s.id; t.sampleName = s.name; t.slices = 1; }
+      if (t.kind === 'sampler') { t.sample = s.id; t.sampleName = s.name; t.slices = 1; delete t.cuts; }
       else putSample(t, s);
     });
   }
@@ -1083,7 +1086,36 @@ export class Store {
   }
 
   setSlices(track: number, n: number) {
-    this.edit((p) => { p.tracks[track].slices = n; });
+    this.edit((p) => { p.tracks[track].slices = n; delete p.tracks[track].cuts; });
+  }
+
+  /** Moves cut `i` to `x` (0..1); a drag shares one `key`. `min`: the shortest slice. */
+  moveCut(track: number, i: number, x: number, min: number, key: string) {
+    this.edit((p) => { p.tracks[track].cuts = moveCut(p.tracks[track], i, x, min); }, true, `cut:${key}`);
+  }
+
+  /** One more cut at `x`; steps keep their audio, those of the slice that was cut play its first part. False when there is no room. */
+  addCut(track: number, x: number, min: number): boolean {
+    if (!canCut(this.project.tracks[track], x, min)) return false;
+    this.edit((p) => {
+      const t = p.tracks[track];
+      const k = sliceOf(t, x);
+      renumber(p.patterns, track, t.slices, (n) => (n > k ? n + 1 : n));
+      t.cuts = [...cutsOf(t), x].sort((a, b) => a - b);
+      t.slices = t.cuts.length + 1;
+    });
+    return true;
+  }
+
+  /** Takes cut `i` away: the slices on its two sides become one, and steps with either play it. */
+  removeCut(track: number, i: number) {
+    if (!(i in cutsOf(this.project.tracks[track]))) return;
+    this.edit((p) => {
+      const t = p.tracks[track];
+      renumber(p.patterns, track, t.slices, (n) => (n > i ? n - 1 : n));
+      t.cuts = cutsOf(t).filter((_, k) => k !== i);
+      t.slices = t.cuts.length + 1;
+    });
   }
 
   // --- arrangement: blocks on the timeline ---
