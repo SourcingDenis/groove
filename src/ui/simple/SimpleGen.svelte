@@ -46,6 +46,9 @@
   const tracksOf = (r: Role): number[] => { const c = colOf(r); return c ? [...new Set([...genTracks(project, c.tracks[0]), ...c.tracks])] : []; };
   const mine = $derived(role ? tracksOf(role) : col.tracks);
   let cand = $state<Cand | null>(null);
+  /** the folded drums are developed one at a time: the one chosen, else the first with notes */
+  let devPick = $state(-1);
+  const devTrack = $derived(col.tracks.includes(devPick) ? devPick : col.tracks.find((t) => holdsNotes(project.patterns[scene], t)) ?? col.tracks[0]);
   const holds = (tracks: number[]) => tracks.some((t) => holdsNotes(project.patterns[scene], t));
   // Generate makes new clips: notes that are there already get Develop, unless a take is still on screen
   const written = $derived(holds(col.tracks));
@@ -316,7 +319,16 @@
         <button class="ic" onclick={() => (gen.piece = null)} aria-label={tl('Whole clip again')}><Icon name="close" size={18} /></button>
       </div>
     {/if}
-    <div class="develop"><DevelopTools {project} {store} track={col.tracks[0]} bare /></div>
+    <div class="develop">
+      {#if col.tracks.length > 1}
+        <div class="which" role="group" aria-label={tl('Drums')}>
+          {#each col.tracks as t (t)}
+            <button class:sel={t === devTrack} aria-pressed={t === devTrack} onclick={() => (devPick = t)}>{tl(project.tracks[t].name)}</button>
+          {/each}
+        </div>
+      {/if}
+      <DevelopTools {project} {store} track={devTrack} bare />
+    </div>
   {:else if role}
     <div class="act">
       {#if cand}
@@ -421,6 +433,9 @@
   .roll.wide { flex: 1; color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface-1)); }
   .keep { margin-left: auto; min-height: 44px; padding: 0 16px; background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; white-space: nowrap; }
   /* two rows of tools and the top of the next; the rest scrolls, so the roll above keeps its place */
+  .which { display: flex; overflow-x: auto; scrollbar-width: none; gap: 4px; padding-bottom: 6px; }
+  .which button { flex: 0 0 auto; min-height: 44px; padding: 0 10px; font-size: var(--fs-label); }
+  .which .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
   .develop { max-height: max(108px, 17dvh); overflow-y: auto; overscroll-behavior: contain; }
   .cap { margin: 0; font-size: var(--fs-label); color: var(--text-2); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
 </style>

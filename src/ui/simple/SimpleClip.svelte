@@ -31,8 +31,10 @@
   let { project, store, engine, pos, playing, col, scene, onStep, ghost = null, onDrum }: Props = $props();
 
   const ROW = 44;
+  /** the folded drums: every row is written alike */
+  const whole = $derived(col.kind === 'beat');
   /** a drum's clip shows the whole kit around it: this drum on top, the others to write against */
-  const drum = $derived(isDrum(col.kind));
+  const drum = $derived(whole || isDrum(col.kind));
   const LABEL_W = $derived(drum ? 60 : 44);
   const RULER_H = 30;
 
@@ -376,8 +378,8 @@
         <div class="labels">
           {#each rows as r, i}
             {#if drum}
-              <button class="lab drum" class:own={i === 0} style:--c={colorOf(r.track)} aria-pressed={i === 0} disabled={i === 0 || !!ghost}
-                aria-label={tl(r.label)} onclick={() => { void engine.audition(r.track, []); onDrum(r.track); }}><KindIcon kind={project.tracks[r.track].kind} preset={project.tracks[r.track].preset} size={16} /><small>{tl(r.label)}</small></button>
+              <button class="lab drum" class:own={!whole && i === 0} style:--c={colorOf(r.track)} aria-pressed={whole ? undefined : i === 0} disabled={(!whole && i === 0) || !!ghost}
+                aria-label={tl(r.label)} onclick={() => { void engine.audition(r.track, []); if (!whole) onDrum(r.track); }}><KindIcon kind={project.tracks[r.track].kind} preset={project.tracks[r.track].preset} size={16} /><small>{tl(r.label)}</small></button>
             {:else}
             <span class="lab" class:root={r.note !== null && melodic && ((r.note - project.key.root) % 12 + 12) % 12 === 0}>{r.label}</span>
             {/if}
@@ -399,7 +401,7 @@
           oncontextmenu={(e) => e.preventDefault()}
         >
           {#each rows as r, i}
-            <div class="lane" class:own={drum && i === 0} style:top={`${i * ROW_H}px`}>
+            <div class="lane" class:own={drum && !whole && i === 0} style:top={`${i * ROW_H}px`}>
               {#if !ghost && lenOf(r.track) < total}<i class="off" style:left={`${lenOf(r.track) * cellW}px`}></i>{/if}
             </div>
           {/each}
@@ -410,7 +412,7 @@
             <i class="ghost" style:--c={colorOf(rows[b.row].track)} style:left={`${b.step * cellW + 1}px`} style:top={`${b.row * ROW_H + 2}px`} style:width={`${b.len * cellW - 2}px`} style:opacity={0.6 + b.vel * 0.4}></i>
           {/each}
           {#each bars as b}
-            <i class="note" class:under={!!ghost} class:side={drum && b.row > 0} style:--c={colorOf(rows[b.row].track)} style:left={`${b.step * cellW + 1}px`} style:top={`${b.row * ROW_H + 2}px`} style:width={`${b.len * cellW - 2}px`} style:opacity={0.55 + b.vel * 0.45}></i>
+            <i class="note" class:under={!!ghost} class:side={drum && !whole && b.row > 0} style:--c={colorOf(rows[b.row].track)} style:left={`${b.step * cellW + 1}px`} style:top={`${b.row * ROW_H + 2}px`} style:width={`${b.len * cellW - 2}px`} style:opacity={0.55 + b.vel * 0.45}></i>
           {/each}
           {#if gen.piece}
             <!-- outside the piece is kept: it is shaded -->

@@ -95,7 +95,7 @@ export const song = {
         ['[[Delay]] and [[Reverb]]', 'How much of the track goes to the shared echo and the shared room. One room for all makes the tracks sound as if they were in the same place.'],
         ['**Duck**', 'The sidechain, see below.'],
       ),
-      p('On a phone the mixer is a sheet with a fader for each column, every drum of the kit included. [[Pan, sends, sidechain, master, analyser]] opens the full mixer.'),
+      p('On a phone the mixer is a sheet with a fader for each column, every drum of the kit included. When the drums are folded, one fader moves them all and keeps their balance. [[Pan, sends, sidechain, master, analyser]] opens the full mixer.'),
       h('Sidechain'),
       p('Kick and bass live in the same range. With a sidechain every kick pushes the other track down for a moment, and the two stop fighting. A new project already has it on the bass and the chords.'),
       table(

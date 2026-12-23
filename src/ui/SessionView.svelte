@@ -9,6 +9,8 @@
   import type { Engine, PlayPosition } from '../engine/engine';
   import { CLIP_COLORS, FOLLOW_ACTIONS, FOLLOW_BARS, QUANTS, type Follow, type FollowAction, type Project } from '../model';
   import Slider from './Slider.svelte';
+  import { canFold, clipLen, columns, hasClip, type Column } from '../simple';
+  import { kitView, setFolded } from './kitView.svelte';
   import type { Store } from '../store/store';
   import { STOP } from '../engine/sequencer';
   import { MAX_TRACKS, NEW_TRACKS, type NewTrack } from '../tracks';
@@ -46,37 +48,47 @@
     return () => mq.removeEventListener('change', on);
   });
   const PER_PAGE = 4;
-  const pages = $derived(narrow ? Math.ceil(project.tracks.length / PER_PAGE) : 1);
+  /** a track each, or the drums folded into one */
+  const all = $derived(columns(project, kitView.folded));
+  const pages = $derived(narrow ? Math.ceil(all.length / PER_PAGE) : 1);
   const shown = $derived(Math.min(page, pages - 1));
-  const cols = $derived(narrow ? project.tracks.map((_, i) => i).slice(shown * PER_PAGE, shown * PER_PAGE + PER_PAGE) : project.tracks.map((_, i) => i));
+  const cols = $derived(narrow ? all.slice(shown * PER_PAGE, shown * PER_PAGE + PER_PAGE) : all);
+  const nameOf = (c: Column) => (c.kind === 'beat' ? tl(c.name) : c.name);
+  /** the track an editor opens on: the first of the column with a clip here */
+  const lead = (c: Column, s: number) => c.tracks.find((t) => project.patterns[s].has[t]) ?? c.tracks[0];
 
   const ts = (t: number) => (playing ? pos.tracks[t] : undefined);
-  const isPlaying = (t: number, s: number) => ts(t)?.clip === s;
-  const isQueued = (t: number, s: number) => ts(t)?.queued === s;
-  const isStopping = (t: number) => ts(t)?.queued === STOP;
+  const isPlaying = (c: Column, s: number) => c.tracks.some((t) => ts(t)?.clip === s);
+  const isQueued = (c: Column, s: number) => c.tracks.some((t) => ts(t)?.queued === s);
+  const isStopping = (c: Column) => c.tracks.some((t) => ts(t)?.clip != null && ts(t)?.queued === STOP);
   const sceneQueued = (s: number) => playing && pos.tracks.some((x) => x.queued === s);
   const sceneLive = (s: number) => playing && pos.tracks.some((x) => x.clip === s);
-  const progress = (t: number, s: number) => {
-    const st = ts(t);
-    if (!st || st.clip !== s || st.pos < 0) return 0;
-    const len = Math.max(1, project.patterns[s].trackLen[t] ?? project.patterns[s].length);
+  const progress = (c: Column, s: number) => {
+    const st = c.tracks.map(ts).find((x) => x?.clip === s);
+    if (!st || st.pos < 0) return 0;
+    const len = clipLen(project, c, s);
     return ((st.pos % len) + 1) / len;
   };
-  const color = (t: number) => `var(--clip-${project.tracks[t].color % CLIP_COLORS})`;
+  const color = (c: { color: number }) => `var(--clip-${c.color % CLIP_COLORS})`;
 
   // --- clip gestures: tap launches on release, hold opens the menu ---
-  let menu = $state<{ track: number; scene: number } | null>(null);
-  interface Press { t: number; s: number; x: number; y: number; timer: ReturnType<typeof setTimeout>; long: boolean }
+  let menu = $state<{ col: string; scene: number } | null>(null);
+  const menuCol = $derived(all.find((c) => c.id === menu?.col) ?? null);
+  function fold() {
+    menu = null;
+    setFolded(!kitView.folded);
+  }
+  interface Press { c: Column; s: number; x: number; y: number; timer: ReturnType<typeof setTimeout>; long: boolean }
   let press: Press | null = null;
 
-  function down(e: PointerEvent, t: number, s: number) {
+  function down(e: PointerEvent, c: Column, s: number) {
     const timer = setTimeout(() => {
       if (!press) return;
       press.long = true;
       navigator.vibrate?.(15);
-      menu = { track: t, scene: s };
+      menu = { col: c.id, scene: s };
     }, LONG_PRESS_MS);
-    press = { t, s, x: e.clientX, y: e.clientY, timer, long: false };
+    press = { c, s, x: e.clientX, y: e.clientY, timer, long: false };
   }
   function move(e: PointerEvent) {
     // a finger that wandered off is scrolling, not tapping
@@ -87,26 +99,26 @@
     clearTimeout(press.timer);
     const p = press;
     press = null;
-    if (!p.long) tap(p.t, p.s);
+    if (!p.long) tap(p.c, p.s);
   }
   function cancel() {
     if (press) clearTimeout(press.timer);
     press = null;
   }
-  function tap(t: number, s: number) {
-    if (project.patterns[s].has[t]) {
-      engine.launchClip(t, s);
-      onSelect?.(t, s);
+  function tap(c: Column, s: number) {
+    if (hasClip(project, c, s)) {
+      for (const t of c.tracks) engine.launchClip(t, s);
+      onSelect?.(lead(c, s), s);
     } else {
-      store.createClip(t, s);
-      onEdit(t, s);
+      store.createClips(c.tracks, s);
+      onEdit(c.tracks[0], s);
     }
   }
   // keyboard / assistive tech: a click with no pointer launches (Shift opens the menu)
-  function click(e: MouseEvent, t: number, s: number) {
+  function click(e: MouseEvent, c: Column, s: number) {
     if (e.detail !== 0) return;
-    if (e.shiftKey) menu = { track: t, scene: s };
-    else tap(t, s);
+    if (e.shiftKey) menu = { col: c.id, scene: s };
+    else tap(c, s);
   }
 
   // follow actions: what a clip does by itself after it has played a while
@@ -119,21 +131,22 @@
   }
 
   function menuDuplicate() {
-    if (!menu) return;
-    store.duplicateClip(menu.track, menu.scene);
+    if (!menu || !menuCol) return;
+    store.duplicateClips(menuCol.tracks, menu.scene);
     menu = null;
   }
   function menuDelete() {
-    if (!menu) return;
-    store.deleteClip(menu.track, menu.scene);
+    if (!menu || !menuCol) return;
+    store.deleteClips(menuCol.tracks, menu.scene);
     notifyUndo(tl('Clip deleted'), store);
     menu = null;
   }
   function menuEdit() {
-    if (!menu) return;
-    const m = menu;
+    if (!menu || !menuCol) return;
+    const s = menu.scene;
+    const t = lead(menuCol, s);
     menu = null;
-    onEdit(m.track, m.scene);
+    onEdit(t, s);
   }
 </script>
 
@@ -148,6 +161,9 @@
     {#if onGenerate}
       <button class="gen" data-tour="gen-clips" onclick={() => onGenerate(selTrack >= 0 ? selTrack : 0)}><Icon name="spark" /> {tl('Generate')}</button>
     {/if}
+    {#if canFold(project)}
+      <button class="fold" onclick={fold}>{kitView.folded ? tl('Unfold drums') : tl('Fold drums')}</button>
+    {/if}
     <button class="stopall" disabled={!playing} onclick={() => engine.stopAll()} aria-label={tl('Stop all clips')}><Icon name="stop" />&nbsp;{tl('All')}</button>
     <Help article="clips" />
   </div>
@@ -156,7 +172,7 @@
     <summary>{tl('Tracks')} · {project.tracks.length}</summary>
     <ul>
       {#each project.tracks as tr, i (i)}
-        <li style:--c={color(i)}>
+        <li style:--c={color(tr)}>
           <input
             class="nm"
             aria-label={tl('Track name {n}', { n: i + 1 })}
@@ -183,7 +199,7 @@
     <div class="pager" role="tablist" aria-label={tl('Tracks')}>
       {#each Array.from({ length: pages }) as _, i}
         <button role="tab" class:sel={i === shown} aria-selected={i === shown} onclick={() => (page = i)}>
-          {i * PER_PAGE + 1}–{Math.min(project.tracks.length, i * PER_PAGE + PER_PAGE)}
+          {i * PER_PAGE + 1}–{Math.min(all.length, i * PER_PAGE + PER_PAGE)}
         </button>
       {/each}
     </div>
@@ -191,15 +207,15 @@
 
   <div class="grid" style:--n={cols.length}>
     <div class="corner"></div>
-    {#each cols as t}
-      <div class="head" style:--c={color(t)}>
-        <span class="name" title={project.tracks[t].name}>{project.tracks[t].name}</span>
+    {#each cols as c (c.id)}
+      <div class="head" style:--c={color(c)}>
+        <span class="name" title={nameOf(c)}>{nameOf(c)}</span>
         <button
           class="stop"
-          class:stopping={isStopping(t)}
-          disabled={!playing || ts(t)?.clip == null}
-          aria-label={tl('Stop {name}', { name: project.tracks[t].name })}
-          onclick={() => engine.stopTrack(t)}
+          class:stopping={isStopping(c)}
+          disabled={!playing || c.tracks.every((t) => ts(t)?.clip == null)}
+          aria-label={tl('Stop {name}', { name: nameOf(c) })}
+          onclick={() => { for (const t of c.tracks) engine.stopTrack(t); }}
         ><Icon name="stop" /></button>
       </div>
     {/each}
@@ -214,28 +230,29 @@
       >
         <span class="tri"><Icon name="play" size={12} /></span><span class="num">{s + 1}</span>
       </button>
-      {#each cols as t}
-        {@const has = pt.has[t]}
+      {#each cols as c (c.id)}
+        {@const has = hasClip(project, c, s)}
+        {@const f = c.tracks.length === 1 ? followOf(c.tracks[0], s) : null}
         <button
           class="slot"
           class:has
-          class:playing={isPlaying(t, s)}
-          class:queued={isQueued(t, s)}
-          class:sel={selTrack === t && project.current === s}
-          style:--c={color(t)}
-          aria-label={`${project.tracks[t].name}, ${pt.name}: ${has ? tl('clip') : tl('empty')}`}
-          onpointerdown={(e) => down(e, t, s)}
+          class:playing={isPlaying(c, s)}
+          class:queued={isQueued(c, s)}
+          class:sel={c.tracks.includes(selTrack) && project.current === s}
+          style:--c={color(c)}
+          aria-label={`${nameOf(c)}, ${pt.name}: ${has ? tl('clip') : tl('empty')}`}
+          onpointerdown={(e) => down(e, c, s)}
           onpointermove={move}
           onpointerup={up}
           onpointercancel={cancel}
           onpointerleave={cancel}
-          oncontextmenu={(e) => { e.preventDefault(); if (onSelect) menu = { track: t, scene: s }; }}
-          onclick={(e) => click(e, t, s)}
+          oncontextmenu={(e) => { e.preventDefault(); if (onSelect) menu = { col: c.id, scene: s }; }}
+          onclick={(e) => click(e, c, s)}
         >
           {#if has}
             <span class="glyph"><Icon name="play" size={14} /></span>
-            {#if followOf(t, s)}<i class="fol" aria-hidden="true"><Icon name={FOLLOW_ICON[followOf(t, s)!.action]} size={12} /></i>{/if}
-            {#if isPlaying(t, s)}<i class="prog" style:width={`${progress(t, s) * 100}%`}></i>{/if}
+            {#if f}<i class="fol" aria-hidden="true"><Icon name={FOLLOW_ICON[f.action]} size={12} /></i>{/if}
+            {#if isPlaying(c, s)}<i class="prog" style:width={`${progress(c, s) * 100}%`}></i>{/if}
           {:else}
             <span class="plus">+</span>
           {/if}
@@ -246,28 +263,30 @@
   <p class="hint dim">{tl('Tap a clip to launch it on the beat. Hold for the menu. “+” creates a clip.')}</p>
 </section>
 
-{#if menu}
-  {@const m = menu}
+{#if menu && menuCol}
+  {@const c = menuCol}
+  {@const has = hasClip(project, c, menu.scene)}
+  {@const m = { track: lead(c, menu.scene), scene: menu.scene }}
   <div class="scrim" role="presentation" onclick={() => (menu = null)}></div>
   <div class="sheet" role="dialog" aria-label={tl('Clip')}>
     <header>
-      <b>{project.tracks[m.track].name}</b>
+      <b>{nameOf(c)}</b>
       <span class="dim">· {project.patterns[m.scene].name}</span>
       <button class="close" aria-label={tl('Close')} onclick={() => (menu = null)}><Icon name="close" /></button>
     </header>
     <div class="actions">
-      {#if project.patterns[m.scene].has[m.track]}
+      {#if has}
         <button onclick={menuEdit}>{tl('Edit')}</button>
         <button onclick={menuDuplicate}>{tl('Duplicate down')}</button>
         <button class="danger" onclick={menuDelete}>{tl('Delete')}</button>
       {:else}
-        <button onclick={() => { store.createClip(m.track, m.scene); menuEdit(); }}>{tl('Create')}</button>
+        <button onclick={() => { store.createClips(c.tracks, m.scene); menuEdit(); }}>{tl('Create')}</button>
       {/if}
       {#if onGenerate && GEN_KINDS.includes(project.tracks[m.track].kind)}
-        <button class="gen" onclick={() => { menu = null; store.selectPattern(m.scene); (onDevelop && holdsNotes(project.patterns[m.scene], m.track) ? onDevelop : onGenerate)(m.track); }}><Icon name="spark" /> {onDevelop && holdsNotes(project.patterns[m.scene], m.track) ? tl('Develop') : tl('Generate')}</button>
+        <button class="gen" onclick={() => { menu = null; store.selectPattern(m.scene); (onDevelop && c.tracks.some((t) => holdsNotes(project.patterns[m.scene], t)) ? onDevelop : onGenerate)(m.track); }}><Icon name="spark" /> {onDevelop && holdsNotes(project.patterns[m.scene], m.track) ? tl('Develop') : tl('Generate')}</button>
       {/if}
     </div>
-    {#if project.patterns[m.scene].has[m.track]}
+    {#if has && c.tracks.length === 1}
       {@const f = followOf(m.track, m.scene)}
       <div class="follow" role="group" aria-label={tl('Follow action')}>
         <span class="lbl">{tl('Follow action: then the clip by itself plays…')}</span>
@@ -290,14 +309,14 @@
       </div>
     {/if}
     <div class="colors" role="group" aria-label={tl('Track colour')}>
-      {#each Array.from({ length: CLIP_COLORS }) as _, c}
+      {#each Array.from({ length: CLIP_COLORS }) as _, n}
         <button
           class="swatch"
-          class:sel={project.tracks[m.track].color === c}
-          style:background={`var(--clip-${c})`}
-          aria-label={tl('Colour {n}', { n: c + 1 })}
-          aria-pressed={project.tracks[m.track].color === c}
-          onclick={() => store.setTrackColor(m.track, c)}
+          class:sel={c.color === n}
+          style:background={`var(--clip-${n})`}
+          aria-label={tl('Colour {n}', { n: n + 1 })}
+          aria-pressed={c.color === n}
+          onclick={() => store.setTrackColors(c.tracks, n)}
         ></button>
       {/each}
     </div>
@@ -310,6 +329,7 @@
   .quant { display: flex; align-items: center; gap: 8px; flex: 1; font-size: var(--fs-body); color: var(--text-2); }
   .quant select { flex: 1; min-height: var(--ctl); font-size: var(--fs-body); }
   .stopall { min-height: var(--ctl); min-width: 76px; }
+  .fold { min-height: var(--ctl); white-space: nowrap; }
   .gen { color: var(--accent); border-color: var(--accent); white-space: nowrap; font-weight: 600; }
   .pager { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; }
   .pager button { min-height: var(--ctl); }

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { kitTracks } from '../../tracks';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { tl } from '../../i18n.svelte';
   import type { Engine } from '../../engine/engine';
   import type { Performer } from '../../live/perform';
@@ -19,16 +19,27 @@
     performer: Performer;
     col: Column;
     userPresets: UserPreset[];
+    /** the folded drums open on this one; without it, on the kits */
+    track?: number;
     /** the full sound page: macros, effects, evolve, sampler */
-    onMore: () => void;
+    onMore: (track: number) => void;
   }
-  let { project, store, engine, performer, col, userPresets, onMore }: Props = $props();
+  let { project, store, engine, performer, col, track, userPresets, onMore }: Props = $props();
 
-  const first = $derived(col.tracks[0]);
+  /** the folded drums: a row of them on top says whose sound this is */
+  const whole = $derived(col.kind === 'beat');
+  let chosen = $state(untrack(() => track ?? -1));
+  const first = $derived(col.tracks.includes(chosen) ? chosen : col.tracks[0]);
   const kind = $derived(project.tracks[first].kind);
   const drum = $derived(isDrum(kind));
   let query = $state('');
-  let tab = $state<'presets' | 'knobs' | 'kits'>('presets');
+  let tab = $state<'presets' | 'knobs' | 'kits'>(untrack(() => (col.kind === 'beat' && track === undefined ? 'kits' : 'presets')));
+  function choose(t: number) {
+    chosen = t;
+    query = '';
+    if (tab === 'kits') tab = 'presets';
+    void engine.audition(t, []);
+  }
 
   interface Item { id: string; name: string; user?: UserPreset }
   const items = $derived.by<Item[]>(() => {
@@ -63,6 +74,7 @@
   // pads to hear the sound: this drum first and the rest of the kit, notes of the key on a synth, slices on audio
   interface Pad { track: number; notes: number[]; label: string }
   const pads = $derived.by<Pad[]>(() => {
+    if (whole) return col.tracks.map((t) => ({ track: t, notes: [], label: tl(project.tracks[t].name) }));
     if (drum) return [first, ...drumTracks(project).filter((t) => t !== first)].map((t) => ({ track: t, notes: [], label: tl(project.tracks[t].name) }));
     if (kind === 'sampler') return Array.from({ length: Math.max(1, project.tracks[first].slices) }, (_, i) => ({ track: first, notes: [i], label: String(i + 1) }));
     return Array.from({ length: 16 }, (_, i) => { const notes = padNotes(project, first, i); return { track: first, notes, label: notes.length ? noteLabel(notes[0]) : '' }; });
@@ -94,9 +106,10 @@
   // the sound that is on is in sight when a list opens
   let list: HTMLUListElement | undefined = $state();
   $effect(() => {
+    void first;
     if (tab !== 'knobs') list?.querySelector('.sel')?.scrollIntoView?.({ block: 'center' });
   });
-  const color = $derived(`var(--clip-${col.color % 14})`);
+  const color = $derived(`var(--clip-${(tab === 'kits' ? col.color : project.tracks[first].color) % 14})`);
 
   // --- knobs: the sound's macros and the track's mix ---
   interface K { id: string; label: string; value: number; min: number; max: number; step: number; reset: number; origin?: number; format: (v: number) => string; set: (v: number) => void }
@@ -128,6 +141,16 @@
 <svelte:window onpointerup={lift} onpointercancel={lift} />
 
 <div class="sound" style:--c={color}>
+  {#if whole}
+    <div class="drums" role="group" aria-label={tl('Drums')}>
+      {#each col.tracks as t (t)}
+        {@const on = tab !== 'kits' && t === first}
+        <button class:sel={on} aria-pressed={on} style:--c={`var(--clip-${project.tracks[t].color % 14})`} onclick={() => choose(t)}>
+          <KindIcon kind={project.tracks[t].kind} preset={project.tracks[t].preset} size={20} /><small>{tl(project.tracks[t].name)}</small>
+        </button>
+      {/each}
+    </div>
+  {/if}
   <div class="tabs" role="tablist" aria-label={tl('Sound')}>
     <button role="tab" aria-selected={tab === 'presets'} class:sel={tab === 'presets'} onclick={() => (tab = 'presets')}>
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg>{tl('Presets')}
@@ -149,7 +172,7 @@
           {/each}
         </div>
       {/key}
-      <button class="more" onclick={onMore}>{tl('Effects, Evolve, sampler')} ›</button>
+      <button class="more" onclick={() => onMore(first)}>{tl('Effects, Evolve, sampler')} ›</button>
     </div>
   {:else}
   <label class="search">
@@ -169,7 +192,7 @@
     {:else}
       <li class="none">{tl('Nothing found')}</li>
     {/each}
-    <li><button class="more" onclick={onMore}>{tl('Fine-tune: knobs, effects, Evolve')} ›</button></li>
+    <li><button class="more" onclick={() => onMore(first)}>{tl('Fine-tune: knobs, effects, Evolve')} ›</button></li>
   </ul>
   {/if}
 
@@ -184,6 +207,11 @@
 
 <style>
   .sound { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+  .drums { flex: 0 0 auto; display: flex; overflow-x: auto; scrollbar-width: none; background: var(--surface-1); border-bottom: 1px solid var(--surface-0); }
+  .drums button { flex: 1 0 54px; min-width: 0; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0 2px; border: 0; border-radius: 0; background: transparent; color: var(--c); }
+  .drums small { max-width: 100%; font-size: 11px; line-height: 1.05; letter-spacing: -.02em; text-align: center; color: var(--text-2); }
+  .drums .sel { background: var(--surface-3); }
+  .drums .sel small { color: var(--text-1); font-weight: 600; }
   .tabs { display: flex; flex: 0 0 auto; background: var(--surface-1); border-bottom: 1px solid var(--surface-0); }
   .tabs button { flex: 1; min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 0; background: transparent; color: var(--text-2); }
   .tabs button + button { border-left: 1px solid var(--surface-0); }
