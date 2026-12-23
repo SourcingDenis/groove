@@ -4,10 +4,7 @@
   import Hero from './Hero.svelte';
   import Story from './story/Story.svelte';
   import PhoneScreens from './PhoneScreens.svelte';
-  import SiteBar from './SiteBar.svelte';
 </script>
-
-<SiteBar float />
 
 <main class="home">
   <Hero />

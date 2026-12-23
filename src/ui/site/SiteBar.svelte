@@ -1,24 +1,29 @@
 <script lang="ts">
   /**
    * The site's header. With `float` (the landing page) there is none: a small glass bar with the same things comes up at
-   * the bottom of the screen after the first scroll.
+   * the bottom of the screen after the first scroll. It is the last thing on the page and only sticks to the screen's edge
+   * on the way: at the end it comes to rest in the footer and unfolds into its last line.
    */
   import { i18n, setLang, tl } from '../../i18n.svelte';
   import { APP_HASH } from './route';
   import Logo from '../Logo.svelte';
 
-  let { float = false }: { float?: boolean } = $props();
+  /** `onSame`: the brand's link to the page that is already open goes to its top */
+  let { float = false, onSame }: { float?: boolean; onSame?: () => void } = $props();
   let y = $state(0);
+  let h = $state(0);
   const away = $derived(y > 40);
+  const docked = $derived(away && y + h >= document.documentElement.scrollHeight - 40);
 </script>
 
-<svelte:window bind:scrollY={y} />
+<svelte:window bind:scrollY={y} bind:innerHeight={h} />
 
 {#snippet items()}
-  <a class="brand" href="#/" aria-label={tl('Groove — start page')}>
+  <a class="brand" href="#/" onclick={() => { if (float) onSame?.(); }} aria-label={tl('Groove — start page')}>
     <Logo size={28} />
     <span>Groove</span>
   </a>
+  {#if float}<p class="free">{tl('Free, works offline, nothing to install.')}</p>{/if}
   <div class="end">
     <button class="lang" onclick={() => setLang(i18n.lang === 'uk' ? 'en' : 'uk')}
       aria-label={tl('Switch language')}>{i18n.lang === 'uk' ? 'EN' : 'UA'}</button>
@@ -26,7 +31,7 @@
   </div>
 {/snippet}
 
-{#if float}<div class="glass" class:on={away} inert={!away}>{@render items()}</div>{:else}<header class="bar">{@render items()}</header>{/if}
+{#if float}<div class="float"><div class="glass" class:on={away} class:docked inert={!away}>{@render items()}</div></div>{:else}<header class="bar">{@render items()}</header>{/if}
 
 <style>
   .bar {
@@ -44,16 +49,15 @@
   }
 
   /* a drop of glass over the page: what is under it shows through, the edges catch the light */
+  .float { --edge: max(12px, env(safe-area-inset-bottom)); position: sticky; bottom: var(--edge); z-index: 5; display: flex; justify-content: center; height: 54px; max-width: 1200px; margin: calc(-54px - var(--edge)) auto var(--edge); padding: 0 var(--pad); box-sizing: border-box; pointer-events: none; }
   .glass {
-    position: fixed;
-    left: 50%;
-    bottom: max(12px, env(safe-area-inset-bottom));
-    z-index: 5;
+    flex: 0 0 auto;
     display: flex;
+    justify-content: space-between;
     align-items: center;
     gap: var(--s-4);
     box-sizing: border-box;
-    max-width: calc(100vw - 24px);
+    max-width: 100%;
     padding: 6px 6px 6px 14px;
     white-space: nowrap;
     border: 1px solid rgba(255, 255, 255, .16);
@@ -63,16 +67,21 @@
     backdrop-filter: blur(16px) saturate(190%) brightness(1.1);
     box-shadow: inset 0 1px 1px rgba(255, 255, 255, .35), inset 0 -1px 1px rgba(255, 255, 255, .12), inset 0 0 14px rgba(255, 255, 255, .06), 0 10px 32px rgba(0, 0, 0, .45);
     opacity: 0;
-    transform: translate(-50%, 24px) scale(.94);
+    transform: translateY(24px) scale(.94);
     pointer-events: none;
-    transition: opacity .2s ease, transform .45s cubic-bezier(.2, 1.3, .4, 1);
+    transition: opacity .2s ease, transform .45s cubic-bezier(.2, 1.3, .4, 1), flex-grow .5s cubic-bezier(.2, .8, .25, 1), box-shadow .4s ease;
   }
-  .glass.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  .glass.on { opacity: 1; transform: none; pointer-events: auto; }
+  /* at rest it is a line of the footer: as wide as the page, lying on it */
+  .glass.docked { flex-grow: 1; box-shadow: inset 0 1px 1px rgba(255, 255, 255, .25), inset 0 -1px 1px rgba(255, 255, 255, .08); }
+  .free { flex: 1 1 0; width: 0; margin: 0; overflow: hidden; font-size: 14px; color: var(--text-2); opacity: 0; transition: opacity .15s ease; }
+  .docked .free { opacity: 1; transition: opacity .35s ease .2s; }
+  @media (max-width: 699px) { .free { display: none; } }
   .glass .lang { background: rgba(255, 255, 255, .08); border-color: transparent; border-radius: 999px; }
   .glass .end .btn { border-radius: 999px; }
-  @media (max-width: 350px) { .glass { gap: 6px; padding-left: 10px; } .glass .end { gap: 6px; } .glass .end .btn { padding: 0 10px; font-size: 13px; } .glass .brand { font-size: 16px; } }
+  @media (max-width: 350px) { .float { padding: 0 var(--s-2); } .glass { gap: 6px; padding-left: 10px; } .glass .end { gap: 6px; } .glass .end .btn { padding: 0 10px; font-size: 13px; } .glass .brand { font-size: 16px; } }
   @media (prefers-reduced-transparency: reduce) { .glass { background: var(--surface-1); } }
-  @media (prefers-reduced-motion: reduce) { .glass { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .glass, .free { transition: none; } }
 
   .brand { display: flex; align-items: center; gap: var(--s-2); color: var(--text-1); text-decoration: none; font: 700 18px var(--mono); letter-spacing: -0.02em; }
   .brand :global(.logo) { border-radius: 6px; }

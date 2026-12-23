@@ -7,7 +7,7 @@
 
   const REPO = 'https://github.com/SourcingDenis/groove';
   /** `onSame`: a link to the page that is already open changes no hash, so the site has to be told to scroll */
-  let { onSame }: { onSame: () => void } = $props();
+  let { onSame, docked = false }: { onSame: () => void; /** the glass bar is the last line */ docked?: boolean } = $props();
 
   const all = $derived(features());
   const groups = $derived(stages().map((s) => ({ ...s, items: all.filter((f) => f.stage === s.id) })));
@@ -48,11 +48,16 @@
       </ul>
     </nav>
   </div>
-  <div class="base">
-    <a class="brand" href="#/" aria-label={tl('Groove — start page')}><Logo size={24} /> Groove</a>
-    <p>{tl('Free, works offline, nothing to install.')}</p>
-    <button onclick={() => setLang(i18n.lang === 'uk' ? 'en' : 'uk')}>{i18n.lang === 'uk' ? 'English' : 'Українська'}</button>
-  </div>
+  {#if docked}
+    <!-- the glass bar comes to rest here (SiteBar) -->
+    <div class="dock"><p>{tl('Free, works offline, nothing to install.')}</p></div>
+  {:else}
+    <div class="base">
+      <a class="brand" href="#/" aria-label={tl('Groove — start page')}><Logo size={24} /> Groove</a>
+      <p>{tl('Free, works offline, nothing to install.')}</p>
+      <button onclick={() => setLang(i18n.lang === 'uk' ? 'en' : 'uk')}>{i18n.lang === 'uk' ? 'English' : 'Українська'}</button>
+    </div>
+  {/if}
 </footer>
 
 <style>
@@ -67,6 +72,10 @@
   .groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s-6); }
   .base { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-6); padding-block: var(--s-4); border-top: 1px solid var(--divider); }
   .brand { display: flex; align-items: center; gap: var(--s-2); font: 700 16px var(--mono); color: var(--text-1); text-decoration: none; }
+  .dock { padding: 0 var(--pad) calc(72px + max(12px, env(safe-area-inset-bottom))); }
+  .dock p { margin: 0; font-size: 14px; color: var(--text-2); text-align: center; }
+  /* with room for it the bar says this itself */
+  @media (min-width: 700px) { .dock p { display: none; } }
   .base p { margin: 0; flex: 1 1 200px; font-size: 14px; color: var(--text-2); }
   .base button { min-height: 40px; padding: 0 var(--s-3); }
   @media (min-width: 900px) { .in { grid-template-columns: 1.1fr 2.6fr 1fr; } }
