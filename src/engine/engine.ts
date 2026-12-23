@@ -214,19 +214,35 @@ export class Engine {
     const project = this.store.get();
     this.resetPosition(project, from);
     this.countLeft = countIn ? COUNT_IN : 0;
-    this.transport.cancel(0);
-    this.transport.scheduleRepeat((time) => this.tick(time), '16n');
+    this.scheduleTicks();
     this.transport.start('+0.05');
     this.running = true;
     this.run++;
     if (this.arrRec) this.setArrangementRecord(true);
   }
 
+  /** the transport event that calls `tick` */
+  private ticker: number | null = null;
+
+  /**
+   * One tick per 16th from the transport's zero. The start is spelled out: left to Tone it is "where the transport
+   * is now", which after a Stop can be a rounding error before zero. `cancel(0)` does not reach an event there, so
+   * it stayed for good and every later Play ran two sequencers, twice as fast. That is also why it is cleared by id.
+   */
+  private scheduleTicks() {
+    this.unscheduleTicks();
+    this.ticker = this.transport.scheduleRepeat((time) => this.tick(time), '16n', 0);
+  }
+
+  private unscheduleTicks() {
+    if (this.ticker !== null) this.transport.clear(this.ticker);
+    this.ticker = null;
+  }
+
   /** Offline rendering: start the transport at 0 of the offline clock. */
   startAt(seconds: number) {
     this.resetPosition(this.store.get(), 'current');
-    this.transport.cancel(0);
-    this.transport.scheduleRepeat((time) => this.tick(time), '16n');
+    this.scheduleTicks();
     this.transport.start(seconds);
     this.running = true;
   }
@@ -236,7 +252,7 @@ export class Engine {
     const now = Tone.now();
     this.voices.forEach((v) => v.releaseHeld?.(now));
     this.transport.stop();
-    this.transport.cancel(0);
+    this.unscheduleTicks();
     this.running = false;
     this.run++;
     this.countLeft = 0;
@@ -569,6 +585,8 @@ export class Engine {
   private previewId = 0;
   /** the loop being heard: where it began, its tempo, and up to when its hits are already on the audio clock */
   private previewLoop: { origin: number; bpm: number; sent: number } | null = null;
+  /** moves the preview's hits that are still to come to the project's tempo and swing */
+  private retimePreview: ((bpm: number, swing: number) => void) | null = null;
   get previewing() { return this.previewTimer !== null; }
   /** Steps since the loop being previewed began, as heard now; null while nothing is previewed. The caller wraps it to the loop's length. */
   previewStep(): number | null {
@@ -595,13 +613,13 @@ export class Engine {
     await this.ensureBuilt();
     // stopped, or another take asked for, while the engine was being built
     if (mine !== this.previewId) return;
-    const bpm = this.store.get().bpm;
+    const { bpm, swing } = this.store.get();
     const going = this.previewLoop?.bpm === bpm ? this.previewLoop : null;
     const before = this.previewTracks;
     if (this.previewTimer !== null) clearInterval(this.previewTimer);
     this.previewTimer = null;
-    const passSec = bars * 16 * (60 / bpm / 4);
-    const lanes = parts.filter((p) => this.voices[p.track]).map((p) => ({ track: p.track, events: previewTimes(p.hits, bpm), next: 0 }));
+    let passSec = bars * 16 * (60 / bpm / 4);
+    const lanes = parts.filter((p) => this.voices[p.track]).map((p) => ({ track: p.track, hits: p.hits, events: previewTimes(p.hits, bpm, swing), next: 0 }));
     // pass through the phrase, so steps that play only on some passes (a:b) or by chance sound like they will in the clip
     let pass = 0;
     if (!lanes.length) { this.stopPreview(); return; }
@@ -622,6 +640,18 @@ export class Engine {
     for (const t of before) if (!this.previewTracks.includes(t)) this.voices[t]?.releaseHeld?.(Tone.now());
     const state = { origin: going?.origin ?? start, bpm, sent: Math.max(going?.sent ?? 0, start) };
     this.previewLoop = state;
+    let swung = swing;
+    this.retimePreview = (to, sw) => {
+      if (to === state.bpm && sw === swung) return;
+      // what is on the audio clock already stays; from there the loop goes on from the same place in the new tempo
+      const k = state.bpm / to;
+      start = state.sent - (state.sent - start) * k;
+      state.origin = state.sent - (state.sent - state.origin) * k;
+      passSec *= k;
+      state.bpm = to;
+      swung = sw;
+      for (const l of lanes) l.events = previewTimes(l.hits, to, sw);
+    };
     const AHEAD = 0.25;
     this.previewTimer = setInterval(() => {
       const horizon = Tone.now() + AHEAD;
@@ -669,6 +699,7 @@ export class Engine {
     for (const t of this.previewTracks) this.voices[t]?.releaseHeld?.(now);
     this.previewTracks = [];
     this.previewLoop = null;
+    this.retimePreview = null;
   }
 
   /**
@@ -926,6 +957,7 @@ export class Engine {
     }
     this.transport.swing = p.swing;
     this.transport.swingSubdivision = '16n';
+    this.retimePreview?.(p.bpm, p.swing);
     this.masterGain.gain.value = p.master <= -60 ? 0 : Tone.dbToGain(p.master);
     this.bus.setGlue(!!p.glue);
     this.reverb.setGlue(!!p.glue);

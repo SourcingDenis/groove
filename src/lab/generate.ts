@@ -1493,15 +1493,15 @@ export interface PreviewEvent { time: number; gate?: number; vel: number; notes:
 /**
  * The hits of a phrase as timed events, for hearing a candidate without writing it. A note longer than a
  * step gets a gate of its length (like the sequencer does); a one-step note keeps the voice's own length.
- * Nudge shifts a hit, a ratchet splits it; chance and pass conditions are left for the player to roll.
+ * Swing delays the odd steps by up to 2/3 of a step, as the transport does. Nudge shifts a hit, a ratchet splits it; chance and pass conditions are left for the player to roll.
  */
-export function previewTimes(hits: GenHit[], bpm: number): PreviewEvent[] {
+export function previewTimes(hits: GenHit[], bpm: number, swing = 0): PreviewEvent[] {
   const stepSec = 60 / bpm / 4;
   return [...hits]
     .sort((a, b) => a.step - b.step)
     .flatMap((h) => {
       const r = Math.max(1, Math.min(4, h.ratchet ?? 1));
-      const t0 = Math.max(0, (h.step + (h.nudge ?? 0)) * stepSec);
+      const t0 = Math.max(0, (h.step + (h.step % 2 ? (swing * 2) / 3 : 0) + (h.nudge ?? 0)) * stepSec);
       return Array.from({ length: r }, (_, i) => {
         const e: PreviewEvent = { time: t0 + (i * stepSec) / r, gate: h.len > 1 && r === 1 ? h.len * stepSec * 0.98 : undefined, vel: h.vel, notes: h.notes, slide: h.slide };
         if (h.prob !== undefined && h.prob < 1) e.prob = h.prob;
