@@ -108,10 +108,14 @@ export interface Track {
   duck: number;
   muted: boolean;
   solo: boolean;
-  /** sampler only: id of a Blob in IndexedDB */
+  /** id of a Blob in IndexedDB. On a sampler: what is sliced. On any other track: a sound it plays instead of its preset. */
   sample: string | null;
   sampleName: string;
   slices: number;
+  /** the note the sample is, as a MIDI number with cents: a melodic track plays it higher and lower from there */
+  root?: number;
+  /** the sample goes round for as long as a note lasts */
+  loop?: boolean;
   /** effects after the instrument, in order */
   devices: Device[];
   /** absent = nothing moves by itself */
@@ -234,6 +238,11 @@ export const DUCK_RELEASE_DEFAULT = 0.18;
 export const PATTERN_COUNT = 16;
 export const STEPS = 16;
 export const BASS_DEFAULT_NOTE = 36; // C2
+
+/** The track plays a sound of its own from a sample, not its preset (a sampler is another thing: it plays slices). */
+export const isSampled = (t: Pick<Track, 'kind' | 'sample'>): boolean => t.kind !== 'sampler' && !!t.sample;
+/** What a sample is taken for when its pitch is not known: C4. */
+export const NO_ROOT = 60;
 
 /** Tracks whose steps carry pitches (as opposed to drums and sampler slices). */
 export const isMelodic = (kind: TrackKind) => kind === 'bass' || kind === 'lead' || kind === 'chord' || kind === 'bell';
@@ -392,6 +401,8 @@ export function migrate(raw: unknown): Project | null {
     }
   }
   p.tracks.forEach((t) => {
+    if (t.root !== undefined && !(typeof t.root === 'number' && t.root >= 0 && t.root <= 127)) delete t.root;
+    if (t.loop !== true) delete t.loop;
     t.devices = (t.devices ?? []).filter((d) => isDeviceKind(d.kind));
     // a setting that did not exist when the project was saved gets the value that sounds as it did then
     for (const d of t.devices) d.params = fillParams(d.kind, d.params);

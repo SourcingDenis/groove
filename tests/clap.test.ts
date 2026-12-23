@@ -3,7 +3,7 @@ import { defaultProject } from '../src/model';
 import { routeMidi } from '../src/live/input';
 import { columns } from '../src/simple';
 import { Store } from '../src/store/store';
-import { addBeat, kitTracks, NEW_TRACKS } from '../src/tracks';
+import { addBeat, kitTracks, NEW_TRACKS, MAX_TRACKS } from '../src/tracks';
 import { plainProject } from './fixtures';
 
 const clapOf = (s: Store) => s.get().tracks.findIndex((t) => t.name === 'Clap');
@@ -48,9 +48,11 @@ describe('the clap', () => {
     s.undo();
     expect(s.get().tracks.length).toBe(9);
     const full = plainProject();
-    expect(addBeat(full)).toBe(true); // 14
+    while (full.tracks.length + 6 <= MAX_TRACKS) expect(addBeat(full)).toBe(true);
+    const n = full.tracks.length;
+    expect(MAX_TRACKS - n).toBeGreaterThan(0);
     expect(addBeat(full)).toBe(false); // no room for all six: nothing is added
-    expect(full.tracks.length).toBe(14);
+    expect(full.tracks.length).toBe(n);
   });
 
   it('answers the hand clap note of a MIDI drum kit, or the snare does when there is no clap', () => {

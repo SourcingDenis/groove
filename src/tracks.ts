@@ -7,7 +7,9 @@ import { KITS } from './presets';
  * them inside `store.edit`) and return false when they refuse.
  */
 
-export const MAX_TRACKS = 16;
+export const MAX_TRACKS = 64;
+/** From here on a computer may have to work hard: the track list says so. */
+export const MANY_TRACKS = 24;
 export const KIND_LABEL: Record<TrackKind, string> = {
   kick: 'Kick', snare: 'Snare', hat: 'Closed hat', bass: 'Bass', lead: 'Lead', chord: 'Chord', bell: 'Bell', sampler: 'Sampler',
 };

@@ -106,6 +106,10 @@ export interface UserPreset {
   arp: string;
   /** an evolved patch saved with the sound; replaces `preset`'s voice */
   config?: VoiceConfig;
+  /** a sound made from a sample: its audio in IndexedDB, shared with the projects that use it, so it outlives this entry */
+  sample?: string;
+  root?: number;
+  loop?: boolean;
 }
 
 /** Drum kits swap kick, snare and hat together; the preset ids below match the kit ids. */

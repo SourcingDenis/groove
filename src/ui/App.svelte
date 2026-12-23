@@ -15,7 +15,8 @@
   import { Library } from '../store/library';
   import { decodeShare, SHARE_PREFIX } from '../projects';
   import type { Project } from '../model';
-  import { LENGTHS } from '../model';
+  import type { Take } from './ownsound';
+  import { DEFAULT_PRESET, defaultParams, isSampled, LENGTHS } from '../model';
   import type { UserPreset } from '../presets';
   import LivePage from './LivePage.svelte';
   import IdeasPage from './IdeasPage.svelte';
@@ -84,7 +85,7 @@
   let libVersion = $state(0);
   library.onChange = () => libVersion++;
   library.beforeSwitch = () => { performer.forget(); setSongFrom(null); if (engine.isPlaying) engine.stop(); playing = false; editing = null; };
-  library.onSamples = () => sampleVersion++;
+  library.onSamples = () => { sampleVersion++; engine.samplesReady(); };
   // a beat link (#beat=…) offers to open the beat as a new project
   let shared = $state<Project | null>(null);
   let sharedError = $state(false);
@@ -619,7 +620,14 @@
   async function saveUser(name: string, config?: VoiceConfig) {
     const t = project.tracks[soundTrack];
     const cfg = config ?? t.patch;
-    await saveUserPreset({ id: newId(), kind: t.kind, name, preset: t.preset, params: { ...t.params }, arp: t.arp, ...(cfg ? { config: $state.snapshot(cfg) } : {}) });
+    await saveUserPreset({ id: newId(), kind: t.kind, name, preset: t.preset, params: { ...t.params }, arp: t.arp, ...(cfg ? { config: $state.snapshot(cfg) } : {}),
+      ...(isSampled(t) && !config ? { sample: t.sample!, root: t.root, loop: t.loop } : {}) });
+    userPresets = await listUserPresets();
+  }
+
+  async function saveTake(t: Take) {
+    const preset = DEFAULT_PRESET[t.kind];
+    await saveUserPreset({ id: newId(), kind: t.kind, name: t.name, preset, params: defaultParams(), arp: 'off', sample: t.id, root: t.root, loop: t.loop });
     userPresets = await listUserPresets();
   }
 
@@ -829,6 +837,7 @@
       {userPresets}
       {playing}
       onSaveUser={saveUser}
+      onSaveTake={saveTake}
       onDeleteUser={deleteUser}
       onDevelop={develop}
     />

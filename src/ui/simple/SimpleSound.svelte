@@ -4,12 +4,14 @@
   import { tl } from '../../i18n.svelte';
   import type { Engine } from '../../engine/engine';
   import type { Performer } from '../../live/perform';
-  import { MACROS, type Project, type SoundParams } from '../../model';
+  import { isSampled, MACROS, type Project, type SoundParams } from '../../model';
   import { dbToFader, faderToDb, formatDb, snapDb } from '../../mixer';
   import Knob from './Knob.svelte';
   import { KITS, macroDefaults, PRESETS, type UserPreset } from '../../presets';
   import { drumTracks, isDrum, noteLabel, padNotes, type Column } from '../../simple';
   import type { Store } from '../../store/store';
+  import { applyUserSound } from '../ownsound';
+  import { notify } from '../toast.svelte';
   import KindIcon from './KindIcon.svelte';
 
   interface Props {
@@ -52,21 +54,21 @@
   /** the kit every drum of it is on; '' when they differ */
   const kitNow = $derived.by(() => {
     const on = kitTracks(project.tracks).map((t) => project.tracks[t]);
-    return on.length && on.every((t) => t.preset === on[0].preset && !t.patch) ? on[0].preset : '';
+    return on.length && on.every((t) => t.preset === on[0].preset && !t.patch && !isSampled(t)) ? on[0].preset : '';
   });
   const current = $derived(
     tab === 'kits' ? kitNow
       : project.tracks[first].preset,
   );
-  const isSel = (i: Item) => !i.user && i.id === current && (tab === 'kits' || !project.tracks[first].patch);
+  const isSel = (i: Item) => !i.user && i.id === current && (tab === 'kits' || (!project.tracks[first].patch && !isSampled(project.tracks[first])));
 
-  function pick(i: Item) {
+  async function pick(i: Item) {
     if (tab === 'kits') {
       store.applyKit(i.id);
       void engine.audition(kitTracks(project.tracks)[0], []);
       return;
     }
-    if (i.user) store.applySound(first, i.user);
+    if (i.user) { if (!(await applyUserSound(store, engine, first, i.user))) { notify(tl('The audio of this sound is not in this browser any more.')); return; } }
     else store.setPreset(first, i.id);
     void engine.audition(first, padNotes(project, first, 4));
   }

@@ -81,6 +81,37 @@ export const sound = {
     ],
   },
 
+  'sound-words': {
+    title: 'Sound from words',
+    summary: 'Describe a sound and play it as an instrument, or do the same with a file of your own.',
+    keywords: 'ai prompt generate sound elevenlabs text to sound key credits own instrument file sample pitch root note',
+    blocks: [
+      p('The sounds are made by **ElevenLabs**, a paid service, with a key of your own. The description and the length go to it, nothing else of your project does.'),
+      h('The key'),
+      steps(
+        'Open **ElevenLabs** → API keys and make a separate key: access to **Sound Effects** only, with a credit limit.',
+        'Paste it into [[Sound from words]] on the Sound page, or in Settings.',
+        'It stays in this browser. It is not in projects, links, files or sync, so another device needs it again. On a computer you share, press [[Remove the key]] when you finish.',
+      ),
+      h('Making a sound'),
+      steps(
+        'Choose the track the sound is for. A melodic track asks for a single note, a drum for a single hit, a sampler for anything.',
+        'Describe the source, the character and the way it ends: “warm analog brass, slightly detuned, short release”.',
+        'Set [[Length]]. The price in credits is on the button. Every press is a new paid sound; Groove never repeats a request by itself.',
+        'Listen, then [[Use]] puts the sound on the track, and [[Save]] keeps it for other tracks of the kind and other projects.',
+      ),
+      h('Playing it at every pitch'),
+      p('Groove hears which note the sound is and plays it higher and lower from there, with slides, note lengths and chords as on any track. [[Its own note]] corrects it when it was heard wrong; −8va and +8va are for a mistake of an octave. Far from its own note any sample turns thin or dull: two octaves are usually the limit.'),
+      p('[[Loop]] lets a sound go on for as long as the note is held: good for pads and strings, no use for plucks.'),
+      p('[[Play a file as this instrument]] does the same with a file from your device, without a key or a price. [[Back to the preset]] takes the sound off the track.'),
+      fix(
+        ['The notes sound out of key', 'The pitch was heard wrong, or the sound has none. Move [[Its own note]], or ask for “a single steady note”.'],
+        ['A friend hears another sound in my link', 'Links carry no audio, so the preset of the track plays there. Send a .groove file from **Projects** instead.'],
+        ['The key is not accepted', 'Check that it is copied whole, may use Sound Effects and has credits left.'],
+      ),
+    ],
+  },
+
   effects: {
     title: 'Effects: every device and every knob',
     summary: 'The effect chain of a track, all ten devices, ready settings and an order that works.',

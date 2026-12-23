@@ -10,6 +10,7 @@
   import { ACCOUNTS } from '../connect/account.svelte';
   import AccountPanel from './AccountPanel.svelte';
   import LinkPanel from './LinkPanel.svelte';
+  import SoundKey from './SoundKey.svelte';
   import MidiPanel from './MidiPanel.svelte';
   import Sheet from './Sheet.svelte';
   import type { Link } from '../live/link';
@@ -66,6 +67,11 @@
     <h3>{tl('Sound delay')}</h3>
     <p>{delay ? tl('Your headphones or speakers: {n} ms.', { n: Math.round(delay * 1000) }) : tl('Press Play and come back: the browser measures it while sound is running.')}
     {#if delay >= SLOW_OUTPUT}{tl('That is a lot, most likely Bluetooth. The playhead and recording allow for it, but keys and pads will sound late: play by hand over a wire or the speakers.')}{/if}</p>
+  </div>
+
+  <div class="card">
+    <h3>{tl('Sound from words')}</h3>
+    <SoundKey />
   </div>
 
   {#if Midi.supported}

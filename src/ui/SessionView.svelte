@@ -13,7 +13,7 @@
   import { kitView, setFolded } from './kitView.svelte';
   import type { Store } from '../store/store';
   import { STOP } from '../engine/sequencer';
-  import { MAX_TRACKS, NEW_TRACKS, type NewTrack } from '../tracks';
+  import { MANY_TRACKS, MAX_TRACKS, NEW_TRACKS, type NewTrack } from '../tracks';
 
   interface Props {
     project: Project;
@@ -191,7 +191,8 @@
         {#each NEW_TRACKS as k}<option value={k.id}>{tl(k.label)}</option>{/each}
       </select>
       <button disabled={project.tracks.length >= MAX_TRACKS} onclick={() => store.addTrack(addKind)}>{tl('Add track')}</button>
-      {#if project.tracks.length >= MAX_TRACKS}<span class="dim">{tl('Up to {n} tracks.', { n: MAX_TRACKS })}</span>{/if}
+      {#if project.tracks.length >= MAX_TRACKS}<span class="dim">{tl('Up to {n} tracks.', { n: MAX_TRACKS })}</span>
+      {:else if project.tracks.length > MANY_TRACKS}<span class="dim">{tl('Many tracks: if the sound starts to crackle, Freeze the clips that are ready (Develop) or remove tracks you do not use.')}</span>{/if}
     </div>
   </details>
 

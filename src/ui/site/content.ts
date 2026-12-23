@@ -80,7 +80,7 @@ export function features(): Feature[] {
         { t: tl('Launch on the beat'), d: tl('Clips start on the next beat, bar or 2–4 bars, so changes always land in time.') },
         { t: tl('Scenes'), d: tl('A row of clips is a scene: launch it in one tap, sixteen of them per project.') },
         { t: tl('Follow actions'), d: tl('After a few bars a track can move on by itself — to the next, a random or another clip — with a chance you set.') },
-        { t: tl('Up to 16 tracks'), d: tl('Kick, closed and open hat, snare, clap and tom on channels of their own, bass, lead, chord pad, FM bell and sampler, renamed and reordered as you like.') },
+        { t: tl('Up to 64 tracks'), d: tl('Kick, closed and open hat, snare, clap and tom on channels of their own, bass, lead, chord pad, FM bell and sampler, renamed and reordered as you like.') },
       ],
       where: [tl('Create'), tl('Clips')],
       phone: [tl('Clips (the first screen)')],

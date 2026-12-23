@@ -112,6 +112,19 @@ export function scenesToHear(p: Project): number[] {
 /** Bars of a scene that are listened to at most. */
 const HEAR_BARS = 4;
 
+/** Tracks rendered side by side: Web Audio has 32 channels at most. */
+export const SPLIT_TRACKS = 16;
+
+/** The groups of tracks to render for a scene: only those where somebody still has to be heard in it. */
+export function splitGroups(wanted: boolean[], size = SPLIT_TRACKS): { from: number; count: number }[] {
+  const out: { from: number; count: number }[] = [];
+  for (let from = 0; from < wanted.length; from += size) {
+    const part = wanted.slice(from, from + size);
+    if (part.some((w) => w)) out.push({ from, count: part.length });
+  }
+  return out;
+}
+
 /**
  * Every track by itself after its devices, at a fader of 0 dB and with nothing muted: what the automatic mix measures.
  * One pass per scene; a track is heard in the first scene that has it. No sides: no clip anywhere.
@@ -131,15 +144,18 @@ export async function renderTracks(project: Project, onProgress?: (done: number,
     const p = plain(base);
     p.current = scene;
     const seconds = Math.min(renderSeconds(p, 1), (HEAR_BARS * 4 * 60) / p.bpm);
-    const buf = (await Tone.Offline(async () => {
-      const engine = new Engine(new Store(p), true);
-      await engine.ensureBuilt();
-      engine.splitTracks();
-      engine.startAt(0);
-    }, Math.max(1, seconds), p.tracks.length * 2, sr)).get() as AudioBuffer;
-    p.patterns[scene].has.forEach((has, i) => {
-      if (has && !out[i]) out[i] = { sides: [buf.getChannelData(i * 2), buf.getChannelData(i * 2 + 1)], sampleRate: sr };
-    });
+    const wanted = p.patterns[scene].has.map((has, i) => has && !out[i]);
+    for (const { from, count } of splitGroups(wanted)) {
+      const buf = (await Tone.Offline(async () => {
+        const engine = new Engine(new Store(p), true);
+        await engine.ensureBuilt();
+        engine.splitTracks(from, count);
+        engine.startAt(0);
+      }, Math.max(1, seconds), count * 2, sr)).get() as AudioBuffer;
+      for (let n = 0; n < count; n++) {
+        if (wanted[from + n]) out[from + n] = { sides: [buf.getChannelData(n * 2), buf.getChannelData(n * 2 + 1)], sampleRate: sr };
+      }
+    }
   }
   return out.map((o) => o ?? { sides: [], sampleRate: sr });
 }

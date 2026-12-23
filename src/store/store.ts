@@ -37,6 +37,23 @@ const HISTORY_LIMIT = 100;
 /** Edits with the same key inside this window share one undo entry (slider drags). */
 const COALESCE_MS = 700;
 
+/** A sample to play as an instrument. */
+export interface OwnSound { id: string; name: string; root?: number; loop?: boolean }
+/** Back to the preset. A sampler keeps its sample: that is all it has. */
+const dropSample = (t: Track) => {
+  if (t.kind === 'sampler') return;
+  t.sample = null;
+  t.sampleName = '';
+  delete t.root;
+  delete t.loop;
+};
+const putSample = (t: Track, s: OwnSound) => {
+  t.sample = s.id;
+  t.sampleName = s.name;
+  if (s.root !== undefined && isMelodic(t.kind)) t.root = s.root;
+  if (s.loop && isMelodic(t.kind)) t.loop = true;
+};
+
 /** Single source of truth. Every edit is a command; each command is one undo step. */
 export class Store {
   private project: Project;
@@ -973,6 +990,7 @@ export class Store {
       t.preset = preset.id;
       t.params = presetParams(preset);
       delete t.patch;
+      dropSample(t);
     });
   }
 
@@ -983,7 +1001,7 @@ export class Store {
     const clean = cfg ? clampPatch(cfg, t0.kind) : null;
     if (cfg && !clean) return;
     this.edit((p) => {
-      if (clean) p.tracks[track].patch = clean;
+      if (clean) { p.tracks[track].patch = clean; dropSample(p.tracks[track]); }
       else delete p.tracks[track].patch;
     });
   }
@@ -998,12 +1016,13 @@ export class Store {
         t.preset = preset.id;
         t.params = presetParams(preset);
         delete t.patch;
+        dropSample(t);
       }
     });
   }
 
   /** Apply a saved sound to a track of the same kind. */
-  applySound(track: number, sound: Pick<UserPreset, 'kind' | 'preset' | 'params' | 'arp' | 'config'>) {
+  applySound(track: number, sound: Pick<UserPreset, 'kind' | 'preset' | 'params' | 'arp' | 'config' | 'sample' | 'root' | 'loop'> & { name?: string }) {
     if (this.project.tracks[track].kind !== sound.kind) return;
     this.edit((p) => {
       const t = p.tracks[track];
@@ -1013,6 +1032,8 @@ export class Store {
       else delete t.patch;
       t.params = { ...sound.params };
       t.arp = sound.arp as ArpMode;
+      dropSample(t);
+      if (sound.sample) putSample(t, { id: sound.sample, name: sound.name ?? '', root: sound.root, loop: sound.loop });
     });
   }
 
@@ -1033,7 +1054,32 @@ export class Store {
   }
 
   setSample(track: number, id: string | null, name: string) {
-    this.edit((p) => { p.tracks[track].sample = id; p.tracks[track].sampleName = name; });
+    this.edit((p) => {
+      const t = p.tracks[track];
+      t.sample = id;
+      t.sampleName = name;
+      if (!id) { delete t.root; delete t.loop; }
+    });
+  }
+
+  /** The track plays this sound from now on: a melodic one at every pitch, a drum as it is, a sampler as one slice. */
+  useSample(track: number, s: OwnSound) {
+    if (!this.project.tracks[track]) return;
+    this.edit((p) => {
+      const t = p.tracks[track];
+      dropSample(t);
+      if (t.kind === 'sampler') { t.sample = s.id; t.sampleName = s.name; t.slices = 1; }
+      else putSample(t, s);
+    });
+  }
+
+  /** Which note the track's sample is (with cents), when it was heard wrong. */
+  setSampleRoot(track: number, root: number) {
+    this.editShallow((p) => { p.tracks[track].root = Math.round(Math.min(127, Math.max(0, root)) * 100) / 100; }, `knob:${track}:root`);
+  }
+
+  setSampleLoop(track: number, on: boolean) {
+    this.edit((p) => { if (on) p.tracks[track].loop = true; else delete p.tracks[track].loop; });
   }
 
   setSlices(track: number, n: number) {

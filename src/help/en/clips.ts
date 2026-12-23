@@ -38,7 +38,7 @@ export const clips = {
       ),
       p('Follow actions work in the clip grid. In [Arrangement](arrangement) the timeline decides what plays.'),
       h('Tracks'),
-      p('Open [[Tracks]] above the grid to rename, reorder, remove or add one, up to 16. On a phone it is ⋯ → [[Tracks]].'),
+      p('Open [[Tracks]] above the grid to rename, reorder, remove or add one, up to 64. On a phone it is ⋯ → [[Tracks]].'),
       p('Every drum is a track of its own, with its own clips, sound, fader and effects. A new project has six: kick, closed hat, open hat, snare, clap and tom. A generated beat is spread over them. Rim, conga, ride, crash, shaker and cowbell are added with [[Drum]] beside the grid on a phone; they are yours to write. The editor of a drum shows the whole kit, the open drum on top: tap the name of another one to go on with it. Only a kick pushes the bass aside with the [sidechain](mixer).'),
       p('[[Fold drums]] (on a phone [[Fold]], next to [[Clips]] and [[Song]]) puts all drums into one column: a tap launches them together, and copying, deleting or colouring a clip does it to the whole kit. On a phone its editor has a row for every drum. [[Unfold drums]] gives each a column again. Only the view changes: notes, sounds and levels stay as they are, and your device remembers the choice.'),
       tip('Keep a scene for one idea, and duplicate a clip before you change it. An old version one row above costs nothing.'),

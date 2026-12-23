@@ -3,11 +3,14 @@
   import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
-  import { ARP_MODES, hasArp, isMelodic, MACROS, type Project } from '../model';
+  import { ARP_MODES, hasArp, isMelodic, isSampled, MACROS, type Project } from '../model';
   import { KITS, macroDefaults, PRESETS, type UserPreset, type VoiceConfig } from '../presets';
   import type { Engine } from '../engine/engine';
   import type { Store } from '../store/store';
   import Slider from './Slider.svelte';
+  import PromptSound from './PromptSound.svelte';
+  import { applyUserSound, type Take } from './ownsound';
+  import { notify } from './toast.svelte';
   import SamplerPanel from './SamplerPanel.svelte';
   import DeviceView from './DeviceView.svelte';
   import LfoView from './LfoView.svelte';
@@ -30,11 +33,13 @@
     userPresets: UserPreset[];
     playing: boolean;
     onSaveUser: (name: string, config?: VoiceConfig) => void;
+    /** a sound made from a sample, for tracks of the kind it was made for */
+    onSaveTake: (take: Take) => Promise<void>;
     onDeleteUser: (id: string) => void;
     /** Generate on a clip that has notes sends the person to Develop */
     onDevelop: (track: number) => void;
   }
-  let { project, store, engine, selected, onSelect, activeSlice, sampleVersion, onSlice, onLoaded, userPresets, playing, onSaveUser, onDeleteUser, onDevelop }: Props = $props();
+  let { project, store, engine, selected, onSelect, activeSlice, sampleVersion, onSlice, onLoaded, userPresets, playing, onSaveUser, onSaveTake, onDeleteUser, onDevelop }: Props = $props();
 
   const track = $derived(project.tracks[selected]);
   const isDrum = $derived(['kick', 'snare', 'hat'].includes(track.kind));
@@ -53,6 +58,10 @@
     const on = chipsEl?.querySelector<HTMLElement>('[aria-pressed="true"]');
     if (chipsEl && on) chipsEl.scrollLeft = on.offsetLeft - (chipsEl.clientWidth - on.offsetWidth) / 2;
   });
+
+  async function apply(u: UserPreset) {
+    if (!(await applyUserSound(store, engine, selected, u))) notify(tl('The audio of this sound is not in this browser any more.'));
+  }
 
   let naming = $state(false);
   let name = $state('');
@@ -77,6 +86,8 @@
       <button class:sel={i === selected} onclick={() => onSelect(i)} aria-pressed={i === selected}>{t.name}</button>
     {/each}
   </div>
+
+  <PromptSound {track} index={selected} {store} {engine} {sampleVersion} {onLoaded} onSave={onSaveTake} />
 
   {#if isMelodic(track.kind)}
     <div class="group">
@@ -105,7 +116,7 @@
       <span class="lbl">{tl('Preset')} · {track.name}</span>
       <div class="opts">
         {#each builtIn as pr}
-          <button class:sel={track.preset === pr.id} onclick={() => store.setPreset(selected, pr.id)} aria-pressed={track.preset === pr.id}>{pr.name}</button>
+          <button class:sel={track.preset === pr.id && !isSampled(track)} onclick={() => store.setPreset(selected, pr.id)} aria-pressed={track.preset === pr.id && !isSampled(track)}>{pr.name}</button>
         {/each}
       </div>
     </div>
@@ -165,7 +176,7 @@
       <summary>{tl('My presets')} · {track.name}{#if mine.length}&nbsp;<small>{mine.length}</small>{/if}</summary>
       {#each mine as u (u.id)}
         <div class="user">
-          <button class="apply" onclick={() => store.applySound(selected, u)}>{u.name}</button>
+          <button class="apply" onclick={() => void apply(u)}>{u.name}</button>
           <button class="danger" onclick={() => onDeleteUser(u.id)} aria-label={tl('Delete {name}', { name: u.name })}><Icon name="close" /></button>
         </div>
       {/each}

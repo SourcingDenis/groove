@@ -1,5 +1,5 @@
 import * as Tone from 'tone';
-import type { MuteScene, Project } from '../model';
+import { isSampled, type MuteScene, type Project } from '../model';
 import type { Store } from '../store/store';
 import { setupContext, unlock } from './context';
 import { barrier } from './barrier';
@@ -11,7 +11,7 @@ import { previewTimes, type GenHit } from '../lab/generate';
 import { activeValues, storedValue, withAutomation } from '../automation';
 import { MasterBus, SendReverb } from './bus';
 import { Strip } from './strip';
-import { createVoice, type Voice } from './instruments';
+import { createVoice, sampled, type Voice } from './instruments';
 import { clampPatch } from '../lab/genome';
 import { Scope, type ScopeRead } from './scope';
 import { getPreset, ringSeconds, type VoiceConfig } from '../presets';
@@ -74,12 +74,19 @@ const LIVE_MARGIN = 0.005;
 function voiceSpec(t: Project['tracks'][number]): string | VoiceConfig {
   return (t.patch && clampPatch(t.patch, t.kind)) || t.preset;
 }
+/** The track plays a sample instead of its preset, and the audio is here. In a link it is not: then the preset plays. */
+const ownSound = (t: Project['tracks'][number]) => isSampled(t) && !!getSample(t.sample);
+/** a sample may ring for long; past this an old one is cut */
+const SAMPLE_RING = 4;
 /** Changes when the voice must be rebuilt. */
 const ringOf = (t: Project['tracks'][number]) => {
+  if (ownSound(t)) return SAMPLE_RING;
   const s = voiceSpec(t);
   return ringSeconds(typeof s === 'string' ? getPreset(t.kind, s).config : s);
 };
 const voiceSig = (t: Project['tracks'][number]) => {
+  // another sample is read by the same voice at its next hit
+  if (ownSound(t)) return 'sample';
   const s = voiceSpec(t);
   return typeof s === 'string' ? s : `${t.preset}|${JSON.stringify(s)}`;
 };
@@ -375,7 +382,8 @@ export class Engine {
   stop() {
     if (this.running && !this.offline) { this.onStopped?.(); this.lead?.stopped(); }
     const now = Tone.now();
-    this.voices.forEach((v) => v.releaseHeld?.(now));
+    this.voices.forEach((v) => { v.releaseHeld?.(now); v.hush?.(now); });
+    this.liveVoices.forEach((v) => v?.hush?.(Tone.immediate()));
     this.stopTransport();
     this.unscheduleTicks();
     this.running = false;
@@ -564,13 +572,14 @@ export class Engine {
   }
 
   /**
-   * Offline only: the output carries every track by itself, after its fader, two channels each, instead of the mix.
+   * Offline only: the output carries `count` tracks by themselves, after their faders, two channels each, instead of the
+   * mix. Web Audio has 32 channels at most, so 16 tracks is all that fit at once.
    */
-  splitTracks() {
+  splitTracks(from = 0, count = this.channels.length) {
     const ctx = Tone.getContext();
     this.bus.output.disconnect();
-    const merge = ctx.createChannelMerger(this.channels.length * 2);
-    this.channels.forEach((strip, i) => {
+    const merge = ctx.createChannelMerger(count * 2);
+    this.channels.slice(from, from + count).forEach((strip, i) => {
       const split = ctx.createChannelSplitter(2);
       Tone.connect(strip.output, split);
       split.connect(merge, 0, i * 2);
@@ -1031,10 +1040,16 @@ export class Engine {
   }
 
   private makeVoice(i: number, track: Project['tracks'][number]): Voice {
-    return createVoice(track.kind, voiceSpec(track), () => {
+    const source = () => {
       const tr = this.store.get().tracks[i];
-      return { buffer: getSample(tr.sample), slices: tr.slices };
-    });
+      return { buffer: getSample(tr?.sample ?? null), slices: tr?.slices ?? 1, root: tr?.root, loop: tr?.loop };
+    };
+    return ownSound(track) ? sampled(track.kind, source) : createVoice(track.kind, voiceSpec(track), source);
+  }
+
+  /** Samples have been loaded: tracks that were waiting for theirs on a preset change over. */
+  samplesReady() {
+    this.sync(this.store.get());
   }
 
   /** Replace one track's instrument without touching the rest of the graph or the transport. */
