@@ -2,11 +2,12 @@
   import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import { barsText, tl } from '../i18n.svelte';
-  import { onMount, type Snippet } from 'svelte';
+  import { onMount, untrack, type Snippet } from 'svelte';
   import { noteName } from '../notes';
   import { LENGTHS, type Step, type Track } from '../model';
   import { copySteps, euclidFill, humanize, pasteSteps, randomize, rotate, clearSteps } from '../stepops';
   import { mulberry32, newSeed } from '../lab/generate';
+  import { editorKey } from './keys';
   import { condLabel } from '../engine/sequencer';
 
   interface Props {
@@ -17,6 +18,8 @@
     trackLen: number[];
     /** per track: steps since its clip started, -1 when that track isn't playing this pattern */
     pos: number[];
+    /** the pattern shown: a selection does not outlive it */
+    scene: number;
     /** the track shown on a phone */
     sel: number;
     onSel: (track: number) => void;
@@ -36,7 +39,7 @@
     lead?: Snippet;
     tail?: Snippet;
   }
-  let { tracks, steps, length, trackLen, pos, sel, onSel, onLength, onTrackLen, onToggle, onEdit, onMute, onSolo, onRoll, onRow, onCleared, lead, tail }: Props = $props();
+  let { tracks, steps, length, trackLen, pos, scene, sel, onSel, onLength, onTrackLen, onToggle, onEdit, onMute, onSolo, onRoll, onRow, onCleared, lead, tail }: Props = $props();
 
   const LONG_PRESS_MS = 350;
 
@@ -88,8 +91,50 @@
   interface Gesture { t: number; s: number; timer: ReturnType<typeof setTimeout>; long: boolean; painting: boolean; paint: boolean }
   let g: Gesture | null = null;
 
+  // --- several steps of one track at once: Shift + drag, or select all; then delete, copy, cut, paste ---
+  let picked = $state.raw<{ t: number; from: number; to: number } | null>(null);
+  /** the selection the copied steps came from, or were last pasted to */
+  let copied: typeof picked = null;
+  /** where a Shift + drag began */
+  let pickFrom: { t: number; s: number } | null = null;
+  /** the track last touched here: keys work on it until another one is chosen */
+  let touched = $state<number | null>(null);
+  $effect(() => { void sel; void tracks.length; untrack(() => { touched = null; picked = null; }); });
+  $effect(() => { void scene; untrack(() => (picked = null)); });
+  const isPicked = (t: number, s: number) => !!picked && picked.t === t && s >= picked.from && s <= picked.to;
+  let section: HTMLElement;
+  function key(e: KeyboardEvent) {
+    if (!editorKey(e, section) || e.altKey || e.shiftKey) return;
+    const p = picked;
+    const t = p?.t ?? touched ?? tt;
+    const copy = () => { if (p) { clip = copySteps(steps[p.t], p.from, p.to - p.from + 1); copied = p; } };
+    const erase = () => { if (p) onRow(p.t, (r) => clearSteps(r, p.from, p.to - p.from + 1)); };
+    const keys: Record<string, () => void> = e.ctrlKey || e.metaKey
+      ? {
+          KeyA: () => (picked = { t, from: 0, to: trackLen[t] - 1 }),
+          ...(p ? { KeyC: copy, KeyX: () => { copy(); copied = null; erase(); } } : {}),
+          ...(p && clip ? { KeyV: () => {
+            const c = clip!;
+            // straight after copying: behind the original, and again behind that
+            const from = p === copied && p.to + 1 < trackLen[p.t] ? p.to + 1 : p.from;
+            onRow(p.t, (r, n) => pasteSteps(r, n, from, c));
+            picked = copied = { t: p.t, from, to: Math.min(trackLen[p.t], from + c.length) - 1 };
+          } } : {}),
+        }
+      : p ? { Delete: erase, Backspace: erase, Escape: () => (picked = null) } : {};
+    const fn = keys[e.code];
+    if (fn) { e.preventDefault(); e.stopPropagation(); fn(); }
+  }
+
   function down(e: PointerEvent, t: number, s: number) {
-    if (!inRange(t, s)) return;
+    if (!inRange(t, s) || e.button > 0) return;
+    touched = t;
+    if (e.shiftKey) {
+      pickFrom = { t, s };
+      picked = { t, from: s, to: s };
+      return;
+    }
+    picked = null;
     // touch pointers are captured by the first cell; release so dragging reaches the others
     try { (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId); } catch { /* no active pointer */ }
     const timer = setTimeout(() => {
@@ -106,6 +151,10 @@
 
   function enter(t: number, s: number) {
     if (!inRange(t, s)) return;
+    if (pickFrom) {
+      if (t === pickFrom.t) picked = { t, from: Math.min(s, pickFrom.s), to: Math.max(s, pickFrom.s) };
+      return;
+    }
     if (!g || g.long || (t === g.t && s === g.s)) return;
     clearTimeout(g.timer);
     if (!g.painting) {
@@ -117,6 +166,7 @@
   }
 
   function end() {
+    pickFrom = null;
     if (!g) return;
     clearTimeout(g.timer);
     if (!g.long && !g.painting) onToggle(g.t, g.s);
@@ -124,6 +174,7 @@
   }
 
   function cancel() {
+    pickFrom = null;
     if (g) clearTimeout(g.timer);
     g = null;
   }
@@ -165,9 +216,9 @@
   }
 </script>
 
-<svelte:window onpointerup={end} onpointercancel={cancel} />
+<svelte:window onpointerup={end} onpointercancel={cancel} onkeydown={key} />
 
-<section class="grid" class:wide={!narrow} data-tour="grid">
+<section class="grid" class:wide={!narrow} data-tour="grid" bind:this={section}>
   <div class="topline">
   <div class="bar">
     {@render lead?.()}
@@ -258,6 +309,7 @@
             class:beat={s % 4 === 0}
             class:play={s === playheadOf(t)}
             class:out={s >= trackLen[t]}
+            class:picked={isPicked(t, s)}
             aria-disabled={s >= trackLen[t]}
             class:chance={step.on && step.prob < 1}
             class:acc={step.on && !!step.accent}
@@ -278,7 +330,7 @@
       </div>
     </div>
   {/each}
-  <Help article="steps" text={tl('Tap to toggle a step · hold to edit its note and properties')} />
+  <Help article="steps" text={tl('Tap to toggle a step · hold to edit its note and properties · Shift + drag selects steps')} />
 </section>
 
 <style>
@@ -315,6 +367,7 @@
   .cell.chance { border-style: dashed; border-color: var(--text-2); background: var(--text-2); }
   .cell.play { outline: 2px solid var(--accent); outline-offset: -2px; }
   .cell.play.on { background: var(--on); border-color: var(--on); }
+  .cell.picked { outline: 2px solid var(--selected); outline-offset: -2px; background-image: linear-gradient(color-mix(in srgb, var(--selected) 35%, transparent) 0 100%); }
   .cell.acc { box-shadow: inset 0 0 0 3px var(--on-text); }
   .mark { position: absolute; left: 3px; top: 1px; font-style: normal; font-size: var(--fs-label); font-weight: 700; line-height: 1; color: var(--on-text); opacity: .75; }
   .rat { position: absolute; right: 3px; bottom: 1px; font-style: normal; font-size: var(--fs-label); font-weight: 700; line-height: 1; color: var(--on-text); opacity: .7; }

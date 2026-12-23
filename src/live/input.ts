@@ -45,6 +45,7 @@ export const SHORTCUTS: [string, string][] = [
   ['Ctrl/⌘ + Z', 'undo'],
   ['Ctrl/⌘ + Shift + Z', 'redo'],
   ['Ctrl/⌘ + A C X V', 'piano roll: select all, copy, cut, paste notes'],
+  ['Ctrl/⌘ + A, Shift + drag', 'steps: select them; then copy, cut, paste, Delete'],
   ['Ctrl/⌘ + D', 'piano roll: duplicate notes'],
   ['2 × click', 'knob, slider, fader: back to default'],
   ['Shift + drag', 'knob, slider, fader: fine moves'],

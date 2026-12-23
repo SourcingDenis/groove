@@ -61,6 +61,7 @@
   import { starterProject, type Genre } from '../lab/starter';
   import { Performer } from '../live/perform';
   import { keyAction, noteTarget, notesFor } from '../live/input';
+  import { byKeyboard, installFocusWatch, keyScope } from './keys';
   import { Link } from '../live/link';
   import { Midi } from '../live/midi';
   import { arrBars, loopBetween, validLoop } from '../arrangement';
@@ -280,18 +281,37 @@
     if (kind && OCTAVE[kind] !== undefined) playOctave = OCTAVE[kind];
   }
   // --- computer keyboard ---
+  onMount(() => installFocusWatch(document));
+  // a slider moved by hand is one step of undo; while recording, its movement is already one as automation
+  let handOff: ReturnType<typeof setTimeout> | undefined;
+  function hand(on: boolean) {
+    clearTimeout(handOff);
+    if (on) store.setHand(!rec);
+    // the click and the double tap's reset come after the finger is up
+    else handOff = setTimeout(() => store.setHand(false), 50);
+  }
+  /** the step in the editor went away with an undo */
+  function closeLost() {
+    if (editing && !store.get().patterns[store.get().current].steps[editing.track]?.[editing.step]) editing = null;
+  }
   function onKey(e: KeyboardEvent) {
     const el = e.target as HTMLElement | null;
-    if (el && (el.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName))) return;
-    if (home || guide || editing || touring || sheet || genFor !== null || help.open !== null) return; // the step editor, the tour and the sheets have their own keys
-    const a = keyAction(e);
+    if (home || guide || touring || welcome) return; // they have their own keys
+    // over an open sheet the track can still be started and stopped; undo only where its result is in sight
+    const over = editing !== null || sheet !== null || genFor !== null || help.open !== null;
+    const scope = keyScope(el, byKeyboard(), over);
+    const a = scope === 'none' ? null : keyAction(e);
     if (!a) return;
+    const undoes = a.type === 'undo' || a.type === 'redo';
+    if (a.type !== 'play' && (undoes ? scope === 'space' || (over && !editing) : scope !== 'all' || over)) return;
+    // a number just typed counts before the track starts
+    if (scope === 'space') el?.blur();
     if (e.repeat && a.type !== 'undo' && a.type !== 'redo') { e.preventDefault(); return; }
     e.preventDefault();
     switch (a.type) {
       case 'play': void toggle(); break;
-      case 'undo': store.undo(); break;
-      case 'redo': store.redo(); break;
+      case 'undo': store.undo(); closeLost(); break;
+      case 'redo': store.redo(); closeLost(); break;
       case 'rec': void toggleRec(); break;
       case 'capture': capture(); break;
       case 'octave': playOctave = Math.min(7, Math.max(0, playOctave + a.delta)); break;
@@ -695,7 +715,10 @@
   const playingPattern = $derived(playing ? pos.pattern : -1);
 </script>
 
-<svelte:window onkeydown={onKey} onkeyup={(e) => performer.up(`key:${e.code}`)} onblur={() => performer.upAll()} />
+<!-- captured at the window: the sliders' own handlers on the document already change values -->
+<svelte:window onpointerdowncapture={() => hand(true)} onpointerupcapture={() => hand(false)} onpointercancelcapture={() => hand(false)}
+  onkeydowncapture={(e) => { if (!e.repeat && /^(Arrow|Page|Home|End)/.test(e.key)) hand(true); }} onkeyupcapture={() => hand(false)}
+  onkeydown={onKey} onkeyup={(e) => performer.up(`key:${e.code}`)} onblur={() => performer.upAll()} />
 
 {#snippet clipsPane()}
     <SessionView {project} {store} {engine} {pos} {playing} onEdit={editClip} onGenerate={desktop ? undefined : (t) => (genFor = t)} onDevelop={develop} onSelect={desktop ? editClip : undefined} selTrack={gridTrack} />
@@ -758,6 +781,7 @@
       />
     {:else}
     <StepGrid
+      scene={project.current}
       tracks={project.tracks}
       steps={project.patterns[project.current].steps}
       length={project.patterns[project.current].length}

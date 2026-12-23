@@ -22,6 +22,7 @@
   import { KITS, PRESETS } from '../presets';
   import type { Store } from '../store/store';
   import { passedOver, tasteOf, wrote } from './critic.svelte';
+  import { byKeyboard, keyScope } from './keys';
   import Icon from './Icon.svelte';
   import KindIcon from './simple/KindIcon.svelte';
   import { DENSITY, gen, genFromStyle } from './simple/gen.svelte';
@@ -290,8 +291,9 @@
 
   function onKey(e: KeyboardEvent) {
     const el = e.target as HTMLElement | null;
-    if (e.code !== 'Space' || e.repeat || (el && ['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(el.tagName)) || !started || stage === 'style') return;
+    if (e.code !== 'Space' || e.repeat || keyScope(el, byKeyboard(), true) === 'none' || !started || stage === 'style') return;
     e.preventDefault();
+    if (keyScope(el) === 'space') el?.blur();
     if (stage === 'song') playSong();
     else if (listening) hush();
     else void listen();
