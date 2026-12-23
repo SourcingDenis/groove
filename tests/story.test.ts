@@ -67,7 +67,13 @@ describe('story gestures', () => {
   it('wheel notches in one go are one step, after a pause another', () => {
     expect(steps([[100, 0], [100, 60], [100, 120], [100, 500]])).toEqual([1, 1]);
   });
-  it('a swipe made while the scene plays is spent, its tail turns nothing later', () => {
+  it('swipes in quick succession all count', () => {
+    expect(steps([0, 1, 2, 3].flatMap((k) => swipe(1, k * 320).slice(0, 20)))).toEqual([1, 1, 1, 1]);
+  });
+  it('a wheel kept turning goes on step by step', () => {
+    expect(steps(Array.from({ length: 24 }, (_, i) => [100, i * 60] as const))).toEqual([1, 1, 1]);
+  });
+  it('a gesture begun while the page scrolls freely is spent, its tail turns nothing later', () => {
     expect(steps(swipe(1), (t) => t < 300)).toEqual([]);
   });
   it('a touch too light to mean anything does nothing', () => {

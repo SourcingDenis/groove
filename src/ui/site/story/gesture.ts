@@ -6,6 +6,9 @@ const GAP = 160;
 const ENOUGH = 12;
 /** how much faster than its fading tail the wheel must turn to be a new push */
 const RISE = 2.5;
+/** a wheel that keeps turning at full speed for this many ms is asking for the next step: a tail fades, a hand does not */
+const AGAIN = 450;
+const FULL = 0.9;
 
 /**
  * Splits a stream of wheel events into gestures. A trackpad goes on sending events for a second or more after the
@@ -16,6 +19,9 @@ export class WheelGesture {
   private pace = 0;
   private sum = 0;
   private used = false;
+  /** the fastest event of the gesture, and when it last made a step */
+  private top = 0;
+  private stepped = 0;
 
   /** The direction to step in (1 down, -1 up), once per gesture, or 0. While `busy` the gesture is spent for nothing. */
   push(delta: number, time: number, busy: boolean): -1 | 0 | 1 {
@@ -26,13 +32,20 @@ export class WheelGesture {
       this.sum = 0;
       this.used = false;
       this.pace = size;
+      this.top = 0;
     }
+    this.top = Math.max(this.top, size);
+    if (this.used && size >= ENOUGH && size >= this.top * FULL && time - this.stepped >= AGAIN) this.used = false;
     this.last = time;
     this.pace += (size - this.pace) * 0.4;
     this.sum += delta;
-    if (busy) this.used = true;
+    if (busy) {
+      this.used = true;
+      this.stepped = time;
+    }
     if (this.used || Math.abs(this.sum) < ENOUGH) return 0;
     this.used = true;
+    this.stepped = time;
     return delta > 0 ? 1 : -1;
   }
 }

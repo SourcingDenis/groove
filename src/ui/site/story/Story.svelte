@@ -1,8 +1,7 @@
 <script lang="ts">
   /**
    * The landing page's scroll story: the text and Groove's window stand still together, and one scroll or swipe turns
-   * one chapter. The page is then held where it is until the chapter's scene has played out; after that a hint asks for
-   * the next gesture (hold.ts).
+   * one chapter, whether its scene has played out or not (hold.ts). A hint lights up when it has.
    * With reduced motion, or on a screen too low to hold both, every chapter has a still picture of its own.
    */
   import { untrack } from 'svelte';
@@ -29,7 +28,7 @@
   /** the picture's own place */
   let p = $state(0);
   let seen = $state(false);
-  /** the scene has played out: the next gesture counts */
+  /** the scene has played out: the hint lights up */
   const ready = $derived(p === cur + REST);
 
   let track: HTMLElement | undefined = $state();
@@ -41,7 +40,7 @@
     if (calm || !track || !pin || !win) return;
     const io = new IntersectionObserver(([e]) => (seen = e.isIntersecting), { threshold: 0.35 });
     io.observe(win);
-    const s: Stop = { track, pin, get n() { return n; }, get cur() { return cur; }, set cur(i) { cur = i; }, get ready() { return ready; } };
+    const s: Stop = { track, pin, get n() { return n; }, get cur() { return cur; }, set cur(i) { cur = i; } };
     const drop = untrack(() => addStop(s));
     stop = s;
     return () => { io.disconnect(); drop(); };
@@ -113,7 +112,7 @@
             </div>
           </div>
         </div>
-        <button class="next" class:on={ready} aria-disabled={!ready} onclick={() => stop && next(stop)}>
+        <button class="next" class:on={ready} onclick={() => stop && next(stop)}>
           {touch.current ? tl('Swipe up') : tl('Scroll on')}
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d={touch.current ? 'M3 10l5-5 5 5' : 'M3 6l5 5 5-5'} /></svg>
         </button>
@@ -162,8 +161,8 @@
   .texts .cur { opacity: 1; transform: none; pointer-events: auto; transition: opacity .35s ease-out .16s, transform .45s cubic-bezier(.2, .7, .3, 1) .16s; }
 
   /* its place is kept while the scene plays, so nothing moves when it comes */
-  .next { flex: none; align-self: center; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 40px; padding: 0 var(--s-4); font: 600 13px var(--mono); color: var(--text-1); background: none; border: 0; opacity: 0; pointer-events: none; transition: opacity .15s ease; }
-  .next.on { opacity: 1; pointer-events: auto; transition: opacity .4s ease; }
+  .next { flex: none; align-self: center; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 40px; padding: 0 var(--s-4); font: 600 13px var(--mono); color: var(--text-1); background: none; border: 0; opacity: .5; transition: opacity .15s ease; }
+  .next.on { opacity: 1; transition: opacity .4s ease; }
   .next svg { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
   .next.on svg { animation: nudge 1.4s ease-in-out infinite; }
   @keyframes nudge { 0%, 100% { transform: translateY(-2px); } 50% { transform: translateY(3px); } }
