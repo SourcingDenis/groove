@@ -25,6 +25,9 @@ jobs:
       - run: npm test
       - run: npm run check
       - run: npm run build
+        env:
+          # public by design (it ships in the page): restrict it to the site and the Drive API, see README
+          VITE_GOOGLE_API_KEY: ${{ vars.GOOGLE_API_KEY }}
       - if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
         uses: actions/upload-pages-artifact@v3
         with:

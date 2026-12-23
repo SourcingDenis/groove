@@ -1,7 +1,9 @@
 <script lang="ts">
+  import DriveSheet from './DriveSheet.svelte';
   import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
+  import { DRIVE_KEY } from '../connect/drive';
   import { SLICE_OPTIONS, type Track } from '../model';
   import type { Engine } from '../engine/engine';
   import { getSample, newId, peaks, registerSample, startMic } from '../engine/samples';
@@ -25,6 +27,7 @@
   let error = $state('');
   let recording = $state(false);
   let busy = $state(false);
+  let drive = $state(false);
   let mic: { stop: () => Promise<Blob> } | null = null;
 
   async function adopt(blob: Blob, name: string) {
@@ -108,6 +111,7 @@
       <input type="file" accept="audio/*" onchange={pick} disabled={busy || recording} hidden />
     </label>
     <button class:rec={recording} onclick={toggleRec} disabled={busy}>{#if recording}<Icon name="stop" /> {tl('Stop')}{:else}<Icon name="record" /> {tl('Record')}{/if}</button>
+    {#if DRIVE_KEY}<button onclick={() => (drive = true)} disabled={busy || recording}><Icon name="folder" /> Google Drive</button>{/if}
   </div>
   <p class="name">{track.sampleName || tl('No sample selected')}{#if busy} · {tl('processing…')}{/if}</p>
   {#if error}<p class="err" role="alert">{error}</p>{/if}
@@ -133,6 +137,10 @@
   </div>
   <Help text={tl('Pick a slice and tap steps — the slice is written into the step.')} />
 </section>
+
+{#if drive}
+  <DriveSheet onUse={async (blob, name) => { await adopt(blob, name); return error; }} onClose={() => (drive = false)} />
+{/if}
 
 <style>
   section { display: flex; flex-direction: column; gap: 8px; }
