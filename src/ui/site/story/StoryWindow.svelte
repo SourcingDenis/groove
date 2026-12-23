@@ -20,8 +20,8 @@
   import Live from './scenes/Live.svelte';
   import Keep from './scenes/Keep.svelte';
 
-  /** `p`: the place in the story, in chapters; `dim`: the stage goes dark */
-  let { p, dim = false }: { p: number; dim?: boolean } = $props();
+  /** `p`: the place in the story, in chapters */
+  let { p }: { p: number } = $props();
 
   type Scene = Component<{ k: number; time: number; front?: boolean }>;
   const SCENES: Scene[] = [Idea, Clips, Notes, Sound, Song, Mix, Live, Keep] as Scene[];
@@ -66,7 +66,7 @@
     <div class="rail">
       {#each VIEWS as v, i}<span class:sel={i === view}><Icon name={v.icon} size={20} /><small>{tl(v.label)}</small></span>{/each}
     </div>
-    <svg class:dim viewBox="0 0 {W} {H}" use:run={clock}>
+    <svg viewBox="0 0 {W} {H}" use:run={clock}>
       {#each scenes as s (s.i)}<g style:opacity={s.o}><s.S k={s.k} {time} /></g>{/each}
       {#each blocks as b (b.ti * 4 + b.j)}
         {#if b.o > 0.01}
@@ -101,9 +101,6 @@
   @container (max-width: 460px) { .rail { display: none; } .top { height: 34px; } svg { padding: 8px; } }
   @container (max-width: 320px) { .name { display: none; } }
 
-  /* only the drawing fades, not the window */
-  svg { transition: opacity .3s ease; }
-  svg.dim { opacity: 0; }
   .blk { fill: var(--c); transition: fill .35s ease; }
   .dash { fill: none; stroke: var(--c); stroke-width: 2; stroke-dasharray: 4 3; }
   .hit { fill: var(--on); }

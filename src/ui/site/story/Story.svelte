@@ -2,7 +2,8 @@
   /**
    * The landing page's scroll story: the text and Groove's window stand still together, and one scroll or swipe turns
    * one chapter. The page is then held where it is until the chapter's scene has played out; after that a hint asks for
-   * the next gesture. Past the first and the last chapter the page scrolls on as usual.
+   * the next gesture. The first screen above the story is one more stop: a gesture glides between the two. Past the last
+   * chapter the page scrolls on as usual.
    * With reduced motion, or on a screen too low to hold both, every chapter has a still picture of its own.
    */
   import { untrack } from 'svelte';
@@ -46,6 +47,8 @@
   let pushed = false;
   /** Home or End was pressed: the page goes past the story without a stop */
   let passing = false;
+  /** until when the page glides by itself between the first screen and the story */
+  let gliding = 0;
   /** a chapter picked by hand while the story was not held yet */
   let aim: number | null = null;
 
@@ -87,10 +90,24 @@
     held = false;
     exit = dir;
   }
-  function step(dir: number) {
+  function turn(dir: number) {
     if (!ready) return;
+    if (dir < 0 && cur === 0) return glide(-1);
     cur = Math.min(n - 1, Math.max(0, cur + dir));
     anchor();
+  }
+
+  /** above the story: only the first screen is there */
+  const above = () => !held && place() < 0;
+  const busy = () => performance.now() < gliding;
+  function glide(dir: number) {
+    if (busy()) return;
+    if (dir > 0) go(0);
+    else {
+      release(-1);
+      scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    gliding = performance.now() + 900;
   }
 
   $effect(() => {
@@ -105,15 +122,20 @@
       aim = null;
       passing = false;
       const d = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
-      const dir = wheel.push(d, e.timeStamp, !held || !ready);
+      const dir = wheel.push(d, e.timeStamp, busy() || (held ? !ready : !above()));
+      if (busy() || above()) {
+        if (e.cancelable) e.preventDefault();
+        if (dir) glide(dir);
+        return;
+      }
       if (!held) {
         if (exit && d * exit < 0) exit = 0;
         return;
       }
-      if (dir && leaves(dir)) return release(dir);
+      if (dir > 0 && leaves(dir)) return release(dir);
       pushed = true;
       if (e.cancelable) e.preventDefault();
-      if (dir) step(dir);
+      if (dir) turn(dir);
     };
 
     let y0 = 0;
@@ -123,18 +145,26 @@
       passing = false;
       y0 = e.touches[0].clientY;
       // a finger that brings the story in does not turn it as well
-      spent = !held || e.touches.length > 1;
+      spent = !(held || above()) || busy() || e.touches.length > 1;
     };
     const onMove = (e: TouchEvent) => {
-      if (!held || e.touches.length > 1) return;
+      if (e.touches.length > 1) return;
+      if (busy() || (!spent && above())) {
+        if (e.cancelable) e.preventDefault();
+        const up = y0 - e.touches[0].clientY;
+        if (spent || Math.abs(up) < SWIPE) return;
+        spent = true;
+        return glide(Math.sign(up));
+      }
+      if (!held) return;
       const d = y0 - e.touches[0].clientY;
       // the browser takes the whole touch or none of it, so the way out is decided on the first move
-      if (!spent && d && leaves(Math.sign(d))) return release(Math.sign(d));
+      if (!spent && d > 0 && leaves(1)) return release(Math.sign(d));
       pushed = true;
       if (e.cancelable) e.preventDefault();
       if (spent || Math.abs(d) < SWIPE) return;
       spent = true;
-      step(Math.sign(d));
+      turn(Math.sign(d));
     };
 
     const onMouse = () => (pushed = false);
@@ -148,11 +178,11 @@
       }
       const dir = keyStep(e.key, e.shiftKey);
       if (dir) passing = false;
-      if (!held || !dir || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!(held || above()) || !dir || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === ' ' && (e.target as Element).closest?.('a, button')) return;
-      if (!e.repeat && leaves(dir)) return release(dir);
+      if (dir > 0 && held && !e.repeat && leaves(dir)) return release(dir);
       e.preventDefault();
-      if (!e.repeat) step(dir);
+      if (!e.repeat) held ? turn(dir) : glide(dir);
     };
 
     addEventListener('scroll', onScroll, { passive: true });
@@ -222,8 +252,8 @@
   </p>
 {/snippet}
 
-<section class="story" id="story" aria-labelledby="story-title">
-  <h2 id="story-title">{tl('One beat, from an idea to a file')}</h2>
+<section class="story" class:calm id="story" aria-labelledby="story-title">
+  <h2 id="story-title" class:sr={!calm}>{tl('One beat, from an idea to a file')}</h2>
   {#if calm}
     <ol class="stills">
       {#each chapters as _, i}
@@ -265,7 +295,8 @@
 </section>
 
 <style>
-  .story { position: relative; padding-top: 32px; scroll-margin-top: 0; }
+  .story { position: relative; }
+  .story.calm { padding-top: 32px; }
   h2 { margin: 0; font: 700 clamp(22px, 3vw, 32px)/1.15 var(--mono); letter-spacing: -0.02em; text-wrap: balance; }
   ol { list-style: none; margin: 0; padding: 0; }
   .n { margin: 0 0 var(--s-2); font: 600 12px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }

@@ -1,22 +1,18 @@
 <script lang="ts">
   /**
-   * The site's header. With `float` (the landing page) it scrolls away with the page, and a small glass bar with the same
-   * things comes up at the bottom of the screen instead.
+   * The site's header. With `float` (the landing page) there is none: a small glass bar with the same things comes up at
+   * the bottom of the screen after the first scroll.
    */
   import { i18n, setLang, tl } from '../../i18n.svelte';
   import { APP_HASH } from './route';
   import Logo from '../Logo.svelte';
 
   let { float = false }: { float?: boolean } = $props();
-  let header: HTMLElement | undefined = $state();
-  let away = $state(false);
-  $effect(() => {
-    if (!float || !header || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver(([e]) => (away = !e.isIntersecting));
-    io.observe(header);
-    return () => io.disconnect();
-  });
+  let y = $state(0);
+  const away = $derived(y > 40);
 </script>
+
+<svelte:window bind:scrollY={y} />
 
 {#snippet items()}
   <a class="brand" href="#/" aria-label={tl('Groove — feature map')}>
@@ -30,8 +26,7 @@
   </div>
 {/snippet}
 
-<header class="bar" class:float bind:this={header}>{@render items()}</header>
-{#if float}<div class="glass" class:on={away} inert={!away}>{@render items()}</div>{/if}
+{#if float}<div class="glass" class:on={away} inert={!away}>{@render items()}</div>{:else}<header class="bar">{@render items()}</header>{/if}
 
 <style>
   .bar {
@@ -47,7 +42,6 @@
     backdrop-filter: blur(8px);
     border-bottom: 1px solid var(--divider);
   }
-  .bar.float { position: relative; }
 
   /* a drop of glass over the page: what is under it shows through, the edges catch the light */
   .glass {
