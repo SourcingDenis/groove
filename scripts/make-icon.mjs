@@ -1,4 +1,4 @@
-// Regenerates the logo (geometry in src/ui/logo.ts): a 16-step sequencer ring bent into a G, its crossbar two pads, the four beats lit amber.
+// Regenerates the logo (geometry in src/ui/logo.ts): eight sequencer steps bent into a G, the crossbar lit amber.
 //   node scripts/make-icon.mjs            public/icon.svg, logo.svg and the PNG icons
 //   node scripts/make-icon.mjs --svg-only just the SVGs
 // The PNG step needs Playwright with Chromium; it is not a dependency of the project and not part of the build.
