@@ -55,8 +55,8 @@ export const SWIPE = 28;
 
 /** px between an end of the track and the anchor of its first or last chapter: from there the page scrolls straight out */
 const EDGE = 2;
-/** Where the page is held for a chapter, in px from the top of a track with `room` px to scroll. */
-export const anchorOf = (chapter: number, n: number, room: number) => EDGE + (chapter / (n - 1)) * Math.max(0, room - 2 * EDGE);
+/** Where the page is held for a chapter, in px from the top of a track with `room` px to scroll. A lone step is held as the last one. */
+export const anchorOf = (chapter: number, n: number, room: number) => EDGE + (n > 1 ? chapter / (n - 1) : 1) * Math.max(0, room - 2 * EDGE);
 /** The chapter held nearest to `pos`. */
 export const nearest = (pos: number, n: number, room: number) =>
   room > 2 * EDGE ? Math.min(n - 1, Math.max(0, Math.round(((pos - EDGE) / (room - 2 * EDGE)) * (n - 1)))) : 0;

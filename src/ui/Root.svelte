@@ -2,11 +2,13 @@
   import { onMount, tick, type Component } from 'svelte';
   import { tl } from '../i18n.svelte';
   import { FEATURE_IDS, features } from './site/content';
-  import { parseRoute } from './site/route';
+  import { APP_HASH, parseRoute } from './site/route';
+  import { celebrate } from './site/confetti';
   import './site/fx.css';
   import Home from './site/Home.svelte';
   import Feature from './site/Feature.svelte';
   import HowPage from './site/HowPage.svelte';
+  import SiteBar from './site/SiteBar.svelte';
   import SiteFooter from './site/SiteFooter.svelte';
 
   // an installed app opens straight into the groovebox; the web opens the feature map
@@ -14,6 +16,15 @@
     || (navigator as Navigator & { standalone?: boolean }).standalone === true;
   const read = () => parseRoute(location.hash, standalone, FEATURE_IDS);
   let route = $state(read());
+
+  let site: HTMLElement | undefined = $state();
+  $effect(() => {
+    const el = site;
+    if (!el) return;
+    const onClick = (e: MouseEvent) => celebrate(e, APP_HASH);
+    el.addEventListener('click', onClick);
+    return () => el.removeEventListener('click', onClick);
+  });
 
   // the app (Tone.js, the engine) loads only when it is opened, so the map stays light
   let App = $state<Component | null>(null);
@@ -54,9 +65,11 @@
 {#if route.name === 'app'}
   {#if App}<App />{:else}<div class="loading" role="status">Groove…</div>{/if}
 {:else}
-  <div class="site" class:floats={route.name === 'home'}>
+  <!-- every "Open Groove" on the site throws confetti; the links work by themselves -->
+  <div class="site" bind:this={site}>
     {#if route.name === 'feature'}<Feature id={route.id} />{:else if route.name === 'how'}<HowPage />{:else}<Home />{/if}
-    <SiteFooter onSame={() => void toSection()} />
+    <SiteFooter onSame={() => void toSection()} docked={route.name === 'home'} />
+    {#if route.name === 'home'}<SiteBar float onSame={() => void toSection()} />{/if}
   </div>
 {/if}
 
@@ -73,8 +86,6 @@
       radial-gradient(circle, color-mix(in srgb, var(--text-3) 35%, transparent) 1px, transparent 1px) 0 0 / 24px 24px,
       var(--surface-0);
   }
-  /* the landing page's glass bar must not cover the last line */
-  .site.floats :global(footer) { padding-bottom: calc(64px + max(12px, env(safe-area-inset-bottom))); }
   @media (min-width: 700px) { .site { --pad: 40px; } }
   .site :global(.btn) {
     display: inline-flex;
