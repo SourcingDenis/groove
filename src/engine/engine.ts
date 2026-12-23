@@ -50,6 +50,8 @@ export interface LiveNote { notes: number[]; voice: Voice | null; up: boolean }
 
 /** steps of count-in before a recording that starts from a stop */
 export const COUNT_IN = 16;
+/** steps remembered for placing live hits: the lookahead and a Bluetooth headset's delay together, at the fastest tempo */
+const MARKS = 16;
 /** seconds from Play to the first step */
 const START_DELAY = 0.05;
 /** An output later than this, in seconds, is felt when playing by hand. */
@@ -107,6 +109,13 @@ export interface Lead {
 const LEAD_LOST = 0.25;
 /** The most the tempo bends to catch up. */
 const LEAD_BEND = 0.05;
+
+/** Seconds from the audio clock to the ear, as far as the browser knows. */
+export function outputDelay(ctx: Pick<AudioContext, 'baseLatency' | 'outputLatency'>): number {
+  // the audio library under Tone does not pass outputLatency on, and it is most of the delay
+  const native = (ctx as { _nativeAudioContext?: AudioContext })._nativeAudioContext ?? ctx;
+  return (native.outputLatency || 0) + (ctx.baseLatency || 0);
+}
 
 export class Engine {
   private voices: Voice[] = [];
@@ -524,9 +533,7 @@ export class Engine {
 
   /** Seconds between the audio clock and the ear, as the browser measures it: a few ms on a wire, 0.15-0.3 over Bluetooth. */
   outputLatency(): number {
-    const raw = Tone.getContext().rawContext as AudioContext & { _nativeAudioContext?: AudioContext };
-    // the audio library under Tone does not pass outputLatency on, and it is most of the delay
-    return ((raw._nativeAudioContext ?? raw).outputLatency || 0) + (raw.baseLatency || 0);
+    return outputDelay(Tone.getContext().rawContext as AudioContext);
   }
 
   /** Calls `fn` on the frame when audio time `time` is heard: what is seen goes with what is heard. */
@@ -1451,7 +1458,7 @@ export class Engine {
     const plays = audible.map((a, i) => a || ducks[i]);
     const posOf = launch.map((l) => (l.clip === null ? -1 : Math.max(0, heard - l.started)));
     this.marks.push({ time, scenes: launch.map((l) => l.clip), pos: posOf, g });
-    if (this.marks.length > 4) this.marks.shift();
+    if (this.marks.length > MARKS) this.marks.shift();
 
     this.runAutomation(project, launch, posOf, time);
     // in the arrangement the waves belong to its bars, wherever playing began
