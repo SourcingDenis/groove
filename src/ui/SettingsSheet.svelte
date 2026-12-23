@@ -1,6 +1,7 @@
 <script lang="ts">
   import { openHelp } from './help/state.svelte';
   import { i18n, setLang, tl } from '../i18n.svelte';
+  import { SLOW_OUTPUT, type Engine } from '../engine/engine';
   import type { Project } from '../model';
   import { install, isIos, onPwa, type PwaState } from '../pwa/pwa';
   import { SHORTCUTS } from '../live/input';
@@ -14,8 +15,8 @@
   import type { Link } from '../live/link';
   import { Midi } from '../live/midi';
 
-  interface Props { project: Project; midi: Midi; midiVersion: number; link: Link; linkVersion: number; onTour: () => void; onClose: () => void }
-  let { project, midi, midiVersion, link, linkVersion, onTour, onClose }: Props = $props();
+  interface Props { project: Project; engine: Engine; midi: Midi; midiVersion: number; link: Link; linkVersion: number; onTour: () => void; onClose: () => void }
+  let { project, engine, midi, midiVersion, link, linkVersion, onTour, onClose }: Props = $props();
 
   let pwa = $state<PwaState>({ update: false, canInstall: false, installed: false });
   $effect(() => onPwa((s) => (pwa = s)));
@@ -24,6 +25,14 @@
     theme = t;
     applyTheme(t);
   }
+  // measured by the browser, and only once sound has been running
+  let delay = $state(0);
+  $effect(() => {
+    const read = () => (delay = engine.isBuilt ? engine.outputLatency() : 0);
+    read();
+    const timer = setInterval(read, 1000);
+    return () => clearInterval(timer);
+  });
   const ios = isIos();
   // shortcuts only matter with a physical keyboard, which comes with a mouse or trackpad
   const finePointer = typeof matchMedia !== 'undefined' && matchMedia('(any-pointer: fine)').matches;
@@ -51,6 +60,12 @@
       <button class:sel={theme === 'dark'} aria-pressed={theme === 'dark'} onclick={() => setTheme('dark')}>{tl('Dark')}</button>
       <button class:sel={theme === 'light'} aria-pressed={theme === 'light'} onclick={() => setTheme('light')}>{tl('Light')}</button>
     </div>
+  </div>
+
+  <div class="card">
+    <h3>{tl('Sound delay')}</h3>
+    <p>{delay ? tl('Your headphones or speakers: {n} ms.', { n: Math.round(delay * 1000) }) : tl('Press Play and come back: the browser measures it while sound is running.')}
+    {#if delay >= SLOW_OUTPUT}{tl('That is a lot, most likely Bluetooth. The playhead and recording allow for it, but keys and pads will sound late: play by hand over a wire or the speakers.')}{/if}</p>
   </div>
 
   {#if Midi.supported}

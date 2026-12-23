@@ -8,7 +8,7 @@
   import { holdsNotes } from '../engine/sequencer';
   import { genTracks } from '../lab/build';
   import { settleCritic } from './critic.svelte';
-  import { Engine, NO_POSITION, type PlayPosition } from '../engine/engine';
+  import { Engine, NO_POSITION, SLOW_OUTPUT, type PlayPosition } from '../engine/engine';
   import { Store } from '../store/store';
   import { newId } from '../engine/samples';
   import { deleteUserPreset, listUserPresets, saveUserPreset } from '../store/persist';
@@ -56,7 +56,7 @@
   import { SignalTracker } from '../visual/signal';
   import DesktopShell from './desktop/DesktopShell.svelte';
   import { isDesktop, layout } from './layout.svelte';
-  import { dismissHint, markTourSeen, PHONE_TOUR, tourSeenVersion, tourSteps, tourToOffer, type TourMode, type TourStep } from '../tour';
+  import { dismissHint, hintSeen, markTourSeen, PHONE_TOUR, tourSeenVersion, tourSteps, tourToOffer, type TourMode, type TourStep } from '../tour';
   import { countLaunch, markWelcomeSeen, phoneHintsOn, phoneProject, PHONE_HINTS, welcomeLikely, welcomeToOffer, type WelcomeEnv } from '../welcome';
   import { starterProject, type Genre } from '../lab/starter';
   import { Performer } from '../live/perform';
@@ -109,6 +109,7 @@
     pane = 'clips';
     visuals = false;
     window.scrollTo(0, 0);
+    void engine.warmUp().catch(() => {});
   }
   function showProjects() {
     if (engine.isPlaying) engine.stop();
@@ -560,14 +561,27 @@
     return () => { clearTimeout(giveUp); library.stop(); };
   });
 
+  let starting = false;
   async function toggle() {
+    if (starting) return; // the sound is still being built: a second press must not start it twice
     if (engine.isPlaying) {
       engine.stop();
       playing = false;
     } else {
-      await engine.play();
+      starting = true;
+      try { await engine.play(); } finally { starting = false; }
       playing = true;
+      tellLatency();
     }
+  }
+  /** Once: headphones without a wire are late, and nothing here can change that. The browser knows only after a while of playing. */
+  function tellLatency() {
+    if (hintSeen('bluetooth')) return;
+    setTimeout(() => {
+      if (!engine.isPlaying || engine.outputLatency() < SLOW_OUTPUT || hintSeen('bluetooth')) return;
+      dismissHint('bluetooth');
+      notify(tl('Your sound arrives {n} ms late: that is the output, most likely Bluetooth. To play by hand, use a wire or the speakers.', { n: Math.round(engine.outputLatency() * 1000) }), 12000);
+    }, 2500);
   }
 
   // --- the bar the song starts from, chosen on the timeline ---
@@ -1020,7 +1034,7 @@
 {#if sheet === 'project'}
   <ProjectSheet {project} {library} {libVersion} onNew={() => openGuide(true)} onGuide={() => openGuide(false)} onAll={showProjects} onClose={() => (sheet = null)} />
 {:else if sheet === 'settings'}
-  <SettingsSheet {project} {midi} {midiVersion} {link} {linkVersion} onTour={() => { if (home) showProject(); startTour('full'); }} onClose={() => (sheet = null)} />
+  <SettingsSheet {project} {engine} {midi} {midiVersion} {link} {linkVersion} onTour={() => { if (home) showProject(); startTour('full'); }} onClose={() => (sheet = null)} />
 {:else if sheet === 'account'}
   <Sheet title={tl('Account')} onClose={() => (sheet = null)}><AccountPanel /></Sheet>
 {/if}

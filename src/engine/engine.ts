@@ -52,6 +52,8 @@ export interface LiveNote { notes: number[]; voice: Voice | null; up: boolean }
 export const COUNT_IN = 16;
 /** seconds from Play to the first step */
 const START_DELAY = 0.05;
+/** An output later than this, in seconds, is felt when playing by hand. */
+export const SLOW_OUTPUT = 0.12;
 
 export type PerfMode = 'filter' | 'delay' | 'reverb';
 
@@ -130,6 +132,7 @@ export class Engine {
   /** tempo the shared delay is set to */
   private delayBpm = 0;
   private built = false;
+  get isBuilt() { return this.built; }
 
   private transport!: ReturnType<typeof Tone.getTransport>;
   private perfFilter!: Tone.Filter;
@@ -224,6 +227,15 @@ export class Engine {
 
   private shapeOf(p: Project) { return `${arrBars(p.arr)}:${p.arrLoop?.start}:${p.arrLoop?.bars}`; }
 
+  /** A project was opened: the sound is built in the background, so that the first Play does not wait for it. Call from a user gesture. */
+  async warmUp() {
+    if (this.built) return;
+    await unlock();
+    // the screen first
+    await new Promise((r) => setTimeout(r, 80));
+    if (!this.built) await this.ensureBuilt();
+  }
+
   /** Call from a user gesture. Builds the audio graph on first use. */
   async ensureBuilt() {
     if (!this.offline) await unlock();
@@ -237,24 +249,45 @@ export class Engine {
     await this.ensureBuilt();
     // the song was asked for: a take that was looping makes way for it
     if (this.previewing) { this.stopPreview(); this.onPreviewEnd?.(); }
-    await this.lead?.prepare(this.audioToPerf(Tone.now() + START_DELAY));
+    await this.lead?.prepare(this.audioToPerf(Tone.immediate() + START_DELAY));
     const project = this.store.get();
     this.resetPosition(project, from);
     this.countLeft = countIn ? COUNT_IN : 0;
     this.meetLead();
     this.scheduleTicks();
-    this.transport.start(this.startTime(0));
+    // the first step plays inside this call
     this.running = true;
     this.run++;
     if (this.arrRec) this.setArrangementRecord(true);
+    this.startTransport(this.startTime(0));
   }
 
   /** Audio time to start at: as soon as possible, or when the lead's bar is at `phase` beats. */
   private startTime(phase: number): number {
-    const at = Tone.now() + START_DELAY;
+    const at = Math.max(Tone.immediate() + START_DELAY, this.haltedAt + 0.001);
     if (!this.lead || this.lead.bpm === null) return at;
     const heard = this.audioToPerf(at);
     return at + (this.lead.next(heard, phase) - heard) / 1000;
+  }
+
+  /** when the transport's last Stop takes effect: a start before it would be undone by it */
+  private haltedAt = 0;
+
+  private stopTransport() {
+    this.haltedAt = Tone.now();
+    this.transport.stop(this.haltedAt);
+  }
+
+  /**
+   * Starts the transport at `at`, which may be sooner than Tone looks ahead (100-150 ms, heard as lag after Play). Tone's
+   * clock has already gone past that stretch and would leave its steps out, so it is set back and asked to go over it now.
+   */
+  private startTransport(at: number) {
+    this.transport.start(at);
+    const clock = (this.transport as unknown as { _clock?: { _lastUpdate?: number } })._clock;
+    if (typeof clock?._lastUpdate !== 'number' || clock._lastUpdate < at) return;
+    clock._lastUpdate = at - 0.001;
+    Tone.getContext().emit('tick');
   }
 
   /** The tempo to play at: the lead's exact one, else the project's. */
@@ -299,10 +332,10 @@ export class Engine {
       // not from inside the transport's own callback
       setTimeout(() => {
         if (!this.running || this.run !== run) return;
-        this.transport.stop();
+        this.stopTransport();
         this.meetLead();
         this.scheduleTicks();
-        this.transport.start(this.startTime((g % 16) / 4));
+        this.startTransport(this.startTime((g % 16) / 4));
       }, 0);
       return false;
     }
@@ -343,7 +376,7 @@ export class Engine {
     if (this.running && !this.offline) { this.onStopped?.(); this.lead?.stopped(); }
     const now = Tone.now();
     this.voices.forEach((v) => v.releaseHeld?.(now));
-    this.transport.stop();
+    this.stopTransport();
     this.unscheduleTicks();
     this.running = false;
     this.run++;
@@ -481,12 +514,19 @@ export class Engine {
     this.pending = null;
   }
 
-  /** Milliseconds on the performance.now() clock at which audio time `time` is heard (for MIDI clock out and Link). */
-  audioToPerf(time: number): number {
+  /** Seconds between the audio clock and the ear, as the browser measures it: a few ms on a wire, 0.15-0.3 over Bluetooth. */
+  outputLatency(): number {
     const raw = Tone.getContext().rawContext as AudioContext & { _nativeAudioContext?: AudioContext };
     // the audio library under Tone does not pass outputLatency on, and it is most of the delay
-    const latency = ((raw._nativeAudioContext ?? raw).outputLatency ?? 0) + (raw.baseLatency ?? 0);
-    return performance.now() + (time - raw.currentTime + latency) * 1000;
+    return ((raw._nativeAudioContext ?? raw).outputLatency || 0) + (raw.baseLatency || 0);
+  }
+
+  /** Calls `fn` on the frame when audio time `time` is heard: what is seen goes with what is heard. */
+  private draw(fn: () => void, time: number) { Tone.getDraw().schedule(fn, time + this.outputLatency()); }
+
+  /** Milliseconds on the performance.now() clock at which audio time `time` is heard (for MIDI clock out and Link). */
+  audioToPerf(time: number): number {
+    return performance.now() + (time - Tone.immediate() + this.outputLatency()) * 1000;
   }
 
   /** Level 0..1 per track, for meters. */
@@ -634,10 +674,7 @@ export class Engine {
   }
 
   /** Audio time of what the player hears at this moment. */
-  private heardNow(): number {
-    const raw = Tone.getContext().rawContext as AudioContext;
-    return raw.currentTime - (raw.outputLatency || raw.baseLatency || 0);
-  }
+  private heardNow(): number { return Tone.immediate() - this.outputLatency(); }
 
   /** Plays the clip of `scene` on `track` as if it had been looping since step `started`: a captured loop goes on in phase. */
   continueClip(track: number, scene: number, started: number) {
@@ -716,7 +753,7 @@ export class Engine {
     // pass through the phrase, so steps that play only on some passes (a:b) or by chance sound like they will in the clip
     let pass = 0;
     if (!lanes.length) { this.stopPreview(); return; }
-    let start = Tone.now() + 0.08;
+    let start = Tone.immediate() + START_DELAY;
     if (going) {
       // same grid, counted from where the loop began; what is on the audio clock already is not sent twice
       const from = Math.max(going.sent, Tone.now());
@@ -746,7 +783,7 @@ export class Engine {
       for (const l of lanes) l.events = previewTimes(l.hits, to, sw);
     };
     const AHEAD = 0.25;
-    this.previewTimer = setInterval(() => {
+    const feed = () => {
       const horizon = Tone.now() + AHEAD;
       let done = true;
       for (const lane of lanes) {
@@ -754,10 +791,10 @@ export class Engine {
           const e = lane.events[lane.next++];
           if (e.every && pass % e.every[1] !== e.every[0] - 1) continue;
           if (e.prob !== undefined && Math.random() >= e.prob) continue;
-          const at = Math.max(start + e.time, Tone.now() + 0.005);
+          const at = Math.max(start + e.time, Tone.immediate() + 0.005);
           try {
             this.voices[lane.track]?.trigger(at, e.vel, e.notes, { slide: e.slide, gate: e.gate });
-            if (!this.offline) Tone.getDraw().schedule(() => this.onHit(lane.track, e.vel), at);
+            if (!this.offline) this.draw(() => this.onHit(lane.track, e.vel), at);
           } catch (err) {
             this.droppedHits++;
             console.warn('dropped hit', err);
@@ -776,7 +813,9 @@ export class Engine {
           this.onPreviewEnd?.();
         }
       }
-    }, 40);
+    };
+    this.previewTimer = setInterval(feed, 40);
+    feed();
   }
 
   stopPreview() {
@@ -1295,7 +1334,7 @@ export class Engine {
     if (at % 4 === 0) {
       this.click?.triggerAttackRelease(at === 0 ? 1600 : 1000, 0.02, time, 0.6);
       // a stop in between must not bring the number back
-      Tone.getDraw().schedule(() => { if (this.running) this.onCount(at / 4 + 1); }, time);
+      this.draw(() => { if (this.running) this.onCount(at / 4 + 1); }, time);
     }
     this.countLeft--;
   }
@@ -1324,7 +1363,7 @@ export class Engine {
     if (!this.offline && g % 2 === 0 && !this.keepUp(time, g)) return;
     if (this.startsAt !== null) {
       this.startsAt = null;
-      Tone.getDraw().schedule(() => this.onCount(null), time);
+      this.draw(() => this.onCount(null), time);
     }
     if (!this.offline) this.onStep?.(time, this.stepSec(), g);
     if (g % 16 === 0 && this.sceneQueued !== null) {
@@ -1447,7 +1486,7 @@ export class Engine {
           if (long && trig.legato) this.holdUntil[trig.track] = time + trig.len * stepSeconds;
           this.voices[trig.track]?.trigger(at, vel, h.notes, { params, slide: trig.slide && k === 0, hold: trig.legato, gate });
           if (track.kind === 'kick') this.duck(at, project);
-          if (!this.offline) Tone.getDraw().schedule(() => this.onHit(trig.track, vel), at);
+          if (!this.offline) this.draw(() => this.onHit(trig.track, vel), at);
         } catch (e) {
           // a voice refusing a retrigger must not take the whole transport down
           this.droppedHits++;
@@ -1480,7 +1519,10 @@ export class Engine {
       };
       if (first >= 0) this.lastScene = at.pattern;
       this.lastPosition = at;
-      Tone.getDraw().schedule(() => {
+      const run = this.run;
+      this.draw(() => {
+        // drawn late on a slow output: Stop may have come in between
+        if (!this.running || this.run !== run) return;
         this.onPosition(at);
         if (arrOn && this.store.get().current !== at.pattern) this.store.selectPattern(at.pattern);
       }, time);
