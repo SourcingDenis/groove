@@ -150,9 +150,9 @@
   .how { background: color-mix(in srgb, var(--surface-1) 60%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
   .down { position: relative; display: inline-flex; align-items: center; gap: var(--s-2); min-height: 44px; padding: 0 var(--s-4); font: 600 13px var(--mono); color: var(--text-1); background: none; border: 0; animation: up .5s ease-out 1.2s both; }
   .down svg { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; animation: nudge 1.4s ease-in-out infinite; }
-  @media (max-width: 520px) { .cta { width: 100%; gap: var(--s-2); } .cta .btn { flex: 1 1 auto; padding: 0 var(--s-3); font-size: 15px; } }
-  @media (max-width: 350px) { .hero .cta .btn { padding: 0 var(--s-2); font-size: 13px; } }
-  @media (max-height: 500px) { .hero { padding-bottom: var(--s-1); gap: 0; } .cta .btn { min-height: 44px; } .down { min-height: 36px; } }
+  @media (max-width: 520px) { .cta { width: 100%; gap: var(--s-2); } .hero .cta .btn.big { flex: 1 1 auto; padding: 0 var(--s-3); font-size: 15px; } }
+  @media (max-width: 350px) { .hero .cta .btn.big { padding: 0 var(--s-2); font-size: 13px; } }
+  @media (max-height: 500px) { .hero { padding-bottom: var(--s-1); gap: 0; } .hero .cta .btn.big { min-height: 44px; } .down { min-height: 36px; } }
   @keyframes up { from { opacity: 0; transform: translateY(12px); } }
   @keyframes nudge { 0%, 100% { transform: translateY(-2px); } 50% { transform: translateY(3px); } }
   @media (prefers-reduced-motion: reduce) { .cta, .down, .down svg { animation: none; } }
