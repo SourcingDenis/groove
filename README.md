@@ -1,6 +1,6 @@
 # Groove
 
-A sketchbook and groovebox in the browser for catching musical ideas and growing them into tracks — phone and desktop, no install. Tone.js engine, Svelte UI, installable as a PWA.
+A sketchbook and groovebox in the browser for catching musical ideas and growing them into tracks — phone and desktop, no install: **[groovebox.online](https://groovebox.online/)**. Tone.js engine, Svelte UI, installable as a PWA.
 
 ## Run
 
@@ -86,7 +86,7 @@ The bottom bar is only undo, redo, the tempo (tap: Tempo and key), the **mixer**
 - **Step tools** — under the step grid, **Tools** works on the selected track in one undo step each: rotate (◀ ▶ +4), humanize (velocity and timing jitter), Euclid fill, random fill at a density, and copy / paste / clear of the visible 16-step page. The operations are pure functions in `src/stepops.ts`.
 - **What's new** — the tour is versioned (`groove.tour.v`): someone who saw an older tour is offered only the steps added since (generate, projects, MIDI, arrangement editing) once. **Start from a style** in the project menu (Techno, House, Hip-hop, Lo-fi, Trap, Dark ambient) makes a new project with a seeded beat — drums, chords, bass and melody in the genre's tempo and key. Generate and MIDI show a one-line hint until dismissed (`groove.hint.*`).
 - **Welcome tour** — a 17-step spotlight walk through every part (tabs, transport and REC, clips and arrangement, steps and automation, presets, effects chain, Evolve, Voice, mixer, play surface, XY, Motion, export). It opens by itself on the first visit only (remembered in `localStorage` as `groove.tour`) and can be replayed from **More → Show the tour again**; Esc skips, ←/→ move. It only highlights and switches tabs: it never changes the project or starts sound. It is not shown in automated browsers (`navigator.webdriver`), so scripted checks are not blocked. A phone gets the start screen and one-time hints instead (see *On a phone*); its short tour is one of the start screen's answers.
-- **Link preview** — `index.html` carries the Open Graph and Twitter Card tags (title, description, a 1200×630 `og-image.png` rendered from the vector source `og-image.svg`, locale, alt text) and schema.org `WebApplication` JSON-LD, so a pasted link shows a card in Telegram, Slack, X, Facebook, LinkedIn, iMessage and WhatsApp. Crawlers need absolute URLs: `%SITE_URL%` is filled in at build time from the `SITE_URL` env var (default `https://sourcingdenis.github.io/groove/`; set it for a custom domain, e.g. `SITE_URL=https://example.com/ npm run build`). The card is not cached offline. The card is an SVG: the logo, the headline and the landing page's beat on a step grid (`scripts/make-og.mjs` generates `public/og-image.svg`; social networks don't accept SVG, so the same script rasterises it to `public/og-image.png`). To change it, edit that script, run `node scripts/make-og.mjs` (the PNG step needs Playwright with Chromium; it is not a project dependency; `--svg-only` skips it) and commit both files. Social networks cache previews for a long time: after a deploy, re-scrape in the Facebook Sharing Debugger / LinkedIn Post Inspector; Telegram refreshes via @WebpageBot.
+- **Link preview** — `index.html` carries the Open Graph and Twitter Card tags (title, description, a 1200×630 `og-image.png` rendered from the vector source `og-image.svg`, locale, alt text) and schema.org `WebApplication` JSON-LD, so a pasted link shows a card in Telegram, Slack, X, Facebook, LinkedIn, iMessage and WhatsApp. Crawlers need absolute URLs: `%SITE_URL%` is filled in at build time from the `SITE_URL` env var (default `https://groovebox.online/`; set it when publishing elsewhere, e.g. `SITE_URL=https://example.com/ npm run build`). The card is not cached offline. The card is an SVG: the logo, the headline and the landing page's beat on a step grid (`scripts/make-og.mjs` generates `public/og-image.svg`; social networks don't accept SVG, so the same script rasterises it to `public/og-image.png`). To change it, edit that script, run `node scripts/make-og.mjs` (the PNG step needs Playwright with Chromium; it is not a project dependency; `--svg-only` skips it) and commit both files. Social networks cache previews for a long time: after a deploy, re-scrape in the Facebook Sharing Debugger / LinkedIn Post Inspector; Telegram refreshes via @WebpageBot.
 - **Share** (More → Share Groove) — opens the system share sheet with the app's link (no query or hash); where the browser has none (most desktops) it copies the link and says so, and if even that is refused it shows the link to copy by hand. What people then see in the chat is the Open Graph card from *Link preview*.
 
 ## Knowledge base
@@ -144,13 +144,29 @@ The drums are built to be hit hard, not just to be clean (`src/engine/instrument
 
 GitHub Actions (`.github/workflows/ci.yml`) runs tests, type checks and the build on every push, and on the default branch publishes `dist/` to GitHub Pages. Pages must be switched on once: repository **Settings → Pages → Source: GitHub Actions**. The build uses relative URLs, so it works at any path.
 
+The site's address is **https://groovebox.online/**. The domain is set in **Settings → Pages → Custom domain** (with deploys from Actions a `CNAME` file does nothing), with **Enforce HTTPS** on. At the registrar:
+
+| Type | Name | Value |
+|---|---|---|
+| A | `@` | `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153` (four records) |
+| AAAA | `@` | `2606:50c0:8000::153`, `2606:50c0:8001::153`, `2606:50c0:8002::153`, `2606:50c0:8003::153` (four records) |
+| CNAME | `www` | `sourcingdenis.github.io` |
+
+GitHub then redirects `https://sourcingdenis.github.io/groove/` here. The address is also listed in Supabase and in both Google sections below, and in `bridge/src/main.rs`.
+
+### Moving from the old address
+
+A browser keeps saved data per origin, so nothing made at `sourcingdenis.github.io/groove/` shows here by itself, and that page now redirects. **Move my beats** (projects screen until used or closed, and the site's footer; only at groovebox.online) opens a small page that is still on the old origin, `https://sourcingdenis.github.io/groove-move/`. It reads the old database and posts it here: projects, samples, presets, ideas, and settings not set here yet (`src/move.ts`, tested). Nothing is deleted there or written over here, so it can be repeated. The sign-in and the ElevenLabs key are not moved. A Groove installed on an iPhone's home screen keeps its own storage, which that page cannot see.
+
+The page is `move/index.html`, published from a repository of its own: public, named `groove-move`, with the file as `index.html` at the root and **Settings → Pages → Deploy from a branch → main**, without a custom domain. Copy it there again when it changes. The account must not get a `sourcingdenis.github.io` repository with a custom domain, or the old origin is gone.
+
 ## Accounts
 
 Optional sign-in with **Google** or with an **email** (a one-time code or link, no passwords), on [Supabase Auth](https://supabase.com/docs/guides/auth): the button on the projects screen and a card in Settings (`src/connect/account.svelte.ts`, `src/ui/AccountPanel.svelte`). The first sign-in creates the user. On the site every way into the app is **Sign in with Google** until someone is signed in, then **Open Groove** (`src/ui/site/SignInCta.svelte`), with **or by email** under the big buttons; inside another app's browser (Instagram, Facebook, TikTok: `src/ui/site/inapp.ts`, tested), where Google refuses to sign in, the button is **Sign in by email** and the form says how to open Groove in a real browser; the app itself, at `#/app`, also opens without an account. Set up once:
 
 1. [Supabase](https://supabase.com/dashboard): **New project**. **Project URL** and the **publishable key** (`sb_publishable_…`, Settings → API Keys) go into `.env` as `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`; commit them, they are public. Never the secret key. While they are empty, accounts are hidden.
-2. **Authentication → URL Configuration**: Site URL `https://<user>.github.io/groove/`; Redirect URLs: the same address and `http://localhost:5173/`.
-3. **Google**: in [Google Cloud Console](https://console.cloud.google.com/auth/clients) create a **Web application** client; authorized origin `https://<user>.github.io` (and `http://localhost:5173`), redirect URI `https://<project-ref>.supabase.co/auth/v1/callback`. Put its client ID and secret into Supabase, **Authentication → Providers → Google**. In Google Auth Platform → **Audience**, publish the app, or only test users can sign in.
+2. **Authentication → URL Configuration**: Site URL `https://groovebox.online/`; Redirect URLs: the same address and `http://localhost:5173/`.
+3. **Google**: in [Google Cloud Console](https://console.cloud.google.com/auth/clients) create a **Web application** client; authorized origin `https://groovebox.online` (and `http://localhost:5173`), redirect URI `https://<project-ref>.supabase.co/auth/v1/callback`. Put its client ID and secret into Supabase, **Authentication → Providers → Google**. In Google Auth Platform → **Audience**, publish the app, or only test users can sign in.
 4. **Email**: Supabase's built-in mail only writes to members of your Supabase team, 2 letters an hour. For everyone else connect an SMTP service (Resend, Brevo…) in **Authentication → SMTP**. Then add `{{ .Token }}` to the templates **Magic link or OTP** and **Confirm sign up**: without it the letter has only the link, which works only in the browser that asked for it (not in the installed app on an iPhone).
 
 5. **Sync**: SQL Editor → paste [`supabase/setup.sql`](supabase/setup.sql) → **Run**. It makes the `projects` table and the private `samples` bucket, both with Row Level Security: a user reaches only their own rows and files.
@@ -173,7 +189,7 @@ People using the site only sign in. The site itself is registered with Google on
 
 1. Create a project; enable the **Google Drive API** and the **Google Picker API**.
 2. **Google Auth Platform**: app name and email, audience **External**, scope `.../auth/drive.file`, then **Publish app** (while it is in testing only listed test users can sign in).
-3. **Clients → Create client → Web application**; authorized JavaScript origins: `https://<user>.github.io` and `http://localhost:5173`.
+3. **Clients → Create client → Web application**; authorized JavaScript origins: `https://groovebox.online` and `http://localhost:5173`.
 4. Put the client ID into `.env` (`VITE_GOOGLE_CLIENT_ID=…`) and commit it: it is public, not a secret. While it is empty the button is hidden.
 
 ## Layout

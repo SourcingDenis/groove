@@ -1,7 +1,7 @@
 import type { Plugin } from 'vite';
 
-/** Where the site is published. Crawlers need absolute URLs; override with the SITE_URL env var (custom domain, preview deploy). */
-export const DEFAULT_SITE_URL = 'https://sourcingdenis.github.io/groove/';
+/** Where the site is published. Crawlers need absolute URLs; override with the SITE_URL env var (a fork, a preview deploy). */
+export const DEFAULT_SITE_URL = 'https://groovebox.online/';
 
 /** Always an absolute https URL with exactly one trailing slash. */
 export function siteUrl(raw: string | undefined = process.env.SITE_URL): string {

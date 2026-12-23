@@ -3,6 +3,8 @@
   import { i18n, setLang, tl } from '../../i18n.svelte';
   import Logo from '../Logo.svelte';
   import { signInFirst } from '../../connect/account.svelte';
+  import MoveIn from '../MoveIn.svelte';
+  import { NEW_SITE } from '../../move';
   import SignInCta from './SignInCta.svelte';
   import { features, stages } from './content';
   import { groups as helpGroups, ARTICLES } from '../../help';
@@ -30,6 +32,7 @@
     </a>
   </div>
   {#if signInFirst()}<div class="signin"><SignInCta note /></div>{/if}
+  {#if location.origin === NEW_SITE}<div class="move"><MoveIn /></div>{/if}
   <div class="in">
     <nav class="start" aria-labelledby="ft-start">
       <h2 id="ft-start">{tl('Get started')}</h2>
@@ -80,6 +83,7 @@
   footer { border-top: 1px solid var(--divider); background: var(--surface-1); }
   .in, .base { max-width: 1200px; margin: 0 auto; padding: 48px var(--pad) 32px; }
   .in { display: grid; gap: 40px; }
+  .move { max-width: 640px; margin: 0 auto; padding: 28px var(--pad) 0; }
   .signin { padding: 28px var(--pad) 0; text-align: center; }
 
   /* the way in, above everything else: a light runs round its edge and glows on what is behind */

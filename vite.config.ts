@@ -4,7 +4,7 @@ import { serviceWorker } from './sw-plugin.ts';
 import { linkPreview } from './og-plugin.ts';
 
 export default defineConfig({
-  // relative URLs: the same build works at the site root, under /groove/ on GitHub Pages and offline
+  // relative URLs: the same build works at the site root, under a path (/groove/ on GitHub Pages) and offline
   base: './',
   plugins: [svelte(), linkPreview(), serviceWorker()],
   test: { include: ['tests/**/*.test.ts'], environment: 'node' },

@@ -164,6 +164,25 @@ export async function swapProject(id: string, next: { name: string; project: Pro
   return same;
 }
 
+// --- for moving in from the old address (move.ts): these throw too ---
+
+export type MovedStore = 'samples' | 'presets' | 'ideas' | 'projects';
+
+/** Saves `value` unless something is already there under this id. True: it was new. */
+export async function addMissing(store: MovedStore, id: string, value: unknown): Promise<boolean> {
+  const tx = (await db()).transaction(store, 'readwrite');
+  const isNew = (await tx.store.getKey(id)) === undefined;
+  if (isNew) await tx.store.put(value, id);
+  await tx.done;
+  return isNew;
+}
+
+/** The project to open next time. */
+export async function setCurrent(id: string): Promise<void> {
+  const d = await db();
+  if ((await d.getKey('projects', id)) !== undefined) await d.put('kv', id, CURRENT);
+}
+
 const SYNC = 'sync';
 
 /** What was agreed with the server, by user. */

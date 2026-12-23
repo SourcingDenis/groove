@@ -19,7 +19,8 @@ const QUANTUM: f64 = 4.0;
 const EVERY: Duration = Duration::from_millis(200);
 /// How soon a change made elsewhere is noticed.
 const POLL: Duration = Duration::from_millis(5);
-const SITE: &str = "https://sourcingdenis.github.io";
+/// The published site, and where it was before it got its own domain.
+const SITES: [&str; 2] = ["https://groovebox.online", "https://sourcingdenis.github.io"];
 
 struct Bridge {
     link: AblLink,
@@ -124,7 +125,7 @@ impl Snapshot {
 
 /// Any site could reach a port on this computer, so only Groove may: the published site and pages served from here.
 fn origin_allowed(origin: &str, extra: &[String]) -> bool {
-    if origin == SITE || extra.iter().any(|o| o == origin) {
+    if SITES.contains(&origin) || extra.iter().any(|o| o == origin) {
         return true;
     }
     let Some(host) = origin.strip_prefix("http://").or_else(|| origin.strip_prefix("https://")) else { return false };
@@ -281,10 +282,10 @@ mod tests {
     #[test]
     fn only_groove_may_connect() {
         let extra = ["https://groove.example.com".to_string()];
-        for ok in [SITE, "http://localhost:5173", "http://127.0.0.1:4173", "http://[::1]:5173", "http://localhost", "https://groove.example.com"] {
+        for ok in [SITES[0], SITES[1], "http://localhost:5173", "http://127.0.0.1:4173", "http://[::1]:5173", "http://localhost", "https://groove.example.com"] {
             assert!(origin_allowed(ok, &extra), "{ok}");
         }
-        for no in ["https://evil.com", "https://sourcingdenis.github.io.evil.com", "http://localhost.evil.com", "http://localhost:80.evil.com", "http://evil.com:5173", "null", ""] {
+        for no in ["https://evil.com", "http://groovebox.online", "https://groovebox.online.evil.com", "https://sourcingdenis.github.io.evil.com", "http://localhost.evil.com", "http://localhost:80.evil.com", "http://evil.com:5173", "null", ""] {
             assert!(!origin_allowed(no, &extra), "{no}");
         }
     }
