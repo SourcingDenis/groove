@@ -4,7 +4,7 @@
   import type { Project } from '../../model';
   import { NEW_DRUMS, type NewTrack } from '../../tracks';
   import { STOP } from '../../engine/sequencer';
-  import { clipLen, clipTap, hasClip, thumb, type Column } from '../../simple';
+  import { clipLen, clipTap, hasClip, isDrum, thumb, type Column } from '../../simple';
   import Icon from '../Icon.svelte';
   import KindIcon from './KindIcon.svelte';
   import { colLabel } from './names';
@@ -29,7 +29,7 @@
   const lastUsed = $derived(project.patterns.reduce((m, pt, i) => (cols.some((c) => c.tracks.some((t) => pt.has[t])) ? i : m), -1));
   const rows = $derived(Math.min(project.patterns.length, Math.max(8, lastUsed + 2)));
   const scenes = $derived(Array.from({ length: rows }, (_, i) => i));
-  const hasBeat = $derived(cols.some((c) => c.kind === 'beat'));
+  const hasDrums = $derived(cols.some((c) => isDrum(c.kind)));
 
   const live = (c: Column, s: number) => playing && c.tracks.some((t) => pos.tracks[t]?.clip === s);
   const queued = (c: Column, s: number) => playing && c.tracks.some((t) => pos.tracks[t]?.queued === s);
@@ -50,6 +50,8 @@
 
   /** the clip tapped last: it says what a second tap does ("Edit ›") and gets a ⋯ that opens what a hold opens */
   let touched = $state<{ id: string; s: number } | null>(null);
+  /** the ⋯ comes up under the finger: the click of the tap that brought it is not a tap on it */
+  let touchedAt = 0;
   const chosen = (c: Column, s: number) =>
     touched?.id === c.id && touched.s === s && hasClip(project, c, s) && (live(c, s) || queued(c, s) || picked(c, s));
 
@@ -57,6 +59,7 @@
   const HOLD_MS = 420;
   let press: { c: Column; s: number; x: number; y: number; timer: ReturnType<typeof setTimeout>; long: boolean } | null = null;
   function down(e: PointerEvent, c: Column, s: number) {
+    opening = null;
     const timer = setTimeout(() => {
       if (!press) return;
       press.long = true;
@@ -77,19 +80,29 @@
     clearTimeout(press.timer);
     const p = press;
     press = null;
-    if (!p.long) tap(p.c, p.s);
+    if (!p.long) tap(p.c, p.s, true);
   }
-  function tap(c: Column, s: number) {
+  /** the editor opens on the click that ends the tap: opened earlier, it would get that click itself, on whatever is under the finger */
+  let opening: { c: Column; s: number } | null = null;
+  function tap(c: Column, s: number, byFinger = false) {
     const what = clipTap({ has: hasClip(project, c, s), chosen: chosen(c, s), on: live(c, s) || picked(c, s) });
-    if (what === 'open') { onOpen(c, s); return; }
+    if (what === 'open') {
+      if (byFinger) opening = { c, s };
+      else onOpen(c, s);
+      return;
+    }
     touched = { id: c.id, s };
+    touchedAt = performance.now();
     if (what === 'pick') return;
     if (playing) for (const t of c.tracks) engine.launchClip(t, s);
     else engine.launchScene(s);
   }
   function click(e: MouseEvent, c: Column, s: number) {
     // keyboard and assistive tech: Enter / Space give a click with no pointer
-    if (e.detail === 0) tap(c, s);
+    if (e.detail === 0) { tap(c, s); return; }
+    const o = opening;
+    opening = null;
+    if (o && o.c.id === c.id && o.s === s) onOpen(c, s);
   }
 
   let synthMenu = $state(false);
@@ -113,9 +126,9 @@
     </div>
 
     {#each cols as c, ci (c.id)}
-      <div class="col">
+      <div class="col" class:drum={isDrum(c.kind)}>
         <button class="head" data-tour={ci === 0 ? 'simple-head' : undefined} style:color={color(c)} onclick={() => onSound(c)} aria-label={tl('Sound of {name}', { name: colLabel(c) })}>
-          <KindIcon kind={c.kind} size={24} />
+          <KindIcon kind={c.kind} preset={project.tracks[c.tracks[0]].preset} size={24} />
           <span class="nm">{colLabel(c)}</span>
         </button>
         {#each scenes as s}
@@ -151,7 +164,7 @@
             </button>
             <!-- beside the cell, not inside it: a button cannot hold a button -->
             {#if sel}
-              <button class="more" onclick={() => onMenu(c, s)} aria-label={tl('Clip menu: {name}, scene {n}', { name: colLabel(c), n: s + 1 })}><span aria-hidden="true">⋯</span></button>
+              <button class="more" onclick={(e) => { if (e.detail === 0 || performance.now() - touchedAt > 350) onMenu(c, s); }} aria-label={tl('Clip menu: {name}, scene {n}', { name: colLabel(c), n: s + 1 })}><span aria-hidden="true">⋯</span></button>
             {/if}
           </div>
         {/each}
@@ -160,8 +173,8 @@
 
     <div class="add" data-tour="simple-add">
       <span class="add-t">{tl('Add track')}</span>
-      {#if !hasBeat}
-        <button disabled={!canAdd} onclick={() => onAdd('beat')}><KindIcon kind="beat" /><span>{tl('Beat')}</span></button>
+      {#if !hasDrums}
+        <button disabled={!canAdd} onclick={() => onAdd('beat')}><KindIcon kind="beat" /><span>{tl('Drum kit')}</span></button>
       {:else}
         <div class="synth">
           <button disabled={!canAdd} aria-expanded={drumMenu} onclick={() => { drumMenu = !drumMenu; synthMenu = false; }}><KindIcon kind="beat" /><span>{tl('Drum')}</span></button>
@@ -214,6 +227,11 @@
 
   /* three and a half columns on screen: the next one peeks in, so it is clear the grid goes on */
   .col { flex: 0 0 auto; width: clamp(88px, calc((100vw - 44px) / 3.6), 128px); display: flex; flex-direction: column; border-right: 1px solid var(--surface-0); }
+  /* the six drums of a kit fit a phone side by side: a hit needs less room than a melody */
+  .col.drum { width: clamp(50px, calc((100vw - 44px) / 6), 80px); }
+  .drum .head { padding: 0; }
+  .drum .nm { white-space: normal; text-align: center; line-height: 1.1; font-size: 11px; letter-spacing: -.02em; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
+  .drum .edit { left: 2px; right: 2px; transform: none; padding: 2px 0; text-align: center; font-size: var(--fs-caption); }
   .head {
     position: sticky; top: 0; z-index: 2; height: var(--head); border: 0; border-radius: 0; background: var(--surface-1); padding: 0 4px;
     border-bottom: 1px solid var(--surface-0); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
@@ -239,6 +257,9 @@
   .edit { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); padding: 2px 8px; border-radius: 999px; background: rgba(0, 0, 0, .72); color: #fff; font-size: var(--fs-label); white-space: nowrap; pointer-events: none; }
   /* 44 x 44 to touch, a smaller dot to look at */
   .more { position: absolute; top: 0; right: 0; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 0; background: transparent; display: grid; place-items: center; }
+  /* a drum's cell is as narrow as the ⋯: the ⋯ keeps to the top, so the middle still opens the clip */
+  .drum .more { width: 100%; height: 40px; min-height: 0; justify-items: end; padding: 0 4px; }
+  @media (orientation: landscape) and (max-height: 500px) { .drum .more { height: 34px; } }
   .more span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: rgba(0, 0, 0, .72); color: #fff; font-size: 18px; line-height: 1; padding-bottom: 4px; }
 
   .add {

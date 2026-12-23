@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { beatTracks, kitParts } from '../tracks';
   import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
@@ -33,7 +34,7 @@
   const drumMode = $derived(mode !== 'hum');
   const humOk = $derived(isMelodic(track.kind));
   const DRUMS = ['kick', 'snare', 'hat'] as const;
-  const trackOf = (kind: string) => project.tracks.findIndex((t) => t.kind === kind);
+  const trackOf = (kind: 'kick' | 'snare' | 'hat') => kitParts(project.tracks)[kind === 'hat' ? 'closed' : kind] ?? -1;
 
   async function record() {
     error = '';
@@ -72,7 +73,9 @@
     if (drumMode) {
       const writes = DRUMS.map((d) => ({ track: trackOf(d), hits: drums.filter((h) => h.drum === d).map((h) => ({ step: h.step, notes: [], vel: h.vel })) }))
         .filter((w) => w.track >= 0);
-      store.setPhrase(project.current, bars, writes);
+      // the beat that was there goes with all its drums: an open hat left ringing would play against the new one
+      const used = writes.map((w) => w.track);
+      store.setPhrase(project.current, bars, writes, beatTracks(project.tracks).filter((t) => !used.includes(t)));
     } else {
       store.setPhrase(project.current, bars, [{ track: selected, hits: melody.map((n) => ({ step: n.step, notes: [n.midi], vel: n.vel, len: n.len })) }]);
     }

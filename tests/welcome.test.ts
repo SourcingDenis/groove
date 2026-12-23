@@ -105,12 +105,13 @@ describe('the generator that opens by itself', () => {
 });
 
 describe('the lean phone project', () => {
+  const LEAN = ['kick', 'hat', 'hat', 'snare', 'snare', 'snare', 'bass', 'chord', 'lead'];
   const kinds = (p: ReturnType<typeof defaultProject>) => columns(p).map((c) => c.kind);
 
-  it('drops the empty Bell and Sample and orders Beat, Bass, Chords, Lead', () => {
+  it('drops the empty Bell and Sample and orders the kit, Bass, Chords, Lead', () => {
     const p = phoneProject(defaultProject());
-    expect(kinds(p)).toEqual(['beat', 'bass', 'chord', 'lead']);
-    expect(p.tracks.map((t) => t.name)).toEqual(['Kick', 'Snare', 'Clap', 'Hat', 'Bass', 'Chord', 'Lead']);
+    expect(kinds(p)).toEqual(LEAN);
+    expect(p.tracks.map((t) => t.name)).toEqual(['Kick', 'Closed hat', 'Open hat', 'Snare', 'Clap', 'Tom', 'Bass', 'Chord', 'Lead']);
   });
 
   it('keeps every clip that was there', () => {
@@ -149,9 +150,11 @@ describe('the lean phone project', () => {
   it.each(GENRES.map((g) => [g.id, g] as const))('%s: a starter beat keeps every part, tempo and sound', (_, g) => {
     const full = starterProject(g, 42);
     const p = phoneProject(full);
-    expect(kinds(p)).toEqual(['beat', 'bass', 'chord', 'lead']);
+    expect(kinds(p)).toEqual(LEAN);
     expect(p.bpm).toBe(g.bpm);
     expect(p.key).toEqual(g.key);
+    // every drum of the kit has something to play
+    expect(p.patterns[0].has.slice(0, 6)).toEqual([true, true, true, true, true, true]);
     const at = (q: typeof p, kind: string) => q.tracks.findIndex((t) => t.kind === kind);
     for (const k of ['kick', 'snare', 'hat', 'chord', 'bass', 'lead']) {
       expect(p.patterns[0].has[at(p, k)], k).toBe(true);

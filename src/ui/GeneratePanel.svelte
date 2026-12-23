@@ -10,6 +10,7 @@
   import type { Engine } from '../engine/engine';
   import type { Store } from '../store/store';
   import { holdsNotes, newClipScene } from '../engine/sequencer';
+  import { gatherBeat, spreadBeat } from '../lab/kit';
   import { BARS, genTracks, loopOf, nextRole, repeatHits, ROLE_LABEL, roleOf } from '../lab/build';
   import { filledRoles, roleTracks, sceneBars } from '../lab/guide';
   import { gen } from './simple/gen.svelte';
@@ -93,13 +94,8 @@
     return `${pitchClassName(k.root)} ${tl(SCALES[k.scale as keyof typeof SCALES].label)}`;
   }
 
-  /** The kick, snare and hat tracks of the project that a drum set writes to; a drum it leaves out gets no clip. */
-  function drumParts(d: DrumHits): Part[] {
-    return (['kick', 'snare', 'hat'] as const).flatMap((k) => {
-      const t = firstOf([k]);
-      return t >= 0 && d[k].length ? [{ kind: 'drums' as const, track: t, hits: d[k] }] : [];
-    });
-  }
+  /** A drum set over the channels of the kit; a drum it leaves out gets no clip. */
+  const drumParts = (d: DrumHits): Part[] => spreadBeat(project, d).map((w) => ({ kind: 'drums', ...w }));
 
   /** Builds a candidate from the clip's kick and chords and starts hearing it; nothing is written yet. */
   function make(scene: boolean, roll: boolean) {
@@ -121,8 +117,7 @@
         }
         const dr = cand.parts.filter((p) => p.kind === 'drums');
         if (locked.drums && dr.length) {
-          const by = (k: string) => dr.find((p) => project.tracks[p.track].kind === k)?.hits ?? [];
-          keep.drums = { kick: by('kick'), snare: by('snare'), hat: by('hat') };
+          keep.drums = gatherBeat(project, dr.map((p) => p.track), (t) => dr.find((p) => p.track === t)?.hits ?? []);
         }
       }
       const useDrums = withDrums && firstOf(['kick', 'snare', 'hat']) >= 0;
@@ -138,7 +133,7 @@
     } else {
       // the critic hears 120 takes from this seed and keeps the one that fits the scene, the mood and your taste
       const role: Role = kind === 'drums' ? 'beat' : kind === 'bass' ? 'bass' : kind === 'chords' ? 'chords' : track.kind === 'bell' ? 'bells' : 'lead';
-      const tracks = role === 'beat' ? (['kick', 'snare', 'hat'] as const).map((k) => firstOf([k])).filter((t) => t >= 0) : [selected];
+      const tracks = role === 'beat' ? genTracks(project, selected) : [selected];
       const ctx = sceneContext(project, project.current, bars, tracks);
       const best = rankPart(role, { key, mood, bars, density, seed, style }, ctx, tasteOf(role), 120, 1)[0];
       if (!best) { note = tl('Nothing to write for this track.'); return; }

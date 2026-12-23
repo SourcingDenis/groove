@@ -1,5 +1,5 @@
 import { defaultProject, emptyPattern, hit, type Project } from '../src/model';
-import { removeTrack } from '../src/tracks';
+import { moveTrack, removeTrack } from '../src/tracks';
 
 /** The default tracks with a one-bar beat in the first scene: for tests that count steps and bars. */
 export function oneBarProject(): Project {
@@ -12,7 +12,7 @@ export function oneBarProject(): Project {
   };
   put('Kick', [0, 4, 8, 12], [[]], 1);
   put('Snare', [4, 12]);
-  put('Hat', [0, 2, 4, 6, 8, 10, 12, 14], [[]], 0.6);
+  put('Closed hat', [0, 2, 4, 6, 8, 10, 12, 14], [[]], 0.6);
   put('Bass', [0, 6, 10], [[36]]);
   put('Chord', [0, 8], [[57, 60, 64], [53, 57, 60]], 0.8);
   return p;
@@ -24,6 +24,9 @@ export function oneBarProject(): Project {
  */
 export function plainProject(): Project {
   const p = oneBarProject();
-  removeTrack(p, p.tracks.findIndex((t) => t.name === 'Clap'));
+  for (const name of ['Open hat', 'Clap', 'Tom']) removeTrack(p, p.tracks.findIndex((t) => t.name === name));
+  const hat = p.tracks.findIndex((t) => t.kind === 'hat');
+  p.tracks[hat].name = 'Hat';
+  moveTrack(p, hat, 2);
   return p;
 }

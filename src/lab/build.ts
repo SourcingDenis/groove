@@ -1,4 +1,5 @@
 import type { Key, Project, Step, TrackKind } from '../model';
+import { beatTracks } from '../tracks';
 import {
   chordsFromSteps, generateBass, harmonizeMelody, generateChords, generateDrums, generateMelody, harmonyOverBass, mulberry32, type BarChord, type DrumHits,
   type GenHit, type MoodId,
@@ -21,9 +22,9 @@ export const roleOf = (kind: TrackKind | 'beat'): Role | null =>
   kind === 'beat' || (DRUMS as readonly string[]).includes(kind) ? 'beat'
   : kind === 'bass' ? 'bass' : kind === 'chord' ? 'chords' : kind === 'lead' ? 'lead' : kind === 'bell' ? 'bells' : null;
 
-/** The tracks a generated part for `track` is written to: the first kick, snare and hat together, or the track itself. */
+/** The tracks a generated part for `track` is written to: every drum of the kit together, or the track itself. */
 export const genTracks = (p: Project, track: number): number[] =>
-  roleOf(p.tracks[track]?.kind) === 'beat' ? DRUMS.flatMap((k) => { const t = p.tracks.findIndex((x) => x.kind === k); return t >= 0 ? [t] : []; }) : [track];
+  roleOf(p.tracks[track]?.kind) === 'beat' ? beatTracks(p.tracks) : [track];
 
 /** Clip length in steps → the bars a generated part spans (1, 2, 4 or 8). */
 export type Bars = 1 | 2 | 4 | 8;

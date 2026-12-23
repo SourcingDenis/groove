@@ -66,6 +66,9 @@ function hashText(s: string): string {
 export const versionOf = (name: string, project: Project): string =>
   hashText(JSON.stringify([name, compact({ ...project, current: 0 })]));
 
+/** What new projects used to start with: the first project of someone who never touched it does not travel either. */
+const OLD_FIRST = ['1rfvv8a-wanjzi-cv8'];
+
 const sampleIds = (p: Project) => [...new Set(p.tracks.map((t) => t.sample).filter((s): s is string => !!s))];
 
 export interface SyncResult {
@@ -105,7 +108,7 @@ export class Sync {
     const locals = await this.locals();
     // projects of another account that was signed in on this browser stay out of this one
     const foreign = new Set(Object.entries(states).filter(([uid]) => uid !== remote.uid).flatMap(([, s]) => Object.keys(s.items)));
-    const untouched = versionOf(FIRST_NAME, defaultProject());
+    const untouched = [versionOf(FIRST_NAME, defaultProject()), ...OLD_FIRST];
     let again = false;
 
     const push = async (id: string, rev: number | null) => {
@@ -146,7 +149,7 @@ export class Sync {
       const local = locals.get(id) ?? null;
       const r = remotes.get(id) ?? null;
       const base = state.items[id] ?? null;
-      if (!r && !base && local && (foreign.has(id) || local.hash === untouched)) continue;
+      if (!r && !base && local && (foreign.has(id) || untouched.includes(local.hash))) continue;
       switch (decide(local?.hash ?? null, r, base)) {
         case 'none': break;
         case 'forget':

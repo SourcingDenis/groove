@@ -2,42 +2,27 @@ import { DEFAULT_NOTES, isMelodic, isPoly, type Project, type TrackKind } from '
 import { rects, rowsFor, windowFor } from './pianoroll';
 
 /**
- * The phone's simple interface shows instruments, not tracks: every drum track (kick, snare, hat)
- * is one "Beat" column, every other track is a column of its own. Pure, so it is tested.
+ * The phone's simple interface: every track is a column of its own, each drum of the kit too. Pure, so it is tested.
  */
 export const isDrum = (kind: TrackKind) => kind === 'kick' || kind === 'snare' || kind === 'hat';
 
 export interface Column {
-  /** stable id: 'beat' for the drums, `t<index>` for a single track */
+  /** stable id: `t<index>` of its track */
   id: string;
-  kind: 'beat' | TrackKind;
-  /** track indices in the column, in project order */
+  kind: TrackKind;
+  /** the column's track */
   tracks: number[];
-  /** colour index of the column (the first track's) */
+  /** colour index of the column */
   color: number;
   name: string;
 }
 
 export function columns(p: Project): Column[] {
-  const out: Column[] = [];
-  let beat: Column | null = null;
-  p.tracks.forEach((t, i) => {
-    if (isDrum(t.kind)) {
-      if (!beat) {
-        beat = { id: 'beat', kind: 'beat', tracks: [], color: t.color, name: 'Beat' };
-        out.push(beat);
-      }
-      beat.tracks.push(i);
-    } else out.push({ id: `t${i}`, kind: t.kind, tracks: [i], color: t.color, name: t.name });
-  });
-  return out;
+  return p.tracks.map((t, i) => ({ id: `t${i}`, kind: t.kind, tracks: [i], color: t.color, name: t.name }));
 }
 
-/** The mixer's strips: the columns, with every drum a strip of its own after the Beat when it is unfolded. */
-export const strips = (p: Project, cols: Column[], unfolded: boolean): Column[] =>
-  cols.flatMap((c) => (c.kind === 'beat' && unfolded
-    ? [c, ...c.tracks.map((t): Column => ({ id: `d${t}`, kind: p.tracks[t].kind, tracks: [t], color: p.tracks[t].color, name: p.tracks[t].name }))]
-    : [c]));
+/** Every drum of the project in track order: what a drum's editor shows around it. */
+export const drumTracks = (p: Project): number[] => p.tracks.flatMap((t, i) => (isDrum(t.kind) ? [i] : []));
 
 /** The column a track belongs to. */
 export const columnOf = (cols: Column[], track: number) => cols.find((c) => c.tracks.includes(track)) ?? null;
@@ -70,11 +55,11 @@ export interface RollRow {
   label: string;
 }
 
-/** Rows of the roll, top to bottom. Melodic: pitches folded to the key around the clip's notes; Beat: one row per drum (hat on top); sampler: one row per slice. */
+/** Rows of the roll, top to bottom. Melodic: pitches folded to the key around the clip's notes; a drum: its own row on top, then the rest of the kit; sampler: one row per slice. */
 export function rollRows(p: Project, c: Column, scene: number, fold: boolean, window?: [number, number], extra: number[] = []): RollRow[] {
   const pt = p.patterns[scene];
-  if (c.kind === 'beat') return [...c.tracks].reverse().map((t) => ({ track: t, note: null, label: p.tracks[t].name }));
   const t = c.tracks[0];
+  if (isDrum(c.kind)) return [t, ...drumTracks(p).filter((x) => x !== t)].map((x) => ({ track: x, note: null, label: p.tracks[x].name }));
   const tr = p.tracks[t];
   if (tr.kind === 'sampler') {
     const n = Math.max(1, tr.slices);
@@ -123,16 +108,15 @@ export function thumb(p: Project, c: Column, scene: number): Thumb[] {
   if (!pt) return [];
   const total = clipLen(p, c, scene);
   const out: Thumb[] = [];
-  if (c.kind === 'beat') {
-    const rows = [...c.tracks].reverse();
-    rows.forEach((t, r) => {
-      const len = Math.min(pt.trackLen[t] ?? pt.length, pt.length);
-      for (let i = 0; i < len; i++) if (pt.steps[t][i]?.on) out.push({ x: i / total, y: (r + 0.5) / rows.length, w: 1 / total });
-    });
-    return out;
-  }
   const t = c.tracks[0];
   const len = Math.min(pt.trackLen[t] ?? pt.length, pt.length);
+  if (isDrum(c.kind)) {
+    // a line per bar (at most four), so a beat of eight bars is a picture and not a smear
+    const bars = Math.min(4, Math.max(1, Math.ceil(total / 16)));
+    const wide = Math.min(16, total);
+    for (let i = 0; i < Math.min(len, bars * 16); i++) if (pt.steps[t][i]?.on) out.push({ x: (i % 16) / wide, y: (Math.floor(i / 16) + 0.5) / bars, w: 1 / wide });
+    return out;
+  }
   const bars = rects(pt.steps[t], len);
   if (!bars.length) return [];
   const lo = Math.min(...bars.map((b) => b.pitch));
@@ -156,22 +140,6 @@ export function padNotes(p: Project, track: number, pad: number): number[] {
   const n = scale[Math.min(pad, scale.length - 1)];
   return isPoly(t.kind) ? [n, ...[2, 4].map((d) => scale[Math.min(pad + d, scale.length - 1)])] : [n];
 }
-
-// --- the simple mixer: one fader per column ---
-
-/** The level a column's fader shows: its loudest track. */
-export const columnVol = (p: Project, c: Column) => Math.max(...c.tracks.map((t) => p.tracks[t].vol));
-
-/** New volumes when a column's fader moves from `from` to `to` dB: every track moves by the same amount, so the drum balance stays; silence stays silent at the bottom. */
-export function shiftVols(vols: number[], from: number, to: number, min = -60, max = 6): number[] {
-  if (to <= min) return vols.map(() => min);
-  const d = to - from;
-  return vols.map((v) => Math.min(max, Math.max(min, (v <= min ? from : v) + d)));
-}
-
-/** A column is muted (soloed) when all its tracks are. */
-export const columnMuted = (p: Project, c: Column) => c.tracks.every((t) => p.tracks[t].muted);
-export const columnSolo = (p: Project, c: Column) => c.tracks.every((t) => p.tracks[t].solo);
 
 /**
  * Where to scroll a roll so that a take is seen: stays put when all its rows are in view, centres them when they

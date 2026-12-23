@@ -127,11 +127,7 @@
   function layer() {
     menu = false;
     const p = store.get();
-    // the drums are one instrument here: they come in and leave together, with the first and last of them
-    const laid = layering(p, Math.max(0, scenes[0] ?? 0), Math.max(16, total));
-    const drums = cols.find((c) => c.kind === 'beat')?.tracks ?? [];
-    const widest = laid.filter((b) => drums.includes(b.track)).reduce((m, b) => (b.bars > m.bars ? b : m), { start: 0, bars: 0 });
-    const arr = laid.map((b) => (drums.includes(b.track) ? { ...b, start: widest.start, bars: widest.bars } : b));
+    const arr = layering(p, Math.max(0, scenes[0] ?? 0), Math.max(32, total)); // room for a kit's six drums to come in one by one
     if (!arr.length || !apply({ arr, marks: [], arrLoop: null }, { bars: true })) return;
     picked = null;
     notifyUndo(tl('Instruments come in one by one'), store);
@@ -274,7 +270,7 @@
         <div class="heads">
           <span class="corner">{tl('{n} bars', { n: total })}</span>
           {#each cols as c (c.id)}
-            <span class="head" style:color={color(c)}><KindIcon kind={c.kind} size={20} /><span class="nm">{colLabel(c)}</span></span>
+            <span class="head" style:color={color(c)}><KindIcon kind={c.kind} preset={project.tracks[c.tracks[0]].preset} size={20} /><span class="nm">{colLabel(c)}</span></span>
           {/each}
         </div>
         {#each list as x, i (i)}
@@ -392,7 +388,7 @@
   .heads { position: sticky; top: 0; z-index: 4; display: flex; background: var(--surface-1); border-bottom: 1px solid var(--surface-0); }
   .corner { position: sticky; left: 0; z-index: 1; flex: 0 0 var(--rail); display: grid; place-items: center; background: var(--surface-1); color: var(--text-2); font-size: var(--fs-label); }
   .head { flex: 0 0 var(--cell); min-width: 0; height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
-  .nm { max-width: 100%; padding: 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-caption); color: var(--text-2); }
+  .nm { max-width: 100%; overflow: hidden; text-align: center; line-height: 1.05; font-size: 11px; letter-spacing: -.02em; color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
 
   .part { position: relative; border-bottom: 2px solid var(--surface-0); background: var(--surface-0); }
   .part.aside { transition: transform .15s ease-out; }

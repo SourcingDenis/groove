@@ -1,6 +1,7 @@
-import type { Key, Project, Step } from '../model';
+import type { Key, Project } from '../model';
 import { buildPart, type PartOptions, type Role, type SceneContext } from './build';
 import type { DrumHits, GenHit, MoodId } from './generate';
+import { gatherBeat, plainHits } from './kit';
 
 /**
  * A critic for every part of a track (beat, bass, chords, lead, bells), in the spirit of the acid critic: many
@@ -506,18 +507,11 @@ function current(e: Entry, p: Project): string[] | null {
   const pt = p.patterns[e.scene];
   if (!pt || e.tracks.some((t) => !p.tracks[t])) return null;
   if (!e.tracks.some((t) => pt.has[t])) return null;
-  const rowHits = (row: Step[], len: number) => row.slice(0, len).flatMap((s, step) => (s?.on ? [{ step, notes: s.notes, vel: s.vel, len: s.len ?? 1 }] : []));
   if (e.role === 'beat') {
-    const d: DrumHits = { kick: [], snare: [], hat: [] };
-    for (const t of e.tracks) {
-      const k = p.tracks[t].kind as keyof DrumHits;
-      // a snare and a clap got the same hits: the first one speaks for both
-      if (k in d && pt.has[t] && !d[k].length) d[k] = rowHits(pt.steps[t], Math.min(pt.trackLen[t] ?? pt.length, pt.length));
-    }
-    return signature(d);
+    return signature(gatherBeat(p, e.tracks, (t) => (pt.has[t] ? plainHits(pt.steps[t], Math.min(pt.trackLen[t] ?? pt.length, pt.length)) : [])));
   }
   const t = e.tracks[0];
-  return signature(rowHits(pt.steps[t], Math.min(pt.trackLen[t] ?? pt.length, pt.length)));
+  return signature(plainHits(pt.steps[t], Math.min(pt.trackLen[t] ?? pt.length, pt.length)));
 }
 
 export function judge(e: Entry, p: Project, now: number): Verdict {

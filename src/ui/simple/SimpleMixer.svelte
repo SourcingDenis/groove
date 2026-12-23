@@ -2,21 +2,18 @@
   import { onMount } from 'svelte';
   import { tl } from '../../i18n.svelte';
   import type { Engine } from '../../engine/engine';
-  import type { Project, TrackKind } from '../../model';
+  import type { Project } from '../../model';
   import { dbToFader, faderToDb, formatDb, snapDb, FADER_MIN } from '../../mixer';
-  import { columnMuted, columnSolo, columnVol, isDrum, shiftVols, strips, type Column } from '../../simple';
+  import { type Column } from '../../simple';
   import type { Store } from '../../store/store';
   import KindIcon from './KindIcon.svelte';
+  import { colLabel } from './names';
   import { autoMix, mixing } from '../mixHelp.svelte';
 
   interface Props { project: Project; store: Store; engine: Engine; cols: Column[]; onMore: () => void }
   let { project, store, engine, cols, onMore }: Props = $props();
 
-  /** the drums as strips of their own, after the Beat's */
-  let unfolded = $state(false);
-  const shown = $derived(strips(project, cols, unfolded));
-
-  // meters: the loudest track of each column
+  // meters
   let levels = $state<number[]>([]);
   onMount(() => {
     let raf = 0;
@@ -27,21 +24,14 @@
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   });
-  const level = (c: Column) => Math.max(0, ...c.tracks.map((t) => levels[t] ?? 0));
+  const track = (c: Column) => project.tracks[c.tracks[0]];
+  const level = (c: Column) => Math.max(0, levels[c.tracks[0]] ?? 0);
 
   function setVol(c: Column, db: number) {
-    const from = columnVol(project, c);
-    const next = shiftVols(c.tracks.map((t) => project.tracks[t].vol), from, db);
-    c.tracks.forEach((t, i) => { if (project.tracks[t].vol !== next[i]) store.setMix(t, 'vol', next[i]); });
+    if (track(c).vol !== db) store.setMix(c.tracks[0], 'vol', db);
   }
-  function mute(c: Column) {
-    const to = !columnMuted(project, c);
-    for (const t of c.tracks) if (project.tracks[t].muted !== to) store.toggleMute(t);
-  }
-  function solo(c: Column) {
-    const to = !columnSolo(project, c);
-    for (const t of c.tracks) if (project.tracks[t].solo !== to) store.toggleSolo(t);
-  }
+  const mute = (c: Column) => store.toggleMute(c.tracks[0]);
+  const solo = (c: Column) => store.toggleSolo(c.tracks[0]);
 
   // the fader moves with the finger from where it was (no jump on touch); a double-tap returns it to 0 dB
   let drag: { c: Column; y: number; f: number; h: number } | null = null;
@@ -52,7 +42,7 @@
     const now = performance.now();
     if (lastTap.id === c.id && now - lastTap.at < 300) { setVol(c, 0); drag = null; lastTap = { id: '', at: 0 }; return; }
     lastTap = { id: c.id, at: now };
-    drag = { c, y: e.clientY, f: dbToFader(columnVol(project, c)), h: el.getBoundingClientRect().height };
+    drag = { c, y: e.clientY, f: dbToFader(track(c).vol), h: el.getBoundingClientRect().height };
   }
   function move(e: PointerEvent) {
     if (!drag) return;
@@ -64,25 +54,21 @@
     const dir = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0;
     if (!dir) return;
     e.preventDefault();
-    setVol(c, snapDb(columnVol(project, c) + dir));
+    setVol(c, snapDb(track(c).vol + dir));
   }
-  const name = (c: Column) => (c.kind === 'beat' ? tl('Beat') : tl(c.name));
+  const name = colLabel;
   const color = (c: Column) => `var(--clip-${c.color % 14})`;
 </script>
 
 <div class="mixer">
-  <div class="cols" class:many={shown.length > 4}>
-    {#each shown as c (c.id)}
-      {@const vol = columnVol(project, c)}
-      {@const muted = columnMuted(project, c)}
+  <div class="cols" class:many={cols.length > 4}>
+    {#each cols as c (c.id)}
+      {@const vol = track(c).vol}
+      {@const muted = track(c).muted}
       <div class="col" style:--c={color(c)} class:muted>
-        {#if c.kind === 'beat' && c.tracks.length > 1}
-          <button class="head" style:color={color(c)} aria-expanded={unfolded} aria-label={tl('Every drum by itself')} title={tl('Every drum by itself')} onclick={() => (unfolded = !unfolded)}><KindIcon kind={c.kind} size={26} /><small>{name(c)} {unfolded ? '‹' : '›'}</small></button>
-        {:else}
-          <span class="head" style:color={color(c)} title={name(c)}><KindIcon kind={c.id[0] === 'd' && isDrum(c.kind as TrackKind) ? 'beat' : c.kind} size={26} /><small>{name(c)}</small></span>
-        {/if}
+        <span class="head" style:color={color(c)} title={name(c)}><KindIcon kind={c.kind} preset={project.tracks[c.tracks[0]].preset} size={26} /><small>{name(c)}</small></span>
         <button class="ms" class:on={muted} aria-pressed={muted} onclick={() => mute(c)} aria-label={tl('Mute {name}', { name: name(c) })}>M</button>
-        <button class="ms solo" class:on={columnSolo(project, c)} aria-pressed={columnSolo(project, c)} onclick={() => solo(c)} aria-label={tl('Solo {name}', { name: name(c) })}>S</button>
+        <button class="ms solo" class:on={track(c).solo} aria-pressed={track(c).solo} onclick={() => solo(c)} aria-label={tl('Solo {name}', { name: name(c) })}>S</button>
         <div
           class="fader"
           role="slider"
@@ -117,7 +103,6 @@
   /* more than fit: the next one peeks in, like on the clip grid */
   .many .col { flex-basis: clamp(88px, calc(100vw / 3.6), 128px); }
   .head { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 6px; background: var(--surface-1); }
-  button.head { border: 0; border-radius: 0; }
   .head small { font-size: var(--fs-caption); color: var(--text-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ms { flex: 0 0 auto; min-height: 64px; border: 0; border-radius: 0; border-top: 1px solid var(--surface-0); background: var(--surface-1); color: var(--text-2); font-size: var(--fs-title); font-weight: 700; }
   .ms.on { background: var(--mute); color: var(--on-mute); }

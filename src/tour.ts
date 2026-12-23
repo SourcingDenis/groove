@@ -59,7 +59,7 @@ export const PHONE_TOUR: TourStep[] = [
   { id: 'p-grid', tab: 'create', target: 'simple-grid', title: 'Clips', body: 'Each column is an instrument, each row a part of the song. Tap + to make a clip. Tap a clip to play it, tap it again (Edit ›) to change its notes, hold it or tap ⋯ for more.' },
   { id: 'p-rail', tab: 'create', target: 'simple-rail', title: 'Rows', body: 'Tap a row number to play the whole row at once; ■ at the top stops everything. Rows are the parts of your song.' },
   { id: 'p-head', tab: 'create', target: 'simple-head', title: 'Sounds', body: 'Tap an instrument at the top of its column to pick a sound or a drum kit and try it on the pads.' },
-  { id: 'p-add', tab: 'create', target: 'simple-add', title: 'Add instruments', body: 'Beat, Synth or Audio adds a column.' },
+  { id: 'p-add', tab: 'create', target: 'simple-add', title: 'Add instruments', body: 'Drum, Synth or Audio adds a column.' },
   { id: 'p-gen', tab: 'create', title: 'Let Groove write it', body: 'Open an empty clip and tap ✨ Generate: a line appears on the roll and plays. Roll again, or press Use: it goes on looping, and the next part is made over it. A clip that has notes shows Develop instead: turn it around or write variations. Beat, bass, chords and lead go in that order.' },
   { id: 'p-play', tab: 'create', target: 'simple-play', title: 'Play', body: 'Start and stop here. Undo and redo sit on the left.' },
   { id: 'p-song', tab: 'create', target: 'simple-sides', title: 'Song', body: 'Song lines your rows up as parts. Tap a scene to add it, tap a cell to switch an instrument on or off, tap a part’s name for its length, a copy or to remove it.' },

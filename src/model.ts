@@ -308,7 +308,7 @@ export function track(name: string, kind: TrackKind, vol: number, sendA = 0, sen
 /** The beat a plain new project opens with: eight bars, the second four an answer to the first. */
 function firstBeat(trackCount: number): Pattern {
   const p = emptyPattern(PATTERN_NAMES[0], trackCount, NEW_BARS * STEPS);
-  const [kick, snare, , hat, bass, , chord] = p.steps;
+  const [kick, closed, open, snare, clap, tom, bass, , chord] = p.steps;
   // Am F C G · Am F Dm E: the bass note and the chord of each bar
   const bars: [number, number[]][] = [
     [33, [57, 60, 64]], [29, [57, 60, 65]], [36, [55, 60, 64]], [31, [55, 59, 62]],
@@ -320,11 +320,12 @@ function firstBeat(trackCount: number): Pattern {
     const turn = bar % 4 === 3;
     for (const s of [0, 4, 8, 12]) kick[at(s)] = hit([], 1);
     if (bar % 2) kick[at(later ? 10 : 14)] = hit([], 0.7);
-    for (const s of [4, 12]) snare[at(s)] = hit([], 0.9);
+    for (const s of [4, 12]) { snare[at(s)] = hit([], 0.9); clap[at(s)] = hit([], 0.7); }
     if (later && !turn) snare[at(7)] = hit([], 0.3);
-    if (turn) for (const s of later ? [13, 14, 15] : [15]) snare[at(s)] = hit([], 0.45 + (s - 13) * 0.1);
-    for (let s = 0; s < STEPS; s += 2) hat[at(s)] = hit([], s % 4 === 2 ? 0.8 : 0.5);
-    if (later) for (const s of [3, 11]) hat[at(s)] = hit([], 0.35);
+    if (turn) for (const s of later ? [13, 14, 15] : [14, 15]) tom[at(s)] = hit([], 0.55 + (s - 13) * 0.1);
+    for (const s of [0, 4, 8, 12]) closed[at(s)] = hit([], 0.5);
+    for (const s of [2, 6, 10, 14]) open[at(s)] = hit([], 0.7);
+    if (later) for (const s of [3, 11]) closed[at(s)] = hit([], 0.35);
     for (const s of bar % 2 ? [0, 3, 6, 10] : [0, 6, 10]) bass[at(s)] = hit([root], 0.9);
     if (turn) bass[at(14)] = hit([root + 12], 0.8);
     chord[at(0)] = { ...hit(notes, 0.8), len: later ? 6 : 8 };
@@ -336,9 +337,12 @@ function firstBeat(trackCount: number): Pattern {
 export function defaultProject(): Project {
   const tracks: Track[] = [
     track('Kick', 'kick', -4, 0, 0, 0, 0),
+    // the whole kit, every drum a channel of its own
+    track('Closed hat', 'hat', -18, 0.15, 0, 0, 2),
+    { ...track('Open hat', 'hat', -18, 0.15, 0, 0, 3), preset: 'openx' },
     track('Snare', 'snare', -8, 0.1, 0.15, 0, 1),
     { ...track('Clap', 'snare', -8, 0.1, 0.15, 0, 6), preset: 'clapx' },
-    track('Hat', 'hat', -18, 0.15, 0, 0, 2),
+    { ...track('Tom', 'snare', -8, 0.1, 0.15, 0, 5), preset: 'tomx' },
     track('Bass', 'bass', -8, 0, 0, 0.5, 4),
     track('Lead', 'lead', -12, 0.15, 0.1, 0, 7),
     track('Chord', 'chord', -14, 0, 0.3, 0.6, 9),
@@ -348,7 +352,7 @@ export function defaultProject(): Project {
   const patterns = PATTERN_NAMES.map((n) => emptyPattern(n, tracks.length));
   // seed the first pattern with a basic beat so Play makes sound immediately
   const p = (patterns[0] = firstBeat(tracks.length));
-  for (const t of [0, 1, 3, 4, 6]) p.has[t] = true;
+  p.has = p.steps.map((row) => row.some((s) => s.on));
   return {
     version: PROJECT_VERSION, bpm: 123, swing: 0, tracks, patterns, current: 0, arr: [], mode: 'session', duckRelease: DUCK_RELEASE_DEFAULT,
     key: { root: 9, scale: 'chromatic' },

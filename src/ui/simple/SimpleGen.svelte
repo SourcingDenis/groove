@@ -1,13 +1,13 @@
 <script lang="ts">
   import Help from '../Help.svelte';
-  import { beatTracks } from '../../tracks';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { tl } from '../../i18n.svelte';
   import type { Engine } from '../../engine/engine';
   import { rankPart, TERM_LABELS, type Features, type Part, type RankedPart } from '../../lab/critic';
+  import { gatherBeat, spreadBeat } from '../../lab/kit';
   import { rerollPiece, similarTakes } from '../../lab/similar';
   import { passedOver, tasteOf, wrote } from '../critic.svelte';
-  import { barsFor, hitsOf, loopOf, nextRole, repeatHits, ORDER, orderFor, tiled, ROLE_KIND, ROLE_LABEL, roleOf, sceneContext, type Role } from '../../lab/build';
+  import { barsFor, hitsOf, loopOf, nextRole, repeatHits, ORDER, orderFor, genTracks, tiled, ROLE_KIND, ROLE_LABEL, roleOf, sceneContext, type Role } from '../../lab/build';
   import { MOOD_DEFS, MOODS, newSeed, STYLES, type DrumHits, type GenHit, type MoodId, type PartKind } from '../../lab/generate';
   import { NEW_BARS, type Project } from '../../model';
   import { holdsNotes, newClipScene } from '../../engine/sequencer';
@@ -41,20 +41,21 @@
   const role = $derived(roleOf(col.kind));
   const shapeKind: Record<Role, PartKind> = { beat: 'drums', bass: 'bass', chords: 'chords', lead: 'melody', bells: 'melody' };
   const shapes = $derived(role ? STYLES[shapeKind[role]] : []);
-  const colOf = (r: Role) => cols.find((c) => roleOf(c.kind) === r && (r !== 'beat' || c.kind === 'beat')) ?? null;
+  const colOf = (r: Role) => (r === role ? col : cols.find((c) => roleOf(c.kind) === r) ?? null);
+  /** what a part is written to: every drum of the kit together, whichever of them is open, or the instrument itself */
+  const tracksOf = (r: Role): number[] => { const c = colOf(r); return c ? [...new Set([...genTracks(project, c.tracks[0]), ...c.tracks])] : []; };
+  const mine = $derived(role ? tracksOf(role) : col.tracks);
   let cand = $state<Cand | null>(null);
-  const has = (c: Column) => c.tracks.some((t) => holdsNotes(project.patterns[scene], t));
+  const holds = (tracks: number[]) => tracks.some((t) => holdsNotes(project.patterns[scene], t));
   // Generate makes new clips: notes that are there already get Develop, unless a take is still on screen
-  const written = $derived(has(col));
+  const written = $derived(holds(col.tracks));
   const developing = $derived(written && !cand);
-  let devTrack = $state(-1);
-  const devOn = $derived(col.tracks.includes(devTrack) ? devTrack : (col.tracks.find((t) => holdsNotes(project.patterns[scene], t)) ?? col.tracks[0]));
   function newClip() {
-    const to = newClipScene(project, col.tracks, scene);
+    const to = newClipScene(project, mine, scene);
     if (to < 0) notify(tl('No scene has an empty slot for it: delete a clip first.'));
     else onScene(to);
   }
-  const filled = $derived(Object.fromEntries(ORDER.map((r) => { const c = colOf(r); return [r, !!c && has(c)]; })) as Record<Role, boolean>);
+  const filled = $derived(Object.fromEntries(ORDER.map((r) => [r, holds(tracksOf(r))])) as Record<Role, boolean>);
 
   let history = $state<Cand[]>([]);
   let listening = $state(false);
@@ -73,15 +74,7 @@
   /** The clip as it is now, `bars` long, as a part: what a similar take or a piece starts from. */
   function clipPart(bars: number): Part | null {
     if (!role || !written) return null;
-    if (role === 'beat') {
-      const d: DrumHits = { kick: [], snare: [], hat: [] };
-      for (const t of col.tracks) {
-        const k = project.tracks[t].kind as keyof DrumHits;
-        const row = tiled(project, scene, t, bars);
-        if (row && k in d && !d[k].length) d[k] = hitsOf(row); // a snare before the clap
-      }
-      return d;
-    }
+    if (role === 'beat') return gatherBeat(project, mine, (t) => hitsOf(tiled(project, scene, t, bars) ?? []));
     const row = tiled(project, scene, col.tracks[0], bars);
     return row ? hitsOf(row) : null;
   }
@@ -99,7 +92,7 @@
     const own = cand?.bars ?? (written ? barsFor(clipLen(project, col, scene)) : null);
     const mode: Mode = want === 'similar' ? 'similar' : piece && (cand || own) ? 'piece' : 'fresh';
     const bars = mode === 'fresh' ? gen.want ?? own ?? sceneBars() : own ?? NEW_BARS;
-    const ctx = sceneContext(project, scene, bars, col.tracks);
+    const ctx = sceneContext(project, scene, bars, mine);
     const key = $state.snapshot(project.key);
     const settings = JSON.stringify([role, gen.mood, gen.density, gen.shape[role], bars, key, ctx, mode, piece]);
     // the batch goes on while the take on screen came from it (or there is none yet)
@@ -117,8 +110,7 @@
     const best = queue!.items.shift();
     if (!best) return;
     const { seed, part: res } = best;
-    const parts: Ghost['parts'] = role === 'beat'
-      ? col.tracks.filter((t) => beatTracks(project.tracks).includes(t)).flatMap((t) => { const k = project.tracks[t].kind as keyof DrumHits; return (res as DrumHits)[k]?.length ? [{ track: t, hits: (res as DrumHits)[k] }] : []; })
+    const parts: Ghost['parts'] = role === 'beat' ? spreadBeat(project, res as DrumHits)
       : [{ track: col.tracks[0], hits: res as GenHit[] }];
     const c: Cand = { id: ++counter, seed, bars, mood: gen.mood, parts, from: ctx.from, part: res, features: best.features, good: best.scored.good, taught: false, qid: queue!.id, mode };
     history = [c, ...history].slice(0, 12);
@@ -182,7 +174,7 @@
     void tick().then(() => (leaving = false));
   }
   function goto(r: Role) {
-    if (written && !cand) link(col.tracks, scene); // "Next" after a clip made earlier: it starts the chain
+    if (written && !cand) link(mine, scene); // "Next" after a clip made earlier: it starts the chain
     stay(() => onGoto(r));
   }
   function discard() {
@@ -248,7 +240,7 @@
   /** An empty clip gets the length of the longest part already in the scene, or eight bars. */
   function sceneBars(): number {
     const pt = project.patterns[scene];
-    const lens = project.tracks.flatMap((_, t) => (pt.has[t] && !col.tracks.includes(t) ? [Math.min(pt.trackLen[t] ?? pt.length, pt.length)] : []));
+    const lens = project.tracks.flatMap((_, t) => (pt.has[t] && !mine.includes(t) ? [Math.min(pt.trackLen[t] ?? pt.length, pt.length)] : []));
     return lens.length ? barsFor(Math.max(...lens)) : NEW_BARS;
   }
   // a length picked on the roll while a take is shown: a new take of that length
@@ -318,20 +310,13 @@
         <button class="keep" onclick={() => goto(next)} disabled={!colOf(next) && !canAdd}>{tl('Next: {part}', { part: tl(ROLE_LABEL[next]) })} ›</button>
       {/if}
     </div>
-    {#if col.tracks.length > 1}
-      <div class="chips" role="group" aria-label={tl('Drum')}>
-        {#each col.tracks as t (t)}
-          <button class:sel={t === devOn} aria-pressed={t === devOn} onclick={() => (devTrack = t)}>{project.tracks[t].name}</button>
-        {/each}
-      </div>
-    {/if}
     {#if gen.piece && role}
       <div class="act">
         <button class="roll wide" onclick={() => make()}><Icon name="dice" size={18} /> {tl('Roll the piece {at}', { at: pieceName(gen.piece) })}</button>
         <button class="ic" onclick={() => (gen.piece = null)} aria-label={tl('Whole clip again')}><Icon name="close" size={18} /></button>
       </div>
     {/if}
-    <div class="develop"><DevelopTools {project} {store} track={devOn} bare /></div>
+    <div class="develop"><DevelopTools {project} {store} track={col.tracks[0]} bare /></div>
   {:else if role}
     <div class="act">
       {#if cand}
