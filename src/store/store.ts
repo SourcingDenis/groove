@@ -544,6 +544,8 @@ export class Store {
         dst.steps[t] = structuredClone(src.steps[t]);
         ensureRows(dst, dst.length);
         dst.trackLen[t] = Math.min(src.trackLen[t], dst.length);
+        const f = src.follow?.[t];
+        if (f || dst.follow?.[t]) (dst.follow ??= p.tracks.map(() => null))[t] = f ? { ...f } : null;
       }
       dst.auto = (dst.auto ?? []).filter((e) => !tracks.includes(e.track)).concat(structuredClone((src.auto ?? []).filter((e) => tracks.includes(e.track))));
     });
@@ -720,7 +722,12 @@ export class Store {
   }
 
   setTrackColor(track: number, color: number) {
-    this.edit((p) => { p.tracks[track].color = color; });
+    this.setTrackColors([track], color);
+  }
+
+  /** One colour for several tracks (the folded drums), one undo step. */
+  setTrackColors(tracks: number[], color: number) {
+    this.edit((p) => { for (const t of tracks) p.tracks[t].color = color; });
   }
 
   setBpm(bpm: number) {

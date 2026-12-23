@@ -18,9 +18,10 @@
   import { pitchClassName, SCALES } from '../../notes';
   import { tapTempo } from '../../tempo';
   import type { UserPreset } from '../../presets';
-  import { columns, drumTracks, hasClip, isDrum, usedScenes, type Column } from '../../simple';
+  import { canFold, columnOf, columns, drumTracks, hasClip, isDrum, usedScenes, type Column } from '../../simple';
   import type { Store } from '../../store/store';
   import { MAX_TRACKS, type NewTrack } from '../../tracks';
+  import { kitView, setFolded } from '../kitView.svelte';
   import Hint from '../Hint.svelte';
   import { dismissHint, hintSeen } from '../../tour';
   import { autoGenerateLeft, INSTALL_HINT, installOffer, PHONE_HINTS, usedAutoGenerate, type InstallEnv } from '../../welcome';
@@ -93,7 +94,15 @@
   }
   let p: Props = $props();
 
-  const cols = $derived(columns(p.project));
+  const cols = $derived(columns(p.project, kitView.folded));
+  /** The drums as one column, or each by itself. Screens waiting under this one go on with the column their track is in now. */
+  function fold() {
+    const now = columns(p.project, !kitView.folded);
+    const moved = (id: string) => columnOf(now, cols.find((c) => c.id === id)?.tracks[0] ?? -1)?.id ?? id;
+    stack = stack.map((s) => (s.kind === 'clip' || s.kind === 'sound' ? { ...s, col: moved(s.col) } : s));
+    menu = null;
+    setFolded(!kitView.folded);
+  }
 
   // tap tempo: the page keeps the last taps
   let taps: number[] = [];
@@ -104,7 +113,7 @@
   }
 
   // --- screens: a stack, mirrored in the browser history so Back (and the iOS swipe) goes back ---
-  type Screen = { kind: 'grid' } | { kind: 'clip'; col: string; scene: number } | { kind: 'sound'; col: string; } | { kind: 'page'; page: MorePage };
+  type Screen = { kind: 'grid' } | { kind: 'clip'; col: string; scene: number } | { kind: 'sound'; col: string; /** the drum of the folded kit to show */ track?: number } | { kind: 'page'; page: MorePage };
   let stack = $state<Screen[]>([{ kind: 'grid' }]);
   const top = $derived(stack[stack.length - 1]);
   const mark = (simple: number) => ({ ...(history.state ?? {}), simple });
@@ -195,8 +204,8 @@
       gen.open = true;
     }
   }
-  function openSound(c: Column) {
-    push({ kind: 'sound', col: c.id });
+  function openSound(c: Column, track?: number) {
+    push({ kind: 'sound', col: c.id, track });
   }
   function openPage(page: MorePage) {
     more = false;
@@ -219,8 +228,8 @@
       p.store.addBeat();
     } else p.store.addTrack(kind);
     if (p.project.tracks.length === before) return;
-    const added = columns(p.store.get()).find((c) => c.tracks.includes(before));
-    if (added) openSound(added);
+    const added = columnOf(columns(p.store.get(), kitView.folded), before);
+    if (added) openSound(added, kind === 'beat' ? undefined : before);
   }
 
   // --- the clip menu (hold a clip) ---
@@ -234,7 +243,7 @@
   }
   /** Four variations of a clip, as different as possible, into the empty scenes below (variation.ts). */
   function vary() {
-    if (!menu || !menuCol ) return;
+    if (!menu || !menuCol || menuCol.tracks.length !== 1) return;
     const to = p.store.variationsBelow(menuCol.tracks[0], menu.scene, 'clones', 4, newSeed());
     menu = null;
     if (to.length) notifyUndo(tl('Variations in scenes {a}–{b}', { a: to[0] + 1, b: to[to.length - 1] + 1 }), p.store);
@@ -254,7 +263,7 @@
   }
   function recolor(color: number) {
     if (!menuCol) return;
-    for (const t of menuCol.tracks) p.store.setTrackColor(t, color);
+    p.store.setTrackColors(menuCol.tracks, color);
   }
   // --- generating: a bar under the roll, the take drawn on it; the parts go beat, bass, chords, lead, bells ---
   let ghost = $state<Ghost | null>(null);
@@ -295,7 +304,7 @@
         p.store.addBeat();
       } else p.store.addTrack(kind);
       if (p.project.tracks.length === before) return;
-      c = columns(p.store.get()).find((x) => x.tracks.includes(before));
+      c = columnOf(columns(p.store.get(), kitView.folded), before) ?? undefined;
       if (!c) return;
     }
     p.store.selectPattern(t.scene);
@@ -338,6 +347,15 @@
   const recording = $derived(p.recNotes || p.recSet);
 </script>
 
+{#snippet foldKit()}
+  {#if canFold(p.project)}
+    <button class="fold" onclick={fold} aria-label={kitView.folded ? tl('Unfold drums') : tl('Fold drums')}>
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d={kitView.folded ? 'M9 7l-5 5 5 5M15 7l5 5-5 5' : 'M4 7l5 5-5 5M20 7l-5 5 5 5'} /></svg>
+      <span>{kitView.folded ? tl('Unfold') : tl('Fold')}</span>
+    </button>
+  {/if}
+{/snippet}
+
 <div class="simple">
   <!-- header: changes with the screen -->
   <header class:home={top.kind === 'grid'}>
@@ -350,6 +368,7 @@
           <button class:sel={view === 'clips'} aria-pressed={view === 'clips'} onclick={() => (view = 'clips')}>{tl('Clips')}</button>
           <button class:sel={view === 'song'} aria-pressed={view === 'song'} onclick={() => (view = 'song')}>{tl('Song')}</button>
         </div>
+        {@render foldKit()}
         {#if view === 'song'}<button class="songm" onclick={() => (songMenu = true)} aria-haspopup="dialog">{tl('Song tools')}</button>{/if}
       </div>
     {:else if top.kind === 'clip'}
@@ -371,7 +390,7 @@
     {:else}
       <button class="ic" onclick={back} aria-label={tl('Back')}><Icon name="left" size={20} /></button>
       <span class="title">{pageTitle(top.page)}</span>
-      <span class="ic" aria-hidden="true"></span>
+      {#if onMixer && canFold(p.project)}{@render foldKit()}{:else}<span class="ic" aria-hidden="true"></span>{/if}
     {/if}
   </header>
 
@@ -414,8 +433,8 @@
     {:else if top.kind === 'sound'}
       {@const cur = colById(top.col)}
       {#if cur}
-        <SimpleSound project={p.project} store={p.store} engine={p.engine} performer={p.performer} col={cur} userPresets={p.userPresets}
-          onMore={() => { p.onSoundTrack(cur.tracks[0]); openPage('sound'); }} />
+        <SimpleSound project={p.project} store={p.store} engine={p.engine} performer={p.performer} col={cur} track={top.track} userPresets={p.userPresets}
+          onMore={(t) => { p.onSoundTrack(t); openPage('sound'); }} />
       {/if}
     {:else if top.page === 'mixer'}
       <SimpleMixer project={p.project} store={p.store} engine={p.engine} {cols} onMore={() => openPage('mixer-full')} />
@@ -535,7 +554,9 @@
     <button class="mi" onclick={() => { menu = null; openClip(c, m.scene); }}><Icon name="pencil" /> {tl('Edit notes')}</button>
     <button class="mi" onclick={() => { menu = null; generate(c, m.scene); }}><Icon name="spark" /> {written(c, m.scene) ? tl('Develop') : tl('Generate')}</button>
     <button class="mi" onclick={duplicate} disabled={!p.project.patterns.some((pt, i) => i > m.scene && c.tracks.every((t) => !pt.has[t]))}><Icon name="arrow-down" /> {tl('Duplicate below')}</button>
-    <button class="mi" onclick={vary} disabled={!p.project.patterns.some((pt, i) => i > m.scene && !pt.has[c.tracks[0]])}><Icon name="spark" /> {tl('4 variations below')}</button>
+    {#if c.tracks.length === 1}
+      <button class="mi" onclick={vary} disabled={!p.project.patterns.some((pt, i) => i > m.scene && !pt.has[c.tracks[0]])}><Icon name="spark" /> {tl('4 variations below')}</button>
+    {/if}
     <div class="colors" role="group" aria-label={tl('Colour')}>
       {#each Array.from({ length: 8 }, (_, i) => i) as ci}
         <button style:background={`var(--clip-${ci})`} class:sel={c.color % 8 === ci && c.color < CLIP_COLORS} aria-label={tl('Colour {n}', { n: ci + 1 })} onclick={() => recolor(ci)}></button>
@@ -573,6 +594,10 @@
   .seg button { flex: 1 1 0; min-height: 40px; border: 0; background: transparent; color: var(--text-2); font-size: var(--fs-title); }
   .seg button.sel { background: var(--surface-3); color: var(--text-1); font-weight: 600; }
   .songm { flex: 0 0 auto; min-height: 44px; }
+  .fold { flex: 0 0 auto; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; }
+  .fold svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  /* three buttons in a row on the narrowest phones: the arrows alone */
+  @media (max-width: 350px) { .fold:has(+ .songm) span { display: none; } .fold:has(+ .songm) { min-width: 44px; justify-content: center; } }
   .ic { min-width: 48px; min-height: 48px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: transparent; border-color: transparent; font-size: 22px; color: var(--text-2); }
   .title { flex: 1 1 auto; min-width: 0; text-align: center; font-size: var(--fs-title); font-weight: 600; color: var(--text-1); background: transparent; border-color: transparent; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .done { background: transparent; border-color: transparent; color: var(--text-1); font-size: var(--fs-title); padding: 0 10px; }
@@ -645,7 +670,7 @@
     header.home { flex-wrap: nowrap; }
     .sides { flex: 0 0 auto; padding: 0; }
     .seg button { min-width: 88px; min-height: 36px; }
-    .songm { min-height: 40px; }
+    .songm, .fold { min-height: 40px; }
     main { grid-column: 1; grid-row: 2; padding-right: 0; }
     .edit { display: flex; flex: 1 1 auto; min-height: 0; }
     .edit > :global(.clip) { flex: 1 1 0; min-width: 0; }

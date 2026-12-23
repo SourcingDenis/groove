@@ -4,7 +4,7 @@
   import type { Engine } from '../../engine/engine';
   import type { Project } from '../../model';
   import { dbToFader, faderToDb, formatDb, snapDb, FADER_MIN } from '../../mixer';
-  import { type Column } from '../../simple';
+  import { atLevel, balanceOf, columnMuted, columnSolo, columnVol, type Column } from '../../simple';
   import type { Store } from '../../store/store';
   import KindIcon from './KindIcon.svelte';
   import { colLabel } from './names';
@@ -24,14 +24,25 @@
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   });
-  const track = (c: Column) => project.tracks[c.tracks[0]];
-  const level = (c: Column) => Math.max(0, levels[c.tracks[0]] ?? 0);
+  const level = (c: Column) => Math.max(0, ...c.tracks.map((t) => levels[t] ?? 0));
 
-  function setVol(c: Column, db: number) {
-    if (track(c).vol !== db) store.setMix(c.tracks[0], 'vol', db);
+  /** the folded drums keep their balance, also over a trip to the bottom: there it cannot be read from the faders any more */
+  let balance: { id: string; of: number[] } | null = null;
+  function hold(c: Column) {
+    if (columnVol(project, c) > FADER_MIN || balance?.id !== c.id) balance = { id: c.id, of: balanceOf(c.tracks.map((t) => project.tracks[t].vol), FADER_MIN) };
   }
-  const mute = (c: Column) => store.toggleMute(c.tracks[0]);
-  const solo = (c: Column) => store.toggleSolo(c.tracks[0]);
+  function setVol(c: Column, db: number) {
+    if (balance?.id !== c.id) hold(c);
+    atLevel(balance!.of, db, FADER_MIN).forEach((v, i) => { if (project.tracks[c.tracks[i]].vol !== v) store.setMix(c.tracks[i], 'vol', v); });
+  }
+  function mute(c: Column) {
+    const to = !columnMuted(project, c);
+    for (const t of c.tracks) if (project.tracks[t].muted !== to) store.toggleMute(t);
+  }
+  function solo(c: Column) {
+    const to = !columnSolo(project, c);
+    for (const t of c.tracks) if (project.tracks[t].solo !== to) store.toggleSolo(t);
+  }
 
   // the fader moves with the finger from where it was (no jump on touch); a double-tap returns it to 0 dB
   let drag: { c: Column; y: number; f: number; h: number } | null = null;
@@ -39,10 +50,11 @@
   function down(e: PointerEvent, c: Column) {
     const el = e.currentTarget as HTMLElement;
     el.setPointerCapture(e.pointerId);
+    hold(c);
     const now = performance.now();
     if (lastTap.id === c.id && now - lastTap.at < 300) { setVol(c, 0); drag = null; lastTap = { id: '', at: 0 }; return; }
     lastTap = { id: c.id, at: now };
-    drag = { c, y: e.clientY, f: dbToFader(track(c).vol), h: el.getBoundingClientRect().height };
+    drag = { c, y: e.clientY, f: dbToFader(columnVol(project, c)), h: el.getBoundingClientRect().height };
   }
   function move(e: PointerEvent) {
     if (!drag) return;
@@ -54,7 +66,8 @@
     const dir = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0;
     if (!dir) return;
     e.preventDefault();
-    setVol(c, snapDb(track(c).vol + dir));
+    hold(c);
+    setVol(c, snapDb(columnVol(project, c) + dir));
   }
   const name = colLabel;
   const color = (c: Column) => `var(--clip-${c.color % 14})`;
@@ -63,12 +76,12 @@
 <div class="mixer">
   <div class="cols" class:many={cols.length > 4}>
     {#each cols as c (c.id)}
-      {@const vol = track(c).vol}
-      {@const muted = track(c).muted}
+      {@const vol = columnVol(project, c)}
+      {@const muted = columnMuted(project, c)}
       <div class="col" style:--c={color(c)} class:muted>
         <span class="head" style:color={color(c)} title={name(c)}><KindIcon kind={c.kind} preset={project.tracks[c.tracks[0]].preset} size={26} /><small>{name(c)}</small></span>
         <button class="ms" class:on={muted} aria-pressed={muted} onclick={() => mute(c)} aria-label={tl('Mute {name}', { name: name(c) })}>M</button>
-        <button class="ms solo" class:on={track(c).solo} aria-pressed={track(c).solo} onclick={() => solo(c)} aria-label={tl('Solo {name}', { name: name(c) })}>S</button>
+        <button class="ms solo" class:on={columnSolo(project, c)} aria-pressed={columnSolo(project, c)} onclick={() => solo(c)} aria-label={tl('Solo {name}', { name: name(c) })}>S</button>
         <div
           class="fader"
           role="slider"

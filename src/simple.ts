@@ -2,27 +2,35 @@ import { DEFAULT_NOTES, isMelodic, isPoly, type Project, type TrackKind } from '
 import { rects, rowsFor, windowFor } from './pianoroll';
 
 /**
- * The phone's simple interface: every track is a column of its own, each drum of the kit too. Pure, so it is tested.
+ * The columns of the clip grid: every track is one of its own, each drum of the kit too, unless the drums are folded into one. Pure, so it is tested.
  */
-export const isDrum = (kind: TrackKind) => kind === 'kick' || kind === 'snare' || kind === 'hat';
+export const isDrum = (kind: TrackKind | 'beat') => kind === 'kick' || kind === 'snare' || kind === 'hat';
 
 export interface Column {
-  /** stable id: `t<index>` of its track */
+  /** stable id: `t<index>` of its track, 'beat' for the folded drums */
   id: string;
-  kind: TrackKind;
-  /** the column's track */
+  kind: TrackKind | 'beat';
+  /** the column's track; every drum in project order when they are folded */
   tracks: number[];
   /** colour index of the column */
   color: number;
   name: string;
 }
 
-export function columns(p: Project): Column[] {
-  return p.tracks.map((t, i) => ({ id: `t${i}`, kind: t.kind, tracks: [i], color: t.color, name: t.name }));
+/** `folded`: the drums are one column where the first of them stands. Only the view changes, never the project. */
+export function columns(p: Project, folded = false): Column[] {
+  const kit = folded && canFold(p) ? drumTracks(p) : [];
+  return p.tracks.flatMap((t, i): Column[] =>
+    !kit.includes(i) ? [{ id: `t${i}`, kind: t.kind, tracks: [i], color: t.color, name: t.name }]
+    : i === kit[0] ? [{ id: 'beat', kind: 'beat', tracks: kit, color: t.color, name: 'Drums' }]
+    : []);
 }
 
 /** Every drum of the project in track order: what a drum's editor shows around it. */
 export const drumTracks = (p: Project): number[] => p.tracks.flatMap((t, i) => (isDrum(t.kind) ? [i] : []));
+
+/** One drum is a column already: there is nothing to fold. */
+export const canFold = (p: Project): boolean => drumTracks(p).length > 1;
 
 /** The column a track belongs to. */
 export const columnOf = (cols: Column[], track: number) => cols.find((c) => c.tracks.includes(track)) ?? null;
@@ -40,11 +48,12 @@ export const clipTap = (c: { has: boolean; /** tapped last, and says "Edit ›" 
 /** The scenes that hold at least one clip, in order: the rows of the grid that make a song. */
 export const usedScenes = (p: Project): number[] => p.patterns.flatMap((pt, s) => (p.tracks.some((_, t) => pt.has[t]) ? [s] : []));
 
-/** Loop length of a column's clip: its longest track. */
+/** Loop length of a column's clip: its longest track, of those that have a clip here. */
 export function clipLen(p: Project, c: Column, scene: number): number {
   const pt = p.patterns[scene];
   if (!pt) return 16;
-  return Math.max(1, ...c.tracks.map((t) => Math.min(pt.trackLen[t] ?? pt.length, pt.length)));
+  const on = c.tracks.filter((t) => pt.has[t]);
+  return Math.max(1, ...(on.length ? on : c.tracks).map((t) => Math.min(pt.trackLen[t] ?? pt.length, pt.length)));
 }
 
 /** One row of the simple roll: a pitch of a track, or (pitch null) a drum track's on/off hits. */
@@ -55,10 +64,11 @@ export interface RollRow {
   label: string;
 }
 
-/** Rows of the roll, top to bottom. Melodic: pitches folded to the key around the clip's notes; a drum: its own row on top, then the rest of the kit; sampler: one row per slice. */
+/** Rows of the roll, top to bottom. Melodic: pitches folded to the key around the clip's notes; a drum: its own row on top, then the rest of the kit; the folded drums: a row each, in order; sampler: one row per slice. */
 export function rollRows(p: Project, c: Column, scene: number, fold: boolean, window?: [number, number], extra: number[] = []): RollRow[] {
   const pt = p.patterns[scene];
   const t = c.tracks[0];
+  if (c.kind === 'beat') return c.tracks.map((x) => ({ track: x, note: null, label: p.tracks[x].name }));
   if (isDrum(c.kind)) return [t, ...drumTracks(p).filter((x) => x !== t)].map((x) => ({ track: x, note: null, label: p.tracks[x].name }));
   const tr = p.tracks[t];
   if (tr.kind === 'sampler') {
@@ -108,6 +118,15 @@ export function thumb(p: Project, c: Column, scene: number): Thumb[] {
   if (!pt) return [];
   const total = clipLen(p, c, scene);
   const out: Thumb[] = [];
+  if (c.kind === 'beat') {
+    // a line per drum
+    c.tracks.forEach((d, r) => {
+      if (!pt.has[d]) return;
+      const n = Math.min(pt.trackLen[d] ?? pt.length, total);
+      for (let i = 0; i < n; i++) if (pt.steps[d][i]?.on) out.push({ x: i / total, y: (r + 0.5) / c.tracks.length, w: 1 / total });
+    });
+    return out;
+  }
   const t = c.tracks[0];
   const len = Math.min(pt.trackLen[t] ?? pt.length, pt.length);
   if (isDrum(c.kind)) {
@@ -154,3 +173,22 @@ export function frameRows(rows: number[], rowH: number, view: number, now: numbe
   const inView = (top: number) => rows.filter((r) => r * rowH >= top && (r + 1) * rowH <= top + view).length;
   return [...new Set(rows)].map((r) => r * rowH).reduce((a, b) => (inView(b) > inView(a) ? b : a));
 }
+
+// --- one fader over several drums ---
+
+/** The level a column's fader shows: its loudest track. */
+export const columnVol = (p: Project, c: Column) => Math.max(...c.tracks.map((t) => p.tracks[t].vol));
+
+/** How far each track stands below the loudest, in dB; a silent one stays silent, unless all of them are. */
+export function balanceOf(vols: number[], min = -60): number[] {
+  const top = Math.max(...vols);
+  return vols.map((v) => (top <= min ? 0 : v <= min ? -Infinity : v - top));
+}
+
+/** The volumes with the loudest track at `to` dB and the others below it as before. */
+export const atLevel = (balance: number[], to: number, min = -60, max = 6): number[] =>
+  balance.map((d) => (to <= min ? min : Math.max(min, Math.min(max, to) + d)));
+
+/** A column is muted (soloed) when all its tracks are. */
+export const columnMuted = (p: Project, c: Column) => c.tracks.every((t) => p.tracks[t].muted);
+export const columnSolo = (p: Project, c: Column) => c.tracks.every((t) => p.tracks[t].solo);
