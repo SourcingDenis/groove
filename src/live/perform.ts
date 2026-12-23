@@ -135,6 +135,11 @@ export class Performer {
     this.store.recordLen(t.pattern, t.track, t.step, t.notes, heldSteps(this.engine.clock - t.from, stepSec, t.nudge, t.keep), t.pass);
   }
 
+  /** The undo key of the take that records knob moves now; null when none does. */
+  takeKey(): string | null {
+    return this.rec && this.engine.isPlaying ? `autorec:${this.pass}` : null;
+  }
+
   /** A knob moved (mixer, macro, device): with REC on while playing it leaves a point on that parameter's curve. */
   move(track: number, param: string, value: number) {
     if (!this.rec) return;

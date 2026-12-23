@@ -38,6 +38,23 @@ const HISTORY_LIMIT = 100;
 /** Edits with the same key inside this window share one undo entry (slider drags). */
 const COALESCE_MS = 700;
 
+/** A sample to play as an instrument. */
+export interface OwnSound { id: string; name: string; root?: number; loop?: boolean }
+/** Back to the preset. A sampler keeps its sample: that is all it has. */
+const dropSample = (t: Track) => {
+  if (t.kind === 'sampler') return;
+  t.sample = null;
+  t.sampleName = '';
+  delete t.root;
+  delete t.loop;
+};
+const putSample = (t: Track, s: OwnSound) => {
+  t.sample = s.id;
+  t.sampleName = s.name;
+  if (s.root !== undefined && isMelodic(t.kind)) t.root = s.root;
+  if (s.loop && isMelodic(t.kind)) t.loop = true;
+};
+
 /** Single source of truth. Every edit is a command; each command is one undo step. */
 export class Store {
   private project: Project;
@@ -50,6 +67,8 @@ export class Store {
   private lastNotes: Record<number, number[]> = {};
   /** told about every knob move (mixer, macros, devices): App uses it to record movements while REC runs */
   paramHook: ((track: number, param: string, value: number) => void) | null = null;
+  /** while a take records knob moves: its key, so the knob and the curve it leaves are one undo step */
+  takeKey: (() => string | null) | null = null;
   /**
    * A sketch session ("write first, edit later"): until this time (ms) nothing gets deleted — clips,
    * scenes, blocks, tracks and devices stay. Not part of the project and not an undo step.
@@ -94,55 +113,47 @@ export class Store {
     this.blockedOn = null;
     const next = structuredClone(this.project);
     fn(next);
-    if (record) {
-      const now = Date.now();
-      // a recording take (key `rec:` / `autorec:` / `arrrec:` + pass) a piano-roll gesture (`roll:` + its number) or the drag of a cut (`cut:`) stays one entry however long it runs;
-      // other keys (knob drags) only join edits that follow within COALESCE_MS
-      const take = /^(rec|autorec|arrrec|roll|cut):/.test(key);
-      const coalesce = key !== '' && key === this.lastKey && (take || now - this.lastAt < COALESCE_MS) && this.past.length > 0;
-      if (!coalesce) {
-        this.past.push(this.project);
-        if (this.past.length > HISTORY_LIMIT) this.past.shift();
-      }
-      this.lastKey = key;
-      this.lastAt = now;
-      this.future = [];
-    }
-    // an edit without an undo entry (a knob drag) leaves the coalescing key alone, so a recorded
-    // movement keeps joining one entry while the knob keeps moving
+    if (record) this.remember(key);
+    // an edit without an undo entry (choosing a scene) leaves the coalescing key alone
     this.project = next;
     this.emit();
   }
 
+  /** Puts the project as it is on the undo stack, unless this edit (by `key`) goes on from the last one. */
+  private remember(key: string) {
+    const now = Date.now();
+    // a recording take (key `rec:` / `autorec:` / `arrrec:` + pass) or a piano-roll gesture (`roll:` + its number) stays one entry however long it runs;
+    // other keys (knob drags) only join edits that follow within COALESCE_MS
+    const take = /^(rec|autorec|arrrec|roll|cut):/.test(key);
+    const coalesce = key !== '' && key === this.lastKey && (take || now - this.lastAt < COALESCE_MS) && this.past.length > 0;
+    if (!coalesce) {
+      this.past.push(this.project);
+      if (this.past.length > HISTORY_LIMIT) this.past.shift();
+    }
+    this.lastKey = key;
+    this.lastAt = now;
+    this.future = [];
+  }
+
   /**
-   * For continuous controls with no undo entry (faders, macros, BPM, the current scene): a full `structuredClone`
+   * For continuous controls (faders, macros, BPM) and the current scene: a full `structuredClone`
    * of every pattern per drag tick is wasted work (3 ms on a big project, and every part of the screen reading
    * `patterns` sees a "new" object). Only the top level and the tracks are copied; patterns, arrangement and
    * device lists are shared with the previous project, which is safe because every other edit clones before
    * it writes. `fn` may only assign top-level fields, track fields and `track.params` keys.
+   * With a `key` it is undoable, and one drag is one undo step.
    */
-  private editShallow(fn: (draft: Project) => void) {
+  private editShallow(fn: (draft: Project) => void, key = '') {
+    this.blockedOn = null;
     const next: Project = { ...this.project, tracks: this.project.tracks.map((t) => ({ ...t, params: { ...t.params } })) };
     fn(next);
+    if (key) this.remember(key);
     this.project = next;
     this.emit();
   }
 
-  /** a hand is on the screen: 'fresh' until it changes a knob, then the entry for this gesture is there */
-  private hand: 'off' | 'fresh' | 'moved' = 'off';
-
-  /** A press or a key begins (or ends) what may move a knob. Knobs moved by MIDI, Link or a generator are not steps of undo. */
-  setHand(on: boolean) { this.hand = on ? 'fresh' : 'off'; }
-
-  /** Before a knob changes: the first change of a gesture is an undo entry, the rest of it joins. */
-  private knob() {
-    if (this.hand !== 'fresh') return;
-    this.hand = 'moved';
-    this.past.push(this.project);
-    if (this.past.length > HISTORY_LIMIT) this.past.shift();
-    this.future = [];
-    this.lastKey = '';
-  }
+  /** The undo key of a knob: the take's while one records it. */
+  private knobKey(id: string) { return this.takeKey?.() ?? `knob:${id}`; }
 
   /** How many times a whole project was put in: tells opening one from editing one. */
   loads = 0;
@@ -733,7 +744,7 @@ export class Store {
         if (d) d.params = clampParams(d.kind, { ...d.params, [key]: value });
       },
       true,
-      `dev:${track}:${id}:${key}`,
+      this.knobKey(`dev:${track}:${id}:${key}`),
     );
     this.paramHook?.(track, `d:${id}.${key}`, value);
   }
@@ -751,8 +762,9 @@ export class Store {
     this.edit((p) => { for (const t of tracks) p.tracks[t].color = color; });
   }
 
-  setBpm(bpm: number) {
-    this.editShallow((p) => { p.bpm = Math.min(300, Math.max(30, Math.round(bpm))); });
+  /** `byHand` false: the tempo follows other gear, which is nothing to undo. */
+  setBpm(bpm: number, byHand = true) {
+    this.editShallow((p) => { p.bpm = Math.min(300, Math.max(30, Math.round(bpm))); }, byHand ? 'knob:bpm' : '');
   }
 
   selectPattern(i: number) {
@@ -945,17 +957,15 @@ export class Store {
     );
   }
 
-  // --- sound / mixer: continuous controls, so no undo entry per drag tick ---
+  // --- sound / mixer: continuous controls, one undo entry per drag ---
 
   setParam(track: number, key: keyof SoundParams, value: number) {
-    this.knob();
-    this.editShallow((p) => { p.tracks[track].params[key] = value; });
+    this.editShallow((p) => { p.tracks[track].params[key] = value; }, this.knobKey(`${track}:${key}`));
     this.paramHook?.(track, key, value);
   }
 
   setMaster(db: number) {
-    this.knob();
-    this.editShallow((p) => { p.master = Math.max(-60, Math.min(6, db)); });
+    this.editShallow((p) => { p.master = Math.max(-60, Math.min(6, db)); }, 'knob:master');
   }
 
   /** The warm master bus on or off; one undo step. */
@@ -969,8 +979,7 @@ export class Store {
   }
 
   setMix(track: number, key: 'vol' | 'pan' | 'sendA' | 'sendB', value: number) {
-    this.knob();
-    this.editShallow((p) => { p.tracks[track][key] = value; });
+    this.editShallow((p) => { p.tracks[track][key] = value; }, this.knobKey(`${track}:${key}`));
     this.paramHook?.(track, key, value);
   }
 
@@ -982,6 +991,7 @@ export class Store {
       t.preset = preset.id;
       t.params = presetParams(preset);
       delete t.patch;
+      dropSample(t);
     });
   }
 
@@ -992,7 +1002,7 @@ export class Store {
     const clean = cfg ? clampPatch(cfg, t0.kind) : null;
     if (cfg && !clean) return;
     this.edit((p) => {
-      if (clean) p.tracks[track].patch = clean;
+      if (clean) { p.tracks[track].patch = clean; dropSample(p.tracks[track]); }
       else delete p.tracks[track].patch;
     });
   }
@@ -1007,12 +1017,13 @@ export class Store {
         t.preset = preset.id;
         t.params = presetParams(preset);
         delete t.patch;
+        dropSample(t);
       }
     });
   }
 
   /** Apply a saved sound to a track of the same kind. */
-  applySound(track: number, sound: Pick<UserPreset, 'kind' | 'preset' | 'params' | 'arp' | 'config'>) {
+  applySound(track: number, sound: Pick<UserPreset, 'kind' | 'preset' | 'params' | 'arp' | 'config' | 'sample' | 'root' | 'loop'> & { name?: string }) {
     if (this.project.tracks[track].kind !== sound.kind) return;
     this.edit((p) => {
       const t = p.tracks[track];
@@ -1022,6 +1033,8 @@ export class Store {
       else delete t.patch;
       t.params = { ...sound.params };
       t.arp = sound.arp as ArpMode;
+      dropSample(t);
+      if (sound.sample) putSample(t, { id: sound.sample, name: sound.name ?? '', root: sound.root, loop: sound.loop });
     });
   }
 
@@ -1030,18 +1043,15 @@ export class Store {
   }
 
   setDuck(track: number, amount: number) {
-    this.knob();
-    this.editShallow((p) => { p.tracks[track].duck = Math.min(1, Math.max(0, amount)); });
+    this.editShallow((p) => { p.tracks[track].duck = Math.min(1, Math.max(0, amount)); }, `knob:${track}:duck`);
   }
 
   setDuckRelease(seconds: number) {
-    this.knob();
-    this.editShallow((p) => { p.duckRelease = Math.min(0.5, Math.max(0.05, seconds)); });
+    this.editShallow((p) => { p.duckRelease = Math.min(0.5, Math.max(0.05, seconds)); }, 'knob:release');
   }
 
   setSwing(amount: number) {
-    this.knob();
-    this.editShallow((p) => { p.swing = Math.min(0.6, Math.max(0, amount)); });
+    this.editShallow((p) => { p.swing = Math.min(0.6, Math.max(0, amount)); }, 'knob:swing');
   }
 
   /** Another sample, or none (null). Cuts made by hand belonged to the old one. */
@@ -1051,7 +1061,28 @@ export class Store {
       t.sample = id;
       t.sampleName = name;
       delete t.cuts;
+      if (!id) { delete t.root; delete t.loop; }
     });
+  }
+
+  /** The track plays this sound from now on: a melodic one at every pitch, a drum as it is, a sampler as one slice. */
+  useSample(track: number, s: OwnSound) {
+    if (!this.project.tracks[track]) return;
+    this.edit((p) => {
+      const t = p.tracks[track];
+      dropSample(t);
+      if (t.kind === 'sampler') { t.sample = s.id; t.sampleName = s.name; t.slices = 1; delete t.cuts; }
+      else putSample(t, s);
+    });
+  }
+
+  /** Which note the track's sample is (with cents), when it was heard wrong. */
+  setSampleRoot(track: number, root: number) {
+    this.editShallow((p) => { p.tracks[track].root = Math.round(Math.min(127, Math.max(0, root)) * 100) / 100; }, `knob:${track}:root`);
+  }
+
+  setSampleLoop(track: number, on: boolean) {
+    this.edit((p) => { if (on) p.tracks[track].loop = true; else delete p.tracks[track].loop; });
   }
 
   setSlices(track: number, n: number) {

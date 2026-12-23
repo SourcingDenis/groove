@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clearSteps, copySteps, euclid, euclidFill, humanize, pasteSteps, randomize, rotate } from '../src/stepops';
+import { clearSteps, copyHits, copySteps, euclid, euclidFill, hitsIn, humanize, moveHits, pasteHits, pasteSteps, randomize, removeHits, rotate } from '../src/stepops';
 import { emptyStep, hit, type Step } from '../src/model';
 import { mulberry32 } from '../src/lab/generate';
 import { Store } from '../src/store/store';
@@ -73,5 +73,34 @@ describe('Store.editRow', () => {
     expect(st.get().patterns[st.get().current].has[t]).toBe(true);
     st.undo();
     expect(on()).toEqual(before);
+  });
+});
+
+describe('chosen hits', () => {
+  const src = () => { const r = row([0, 4, 6], 16); r[4] = { ...r[4], vel: 0.3, locks: { tone: 0.2 } }; return r; };
+  it('are found in the clip, whole or between two steps in either order', () => {
+    expect(hitsIn(src(), 16)).toEqual([0, 4, 6]);
+    expect(hitsIn(src(), 5)).toEqual([0, 4]);
+    expect(hitsIn(src(), 16, 7, 3)).toEqual([4, 6]);
+  });
+  it('move together with what the steps hold, and stop at the ends', () => {
+    const a = moveHits(src(), 16, [4, 6], 2);
+    expect(ons(a.row)).toEqual([0, 6, 8]);
+    expect(a.sel).toEqual([6, 8]);
+    expect(a.row[6]).toMatchObject({ vel: 0.3, locks: { tone: 0.2 } });
+    expect(moveHits(src(), 16, [4, 6], 99).sel).toEqual([13, 15]);
+    expect(moveHits(src(), 16, [0, 6], -3).sel).toEqual([0, 6]);
+    expect(ons(moveHits(src(), 16, [4], 1, true).row)).toEqual([0, 4, 5, 6]);
+  });
+  it('are removed whole, copied and pasted, and what does not fit is counted', () => {
+    expect(removeHits(src(), [4])[4]).toEqual(emptyStep());
+    const c = copyHits(src(), 16, [4, 6])!;
+    expect(c).toMatchObject({ from: 4, span: 4 });
+    const p = pasteHits(src(), 16, 13, c);
+    expect(p).toMatchObject({ sel: [13, 15], lost: 0 });
+    expect(p.row[13].vel).toBe(0.3);
+    expect(pasteHits(src(), 16, 15, c)).toMatchObject({ sel: [15], lost: 1 });
+    expect(pasteHits(src(), 16, 13, c, [60]).row[13].notes).toEqual([60]);
+    expect(copyHits(src(), 16, [1])).toBeNull();
   });
 });

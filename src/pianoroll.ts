@@ -66,6 +66,23 @@ export function windowFor(row: Step[], trackLen: number, fallback: number): [num
   return [lo, Math.min(127, lo + 36 - 1)];
 }
 
+/** Every MIDI note: C-1 to G9. */
+export const LOWEST = 0;
+export const HIGHEST = 127;
+
+/** The row (high to low) of a pitch, or the closest one when the key leaves it out. */
+export function nearestRow(rows: number[], pitch: number): number {
+  let best = 0;
+  rows.forEach((p, i) => { if (Math.abs(p - pitch) < Math.abs(rows[best] - pitch)) best = i; });
+  return best;
+}
+
+/** How far to scroll in a frame while a drag is held near the edge of the view [from, to]: faster the further out. */
+export function edgePull(at: number, from: number, to: number, zone = 18): number {
+  const out = at < from + zone ? at - from - zone : at > to - zone ? at - to + zone : 0;
+  return Math.max(-16, Math.min(16, Math.round(out / 2)));
+}
+
 /** Weight of the grid line before step `i`: a bar every 16 steps, a beat every 4. */
 export function gridLevel(i: number): 'bar' | 'beat' | 'step' {
   return i % 16 === 0 ? 'bar' : i % 4 === 0 ? 'beat' : 'step';

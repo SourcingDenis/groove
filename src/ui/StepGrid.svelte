@@ -1,16 +1,29 @@
+<script lang="ts" module>
+  import type { TrackKind } from '../model';
+  import type { Hits } from '../stepops';
+  /** copied steps: they can be pasted into another clip or track */
+  let copied: { kind: TrackKind; hits: Hits } | null = null;
+  let gestures = 0;
+</script>
+
 <script lang="ts">
   import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import { barsText, tl } from '../i18n.svelte';
-  import { onMount, untrack, type Snippet } from 'svelte';
+  import { onMount, type Snippet, untrack } from 'svelte';
+  import { keysFree, usesArrows } from './keys';
+  import { notify, notifyUndo } from './toast.svelte';
+  import type { Store } from '../store/store';
   import { noteName } from '../notes';
-  import { LENGTHS, type Step, type Track } from '../model';
-  import { copySteps, euclidFill, humanize, pasteSteps, randomize, rotate, clearSteps } from '../stepops';
+  import { DEFAULT_NOTES, LENGTHS, type Step, type Track } from '../model';
+  import { copyHits, copySteps, euclidFill, hitsIn, humanize, moveHits, pasteHits, pasteSteps, randomize, removeHits, rotate, clearSteps } from '../stepops';
   import { mulberry32, newSeed } from '../lab/generate';
-  import { editorKey } from './keys';
   import { condLabel } from '../engine/sequencer';
 
   interface Props {
+    store: Store;
+    /** the scene shown: another one has other steps */
+    scene: number;
     tracks: Track[];
     steps: Step[][];
     /** bar length of the pattern */
@@ -18,8 +31,6 @@
     trackLen: number[];
     /** per track: steps since its clip started, -1 when that track isn't playing this pattern */
     pos: number[];
-    /** the pattern shown: a selection does not outlive it */
-    scene: number;
     /** the track shown on a phone */
     sel: number;
     onSel: (track: number) => void;
@@ -39,7 +50,7 @@
     lead?: Snippet;
     tail?: Snippet;
   }
-  let { tracks, steps, length, trackLen, pos, scene, sel, onSel, onLength, onTrackLen, onToggle, onEdit, onMute, onSolo, onRoll, onRow, onCleared, lead, tail }: Props = $props();
+  let { store, scene, tracks, steps, length, trackLen, pos, sel, onSel, onLength, onTrackLen, onToggle, onEdit, onMute, onSolo, onRoll, onRow, onCleared, lead, tail }: Props = $props();
 
   const LONG_PRESS_MS = 350;
 
@@ -87,74 +98,152 @@
    *  - hold ~350 ms         -> open the step editor
    *  - press and drag over  -> paint the same state across the cells you cross
    * Rows never reflow while a finger is down, so a touch can't land on a shifted cell.
+   * A mouse can do more: drag a step that is on to move it (Alt leaves a copy), Shift + drag to choose several,
+   * and rub steps out with the right button.
    */
-  interface Gesture { t: number; s: number; timer: ReturnType<typeof setTimeout>; long: boolean; painting: boolean; paint: boolean }
+  interface Gesture { t: number; s: number; timer: ReturnType<typeof setTimeout>; long: boolean; painting: boolean; paint: boolean; mouse?: MouseGesture; x: number }
+  interface MouseGesture { kind: 'move' | 'pick' | 'rub'; base: Step[]; sel: number[]; copy: boolean; key: string; moved: boolean; n: number }
   let g: Gesture | null = null;
 
-  // --- several steps of one track at once: Shift + drag, or select all; then delete, copy, cut, paste ---
-  let picked = $state.raw<{ t: number; from: number; to: number } | null>(null);
-  /** the selection the copied steps came from, or were last pasted to */
-  let copied: typeof picked = null;
-  /** where a Shift + drag began */
-  let pickFrom: { t: number; s: number } | null = null;
-  /** the track last touched here: keys work on it until another one is chosen */
-  let touched = $state<number | null>(null);
-  $effect(() => { void sel; void tracks.length; untrack(() => { touched = null; picked = null; }); });
-  $effect(() => { void scene; untrack(() => (picked = null)); });
-  const isPicked = (t: number, s: number) => !!picked && picked.t === t && s >= picked.from && s <= picked.to;
-  let section: HTMLElement;
-  function key(e: KeyboardEvent) {
-    if (!editorKey(e, section) || e.altKey || e.shiftKey) return;
-    const p = picked;
-    const t = p?.t ?? touched ?? tt;
-    const copy = () => { if (p) { clip = copySteps(steps[p.t], p.from, p.to - p.from + 1); copied = p; } };
-    const erase = () => { if (p) onRow(p.t, (r) => clearSteps(r, p.from, p.to - p.from + 1)); };
-    const keys: Record<string, () => void> = e.ctrlKey || e.metaKey
-      ? {
-          KeyA: () => (picked = { t, from: 0, to: trackLen[t] - 1 }),
-          ...(p ? { KeyC: copy, KeyX: () => { copy(); copied = null; erase(); } } : {}),
-          ...(p && clip ? { KeyV: () => {
-            const c = clip!;
-            // straight after copying: behind the original, and again behind that
-            const from = p === copied && p.to + 1 < trackLen[p.t] ? p.to + 1 : p.from;
-            onRow(p.t, (r, n) => pasteSteps(r, n, from, c));
-            picked = copied = { t: p.t, from, to: Math.min(trackLen[p.t], from + c.length) - 1 };
-          } } : {}),
-        }
-      : p ? { Delete: erase, Backspace: erase, Escape: () => (picked = null) } : {};
-    const fn = keys[e.code];
-    if (fn) { e.preventDefault(); e.stopPropagation(); fn(); }
-  }
+  // --- chosen steps: of one track at a time ---
+  let picked = $state.raw<{ t: number; steps: number[] } | null>(null);
+  /** the row as the store has it: a plain object, which edits never change in place */
+  const raw = (t: number): Step[] => store.get().patterns[scene].steps[t];
+  const chosen = $derived(picked ? picked.steps.filter((s) => s < trackLen[picked!.t] && steps[picked!.t]?.[s]?.on) : []);
+  /** the row worked on last: what ⌘A takes when nothing is chosen */
+  let touched: number | null = null;
+  const isChosen = (t: number, s: number) => picked?.t === t && chosen.includes(s);
+  // `project` is a new object after every edit, so the numbers themselves are compared
+  const shownScene = $derived(scene);
+  $effect(() => {
+    void shownScene;
+    touched = tt;
+    untrack(() => (picked = null));
+  });
+  const write = (t: number, row: Step[], sel: number[], key: string) => {
+    store.setRow(t, row, key);
+    picked = { t, steps: sel };
+  };
+  const newKey = () => `roll:${++gestures}`;
 
-  function down(e: PointerEvent, t: number, s: number) {
-    if (!inRange(t, s) || e.button > 0) return;
-    touched = t;
-    if (e.shiftKey) {
-      pickFrom = { t, s };
-      picked = { t, from: s, to: s };
+  function mouseDown(e: PointerEvent, t: number, s: number): MouseGesture | undefined {
+    const base = raw(t);
+    const begun = { base, copy: e.altKey, key: newKey(), moved: false, n: 0 };
+    if (e.button === 2) {
+      const m: MouseGesture = { ...begun, kind: 'rub', sel: [] };
+      rub(m, t, s);
+      return m;
+    }
+    if (e.shiftKey) return { ...begun, kind: 'pick', sel: picked?.t === t ? chosen : [] };
+    if (base[s].on) return { ...begun, kind: 'move', sel: isChosen(t, s) ? chosen : [s] };
+  }
+  function rub(m: MouseGesture, t: number, s: number) {
+    const row = raw(t);
+    if (!row[s]?.on) return;
+    m.n++;
+    store.setRow(t, removeHits(row, [s]), m.key);
+  }
+  function mouseEnter(m: MouseGesture, t: number, s: number) {
+    const from = g!;
+    // the row the drag began on keeps it; only rubbing out goes over the others
+    if (m.kind === 'rub') { rub(m, t, s); return; }
+    if (s >= trackLen[from.t]) return;
+    m.moved = true;
+    if (m.kind === 'pick') {
+      const n = trackLen[from.t];
+      picked = { t: from.t, steps: [...new Set([...m.sel, ...hitsIn(raw(from.t), n, from.s, s)])] };
+      return;
+    }
+    const to = moveHits(m.base, trackLen[from.t], m.sel, s - from.s, m.copy);
+    write(from.t, to.row, to.sel, m.key);
+  }
+  function mouseUp(m: MouseGesture, t: number, s: number) {
+    if (m.kind === 'rub') { if (m.n > 1) notifyUndo(tl('Steps deleted: {n}', { n: m.n }), store); return; }
+    if (m.moved) return;
+    if (m.kind === 'pick') {
+      if (raw(t)[s].on) picked = { t, steps: m.sel.includes(s) ? m.sel.filter((x) => x !== s) : [...m.sel, s] };
       return;
     }
     picked = null;
+    onToggle(t, s);
+  }
+
+  let section: HTMLElement;
+  /** Listens on the window, as the piano roll does: no click into the grid is needed first. */
+  function key(e: KeyboardEvent) {
+    const el = e.target as HTMLElement | null;
+    if (!keysFree(e, section) || e.altKey) return;
+    const mod = e.ctrlKey || e.metaKey;
+    if (e.shiftKey) return;
+    const t = picked && chosen.length ? picked.t : Math.min(touched ?? tt, tracks.length - 1);
+    const n = trackLen[t];
+    const sel = chosen;
+    const move = (by: number) => {
+      const to = moveHits(raw(t), n, sel, by);
+      if (to.sel[0] !== Math.min(...sel)) write(t, to.row, to.sel, 'stepshift');
+    };
+    const erase = () => {
+      write(t, removeHits(raw(t), sel), [], newKey());
+      notifyUndo(sel.length > 1 ? tl('Steps deleted: {n}', { n: sel.length }) : tl('Step cleared'), store);
+    };
+    const copy = () => {
+      const hits = copyHits(raw(t), n, sel);
+      if (hits) copied = { kind: tracks[t].kind, hits };
+    };
+    const put = (c: { kind: TrackKind; hits: Hits }, at: number) => {
+      const own = (k: TrackKind) => (k === 'sampler' ? 'slices' : MELODIC(k) ? 'notes' : 'drum');
+      const kind = tracks[t].kind;
+      const to = pasteHits(raw(t), n, at, c.hits, own(kind) === own(c.kind) ? undefined : kind === 'sampler' ? [0] : [...(DEFAULT_NOTES[kind] ?? [])]);
+      if (to.sel.length) write(t, to.row, to.sel, newKey());
+      if (to.lost) notify(tl('Did not fit into the clip: {n}. Make the clip longer.', { n: to.lost }));
+    };
+    const after = () => { const c = copyHits(raw(t), n, sel); return c && c.from + c.span; };
+    const keys: Record<string, () => void> = mod
+      ? {
+          KeyA: () => (picked = { t, steps: hitsIn(raw(t), n) }),
+          KeyV: () => { if (copied) put(copied, after() ?? copied.hits.from); },
+          ...(sel.length ? {
+            KeyC: copy, KeyX: () => { copy(); erase(); },
+            KeyD: () => { const hits = copyHits(raw(t), n, sel); if (hits) put({ kind: tracks[t].kind, hits }, hits.from + hits.span); },
+          } : {}),
+        }
+      : sel.length
+        ? { ArrowLeft: () => move(-1), ArrowRight: () => move(1), Delete: erase, Backspace: erase, Escape: () => (picked = null) }
+        : {};
+    if (e.code.startsWith('Arrow') && usesArrows(el)) return;
+    const fn = keys[e.code];
+    if (fn) { e.preventDefault(); fn(); }
+  }
+
+  function down(e: PointerEvent, t: number, s: number) {
+    const mouse = e.pointerType === 'mouse';
+    if (g || (e.button > 0 && !(mouse && e.button === 2)) || !inRange(t, s)) return;
     // touch pointers are captured by the first cell; release so dragging reaches the others
     try { (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId); } catch { /* no active pointer */ }
+    getSelection()?.removeAllRanges(); // text marked elsewhere would claim the next ⌘C
+    touched = t;
+    const m = mouse ? mouseDown(e, t, s) : undefined;
+    if (!m) picked = null;
     const timer = setTimeout(() => {
-      if (g && !g.painting) {
+      if (g && !g.painting && !g.mouse?.moved && (!g.mouse || g.mouse.kind === 'move')) {
         g.long = true;
         navigator.vibrate?.(15);
         onEdit(g.t, g.s);
       }
     }, LONG_PRESS_MS);
-    g = { t, s, timer, long: false, painting: false, paint: false };
+    g = { t, s, timer, long: false, painting: false, paint: false, mouse: m, x: e.clientX };
   }
 
   const inRange = (t: number, s: number) => s < (trackLen[t] ?? length);
 
+  /** a mouse that has begun to drag is not holding the step to open it */
+  function slide(e: PointerEvent) {
+    if (g?.mouse && Math.abs(e.clientX - g.x) > 3) clearTimeout(g.timer);
+  }
+
   function enter(t: number, s: number) {
+    if (g?.mouse && !g.long) { if (s !== g.s || t !== g.t || g.mouse.moved) { clearTimeout(g.timer); mouseEnter(g.mouse, t, s); } return; }
     if (!inRange(t, s)) return;
-    if (pickFrom) {
-      if (t === pickFrom.t) picked = { t, from: Math.min(s, pickFrom.s), to: Math.max(s, pickFrom.s) };
-      return;
-    }
     if (!g || g.long || (t === g.t && s === g.s)) return;
     clearTimeout(g.timer);
     if (!g.painting) {
@@ -166,15 +255,14 @@
   }
 
   function end() {
-    pickFrom = null;
     if (!g) return;
     clearTimeout(g.timer);
-    if (!g.long && !g.painting) onToggle(g.t, g.s);
+    if (g.mouse) { if (!g.long) mouseUp(g.mouse, g.t, g.s); }
+    else if (!g.long && !g.painting) onToggle(g.t, g.s);
     g = null;
   }
 
   function cancel() {
-    pickFrom = null;
     if (g) clearTimeout(g.timer);
     g = null;
   }
@@ -216,7 +304,7 @@
   }
 </script>
 
-<svelte:window onpointerup={end} onpointercancel={cancel} onkeydown={key} />
+<svelte:window onpointerup={end} onpointercancel={cancel} onpointermove={slide} onkeydown={key} />
 
 <section class="grid" class:wide={!narrow} data-tour="grid" bind:this={section}>
   <div class="topline">
@@ -306,10 +394,10 @@
           <button
             class="cell"
             class:on={step.on}
+            class:picked={isChosen(t, s)}
             class:beat={s % 4 === 0}
             class:play={s === playheadOf(t)}
             class:out={s >= trackLen[t]}
-            class:picked={isPicked(t, s)}
             aria-disabled={s >= trackLen[t]}
             class:chance={step.on && step.prob < 1}
             class:acc={step.on && !!step.accent}
@@ -330,13 +418,14 @@
       </div>
     </div>
   {/each}
-  <Help article="steps" text={tl('Tap to toggle a step · hold to edit its note and properties · Shift + drag selects steps')} />
+  <Help article="steps" text={narrow ? tl('Tap to toggle a step · hold to edit its note and properties') : tl('Click to toggle a step · hold to edit it · drag a step to move it · right click to delete · Shift + drag to choose several')} />
 </section>
 
 <style>
   .grid { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 4px; display: flex; flex-direction: column; gap: 10px; }
   .topline { display: flex; flex-direction: column; gap: 10px; }
   .row { display: flex; flex-direction: column; gap: 4px; }
+  .grid.wide .row { user-select: none; }
   .head { display: flex; align-items: center; gap: 6px; }
   .label { flex: 1; font-size: var(--fs-body); color: var(--text-2); }
   .m, .s { min-width: var(--ctl); font-size: var(--fs-body); }
@@ -365,9 +454,9 @@
   .cell.beat { background: var(--surface-3); }
   .cell.on { background: var(--on); border-color: var(--on); }
   .cell.chance { border-style: dashed; border-color: var(--text-2); background: var(--text-2); }
+  .cell.picked { box-shadow: inset 0 0 0 3px var(--selected); }
   .cell.play { outline: 2px solid var(--accent); outline-offset: -2px; }
   .cell.play.on { background: var(--on); border-color: var(--on); }
-  .cell.picked { outline: 2px solid var(--selected); outline-offset: -2px; background-image: linear-gradient(color-mix(in srgb, var(--selected) 35%, transparent) 0 100%); }
   .cell.acc { box-shadow: inset 0 0 0 3px var(--on-text); }
   .mark { position: absolute; left: 3px; top: 1px; font-style: normal; font-size: var(--fs-label); font-weight: 700; line-height: 1; color: var(--on-text); opacity: .75; }
   .rat { position: absolute; right: 3px; bottom: 1px; font-style: normal; font-size: var(--fs-label); font-weight: 700; line-height: 1; color: var(--on-text); opacity: .7; }

@@ -19,6 +19,13 @@ const PIANO: Record<string, number> = {
 
 export interface KeyLike { code: string; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean }
 
+/** Whether keys typed at this element are text. A slider is an `<input>` too, but nobody types into it. */
+export function typing(el: { tagName: string; type?: string; isContentEditable?: boolean } | null): boolean {
+  if (!el) return false;
+  if (el.isContentEditable || el.tagName === 'TEXTAREA') return true;
+  return el.tagName === 'INPUT' && !['range', 'checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'color'].includes(el.type ?? 'text');
+}
+
 export function keyAction(e: KeyLike): KeyAction | null {
   const mod = e.ctrlKey || e.metaKey;
   if (mod && e.code === 'KeyZ') return { type: e.shiftKey ? 'redo' : 'undo' };
@@ -43,13 +50,14 @@ export const SHORTCUTS: [string, string][] = [
   ['R', 'record notes (REC)'],
   ['C', 'capture what you just played'],
   ['Ctrl/⌘ + Z', 'undo'],
+  ['Ctrl/⌘ + Y', 'redo'],
   ['Ctrl/⌘ + Shift + Z', 'redo'],
-  ['Ctrl/⌘ + A C X V', 'piano roll: select all, copy, cut, paste notes'],
-  ['Ctrl/⌘ + A, Shift + drag', 'steps: select them; then copy, cut, paste, Delete'],
-  ['Ctrl/⌘ + D', 'piano roll: duplicate notes'],
+  ['Ctrl/⌘ + A C X V', 'notes and steps: select all, copy, cut, paste'],
+  ['Ctrl/⌘ + D', 'notes and steps: duplicate'],
   ['2 × click', 'knob, slider, fader: back to default'],
   ['Shift + drag', 'knob, slider, fader: fine moves'],
-  ['← → ↑ ↓', 'piano roll: move notes (with Shift: length)'],
+  ['← → ↑ ↓', 'notes and steps: move (piano roll with Shift: length)'],
+  ['Delete', 'delete the selected notes or steps'],
 ];
 
 /** Track that keyboard and MIDI notes play: the chosen melodic or sampler track, else the first melodic one. */

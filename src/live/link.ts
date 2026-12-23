@@ -269,7 +269,7 @@ export class Link {
     const { store, engine } = this.deps;
     const whole = Math.min(300, Math.max(30, Math.round(bpm)));
     this.agreed = whole;
-    if (store.get().bpm !== whole) store.setBpm(whole);
+    if (store.get().bpm !== whole) store.setBpm(whole, false);
     engine.retune();
   }
 

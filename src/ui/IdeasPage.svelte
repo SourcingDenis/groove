@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { MAX_TRACKS } from '../tracks';
   import { micSays } from '../engine/mic';
   import { showToast } from './toast.svelte';
   import Help from './Help.svelte';
@@ -222,7 +223,7 @@
       if (idx < 0) {
         store.addTrack('sampler');
         idx = store.get().tracks.findIndex((t) => t.kind === 'sampler');
-        if (idx < 0) throw new Error(tl('Up to {n} tracks.', { n: 16 }));
+        if (idx < 0) throw new Error(tl('Up to {n} tracks.', { n: MAX_TRACKS }));
       }
       const id = newId();
       await registerSample(id, i.audio);
@@ -241,7 +242,7 @@
     for (const k of missingKinds(store.get(), s)) store.addTrack(k);
     const p = store.get();
     const tracks = sparkTargets(p, s);
-    if (tracks.some((t) => t < 0)) { error = tl('Up to {n} tracks.', { n: 16 }); return; }
+    if (tracks.some((t) => t < 0)) { error = tl('Up to {n} tracks.', { n: MAX_TRACKS }); return; }
     let scene = freeScene(p, tracks);
     const overwrote = scene < 0;
     if (overwrote) scene = p.current;

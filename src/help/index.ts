@@ -40,6 +40,7 @@ export const ARTICLES = [
 
   { id: 'presets', group: 'sound', where: ['Create', 'Sound'], phone: ['Instrument icon', 'Presets'], next: ['effects', 'evolve', 'mixer'] },
   { id: 'sampler', group: 'sound', where: ['Create', 'Sound'], phone: ['Instrument icon', 'Effects, Evolve, sampler'], next: ['steps', 'vocal-fx', 'develop'] },
+  { id: 'sound-words', group: 'sound', where: ['Create', 'Sound', 'Sound from words'], phone: ['Instrument icon', 'Effects, Evolve, sampler', 'Sound from words'], next: ['presets', 'sampler', 'effects'] },
   { id: 'effects', group: 'sound', where: ['Create', 'Sound', 'Devices'], phone: ['Instrument icon', 'Effects, Evolve, sampler', 'Devices'], next: ['lfo', 'automation', 'mixer'] },
   { id: 'lfo', group: 'sound', where: ['Create', 'Sound', 'Movement (LFO)'], phone: ['Instrument icon', 'Effects, Evolve, sampler', 'Movement (LFO)'], next: ['automation', 'effects', 'steps'] },
   { id: 'automation', group: 'sound', where: ['Create', 'Steps', 'Automation'], phone: [], next: ['lfo', 'steps', 'arrangement'] },
@@ -80,7 +81,7 @@ export const FEATURE_ARTICLES: Record<string, ArticleId[]> = {
   voice: ['voice', 'vocal-fx', 'ideas'],
   clips: ['clips', 'first-beat'],
   steps: ['steps', 'piano-roll', 'polymeter', 'automation', 'develop'],
-  sound: ['presets', 'sampler', 'effects', 'lfo', 'evolve'],
+  sound: ['presets', 'sampler', 'sound-words', 'effects', 'lfo', 'evolve'],
   arrange: ['arrangement'],
   mix: ['mixer', 'effects'],
   perform: ['perform'],

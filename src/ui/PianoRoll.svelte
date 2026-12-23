@@ -16,8 +16,9 @@
   import { canSlide } from '../engine/sequencer';
   import { DEFAULT_NOTES, isPoly, type Project, type Step } from '../model';
   import { isBlackKey, noteName } from '../notes';
-  import { editorKey } from './keys';
-  import { addNote, clampLen, clippedByLoop, gridLevel, noteAt, type NoteRect, rects, rowsFor, rulerLabel, soundingLen } from '../pianoroll';
+  import { keysFree, usesArrows } from './keys';
+  import { addNote, clampLen, clippedByLoop, edgePull, gridLevel, HIGHEST, LOWEST, nearestRow, noteAt, type NoteRect, rects, rowsFor, rulerLabel, soundingLen } from '../pianoroll';
+  import { frameRows } from '../simple';
   import { clampVel, copyNotes, drawVel, has, inBox, moveNotes, type Note, pasteNotes, removeNotes, resizeNotes, scaleVel, stepsOf, toggle } from '../rolledit';
   import type { Store } from '../store/store';
   import Slider from './Slider.svelte';
@@ -73,13 +74,6 @@
   let tip = $state<{ step: number; pitch: number; len: number } | null>(null);
 
   let fold = $state(true);
-  /** every pitch there is has a row; the view scrolls over them */
-  const LO = 0, HI = 127;
-  let viewH = $state(0);
-  /** the pitch in the middle of the view and where its row's top is in it: what stays put when rows come and go */
-  let anchor = { pitch: 60, y: 0 };
-  /** highest and lowest pitch in view, for the map */
-  let seen = $state.raw<[number, number]>([60, 60]);
   let lastLen = $state(1);
   let sel = $state.raw<Note[]>([]);
   /** taps and drags select instead of drawing (a mouse can also hold Shift) */
@@ -89,62 +83,63 @@
   let heldPitches = $state.raw<number[] | null>(null);
   let scroller: HTMLDivElement;
   let surface: HTMLDivElement;
+  let section: HTMLElement;
   /** the row as the store has it: a plain object, which edits never change in place */
   const raw = (): Step[] => store.get().patterns[store.get().current].steps[track];
 
   let shownTrack = -1;
-  const visible = $derived(viewH > 0);
   $effect(() => {
-    if (!visible || shownTrack === track) return;
+    if (shownTrack === track) return;
     shownTrack = track;
     sel = [];
-    void tick().then(reveal);
+    void tick().then(() => reveal());
   });
   // another scene: other notes (`project` is a new object after every edit, so the number itself is compared)
   const scene = $derived(project.current);
   $effect(() => {
     void scene;
     untrack(() => (sel = []));
+    // its notes may lie elsewhere; a clip still empty leaves the view alone
+    void tick().then(() => { if (bars.length) reveal(true); });
   });
-  /** height of the rows in view: the ruler and the volumes stay over them */
-  const room = () => Math.max(ROW, scroller.clientHeight - RULER_H - LANE_H);
-  /** the row of a pitch, or of the nearest one below it when the scale leaves it out */
-  const nearRow = (pitch: number) => { const r = rows.findIndex((p) => p <= pitch); return r < 0 ? rows.length - 1 : r; };
-  function scrolled() {
+
+  // --- every pitch there is, in one scroll: it opens on the notes ---
+  let top = $state(0);
+  let viewH = $state(0);
+  /** the height the rows show in: without the ruler and the lane of volumes */
+  const seen = $derived(Math.max(ROW, viewH - RULER_H - LANE_H));
+  function scrollToRow(r: number) {
+    scroller.scrollTop = (r + 0.5) * ROW - seen / 2;
+    top = scroller.scrollTop;
+  }
+  const scrollToPitch = (pitch: number) => scrollToRow(nearestRow(rows, pitch));
+  const middle = () => rows[Math.max(0, Math.min(rows.length - 1, Math.floor((top + seen / 2) / ROW)))];
+  /** Puts the notes in the middle, or the register of the instrument when there are none. `lazy`: only if none is in sight. */
+  function reveal(lazy = false) {
     if (!scroller) return;
-    const at = (y: number) => rows[Math.max(0, Math.min(rows.length - 1, Math.floor((scroller.scrollTop + y) / ROW)))];
-    const pitch = at(room() / 2);
-    anchor = { pitch, y: nearRow(pitch) * ROW - scroller.scrollTop };
-    seen = [at(room() - 1), at(0)];
+    viewH = scroller.clientHeight;
+    const at = bars.map((b) => rowOf(b.pitch)).filter((r) => r >= 0);
+    if (!at.length) return scrollToPitch(DEFAULT_NOTES[kind]?.[0] ?? 60);
+    if (lazy && at.some((r) => r * ROW >= top && (r + 1) * ROW <= top + seen)) return;
+    scroller.scrollTop = frameRows(at, ROW, seen, -Infinity);
+    top = scroller.scrollTop;
   }
-  function scrollRows(top: number) {
-    scroller.scrollTop = top;
-    scrolled();
-  }
-  /** Brings pitches into view: all of them in the middle, or the highest ones when they don't fit. */
-  function show(pitches: number[]) {
-    const a = nearRow(Math.max(...pitches)), b = nearRow(Math.min(...pitches));
-    const h = (b - a + 1) * ROW;
-    scrollRows(h <= room() ? a * ROW - (room() - h) / 2 : (a - 1) * ROW);
-  }
-  /** Scrolls to the notes, or to the instrument's own register. */
-  function reveal() {
-    if (scroller) show(bars.length ? bars.map((b) => b.pitch) : DEFAULT_NOTES[kind] ?? [60]);
+  onMount(() => reveal());
+  /** The rows change under the view: the pitch in the middle stays there. */
+  function toggleFold() {
+    const mid = middle();
+    fold = !fold;
+    void tick().then(() => scrollToPitch(mid));
   }
 
-  const rows = $derived(rowsFor(project.key, fold, LO, HI, heldPitches ?? bars.map((b) => b.pitch)));
+  const rows = $derived(rowsFor(project.key, fold, LOWEST, HIGHEST, heldPitches ?? bars.map((b) => b.pitch)));
   const rowOf = (pitch: number) => rows.indexOf(pitch);
-  // rows came or went (the scale, a note outside it): the view stays on the pitches it was on
-  $effect(() => {
-    void rows;
-    void tick().then(() => { if (scroller && viewH) scrollRows(nearRow(anchor.pitch) * ROW - anchor.y); });
-  });
   const selBars = $derived(bars.filter((b) => has(sel, b)));
   const selBar = $derived(selBars[0] ?? null);
   const selStep = $derived(selBar ? row[selBar.step] : null);
   const many = $derived(selBars.length > 1);
   /** every pitch there is, high to low: notes can be moved beyond the rows in view */
-  const ladder = () => rowsFor(project.key, fold, LO, HI, bars.map((b) => b.pitch));
+  const ladder = () => rowsFor(project.key, fold, LOWEST, HIGHEST, bars.map((b) => b.pitch));
 
   // --- gestures on the surface ---
   type Drag = {
@@ -168,14 +163,48 @@
   let drag: Drag | null = null;
 
   /** Position on the surface, in cells. */
-  function at(e: PointerEvent, el: HTMLElement) {
+  function at(e: MouseEvent, el: HTMLElement) {
     const r = el.getBoundingClientRect();
     return { x: (e.clientX - r.left) / CELL, y: (e.clientY - r.top) / ROW };
   }
-  const gripOf = (b: NoteRect) => Math.min(GRIP, (b.len * CELL) / 3) / CELL;
+  /** The end of a note that changes its length: a mouse needs only a few pixels, and the rest of the note moves it. */
+  const gripOf = (b: NoteRect, mouse: boolean) => (mouse ? Math.min(b.len > 1 ? 10 : 6, (b.len * CELL) / 4) : Math.min(GRIP, (b.len * CELL) / 3)) / CELL;
+  let hover = $state<'' | 'grab' | 'grabbing' | 'ew-resize'>('');
+  /** the note the last press drew, and when: a double click on an empty cell must not take it away again */
+  let fresh: { note: Note; at: number } | null = null;
+  const DOUBLE_MS = 600;
+
+  // --- the right button rubs out: the note under it, and those it passes while held ---
+  let rub: { key: string; n: number } | null = null;
+  function rubAt(e: PointerEvent) {
+    if (!rub) return;
+    const { x, y } = at(e, surface);
+    const pitch = rows[Math.floor(y)];
+    const hit = pitch === undefined ? null : noteAt(raw(), trackLen, Math.floor(x), pitch);
+    if (!hit) return;
+    store.setRow(track, removeNotes(raw(), [hit]), rub.key);
+    sel = sel.filter((n) => n.step !== hit.step || n.pitch !== hit.pitch);
+    rub.n++;
+  }
+  function double(e: MouseEvent) {
+    if (selecting || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+    const { x, y } = at(e, surface);
+    const hit = noteAt(raw(), trackLen, Math.floor(x), rows[Math.floor(y)] ?? -1);
+    if (!hit || (fresh && e.timeStamp - fresh.at < DOUBLE_MS && has([fresh.note], hit))) return;
+    sel = [{ step: hit.step, pitch: hit.pitch }];
+    removeSelected();
+  }
 
   function down(e: PointerEvent) {
-    if (drag || e.button > 0) return;
+    if (drag || rub) return;
+    getSelection()?.removeAllRanges(); // text marked elsewhere would claim the next ⌘C
+    if (e.button === 2 && e.pointerType === 'mouse') {
+      surface.setPointerCapture(e.pointerId);
+      rub = { key: `roll:${++gestures}`, n: 0 };
+      rubAt(e);
+      return;
+    }
+    if (e.button > 0) return;
     const { x, y } = at(e, surface);
     const step = Math.floor(x);
     const pitch = rows[Math.floor(y)];
@@ -189,8 +218,9 @@
       const note = { step: hit.step, pitch: hit.pitch };
       const was = has(sel, note);
       if (!was) sel = adding ? [...sel, note] : [note];
-      const size = x > hit.step + hit.len - gripOf(hit);
+      const size = x > hit.step + hit.len - gripOf(hit, e.pointerType === 'mouse');
       drag = { ...begun, kind: size ? 'size' : 'move', baseSel: sel, note, wasSelected: was, copy: e.altKey && !size };
+      hover = size ? 'ew-resize' : 'grabbing';
       heldPitches = bars.map((b) => b.pitch);
       void engine.audition(track, [hit.pitch]);
     } else if (adding) {
@@ -199,18 +229,45 @@
       const len = clampLen(lastLen, step, trackLen);
       store.setRow(track, base.map((s, i) => (i === step ? addNote(base, step, pitch, len, poly) : s)), begun.key);
       sel = [{ step, pitch }];
+      fresh = { note: { step, pitch }, at: e.timeStamp };
       drag = { ...begun, kind: 'new', note: { step, pitch } };
       void engine.audition(track, [pitch]);
     }
   }
 
+  // --- a drag held at the edge pulls the rows and the steps along ---
+  let last: PointerEvent | null = null;
+  let pulling = 0;
+  function pull() {
+    pulling = 0;
+    if (!drag?.moved || !last) return;
+    const r = scroller.getBoundingClientRect();
+    const dx = edgePull(last.clientX, r.left + KEYS_W, r.left + scroller.clientWidth);
+    const dy = drag.kind === 'move' || drag.kind === 'box' ? edgePull(last.clientY, r.top + RULER_H, r.top + scroller.clientHeight - LANE_H) : 0;
+    if (!dx && !dy) return;
+    const was = [scroller.scrollLeft, scroller.scrollTop];
+    scroller.scrollLeft += dx;
+    scroller.scrollTop += dy;
+    if (was[0] === scroller.scrollLeft && was[1] === scroller.scrollTop) return;
+    move(last);
+  }
+
   function move(e: PointerEvent) {
-    if (!drag) return;
-    const d = drag;
+    if (rub) { rubAt(e); return; }
     const { x, y } = at(e, surface);
+    if (!drag) {
+      if (e.pointerType !== 'mouse') return;
+      const pitch = rows[Math.floor(y)];
+      const hit = pitch === undefined || selecting ? null : noteAt(row, trackLen, Math.floor(x), pitch);
+      hover = !hit ? '' : x > hit.step + hit.len - gripOf(hit, true) ? 'ew-resize' : 'grab';
+      return;
+    }
+    const d = drag;
+    last = e;
+    pulling ||= requestAnimationFrame(pull);
     // a finger going up or down from an empty place means to scroll, not to draw
     if (d.kind === 'new' && !d.moved && e.pointerType === 'touch' && Math.abs(y - d.y) * ROW > 10 && Math.abs(y - d.y) * ROW > Math.abs(x - d.x) * CELL) { cancel(); return; }
-    if (Math.hypot((x - d.x) * CELL, d.kind === 'new' || d.kind === 'size' ? 0 : (y - d.y) * ROW) > 8) d.moved = true;
+    if (Math.hypot((x - d.x) * CELL, d.kind === 'new' || d.kind === 'size' ? 0 : (y - d.y) * ROW) > (e.pointerType === 'mouse' && d.kind !== 'new' ? 3 : 8)) d.moved = true;
     if (!d.moved) return;
     if (d.kind === 'box') {
       box = { x0: d.x, y0: d.y, x1: x, y1: y };
@@ -248,8 +305,17 @@
     tip = null;
     box = null;
     heldPitches = null;
+    last = null;
+    hover = '';
+    if (pulling) cancelAnimationFrame(pulling);
+    pulling = 0;
   }
-  function up() {
+  function up(e: PointerEvent) {
+    if (rub) {
+      if (rub.n) notifyUndo(rub.n > 1 ? tl('Notes deleted: {n}', { n: rub.n }) : tl('Note deleted'), store);
+      rub = null;
+      return;
+    }
     if (!drag) return;
     const d = drag;
     finish();
@@ -257,12 +323,14 @@
     if (d.kind === 'box') { if (!d.baseSel.length || selecting) sel = []; return; }
     if (d.adding) { if (d.wasSelected) sel = toggle(sel, d.note); return; }
     if (!d.wasSelected) return;
-    // a plain tap on the only selected note removes it; on one of several it picks that one
+    // a plain tap on one of several selected notes picks that one; on the only one it removes it, but a
+    // mouse has better ways to do that (right button, double click, Delete), and a click there only selects
     if (d.baseSel.length > 1) sel = [d.note];
-    else removeSelected();
+    else if (e.pointerType !== 'mouse') removeSelected();
   }
   /** The browser took the touch over (it scrolls): whatever the gesture had begun is taken back. */
   function cancel() {
+    rub = null;
     if (!drag) return;
     const d = drag;
     finish();
@@ -330,7 +398,10 @@
       sel = e.sel;
       // pasted notes may be outside the rows in view
       const pitches = e.sel.map((n) => n.pitch);
-      if (Math.min(...pitches) < seen[0] || Math.max(...pitches) > seen[1]) void tick().then(() => show(pitches));
+      void tick().then(() => {
+        const at = pitches.map((p) => nearestRow(rows, p));
+        scroller.scrollTop = frameRows(at, ROW, seen, scroller.scrollTop);
+      });
       scroller.scrollLeft = Math.min(scroller.scrollLeft, to * CELL);
       if ((to + 1) * CELL > scroller.scrollLeft + scroller.clientWidth - KEYS_W) scroller.scrollLeft = to * CELL;
     }
@@ -368,9 +439,10 @@
     if (steps.length) store.setRow(track, raw().map((s, i) => (steps.includes(i) ? { ...s, ...p } : s)), key);
   };
   const topVel = $derived(selBars.length ? Math.max(...selBars.map((b) => row[b.step].vel ?? 0.9)) : 0.9);
-  let section: HTMLElement;
+  /** Listens on the window: the keys work without a click into the roll first, as long as nothing else on screen wants them. */
   function key(e: KeyboardEvent) {
-    if (!editorKey(e, section)) return;
+    const el = e.target as HTMLElement | null;
+    if (!keysFree(e, section)) return;
     const mod = e.ctrlKey || e.metaKey;
     // letters by position, so they work on any layout
     const keys: Record<string, () => void> = mod
@@ -383,13 +455,12 @@
           }
         : {};
     if (e.altKey || (mod && e.shiftKey)) return;
+    if (e.code.startsWith('Arrow') && usesArrows(el)) return;
     const fn = keys[e.code];
-    if (fn) { e.preventDefault(); e.stopPropagation(); fn(); }
+    if (fn) { e.preventDefault(); fn(); }
   }
 
-  function octave(d: number) {
-    scrollRows(nearRow(Math.max(LO, Math.min(HI, anchor.pitch + d * 12))) * ROW - anchor.y);
-  }
+  const octave = (d: number) => scrollToPitch(Math.max(LOWEST, Math.min(HIGHEST, middle() + d * 12)));
 
   // follow the playhead horizontally while playing and nothing is being touched
   const head = $derived(pos < 0 ? -1 : pos % trackLen);
@@ -403,13 +474,18 @@
     scroller.scrollBy({ left: d * CELL * 4, behavior: 'smooth' });
   }
 
+  /** the pitches in sight, for the map above the rows */
+  const inView = $derived.by((): [number, number] => {
+    const r = (y: number) => rows[Math.max(0, Math.min(rows.length - 1, Math.floor(y / ROW)))];
+    return [r(top + seen - 1), r(top)];
+  });
+
   const barStyle = (b: NoteRect) => `left:${b.step * CELL + 1}px;top:${rowOf(b.pitch) * ROW + 1}px;width:${b.len * CELL - 2}px;height:${ROW - 2}px`;
   const colour = $derived(`var(--clip-${project.tracks[track].color})`);
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions, a11y_no_noninteractive_element_interactions -->
 <svelte:window onkeydown={key} />
-
 <section class="roll" class:dense data-tour="grid" bind:this={section}>
   {#if !lead}
   <div class="bar">
@@ -429,7 +505,7 @@
     {@render lead?.()}
     <button onclick={() => octave(-1)} aria-label={tl('Octave down')}>−8va</button>
     <button onclick={() => octave(1)} aria-label={tl('Octave up')}>+8va</button>
-    <button class:sel={fold} aria-pressed={fold} onclick={() => (fold = !fold)}>{tl('Scale')}</button>
+    <button class:sel={fold} aria-pressed={fold} onclick={toggleFold}>{tl('Scale')}</button>
     <button class:sel={selecting} aria-pressed={selecting} onclick={() => (selecting = !selecting)} title={tl('Drag a box around notes to select them. With a mouse: hold Shift.')}>{tl('Select')}</button>
     {#if !dense}
       <button onclick={() => page(-1)} aria-label={tl('Back through steps')}><Icon name="left" /></button>
@@ -440,12 +516,12 @@
   </div>
 
   <div class="map" aria-hidden="true" title={tl('Visible range')}>
-    <i class="win" style:left={`${(seen[0] / 128) * 100}%`} style:width={`${((seen[1] - seen[0] + 1) / 128) * 100}%`}></i>
+    <i class="win" style:left={`${(inView[0] / 128) * 100}%`} style:width={`${((inView[1] - inView[0] + 1) / 128) * 100}%`}></i>
     {#each bars as b}<i class="dot" style:left={`${(b.pitch / 128) * 100}%`}></i>{/each}
   </div>
 
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-  <div class="scroller" bind:this={scroller} bind:clientWidth={viewW} bind:clientHeight={viewH} onscroll={scrolled} tabindex="0" role="application" aria-label={tl('Piano roll')}>
+  <div class="scroller" bind:this={scroller} bind:clientWidth={viewW} bind:clientHeight={viewH} onscroll={() => (top = scroller.scrollTop)} tabindex="0" role="application" aria-label={tl('Piano roll')}>
     <div class="inner" style:width={`${KEYS_W + total * CELL}px`} style:height={`${RULER_H + rows.length * ROW + LANE_H}px`}>
       <div class="ruler" style:height={`${RULER_H}px`}>
         {#each rulerSteps as i}
@@ -471,6 +547,8 @@
         style:width={`${trackLen * CELL}px`}
         style:height={`${rows.length * ROW}px`}
         style:--cell={`${CELL}px`}
+        style:cursor={hover || undefined}
+        ondblclick={double}
         onpointerdown={down}
         onpointermove={move}
         onpointerup={up}
@@ -496,7 +574,7 @@
               {#if n.cut}<u class="ghost" style:left={`${n.sounding * CELL - 2}px`}></u>{/if}
               <span class="txt">{noteName(b.pitch)}{#if n.badges.length} <em>{n.badges.join(' ')}</em>{/if}{#if n.cut || n.loopCut} <em><Icon name="scissors" size={12} /></em>{/if}</span>
               <u class="vel" style:width={`${whole(n.vel * 100)}%`}></u>
-              {#if on}<u class="grip" style:width={`${gripOf(b) * CELL}px`}></u>{/if}
+              {#if on}<u class="grip" style:width={`${gripOf(b, dense) * CELL}px`}></u>{/if}
             </i>
           {/if}
         {/each}
@@ -543,7 +621,7 @@
         </div>
       {/if}
     </div>
-    <Help article="piano-roll" text={tl('Tap — note · drag a note — move it · drag its right edge — length · tap the selected note again — delete. Shift + drag or Select — several notes at once · Alt + drag — a copy. The bars below are volume: drag across them to draw.')} />
+    <Help article="piano-roll" text={dense ? tl('Click — note · drag a note — move it · drag its right edge — length · right click, double click or Delete — delete. Shift + drag — several notes at once · Alt + drag — a copy. The bars below are volume: drag across them to draw.') : tl('Tap — note · drag a note — move it · drag its right edge — length · tap the selected note again — delete. Shift + drag or Select — several notes at once · Alt + drag — a copy. The bars below are volume: drag across them to draw.')} />
   </div>
 </section>
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { MAX_TRACKS } from '../tracks';
   import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import * as Tone from 'tone';
@@ -131,7 +132,7 @@
         store.addTrack('sampler');
         idx = store.get().tracks.findIndex((t) => t.kind === 'sampler');
         added = true;
-        if (idx < 0) throw new Error(tl('Up to {n} tracks.', { n: 16 }));
+        if (idx < 0) throw new Error(tl('Up to {n} tracks.', { n: MAX_TRACKS }));
       }
       const id = newId();
       await registerSample(id, blob);
