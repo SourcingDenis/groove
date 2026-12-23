@@ -31,7 +31,7 @@ function readEmail(): string | null {
 export const account = $state<{ email: string | null; codeFor: string | null }>({ email: ACCOUNTS ? readEmail() : null, codeFor: null });
 
 let client: Promise<SupabaseClient> | null = null;
-function supabase(): Promise<SupabaseClient> {
+export function supabase(): Promise<SupabaseClient> {
   client ??= import('@supabase/supabase-js').then(({ createClient }) => {
     const c = createClient(URL_, KEY, { auth: { flowType: 'pkce', detectSessionInUrl: false, storageKey: SESSION_KEY } });
     // the stored session is the truth: offline, an expired one is reported as "none" but is still there to be renewed

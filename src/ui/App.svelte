@@ -43,7 +43,8 @@
   import ProjectsHome from './ProjectsHome.svelte';
   import AccountPanel from './AccountPanel.svelte';
   import Sheet from './Sheet.svelte';
-  import { resumeAccount } from '../connect/account.svelte';
+  import { account, resumeAccount } from '../connect/account.svelte';
+  import { startCloud } from '../connect/cloud.svelte';
   import SettingsSheet from './SettingsSheet.svelte';
   import Visualizer from './Visualizer.svelte';
   import type { VoiceConfig } from '../presets';
@@ -516,6 +517,13 @@
   };
   $effect(() => keepAwake(playing));
   onMount(() => installRanges(document));
+  // projects follow the account; sync never swaps the open one under someone's hands
+  let libraryReady = $state(false);
+  library.mayReplace = (gone) => !engine.isPlaying && !rec && !busy && !guide && !editing && !welcome && genFor === null && (home || !gone);
+  library.onReplaced = () => { if (!home) notify(tl('Updated from another device')); };
+  $effect(() => {
+    if (libraryReady && account.email) return untrack(() => startCloud(library, store));
+  });
   onMount(() => void resumeAccount().then((r) => {
     if (r) notify('error' in r ? r.error : tl('Signed in as {email}', { email: r.email }), 6000);
   }));
@@ -523,6 +531,7 @@
   onMount(() => {
     void listUserPresets().then((l) => (userPresets = l));
     void library.start().then(() => {
+      libraryReady = true;
       // nothing saved here before: ask what to start with (the library knows only now)
       if (welcome === 'wait') welcome = welcomeToOffer(welcomeEnv(), library.firstRun) ? 'show' : null;
       return readSharedLink();

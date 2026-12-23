@@ -6,6 +6,7 @@
   import { MediaQuery } from 'svelte/reactivity';
   import { tl } from '../../i18n.svelte';
   import { hit, STEP, wall } from './hero';
+  import SignInCta from './SignInCta.svelte';
   import { APP_HASH, HOW_HASH } from './route';
 
   const reduced = new MediaQuery('(prefers-reduced-motion: reduce)', true);
@@ -134,6 +135,7 @@
     <a class="btn primary big" href={APP_HASH}>{tl('Open Groove')} →</a>
     <a class="btn big how" href={HOW_HASH}>{tl('How it works')}</a>
   </div>
+  <div class="cta google"><SignInCta /></div>
   <button class="down" onclick={() => document.getElementById('story')?.scrollIntoView({ behavior: reduced.current ? 'auto' : 'smooth', block: 'start' })}>
     {touch.current ? tl('Swipe up') : tl('Scroll on')}
     <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d={touch.current ? 'M3 10l5-5 5 5' : 'M3 6l5 5 5-5'} /></svg>
@@ -147,12 +149,14 @@
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; mask: linear-gradient(#000 62%, rgba(0, 0, 0, .25) 88%, transparent); -webkit-mask: linear-gradient(#000 62%, rgba(0, 0, 0, .25) 88%, transparent); }
   .cta { position: relative; display: flex; gap: var(--s-3); animation: up .5s ease-out .9s both; }
   .cta .btn { white-space: nowrap; }
+  .google { justify-content: center; }
+  .google:not(:has(button)) { display: none; }
   .how { background: color-mix(in srgb, var(--surface-1) 60%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
   .down { position: relative; display: inline-flex; align-items: center; gap: var(--s-2); min-height: 44px; padding: 0 var(--s-4); font: 600 13px var(--mono); color: var(--text-1); background: none; border: 0; animation: up .5s ease-out 1.2s both; }
   .down svg { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; animation: nudge 1.4s ease-in-out infinite; }
   @media (max-width: 520px) { .cta { width: 100%; gap: var(--s-2); } .hero .cta .btn.big { flex: 1 1 auto; padding: 0 var(--s-3); font-size: 15px; } }
   @media (max-width: 350px) { .hero .cta .btn.big { padding: 0 var(--s-2); font-size: 13px; } }
-  @media (max-height: 500px) { .hero { padding-bottom: var(--s-1); gap: 0; } .hero .cta .btn.big { min-height: 44px; } .down { min-height: 36px; } }
+  @media (max-height: 500px) { .google { display: none; } .hero { padding-bottom: var(--s-1); gap: 0; } .hero .cta .btn.big { min-height: 44px; } .down { min-height: 36px; } }
   @keyframes up { from { opacity: 0; transform: translateY(12px); } }
   @keyframes nudge { 0%, 100% { transform: translateY(-2px); } 50% { transform: translateY(3px); } }
   @media (prefers-reduced-motion: reduce) { .cta, .down, .down svg { animation: none; } }

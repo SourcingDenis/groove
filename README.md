@@ -128,14 +128,24 @@ GitHub Actions (`.github/workflows/ci.yml`) runs tests, type checks and the buil
 
 ## Accounts
 
-Optional sign-in with **Google** or with an **email** (a one-time code or link, no passwords), on [Supabase Auth](https://supabase.com/docs/guides/auth): the button on the projects screen and a card in Settings (`src/connect/account.svelte.ts`, `src/ui/AccountPanel.svelte`). The first sign-in creates the user. An account does nothing else yet: projects stay in this browser. Set up once:
+Optional sign-in with **Google** or with an **email** (a one-time code or link, no passwords), on [Supabase Auth](https://supabase.com/docs/guides/auth): the button on the projects screen and a card in Settings (`src/connect/account.svelte.ts`, `src/ui/AccountPanel.svelte`). The first sign-in creates the user. The site's pages have a **Sign in with Google** button too (`src/ui/site/SignInCta.svelte`). Set up once:
 
 1. [Supabase](https://supabase.com/dashboard): **New project**. **Project URL** and the **publishable key** (`sb_publishable_…`, Settings → API Keys) go into `.env` as `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`; commit them, they are public. Never the secret key. While they are empty, accounts are hidden.
 2. **Authentication → URL Configuration**: Site URL `https://<user>.github.io/groove/`; Redirect URLs: the same address and `http://localhost:5173/`.
 3. **Google**: in [Google Cloud Console](https://console.cloud.google.com/auth/clients) create a **Web application** client; authorized origin `https://<user>.github.io` (and `http://localhost:5173`), redirect URI `https://<project-ref>.supabase.co/auth/v1/callback`. Put its client ID and secret into Supabase, **Authentication → Providers → Google**. In Google Auth Platform → **Audience**, publish the app, or only test users can sign in.
 4. **Email**: Supabase's built-in mail only writes to members of your Supabase team, 2 letters an hour. For everyone else connect an SMTP service (Resend, Brevo…) in **Authentication → SMTP**. Then add `{{ .Token }}` to the templates **Magic link or OTP** and **Confirm sign up**: without it the letter has only the link, which works only in the browser that asked for it (not in the installed app on an iPhone).
 
-Anything stored in the database later needs Row Level Security on its tables: the publishable key is open to everyone.
+5. **Sync**: SQL Editor → paste [`supabase/setup.sql`](supabase/setup.sql) → **Run**. It makes the `projects` table and the private `samples` bucket, both with Row Level Security: a user reaches only their own rows and files.
+
+**Project sync** (`src/store/sync.ts`, `src/connect/cloud.svelte.ts`, tested) runs while someone is signed in: 4 s after the last change, when the tab is hidden, shown or back online. Each round compares every project here, on the server and as both had it last time:
+
+- changed in one place: the other follows. Changed in both: the one here stays, the other becomes “… (other device)”. An edit wins over a delete.
+- the server numbers the revisions and takes a change only over the one the browser has seen, so two devices can't overwrite each other.
+- the open project is not swapped while it plays, records or is being edited in a sheet.
+- Sampler audio goes along; a file over the bucket's limit (50 MB on the free plan) stays on its device. Files are not deleted from the bucket with the project, as a copy may use them.
+- the untouched first project is not sent, nor are projects of another account used in the same browser. Own presets, ideas and settings are not synced.
+
+Anything else stored in the database needs Row Level Security too: the publishable key is open to everyone.
 
 ## Google Drive samples
 
@@ -155,12 +165,12 @@ src/model.ts          project / pattern / track types and the default project
 src/notes.ts          note names, chord shapes
 src/presets.ts        instrument presets, drum kits
 src/engine/           sequencer.ts (pure: pattern + position -> triggers, polymeter, slide / fill / locks, ratchet / probability / nudge / arp expansion, live-hit quantising), instruments.ts, engine.ts (Tone), samples.ts, context.ts
-src/connect/          drive.ts (Google sign-in, file picker, downloads), account.svelte.ts (accounts on Supabase)
+src/connect/          drive.ts (Google sign-in, file picker, downloads), account.svelte.ts (accounts on Supabase), cloud.svelte.ts (their projects on Supabase)
 src/live/             perform.ts (pads, keys and MIDI -> sound + recording), capture.ts (pure: what was just played -> loops), input.ts (pure keyboard and MIDI parsing), midimap.ts (pure CC mapping, clock follower), midi.ts (Web MIDI: learn, clock in / out)
 src/projects.ts       beat links (#beat=) and .groove files
 src/pwa/              pwa.ts (service worker registration, update prompt, install, wake lock), sw-template.js; sw-plugin.ts writes sw.js at build time
 src/export/           wav.ts (encoder), render.ts (Tone.Offline render, stems), stems.ts (which tracks, file names), zip.ts (store-only ZIP)
-src/store/            store.ts (commands + undo), persist.ts (IndexedDB: projects, samples, presets), library.ts (switching projects)
+src/store/            store.ts (commands + undo), persist.ts (IndexedDB: projects, samples, presets), library.ts (switching projects), sync.ts (what to do when two devices differ)
 src/ui/               Svelte components
 tests/                vitest
 ```

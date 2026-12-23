@@ -2,6 +2,7 @@
   import { tl } from '../../i18n.svelte';
   import { APP_HASH } from './route';
   import HowItWorks from './HowItWorks.svelte';
+  import SignInCta from './SignInCta.svelte';
   import SiteBar from './SiteBar.svelte';
 </script>
 
@@ -18,7 +19,10 @@
 
   <section class="close">
     <h2>{tl('Ready when you are')}</h2>
-    <a class="btn primary big" href={APP_HASH}>{tl('Open Groove')} →</a>
+    <div class="try">
+      <a class="btn primary big" href={APP_HASH}>{tl('Open Groove')} →</a>
+      <SignInCta />
+    </div>
   </section>
 </main>
 
@@ -29,5 +33,6 @@
   .crumbs a:hover { color: var(--accent); }
   .page :global(.how) { padding-top: var(--s-4); }
   .close { margin-top: 72px; padding: 32px var(--s-6); display: grid; gap: var(--s-4); justify-items: start; background: var(--surface-1); border: 1px solid var(--divider); border-left: 3px solid var(--accent); border-radius: 6px; }
+  .try { display: flex; flex-wrap: wrap; align-items: start; gap: var(--s-3); }
   .close h2 { margin: 0; font: 700 clamp(22px, 3vw, 28px)/1.15 var(--mono); letter-spacing: -0.02em; }
 </style>
