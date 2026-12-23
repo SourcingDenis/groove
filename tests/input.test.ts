@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keyAction, noteTarget, notesFor, parseMidi, routeMidi } from '../src/live/input';
+import { keyAction, noteTarget, notesFor, parseMidi, routeMidi, typing } from '../src/live/input';
 import { defaultProject } from '../src/model';
 import { plainProject } from './fixtures';
 
@@ -11,6 +11,7 @@ describe('keyboard', () => {
     expect(key('Space')).toEqual({ type: 'play' });
     expect(key('KeyZ', { ctrlKey: true })).toEqual({ type: 'undo' });
     expect(key('KeyZ', { metaKey: true, shiftKey: true })).toEqual({ type: 'redo' });
+    expect(key('KeyY', { metaKey: true })).toEqual({ type: 'redo' });
     expect(key('KeyZ')).toEqual({ type: 'octave', delta: -1 });
     expect(key('KeyW')).toEqual({ type: 'note', semitone: 1 });
     expect(key('Digit3')).toEqual({ type: 'pad', track: 2 });
@@ -20,6 +21,14 @@ describe('keyboard', () => {
     expect(key('Digit0')).toBeNull();
     expect(key('KeyA', { altKey: true })).toBeNull();
     expect(key('KeyS', { ctrlKey: true })).toBeNull(); // leave Ctrl+S to the browser
+  });
+
+  it('only text fields are typed into: a slider, a list or a button leaves the keys to the app', () => {
+    expect(typing({ tagName: 'INPUT', type: 'text' })).toBe(true);
+    expect(typing({ tagName: 'INPUT', type: 'number' })).toBe(true);
+    expect(typing({ tagName: 'TEXTAREA' })).toBe(true);
+    expect(typing({ tagName: 'DIV', isContentEditable: true })).toBe(true);
+    for (const el of [{ tagName: 'INPUT', type: 'range' }, { tagName: 'INPUT', type: 'checkbox' }, { tagName: 'SELECT' }, { tagName: 'BUTTON' }, null]) expect(typing(el)).toBe(false);
   });
 
   it('plays notes on the chosen melodic track, else the first melodic one', () => {

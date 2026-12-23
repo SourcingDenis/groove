@@ -114,6 +114,7 @@ describe('store curves', () => {
   it('REC movement: hook, one undo for a pass, same step keeps the last value', () => {
     const s = new Store();
     let pass = 7;
+    s.takeKey = () => `autorec:${pass}`;
     s.paramHook = (track, param, v) => s.recordMove(0, track, param, 2, v, pass);
     s.setMix(3, 'pan', 0.2);
     s.setMix(3, 'pan', 0.4);

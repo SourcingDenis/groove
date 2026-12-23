@@ -60,7 +60,7 @@
   import { countLaunch, markWelcomeSeen, phoneHintsOn, phoneProject, PHONE_HINTS, welcomeLikely, welcomeToOffer, type WelcomeEnv } from '../welcome';
   import { starterProject, type Genre } from '../lab/starter';
   import { Performer } from '../live/perform';
-  import { keyAction, noteTarget, notesFor } from '../live/input';
+  import { keyAction, noteTarget, notesFor, typing } from '../live/input';
   import { Link } from '../live/link';
   import { Midi } from '../live/midi';
   import { arrBars, loopBetween, validLoop } from '../arrangement';
@@ -79,6 +79,7 @@
   const tracker = new SignalTracker();
   engine.onHit = (t, v) => tracker.hit(t, v, store.get().tracks[t]?.kind === 'kick');
   store.paramHook = (t, p, v) => performer.move(t, p, v);
+  store.takeKey = () => performer.takeKey();
   const library = new Library(store);
   let libVersion = $state(0);
   library.onChange = () => libVersion++;
@@ -280,12 +281,23 @@
     if (kind && OCTAVE[kind] !== undefined) playOctave = OCTAVE[kind];
   }
   // --- computer keyboard ---
+  /** Space went down as Play: the button that has the focus must not be pressed by its release */
+  let spaceDown = false;
+  function onKeyUp(e: KeyboardEvent) {
+    if (e.code === 'Space' && spaceDown) { spaceDown = false; e.preventDefault(); }
+    performer.up(`key:${e.code}`);
+  }
   function onKey(e: KeyboardEvent) {
     const el = e.target as HTMLElement | null;
-    if (el && (el.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName))) return;
-    if (home || guide || editing || touring || sheet || genFor !== null || help.open !== null) return; // the step editor, the tour and the sheets have their own keys
+    if (typing(el)) return;
+    if (home || guide || editing || touring || help.open !== null || sheet === 'project' || sheet === 'account') return; // the step editor, the tour and these sheets have their own keys
     const a = keyAction(e);
     if (!a) return;
+    // the settings, the generator or a list has the focus: letters are not notes there, but play and undo always work
+    const over = sheet !== null || genFor !== null;
+    if ((over || el?.tagName === 'SELECT') && a.type !== 'play' && a.type !== 'undo' && a.type !== 'redo') return;
+    if (!over && el?.closest?.('dialog')) return;
+    if (a.type === 'play') spaceDown = true;
     if (e.repeat && a.type !== 'undo' && a.type !== 'redo') { e.preventDefault(); return; }
     e.preventDefault();
     switch (a.type) {
@@ -695,7 +707,7 @@
   const playingPattern = $derived(playing ? pos.pattern : -1);
 </script>
 
-<svelte:window onkeydown={onKey} onkeyup={(e) => performer.up(`key:${e.code}`)} onblur={() => performer.upAll()} />
+<svelte:window onkeydowncapture={onKey} onkeyupcapture={onKeyUp} onblur={() => performer.upAll()} />
 
 {#snippet clipsPane()}
     <SessionView {project} {store} {engine} {pos} {playing} onEdit={editClip} onGenerate={desktop ? undefined : (t) => (genFor = t)} onDevelop={develop} onSelect={desktop ? editClip : undefined} selTrack={gridTrack} />

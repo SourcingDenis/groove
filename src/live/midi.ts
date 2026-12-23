@@ -124,7 +124,7 @@ export class Midi {
       case 'clock': {
         if (this.sync !== 'follow') return;
         const bpm = this.follower.pulse(ms);
-        if (bpm !== null && bpm !== store.get().bpm) store.setBpm(bpm);
+        if (bpm !== null && bpm !== store.get().bpm) store.setBpm(bpm, false);
         return;
       }
       case 'start':

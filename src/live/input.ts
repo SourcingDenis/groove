@@ -19,6 +19,13 @@ const PIANO: Record<string, number> = {
 
 export interface KeyLike { code: string; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean }
 
+/** Whether keys typed at this element are text. A slider is an `<input>` too, but nobody types into it. */
+export function typing(el: { tagName: string; type?: string; isContentEditable?: boolean } | null): boolean {
+  if (!el) return false;
+  if (el.isContentEditable || el.tagName === 'TEXTAREA') return true;
+  return el.tagName === 'INPUT' && !['range', 'checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'color'].includes(el.type ?? 'text');
+}
+
 export function keyAction(e: KeyLike): KeyAction | null {
   const mod = e.ctrlKey || e.metaKey;
   if (mod && e.code === 'KeyZ') return { type: e.shiftKey ? 'redo' : 'undo' };
@@ -43,6 +50,7 @@ export const SHORTCUTS: [string, string][] = [
   ['R', 'record notes (REC)'],
   ['C', 'capture what you just played'],
   ['Ctrl/⌘ + Z', 'undo'],
+  ['Ctrl/⌘ + Y', 'redo'],
   ['Ctrl/⌘ + Shift + Z', 'redo'],
   ['Ctrl/⌘ + A C X V', 'piano roll: select all, copy, cut, paste notes'],
   ['Ctrl/⌘ + D', 'piano roll: duplicate notes'],

@@ -4,6 +4,7 @@
    * already playing over the parts accepted before it, and has one main button that goes on. What is accepted is written
    * to the project at once, so leaving half way loses nothing. The rules are in lab/guide.ts.
    */
+  import { typing } from '../live/input';
   import { kitTracks } from '../tracks';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { barsText, tl } from '../i18n.svelte';
@@ -288,10 +289,16 @@
   });
   onDestroy(() => untrack(() => engine.stopPreview()));
 
+  // the button that has the focus must not be pressed by the release of the key
+  let spaceDown = false;
+  function onKeyUp(e: KeyboardEvent) {
+    if (e.code === 'Space' && spaceDown) { spaceDown = false; e.preventDefault(); }
+  }
   function onKey(e: KeyboardEvent) {
     const el = e.target as HTMLElement | null;
-    if (e.code !== 'Space' || e.repeat || (el && ['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(el.tagName)) || !started || stage === 'style') return;
+    if (e.code !== 'Space' || e.repeat || typing(el) || el?.closest?.('dialog') || !started || stage === 'style') return;
     e.preventDefault();
+    spaceDown = true;
     if (stage === 'song') playSong();
     else if (listening) hush();
     else void listen();
@@ -320,7 +327,7 @@
   const nameOf = (s: Stage) => tl(LABEL[s]);
 </script>
 
-<svelte:window onkeydown={onKey} />
+<svelte:window onkeydowncapture={onKey} onkeyupcapture={onKeyUp} />
 
 {#snippet shapes()}
   {#if role}
