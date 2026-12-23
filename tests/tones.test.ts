@@ -25,7 +25,7 @@ describe('struck and plucked tones', () => {
   });
 
   it.each(TONES)('$name: finite, full level, silent at the end, no longer than the voice is kept', ({ cfg }) => {
-    for (const midi of [24, 60, 105]) for (const stretch of [0.25, MAX_DECAY_STRETCH]) {
+    for (const midi of [12, 24, 60, 105, 114]) for (const stretch of [0.25, MAX_DECAY_STRETCH]) {
       for (const x of renderTone(cfg, midi, TONE_LAYERS - 1, stretch, SR)) {
         expect(x.every(Number.isFinite)).toBe(true);
         expect(Math.abs(x[x.length - 1])).toBeLessThan(1e-6);

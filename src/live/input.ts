@@ -52,11 +52,12 @@ export const SHORTCUTS: [string, string][] = [
   ['Ctrl/⌘ + Z', 'undo'],
   ['Ctrl/⌘ + Y', 'redo'],
   ['Ctrl/⌘ + Shift + Z', 'redo'],
-  ['Ctrl/⌘ + A C X V', 'piano roll: select all, copy, cut, paste notes'],
-  ['Ctrl/⌘ + D', 'piano roll: duplicate notes'],
+  ['Ctrl/⌘ + A C X V', 'notes and steps: select all, copy, cut, paste'],
+  ['Ctrl/⌘ + D', 'notes and steps: duplicate'],
   ['2 × click', 'knob, slider, fader: back to default'],
   ['Shift + drag', 'knob, slider, fader: fine moves'],
-  ['← → ↑ ↓', 'piano roll: move notes (with Shift: length)'],
+  ['← → ↑ ↓', 'notes and steps: move (piano roll with Shift: length)'],
+  ['Delete', 'delete the selected notes or steps'],
 ];
 
 /** Track that keyboard and MIDI notes play: the chosen melodic or sampler track, else the first melodic one. */

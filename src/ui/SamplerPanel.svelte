@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { notifyUndo } from './toast.svelte';
   import DriveSheet from './DriveSheet.svelte';
   import Help from './Help.svelte';
   import Icon from './Icon.svelte';
@@ -54,6 +55,29 @@
     if (file) await adopt(file, file.name);
   }
 
+  /** The audio itself stays in the browser: Undo, or another project, may still need it. */
+  function remove() {
+    store.setSample(index, null, '');
+    onLoaded();
+    notifyUndo(tl('Sample removed'), store);
+  }
+
+  // --- a file dropped on the panel ---
+  let over = $state(false);
+  const carriesFile = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
+  function dragOver(e: DragEvent) {
+    if (!carriesFile(e) || busy || recording) return;
+    e.preventDefault();
+    over = true;
+  }
+  function drop(e: DragEvent) {
+    over = false;
+    if (!carriesFile(e)) return;
+    e.preventDefault(); // else the browser leaves the app to open the file
+    const file = e.dataTransfer?.files[0];
+    if (file && !busy && !recording) void adopt(file, file.name);
+  }
+
   async function toggleRec() {
     error = '';
     if (!recording) {
@@ -105,7 +129,8 @@
   const hasSample = $derived(!!getSample(track.sample));
 </script>
 
-<section>
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<section class:over ondragover={dragOver} ondragleave={() => (over = false)} ondrop={drop}>
   <div class="row">
     <label class="btn" class:off={busy}>
       {tl('Load')}
@@ -113,8 +138,9 @@
     </label>
     <button class:rec={recording} onclick={toggleRec} disabled={busy}>{#if recording}<Icon name="stop" /> {tl('Stop')}{:else}<Icon name="record" /> {tl('Record')}{/if}</button>
     {#if DRIVE_CLIENT_ID}<button onclick={() => (drive = true)} disabled={busy || recording}><Icon name="folder" /> Google Drive</button>{/if}
+    {#if track.sample}<button class="danger" onclick={remove} disabled={busy || recording}>{tl('Remove sample')}</button>{/if}
   </div>
-  <p class="name">{track.sampleName || tl('No sample selected')}{#if busy} · {tl('processing…')}{/if}</p>
+  <p class="name">{track.sampleName || tl('No sample yet: load one or drop a file here')}{#if busy} · {tl('processing…')}{/if}</p>
   {#if error}<p class="err" role="alert">{error}</p>{/if}
 
   <canvas bind:this={canvas} aria-label={tl('Sample waveform')}></canvas>
@@ -145,6 +171,7 @@
 
 <style>
   section { display: flex; flex-direction: column; gap: 8px; }
+  section.over { outline: 2px dashed var(--accent); outline-offset: 4px; }
   .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   .btn { display: inline-flex; align-items: center; min-height: var(--ctl); padding: 0 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); cursor: pointer; }
   .btn.off { opacity: .5; }

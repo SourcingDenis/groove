@@ -770,6 +770,8 @@
       />
     {:else}
     <StepGrid
+      {store}
+      scene={project.current}
       tracks={project.tracks}
       steps={project.patterns[project.current].steps}
       length={project.patterns[project.current].length}

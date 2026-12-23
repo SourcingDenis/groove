@@ -80,3 +80,47 @@ export function pasteSteps(row: Step[], n: number, at: number, clip: Step[]): St
 
 export const clearSteps = (row: Step[], from: number, count: number): Step[] =>
   row.map((s, i) => (i >= from && i < from + count ? emptyStep() : clone(s)));
+
+// --- chosen hits of one track: drums and slices have no pitch to move, so a hit is known by its step alone ---
+
+/** Copied hits: steps counted from the first one. */
+export interface Hits {
+  /** the step of the clip the first hit was on */
+  from: number;
+  /** steps to the end of the last hit, in whole beats: where the next copy goes */
+  span: number;
+  hits: { at: number; step: Step }[];
+}
+export interface HitEdit { row: Step[]; sel: number[] }
+
+const lit = (row: Step[], sel: number[], n: number) => [...new Set(sel)].filter((i) => i < n && row[i]?.on).sort((a, b) => a - b);
+/** The steps that are on in the clip, all of them or only those between two steps in either order. */
+export const hitsIn = (row: Step[], n: number, a = 0, b = n - 1): number[] =>
+  row.flatMap((s, i) => (s.on && i < n && i >= Math.min(a, b) && i <= Math.max(a, b) ? [i] : []));
+
+export const removeHits = (row: Step[], sel: number[]): Step[] => row.map((s, i) => (s.on && sel.includes(i) ? emptyStep() : clone(s)));
+
+/** Moves the chosen hits (or leaves a copy behind). They stop together where the first would leave the clip; what they land on is replaced. */
+export function moveHits(row: Step[], n: number, sel: number[], by: number, copy = false): HitEdit {
+  const from = lit(row, sel, n);
+  if (!from.length) return { row: row.map(clone), sel: [] };
+  const d = clamp(Math.round(by), -from[0], n - 1 - from[from.length - 1]);
+  const out = copy ? row.map(clone) : removeHits(row, from);
+  for (const i of from) out[i + d] = clone(row[i]);
+  return { row: out, sel: from.map((i) => i + d) };
+}
+
+export function copyHits(row: Step[], n: number, sel: number[]): Hits | null {
+  const from = lit(row, sel, n);
+  if (!from.length) return null;
+  const first = from[0];
+  return { from: first, span: Math.ceil((from[from.length - 1] + 1 - first) / 4) * 4, hits: from.map((i) => ({ at: i - first, step: clone(row[i]) })) };
+}
+
+/** Pastes with the first hit on `at`; hits past the end are left out and counted in `lost`. With `notes` they take those (a hit brought to another kind of track). */
+export function pasteHits(row: Step[], n: number, at: number, c: Hits, notes?: number[]): HitEdit & { lost: number } {
+  const out = row.map(clone);
+  const fit = c.hits.filter((h) => at + h.at < n);
+  for (const h of fit) out[at + h.at] = { ...clone(h.step), ...(notes ? { notes: [...notes] } : {}) };
+  return { row: out, sel: fit.map((h) => at + h.at), lost: c.hits.length - fit.length };
+}

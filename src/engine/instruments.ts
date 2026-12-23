@@ -886,7 +886,7 @@ function struck(c: ToneCfg): Voice {
       // a string under one finger: the new note stops the old one
       if (mono) { sounding.forEach((n) => end(n, time, 0.02)); sounding = []; }
       for (const m of mono ? notes.slice(0, 1) : notes) {
-        const midi = Math.min(108, Math.max(21, m + p.tune));
+        const midi = Math.min(114, Math.max(12, m + p.tune));
         const root = rootOf(midi);
         const buf = note(root, toneLayer(vel), d);
         while (sounding.length >= MAX_NOTES) end(sounding.shift()!, time, 0.03);
@@ -960,7 +960,7 @@ function acid(c: BassCfg): Voice {
     trigger(time, vel, notes, o = {}) {
       const p = o.params ?? base;
       filter.frequency.setValueAtTime(toneHz(Math.min(1, p.tone + 0.25)), time);
-      const midi = Math.min(84, Math.max(16, (notes[0] ?? 36) + p.tune));
+      const midi = Math.min(108, Math.max(12, (notes[0] ?? 36) + p.tune));
       go(time, midi, vel * vel, specOf(p), o.hold ? (o.gate ? o.gate * 1.1 : pressing ? ACID_KEY : ACID_HOLD) : o.gate ?? GATE_16TH, !!o.slide && !!now?.open, o.hold);
     },
     press(time, vel, notes) {

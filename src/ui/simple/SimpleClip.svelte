@@ -61,6 +61,11 @@
     if (ghostPitches.length) { lo = Math.min(lo, ...ghostPitches); hi = Math.max(hi, ...ghostPitches); }
     return rollRows(project, col, scene, true, [Math.max(0, lo), Math.min(127, hi)], ghostPitches);
   });
+  /** whether there are pitches left below and above the window */
+  const room = $derived.by(() => {
+    const notes = rollRows(project, col, scene, true).flatMap((r) => (r.note === null ? [] : [r.note]));
+    return { down: Math.min(...notes) + shift * 12 > 2, up: Math.max(...notes) + shift * 12 < 125 };
+  });
   const rows = $derived.by(() => {
     if (!fit) return allRows;
     // the whole clip: from the highest to the lowest note (the take's too), one row of air each side
@@ -332,8 +337,8 @@
       {/each}
     </div>
     {#if melodic && !fit}
-      <button class="ic" onclick={() => (shift -= 1)} aria-label={tl('Octave down')}>▼</button>
-      <button class="ic" onclick={() => (shift += 1)} aria-label={tl('Octave up')}>▲</button>
+      <button class="ic" disabled={!room.down} onclick={() => (shift -= 1)} aria-label={tl('Octave down')}>▼</button>
+      <button class="ic" disabled={!room.up} onclick={() => (shift += 1)} aria-label={tl('Octave up')}>▲</button>
     {/if}
     <button class="ic" class:sel={zoom !== 'bar'} onclick={turnZoom} aria-label={zoomLabel} title={zoomLabel}>
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">{#if zoom === 'bar'}<path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20M10.5 7.5v6M7.5 10.5h6" />{:else if fit}<path d="M10 4v6H4M14 20v-6h6M4 4l6 6M20 20l-6-6" />{:else}<path d="M4 10V4h6M20 14v6h-6M4 4l6 6M20 20l-6-6" />{/if}</svg>

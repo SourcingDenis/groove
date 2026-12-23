@@ -50,9 +50,10 @@ export const sound = {
     blocks: [
       steps(
         'Select a sampler track. If there is none, add it under [[Tracks]].',
-        'Press [[Load]] for a file, [[Record]] for the microphone, or take one from Google Drive. The limit is 60 seconds.',
+        'Drop an audio file on the panel, press [[Load]] for a file, [[Record]] for the microphone, or take one from Google Drive. The limit is 60 seconds.',
         'Choose the number of [[Slices]]: 1, 4, 8 or 16. The lines on the waveform show the cuts.',
         'Tap a slice to select it, then tap steps. The slice is written into them.',
+        '[[Remove sample]] empties the track. The steps stay, and Undo brings the sound back.',
       ),
       h('How many slices'),
       table(
