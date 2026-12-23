@@ -1116,6 +1116,9 @@
     font-size: var(--fs-body);
     z-index: 20;
   }
+  /* on a narrow phone the message wraps, never the buttons: squeezed, their words ran over the edge */
+  .update span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .update button { flex: none; }
   .err { color: var(--danger); }
   .veil { position: fixed; inset: 0; z-index: 40; background: var(--surface-0); }
   .seg2 { display: flex; gap: 2px; }
