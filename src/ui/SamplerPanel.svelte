@@ -3,7 +3,7 @@
   import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
-  import { DRIVE_KEY } from '../connect/drive';
+  import { DRIVE_CLIENT_ID } from '../connect/drive';
   import { SLICE_OPTIONS, type Track } from '../model';
   import type { Engine } from '../engine/engine';
   import { getSample, newId, peaks, registerSample, startMic } from '../engine/samples';
@@ -111,7 +111,7 @@
       <input type="file" accept="audio/*" onchange={pick} disabled={busy || recording} hidden />
     </label>
     <button class:rec={recording} onclick={toggleRec} disabled={busy}>{#if recording}<Icon name="stop" /> {tl('Stop')}{:else}<Icon name="record" /> {tl('Record')}{/if}</button>
-    {#if DRIVE_KEY}<button onclick={() => (drive = true)} disabled={busy || recording}><Icon name="folder" /> Google Drive</button>{/if}
+    {#if DRIVE_CLIENT_ID}<button onclick={() => (drive = true)} disabled={busy || recording}><Icon name="folder" /> Google Drive</button>{/if}
   </div>
   <p class="name">{track.sampleName || tl('No sample selected')}{#if busy} · {tl('processing…')}{/if}</p>
   {#if error}<p class="err" role="alert">{error}</p>{/if}

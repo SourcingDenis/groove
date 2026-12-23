@@ -3,10 +3,10 @@
   import { onMount } from 'svelte';
   import Icon from './Icon.svelte';
   import Sheet from './Sheet.svelte';
-  import { tl } from '../i18n.svelte';
+  import { i18n, tl } from '../i18n.svelte';
   import {
-    downloadSample, folderId, listFolder, openFolder, saveFolder, savedFolder,
-    type DriveFolder, type DriveListing, type DriveSample,
+    downloadSample, listSamples, loadGoogle, mergeSamples, pickSamples, signedIn, signIn, SignInNeeded, signOut,
+    type DriveSample,
   } from '../connect/drive';
   import { unlock } from '../engine/context';
   import { decodeBlob } from '../engine/samples';
@@ -18,22 +18,20 @@
   }
   let { onUse, onClose }: Props = $props();
 
-  let link = $state('');
   let error = $state('');
-  /** from the connected folder down to the one on screen; empty = nothing connected */
-  let path = $state<DriveFolder[]>([]);
-  let listing = $state<DriveListing | null>(null);
+  /** Google's scripts are here, so a tap can open the sign-in at once */
+  let ready = $state(false);
+  let connected = $state(signedIn());
+  /** Google's own file window is open; the sheet steps aside, as a modal dialog would cover and block it */
+  let picking = $state(false);
+  let samples = $state<DriveSample[] | null>(null);
   let loading = $state(false);
   let filter = $state('');
   /** the sample being downloaded, and the one sounding */
   let busyId = $state<string | null>(null);
   let playingId = $state<string | null>(null);
 
-  const shown = $derived.by(() => {
-    const q = filter.trim().toLowerCase();
-    const hit = (x: { name: string }) => x.name.toLowerCase().includes(q);
-    return { folders: (listing?.folders ?? []).filter(hit), samples: (listing?.samples ?? []).filter(hit) };
-  });
+  const shown = $derived((samples ?? []).filter((s) => s.name.toLowerCase().includes(filter.trim().toLowerCase())));
 
   // one request at a time: a newer one, or closing the sheet, cancels the last
   let request: AbortController | null = null;
@@ -49,7 +47,10 @@
     error = '';
     return request.signal;
   }
-  const fail = (e: unknown) => (error = e instanceof Error ? e.message : String(e));
+  function fail(e: unknown) {
+    error = e instanceof Error ? e.message : String(e);
+    if (e instanceof SignInNeeded) connected = false;
+  }
 
   function stop() {
     try { node?.stop(); } catch { /* already stopped */ }
@@ -57,16 +58,17 @@
     playingId = null;
   }
 
-  async function show(to: DriveFolder[]) {
+  async function prepare() {
+    begin();
+    try { await loadGoogle(); ready = true; } catch (e) { fail(e); }
+  }
+
+  async function refresh() {
     const signal = begin();
-    stop();
-    path = to;
-    listing = null;
-    filter = '';
     loading = true;
     try {
-      const l = await listFolder(to[to.length - 1].id, signal);
-      if (!signal.aborted) listing = l;
+      const l = await listSamples(signal);
+      if (!signal.aborted) samples = l;
     } catch (e) {
       if (!signal.aborted) fail(e);
     } finally {
@@ -74,29 +76,38 @@
     }
   }
 
-  async function connect(e: SubmitEvent) {
-    e.preventDefault();
-    const signal = begin();
-    const id = folderId(link);
-    if (!id) { error = tl('Paste a link to a Google Drive folder'); return; }
-    loading = true;
+  async function connect() {
+    begin();
     try {
-      const folder = await openFolder(id, signal);
-      if (signal.aborted) return;
-      saveFolder(folder);
-      link = '';
-      await show([folder]);
-    } catch (err) {
-      if (!signal.aborted) { fail(err); loading = false; }
+      if (!(await signIn())) return; // the person closed Google's window
+      connected = true;
+      await refresh();
+      if (samples && !samples.length) await add(); // the first time there is nothing to show yet: straight to the files
+    } catch (e) {
+      fail(e);
+    }
+  }
+
+  async function add() {
+    begin();
+    stop();
+    picking = true;
+    try {
+      // Google's own list can lag behind a pick, so the new files are added here
+      samples = mergeSamples(samples ?? [], await pickSamples(i18n.lang));
+    } catch (e) {
+      fail(e);
+    } finally {
+      picking = false;
     }
   }
 
   function disconnect() {
     begin();
     stop();
-    saveFolder(null);
-    path = [];
-    listing = null;
+    signOut();
+    connected = false;
+    samples = null;
   }
 
   async function fetchSample(s: DriveSample, signal: AbortSignal): Promise<Blob> {
@@ -151,67 +162,62 @@
   }
 
   onMount(() => {
-    const f = savedFolder();
-    if (f) void show([f]);
+    void prepare().then(() => { if (ready && connected) void refresh(); });
     return () => { request?.abort(); stop(); };
   });
 </script>
 
-<Sheet title="Google Drive" {onClose}>
-  {#if !path.length}
-    <form onsubmit={connect}>
-      <input bind:value={link} placeholder="https://drive.google.com/drive/folders/…" aria-label={tl('Folder link')} autocomplete="off" />
-      <button disabled={loading}>{tl('Connect')}</button>
-    </form>
-    <p>{tl('In Google Drive: Share → Anyone with the link → Copy link. Groove only reads the folder.')}</p>
-  {:else}
-    <div class="head">
-      {#if path.length > 1}<button onclick={() => void show(path.slice(0, -1))} aria-label={tl('Back')}><Icon name="left" /></button>{/if}
-      <strong>{path[path.length - 1].name}</strong>
-      <button onclick={disconnect}>{tl('Disconnect')}</button>
-    </div>
-    {#if listing && listing.folders.length + listing.samples.length > 8}
-      <input type="search" bind:value={filter} placeholder={tl('Filter by name')} aria-label={tl('Filter by name')} />
+{#if !picking}
+  <!-- stepping aside for Google's window also ends the dialog: only a real close leaves -->
+  <Sheet title="Google Drive" onClose={() => { if (!picking) onClose(); }}>
+    {#if !connected}
+      <p>{tl('Sign in and choose samples from your Google Drive. Groove sees only the files you choose.')}</p>
+      <button class="main" onclick={connect} disabled={!ready}>{tl('Sign in with Google')}</button>
+    {:else}
+      <div class="head">
+        <button class="main" onclick={add} disabled={!ready}>{tl('Choose samples')}</button>
+        <button onclick={disconnect} disabled={!ready}>{tl('Disconnect')}</button>
+      </div>
+      {#if samples && samples.length > 8}
+        <input type="search" bind:value={filter} placeholder={tl('Filter by name')} aria-label={tl('Filter by name')} />
+      {/if}
     {/if}
-  {/if}
 
-  {#if error}
-    <p class="err" role="alert">{error}</p>
-    {#if path.length && !listing}<button onclick={() => void show(path)}>{tl('Try again')}</button>{/if}
-  {/if}
-  {#if loading}<p role="status">{tl('Loading…')}</p>{/if}
-
-  {#if listing}
-    {#if !listing.folders.length && !listing.samples.length}
-      <p>{tl('No audio files in this folder')}</p>
-    {:else if !shown.folders.length && !shown.samples.length}
-      <p>{tl('Nothing found')}</p>
+    {#if error}
+      <p class="err" role="alert">{error}</p>
+      {#if !ready}<button onclick={prepare}>{tl('Try again')}</button>
+      {:else if connected && !samples}<button onclick={refresh}>{tl('Try again')}</button>{/if}
     {/if}
-    <ul>
-      {#each shown.folders as f (f.id)}
-        <li><button class="folder" onclick={() => void show([...path, f])}><Icon name="folder" /> <span>{f.name}</span></button></li>
-      {/each}
-      {#each shown.samples as s (s.id)}
-        <li class="sample">
-          <button onclick={() => void listen(s)} aria-label={`${playingId === s.id ? tl('Stop') : tl('Play')}: ${s.name}`}><Icon name={playingId === s.id ? 'stop' : 'play'} /></button>
-          <span title={s.name}>{s.name}{#if busyId === s.id} · {tl('Loading…')}{/if}</span>
-          <button onclick={() => void use(s)} disabled={busyId === s.id} aria-label={`${tl('Use')}: ${s.name}`}>{tl('Use')}</button>
-        </li>
-      {/each}
-    </ul>
-  {/if}
-</Sheet>
+    {#if loading}<p role="status">{tl('Loading…')}</p>{/if}
+
+    {#if connected && samples}
+      {#if !samples.length}
+        <p>{tl('No samples chosen yet. Open a folder in Google’s window and select several files at once.')}</p>
+      {:else if !shown.length}
+        <p>{tl('Nothing found')}</p>
+      {/if}
+      <ul>
+        {#each shown as s (s.id)}
+          <li>
+            <button onclick={() => void listen(s)} aria-label={`${playingId === s.id ? tl('Stop') : tl('Play')}: ${s.name}`}><Icon name={playingId === s.id ? 'stop' : 'play'} /></button>
+            <span title={s.name}>{s.name}{#if busyId === s.id} · {tl('Loading…')}{/if}</span>
+            <button onclick={() => void use(s)} disabled={busyId === s.id} aria-label={`${tl('Use')}: ${s.name}`}>{tl('Use')}</button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </Sheet>
+{/if}
 
 <style>
-  form { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
   input { min-width: 0; min-height: var(--ctl); font: inherit; color: var(--text-1); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); padding: 0 10px; user-select: text; -webkit-user-select: text; }
   p { margin: 0; font-size: var(--fs-body); color: var(--text-2); }
   .err { color: var(--danger); }
-  .head { display: flex; align-items: center; gap: 6px; }
-  .head strong { flex: 1; }
-  strong, span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .head { display: flex; gap: 6px; }
+  .head .main { flex: 1; }
+  .main { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
+  span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-  .folder { width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; }
-  .sample { display: grid; grid-template-columns: var(--ctl) 1fr auto; gap: 8px; align-items: center; font-size: var(--fs-body); }
-  .sample button:first-child { min-width: 0; padding: 0; }
+  li { display: grid; grid-template-columns: var(--ctl) 1fr auto; gap: 8px; align-items: center; font-size: var(--fs-body); }
+  li button:first-child { min-width: 0; padding: 0; }
 </style>
