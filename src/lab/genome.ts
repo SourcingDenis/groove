@@ -25,6 +25,8 @@ export const GENES: Record<LabKind, Gene[]> = {
     { key: 'wave', options: ['sine', 'triangle'] },
     { key: 'click', min: 0, max: 1, digits: 2, def: 0 },
     { key: 'drive', min: 0, max: 1, digits: 2, def: 0 },
+    { key: 'gain', min: 0.5, max: 1.5, digits: 2, def: 1 },
+    { key: 'model', min: 0, max: 1, digits: 0, def: 0 },
   ],
   snare: [
     { key: 'noise', options: noise },
@@ -33,6 +35,8 @@ export const GENES: Record<LabKind, Gene[]> = {
     { key: 'body', min: 0, max: 450, digits: 0, def: 0 },
     { key: 'bursts', min: 0, max: 5, digits: 0, def: 0 },
     { key: 'gain', min: 0.3, max: 2.5, digits: 2, def: 1 },
+    { key: 'wires', min: 0, max: 1, digits: 2, def: 0.5 },
+    { key: 'model', min: 0, max: 1, digits: 0, def: 0 },
   ],
   hat: [
     { key: 'noise', options: noise },
@@ -40,6 +44,7 @@ export const GENES: Record<LabKind, Gene[]> = {
     { key: 'hp', min: 3000, max: 10000, log: true, digits: 0 },
     { key: 'metal', min: 0, max: 1, digits: 0, def: 0 },
     { key: 'gain', min: 0.3, max: 2.5, digits: 2, def: 1 },
+    { key: 'model', min: 0, max: 1, digits: 0, def: 0 },
   ],
   bass: [
     { key: 'osc', options: ['sine', 'sawtooth', 'square', 'fatsawtooth'] },

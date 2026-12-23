@@ -36,7 +36,7 @@ export function addTrack(p: Project, what: NewTrack): boolean {
   const kind = what === 'clap' ? 'snare' : what;
   const st = START[kind];
   const t = track(uniqueName(p, what === 'clap' ? 'Clap' : KIND_LABEL[kind]), kind, st.vol, st.a, st.b, st.duck, p.tracks.length % CLIP_COLORS);
-  t.preset = what === 'clap' ? 'clap' : DEFAULT_PRESET[kind];
+  t.preset = what === 'clap' ? 'clapx' : DEFAULT_PRESET[kind];
   p.tracks.push(t);
   for (const pt of p.patterns) {
     pt.steps.push(Array.from({ length: Math.max(pt.length, pt.steps[0]?.length ?? 0) }, emptyStep));

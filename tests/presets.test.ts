@@ -75,7 +75,7 @@ describe('Store presets', () => {
     expect(t[0].params.tone).toBe(0.6);
     expect(t[3].preset).toBe('saw'); // bass untouched
     s.undo();
-    expect(s.get().tracks[0].preset).toBe('909');
+    expect(s.get().tracks[0].preset).toBe(DEFAULT_PRESET.kick);
   });
 
   it('ignores an unknown kit', () => {
@@ -88,7 +88,7 @@ describe('Store presets', () => {
     const s = new Store(plainProject());
     const sound = { kind: 'bass' as const, preset: 'reese', params: { tune: -5, decay: 0.7, tone: 0.4 }, arp: 'off' };
     s.applySound(0, sound); // kick: refused
-    expect(s.get().tracks[0].preset).toBe('909');
+    expect(s.get().tracks[0].preset).toBe(DEFAULT_PRESET.kick);
     s.applySound(3, sound);
     expect(s.get().tracks[3]).toMatchObject({ preset: 'reese', params: { tune: -5, decay: 0.7, tone: 0.4 } });
   });

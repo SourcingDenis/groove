@@ -6,6 +6,10 @@ export interface KickCfg {
   click?: number;
   /** 0..1 tanh drive after the body; 0 / unset = clean */
   drive?: number;
+  /** output level, linear; unset = 1 (modelled kicks only) */
+  gain?: number;
+  /** 1 = the modelled voice (engine/drums.ts), 0 / unset = the plain synth (a number so it can evolve) */
+  model?: number;
 }
 export interface NoiseCfg {
   kind: 'snare' | 'hat'; noise: 'white' | 'pink' | 'brown'; decay: number; hp: number;
@@ -17,6 +21,10 @@ export interface NoiseCfg {
   metal?: number;
   /** output level, linear (evens out voices built differently); unset = 1 */
   gain?: number;
+  /** modelled snare: 0 = all shell, 1 = all wires; unset = 0.5 */
+  wires?: number;
+  /** 1 = the modelled voice (engine/drums.ts), 0 / unset = the plain synth */
+  model?: number;
 }
 export interface BassCfg { kind: 'bass'; osc: 'sine' | 'sawtooth' | 'square' | 'fatsawtooth'; Q: number; base: number; octaves: number; decay: number; sustain: number; release: number }
 export interface LeadCfg { kind: 'lead'; osc: 'square' | 'sawtooth' | 'triangle'; Q: number; base: number; octaves: number; sustain: number; release: number; portamento: number }
@@ -48,6 +56,8 @@ export interface UserPreset {
 
 /** Drum kits swap kick, snare and hat together; the preset ids below match the kit ids. */
 export const KITS = [
+  { id: '808x', name: '808+' },
+  { id: '909x', name: '909+' },
   { id: '808', name: '808' },
   { id: '909', name: '909' },
   { id: 'lofi', name: 'Lo-fi' },
@@ -65,6 +75,9 @@ export const PRESETS: Record<TrackKind, Preset[]> = {
     { id: 'hard', name: 'Hard', config: { kind: 'kick', base: 31, pitchDecay: 0.028, octaves: 6, decay: 0.42, wave: 'sine', click: 0.7, drive: 0.85 } },
     // a long, low, almost unclipped kick to put under reverb for the rumble
     { id: 'sub', name: 'Sub', config: { kind: 'kick', base: 25, pitchDecay: 0.05, octaves: 3, decay: 0.55, wave: 'sine', click: 0.12, drive: 0.15 } },
+    // modelled (engine/drums.ts): a harder hit is brighter, and repeats differ slightly
+    { id: '808x', name: '808+', config: { kind: 'kick', base: 30, pitchDecay: 0.022, octaves: 3.6, decay: 0.95, wave: 'sine', click: 0.2, drive: 0.12, gain: 0.78, model: 1 } },
+    { id: '909x', name: '909+', config: { kind: 'kick', base: 31.5, pitchDecay: 0.03, octaves: 5.2, decay: 0.4, wave: 'sine', click: 0.45, drive: 0.3, gain: 0.86, model: 1 } },
   ],
   snare: [
     { id: '808', name: '808', config: { kind: 'snare', noise: 'pink', decay: 0.22, hp: 500 } },
@@ -73,6 +86,9 @@ export const PRESETS: Record<TrackKind, Preset[]> = {
     { id: 'tech', name: 'Techno', config: { kind: 'snare', noise: 'white', decay: 0.14, hp: 1100, body: 190, gain: 0.6 } },
     { id: 'clap', name: 'Clap', config: { kind: 'snare', noise: 'white', decay: 0.2, hp: 1000, bursts: 3, gain: 2.1 } },
     { id: 'rim', name: 'Rim', config: { kind: 'snare', noise: 'white', decay: 0.045, hp: 1600, body: 430, gain: 0.65 } },
+    { id: '808x', name: '808+', config: { kind: 'snare', noise: 'white', decay: 0.24, hp: 1300, body: 182, wires: 0.42, gain: 0.62, model: 1 } },
+    { id: '909x', name: '909+', config: { kind: 'snare', noise: 'white', decay: 0.26, hp: 900, body: 205, wires: 0.66, gain: 0.68, model: 1 } },
+    { id: 'clapx', name: 'Clap+', config: { kind: 'snare', noise: 'white', decay: 0.3, hp: 1050, bursts: 4, gain: 0.72, model: 1 } },
   ],
   hat: [
     { id: '808', name: '808', config: { kind: 'hat', noise: 'white', decay: 0.05, hp: 8000 } },
@@ -81,6 +97,9 @@ export const PRESETS: Record<TrackKind, Preset[]> = {
     { id: 'tech', name: 'Techno', config: { kind: 'hat', noise: 'white', decay: 0.04, hp: 7500, metal: 1, gain: 2.3 } },
     // put it on its own track on the off-beat (the closed hat keeps the 16ths)
     { id: 'open', name: 'Open', config: { kind: 'hat', noise: 'white', decay: 0.28, hp: 6500, metal: 1, gain: 2.3 } },
+    { id: '808x', name: '808+', config: { kind: 'hat', noise: 'white', decay: 0.075, hp: 6500, metal: 1, gain: 0.92, model: 1 } },
+    { id: '909x', name: '909+', config: { kind: 'hat', noise: 'white', decay: 0.085, hp: 6000, metal: 0, gain: 0.92, model: 1 } },
+    { id: 'openx', name: 'Open+', config: { kind: 'hat', noise: 'white', decay: 0.4, hp: 6000, metal: 0, gain: 0.92, model: 1 } },
   ],
   bass: [
     { id: 'saw', name: 'Saw', config: { kind: 'bass', osc: 'sawtooth', Q: 2, base: 120, octaves: 3, decay: 0.2, sustain: 0.35, release: 0.15 } },

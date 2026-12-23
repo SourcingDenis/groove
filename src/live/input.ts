@@ -112,7 +112,7 @@ export function routeMidi(project: Project, target: number, msg: MidiNote): { tr
   if (msg.channel === 10) {
     const kind = GM_DRUMS[msg.note];
     // note 39 is the hand clap: the clap track when there is one, else the snare
-    const clap = msg.note === 39 ? project.tracks.findIndex((t) => t.kind === 'snare' && t.preset === 'clap') : -1;
+    const clap = msg.note === 39 ? project.tracks.findIndex((t) => t.kind === 'snare' && (t.preset === 'clapx' || t.preset === 'clap')) : -1;
     const track = clap >= 0 ? clap : kind ? project.tracks.findIndex((t) => t.kind === kind) : -1;
     return track >= 0 ? { track, notes: [] } : null;
   }

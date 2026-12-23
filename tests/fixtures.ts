@@ -24,6 +24,6 @@ export function oneBarProject(): Project {
  */
 export function plainProject(): Project {
   const p = oneBarProject();
-  removeTrack(p, p.tracks.findIndex((t) => t.preset === 'clap'));
+  removeTrack(p, p.tracks.findIndex((t) => t.name === 'Clap'));
   return p;
 }

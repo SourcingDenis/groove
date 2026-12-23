@@ -112,7 +112,7 @@ export function features(): Feature[] {
       short: tl('Instruments, sampler, effects, evolution'),
       lead: tl('Eight instruments with presets and macros, a sampler that slices any file or microphone take, a chain of up to six effects per track — and Evolve, which breeds new sounds from the ones you like.'),
       items: [
-        { t: tl('Presets and kits'), d: tl('Drum kits 808, 909, Lo-fi and Techno (with a clap, rim and open hat); kicks Techno, Hard and Sub; bass Saw, Sub, Reese, Pluck, Acid, Offbeat and EBM; a Dub stab chord; leads, pads, bells and your own saved sounds.') },
+        { t: tl('Presets and kits'), d: tl('Drum kits 808+, 909+, 808, 909, Lo-fi and Techno (with a clap, rim and open hat); kicks Techno, Hard and Sub; bass Saw, Sub, Reese, Pluck, Acid, Offbeat and EBM; a Dub stab chord; leads, pads, bells and your own saved sounds.') },
         { t: tl('Knobs and pads'), d: tl('Tune, length, brightness, volume, pan, delay, reverb and sidechain on round knobs, with pads to hear the sound as you turn them. Double-tap a knob to reset it.') },
         { t: tl('Sampler'), d: tl('Load a file or record from the microphone, slice it into 4, 8 or 16 and put slices on steps.') },
         { t: tl('Effect chain'), d: tl('EQ, compressor, filter, saturator, delay, reverb and chorus: reorder them, bypass without clicks, hear them in exports.') },

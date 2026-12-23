@@ -1,5 +1,6 @@
 import * as Tone from 'tone';
 import { defaultParams, type SoundParams, type TrackKind } from '../model';
+import { renderDrum, VARIANTS, VEL_LAYERS, velLayer, type DrumCfg } from './drums';
 import { getPreset, type VoiceConfig, type BassCfg, type BellCfg, type ChordCfg, type KickCfg, type LeadCfg, type NoiseCfg } from '../presets';
 
 /** How one hit differs from a plain trigger. */
@@ -215,6 +216,86 @@ function sampler(source: SamplerSource): Voice {
       filter.frequency.value = toneHz(next.tone);
     },
     dispose: () => filter.dispose(),
+  };
+}
+
+/** Rendered hits by patch, decay, layer, take and rate: shared by the sequencer's voice, the live one and renders. */
+const hits = new Map<string, AudioBuffer>();
+const HITS_MAX_SAMPLES = 6_000_000; // ~24 MB
+let hitSamples = 0;
+
+function drumHit(c: DrumCfg, sig: string, decay: number, layer: number, variant: number, ctx: Tone.BaseContext): AudioBuffer {
+  // 20 positions of the decay knob are enough, and an automated one does not render anew on every step
+  const d = Math.round(decay * 20) / 20;
+  const key = `${sig}|${d}|${layer}|${variant}|${ctx.sampleRate}`;
+  let buf = hits.get(key);
+  if (buf) hits.delete(key); // put back at the end: the oldest go first
+  else {
+    const data = renderDrum(c, decayFactor(d), layer, variant, ctx.sampleRate);
+    buf = ctx.createBuffer(1, data.length, ctx.sampleRate);
+    buf.copyToChannel(data as Float32Array<ArrayBuffer>, 0);
+    hitSamples += data.length;
+  }
+  hits.set(key, buf);
+  for (const [k, b] of hits) {
+    if (hitSamples <= HITS_MAX_SAMPLES || k === key) break;
+    hits.delete(k);
+    hitSamples -= b.length;
+  }
+  return buf;
+}
+
+/** The modelled drums (drums.ts): ready-made hits, a brighter one for a harder strike and never the same take twice running. */
+function modelled(c: DrumCfg): Voice {
+  const filter = new Tone.Filter(toneHz(1), 'lowpass');
+  const sig = JSON.stringify(c);
+  let base = defaultParams();
+  let take = 0;
+  let last: Tone.ToneBufferSource | null = null;
+  let warm: ReturnType<typeof setTimeout> | undefined;
+  if (!(filter.context instanceof Tone.OfflineContext)) {
+    // render ahead, one hit per task, so that the first bar finds them ready and the screen never waits
+    let i = 0;
+    const next = () => {
+      if (i >= VEL_LAYERS * VARIANTS) return;
+      drumHit(c, sig, base.decay, VEL_LAYERS - 1 - (i % VEL_LAYERS), Math.floor(i / VEL_LAYERS), filter.context);
+      i++;
+      warm = setTimeout(next, 4);
+    };
+    warm = setTimeout(next, 4);
+  }
+  return {
+    node: filter,
+    trigger(time, vel, _notes, o = {}) {
+      const p = o.params ?? base;
+      filter.frequency.setValueAtTime(toneHz(p.tone), time);
+      const buffer = drumHit(c, sig, p.decay, velLayer(vel), take, filter.context);
+      take = (take + 1) % VARIANTS;
+      // a kick is one drum: the next hit takes over from the tail, two lows at once would only cancel or pile up
+      if (c.kind === 'kick') last?.stop(time);
+      const src: Tone.ToneBufferSource = new Tone.ToneBufferSource({
+        context: filter.context,
+        url: buffer,
+        playbackRate: Math.pow(2, p.tune / 12),
+        fadeOut: 0.008,
+        onended: () => {
+          if (last === src) last = null;
+          // freeing nodes inside `Tone.Offline` empties the render, see freeOnStop
+          if (!(filter.context instanceof Tone.OfflineContext)) src.dispose();
+        },
+      });
+      src.connect(filter);
+      src.start(time, 0, undefined, vel);
+      last = src;
+    },
+    setParams(p) {
+      base = p;
+      filter.frequency.value = toneHz(p.tone);
+    },
+    dispose() {
+      clearTimeout(warm);
+      filter.dispose();
+    },
   };
 }
 
@@ -461,6 +542,7 @@ function bell(c: BellCfg): Voice {
 /** `preset` is a built-in preset id, or a ready-made patch (an evolved sound). */
 export function createVoice(kind: TrackKind, preset: string | VoiceConfig, source: SamplerSource): Voice {
   const cfg = typeof preset === 'string' ? getPreset(kind, preset).config : preset;
+  if ((cfg.kind === 'kick' || cfg.kind === 'snare' || cfg.kind === 'hat') && (cfg.model ?? 0) >= 0.5) return modelled(cfg);
   switch (cfg.kind) {
     case 'kick': return kick(cfg);
     case 'snare':
