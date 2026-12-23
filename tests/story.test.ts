@@ -42,8 +42,9 @@ describe('story time', () => {
   it('hurries to the chapter, then lets its scene play', () => {
     expect(run(7 + REST, 0).s).toBeLessThan(1);
     const whole = run(2 + REST, 3).s;
-    expect(whole).toBeGreaterThan(3);
-    expect(whole).toBeLessThan(7);
+    // two seconds of the scene and the flight to it
+    expect(whole).toBeGreaterThan(2);
+    expect(whole).toBeLessThan(3);
     expect(advance(0, 5, rushTo(0, 5), 0.81)).toBe(5);
   });
 });

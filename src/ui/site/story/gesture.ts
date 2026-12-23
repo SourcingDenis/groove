@@ -1,4 +1,4 @@
-/** The story moves one chapter per gesture. These rules tell where one gesture ends and the next begins. */
+/** The landing page moves one step per gesture (hold.ts). These rules tell where one gesture ends and the next begins. */
 
 /** ms without a wheel event that end a gesture */
 const GAP = 160;

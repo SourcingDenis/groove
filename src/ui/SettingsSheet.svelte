@@ -82,7 +82,7 @@
     <h3>{tl('Help')}</h3>
     <p>{tl('A one-minute walk through every part of the app.')}</p>
     <button data-tour="tour-again" onclick={() => { onClose(); onTour(); }}>{tl('Show the tour again')}</button>
-    <a class="map" href="#/">{tl('What Groove can do: the feature map')}</a>
+    <a class="map" href="#/">{tl('What Groove can do')}</a>
   </div>
 </Sheet>
 

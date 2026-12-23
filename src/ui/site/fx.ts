@@ -35,15 +35,3 @@ export function countUp(node: HTMLElement, ms = 900) {
   io.observe(node);
   return { destroy: () => io.disconnect() };
 }
-
-/** A soft light that follows the pointer over a card: sets --mx / --my for the CSS to paint. */
-export function spotlight(node: HTMLElement) {
-  if (calm()) return;
-  const move = (e: PointerEvent) => {
-    const r = node.getBoundingClientRect();
-    node.style.setProperty('--mx', `${e.clientX - r.left}px`);
-    node.style.setProperty('--my', `${e.clientY - r.top}px`);
-  };
-  node.addEventListener('pointermove', move);
-  return { destroy: () => node.removeEventListener('pointermove', move) };
-}
