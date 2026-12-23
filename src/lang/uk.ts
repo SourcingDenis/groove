@@ -1582,4 +1582,7 @@ export const UK: Record<string, string> = {
   "Triangle": "Трикутник",
   "Saw": "Пила",
   "Square": "Квадрат",
+  "or by email": "або поштою",
+  "Sign in by email": "Вхід поштою",
+  "We will send a letter with a code or a link. No password needed.": "Надішлемо лист із кодом або посиланням. Пароль не потрібен.",
 };

@@ -4,6 +4,8 @@
   import { account, enterCode, sendCode, signInWithGoogle, signOut } from '../connect/account.svelte';
   import { cloud, syncNow } from '../connect/cloud.svelte';
 
+  /** `emailOnly`: opened from the site, where the Google button is already on the page */
+  let { emailOnly = false }: { emailOnly?: boolean } = $props();
   let email = $state('');
   let code = $state('');
   let busy = $state(false);
@@ -55,8 +57,12 @@
     </form>
     <button onclick={() => { account.codeFor = null; code = ''; error = ''; }} disabled={busy}>{tl('Another email')}</button>
   {:else}
-    <p>{tl('An account is optional. With it your projects are on every device you sign in on.')}</p>
-    <button class="main" onclick={() => void go(signInWithGoogle, true)} disabled={busy}>{tl('Sign in with Google')}</button>
+    {#if emailOnly}
+      <p>{tl('We will send a letter with a code or a link. No password needed.')}</p>
+    {:else}
+      <p>{tl('An account is optional. With it your projects are on every device you sign in on.')}</p>
+      <button class="main" onclick={() => void go(signInWithGoogle, true)} disabled={busy}>{tl('Sign in with Google')}</button>
+    {/if}
     <form onsubmit={submitEmail}>
       <input bind:value={email} required type="email" autocomplete="email" placeholder={tl('Email')} aria-label={tl('Email')} />
       <button disabled={busy}>{tl('Get a code')}</button>
