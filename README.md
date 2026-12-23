@@ -209,7 +209,7 @@ tests/                vitest
 - Chrome stops pulling an all-silent graph and MediaRecorder then never reports it started, so a silent mix couldn't be recorded; the recorder gets a -120 dB oscillator to keep the stream alive.
 - Slide: a note followed by a sliding step is started without a release; the sliding step moves the same voice's pitch (`setNote` with portamento), and any step that doesn't continue the glide releases it.
 - Parameter locks are applied per hit: the filter is set at the hit's own audio time, so the next plain hit restores the track's sound; locked sends go back on the next step.
-- Live recording places a hit by the audio clock minus the output latency, against the last few steps played. A hit that lands on the step not yet scheduled is marked so the sequencer doesn't play it a second time.
+- Live recording places a hit by the audio clock minus the output latency (`outputDelay`, read from the native context: Tone hides most of it), against the last 16 steps played. A hit that lands on the step not yet scheduled is marked so the sequencer doesn't play it a second time.
 - The service worker precaches every built file (cache name = hash of the build) and serves the page network-first; a new version waits until you tap "Оновити".
 - iOS: `Tone.start()` runs from the Play tap and `navigator.audioSession.type = 'playback'` keeps the silent switch from muting audio.
 

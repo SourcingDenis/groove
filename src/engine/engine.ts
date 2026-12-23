@@ -50,6 +50,8 @@ export interface LiveNote { notes: number[]; voice: Voice | null; up: boolean }
 
 /** steps of count-in before a recording that starts from a stop */
 export const COUNT_IN = 16;
+/** steps remembered for placing live hits: the lookahead and a Bluetooth headset's delay together, at the fastest tempo */
+const MARKS = 16;
 /** seconds from Play to the first step */
 const START_DELAY = 0.05;
 
@@ -98,6 +100,13 @@ export interface Lead {
 const LEAD_LOST = 0.25;
 /** The most the tempo bends to catch up. */
 const LEAD_BEND = 0.05;
+
+/** Seconds from the audio clock to the ear, as far as the browser knows. */
+export function outputDelay(ctx: Pick<AudioContext, 'baseLatency' | 'outputLatency'>): number {
+  // the audio library under Tone does not pass outputLatency on, and it is most of the delay
+  const native = (ctx as { _nativeAudioContext?: AudioContext })._nativeAudioContext ?? ctx;
+  return (native.outputLatency || 0) + (ctx.baseLatency || 0);
+}
 
 export class Engine {
   private voices: Voice[] = [];
@@ -483,10 +492,8 @@ export class Engine {
 
   /** Milliseconds on the performance.now() clock at which audio time `time` is heard (for MIDI clock out and Link). */
   audioToPerf(time: number): number {
-    const raw = Tone.getContext().rawContext as AudioContext & { _nativeAudioContext?: AudioContext };
-    // the audio library under Tone does not pass outputLatency on, and it is most of the delay
-    const latency = ((raw._nativeAudioContext ?? raw).outputLatency ?? 0) + (raw.baseLatency ?? 0);
-    return performance.now() + (time - raw.currentTime + latency) * 1000;
+    const raw = Tone.getContext().rawContext as AudioContext;
+    return performance.now() + (time - raw.currentTime + outputDelay(raw)) * 1000;
   }
 
   /** Level 0..1 per track, for meters. */
@@ -636,7 +643,7 @@ export class Engine {
   /** Audio time of what the player hears at this moment. */
   private heardNow(): number {
     const raw = Tone.getContext().rawContext as AudioContext;
-    return raw.currentTime - (raw.outputLatency || raw.baseLatency || 0);
+    return raw.currentTime - outputDelay(raw);
   }
 
   /** Plays the clip of `scene` on `track` as if it had been looping since step `started`: a captured loop goes on in phase. */
@@ -1397,7 +1404,7 @@ export class Engine {
     const plays = audible.map((a, i) => a || ducks[i]);
     const posOf = launch.map((l) => (l.clip === null ? -1 : Math.max(0, heard - l.started)));
     this.marks.push({ time, scenes: launch.map((l) => l.clip), pos: posOf, g });
-    if (this.marks.length > 4) this.marks.shift();
+    if (this.marks.length > MARKS) this.marks.shift();
 
     this.runAutomation(project, launch, posOf, time);
     // in the arrangement the waves belong to its bars, wherever playing began
