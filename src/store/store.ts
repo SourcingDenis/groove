@@ -933,6 +933,11 @@ export class Store {
     this.edit((p) => { if (on) p.glue = true; else delete p.glue; });
   }
 
+  /** The automatic mix (automix.ts): every fader, low cut and sidechain in one undo step. */
+  mixdown(write: (p: Project) => void) {
+    this.edit(write);
+  }
+
   setMix(track: number, key: 'vol' | 'pan' | 'sendA' | 'sendB', value: number) {
     this.editShallow((p) => { p.tracks[track][key] = value; });
     this.paramHook?.(track, key, value);

@@ -7,6 +7,7 @@
   import { columnMuted, columnSolo, columnVol, isDrum, shiftVols, strips, type Column } from '../../simple';
   import type { Store } from '../../store/store';
   import KindIcon from './KindIcon.svelte';
+  import { autoMix, mixing } from '../mixHelp.svelte';
 
   interface Props { project: Project; store: Store; engine: Engine; cols: Column[]; onMore: () => void }
   let { project, store, engine, cols, onMore }: Props = $props();
@@ -105,7 +106,8 @@
       </div>
     {/each}
   </div>
-  <button class="more" onclick={onMore}>{tl('Pan, sends, sidechain, master')} ›</button>
+  <button class="more auto" disabled={mixing.busy} aria-busy={mixing.busy} onclick={() => autoMix(store)}>{mixing.busy ? tl('Listening…') : tl('Balance the mix')}</button>
+  <button class="more" onclick={onMore}>{tl('Pan, sends, sidechain, master, analyser')} ›</button>
 </div>
 
 <style>
@@ -128,5 +130,6 @@
   .meter { position: absolute; left: 50%; bottom: 0; width: 6px; margin-left: -3px; background: rgba(255, 255, 255, .55); border-radius: 3px 3px 0 0; transition: height 60ms linear; }
   /* white on a dark pill: legible over the fill, over the empty track and in both themes */
   .db { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 2px 8px; border-radius: 999px; background: rgba(0, 0, 0, .72); color: #fff; white-space: nowrap; font-size: var(--fs-body); font-variant-numeric: tabular-nums; pointer-events: none; }
+  .auto { color: var(--accent); font-weight: 600; }
   .more { flex: 0 0 auto; min-height: 48px; border: 0; border-radius: 0; border-top: 1px solid var(--surface-0); background: var(--surface-1); color: var(--text-2); }
 </style>

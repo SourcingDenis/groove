@@ -13,6 +13,7 @@ import { MasterBus, SendReverb } from './bus';
 import { Strip } from './strip';
 import { createVoice, type Voice } from './instruments';
 import { clampPatch } from '../lab/genome';
+import { Scope, type ScopeRead } from './scope';
 import { getPreset, ringSeconds, type VoiceConfig } from '../presets';
 import { getSample } from './samples';
 import { ACCENT_VEL, applyFollow, applyLaunches, duckPoints, duckSources, effectiveParams, expandHits, type Placement, queuedSceneOf, queueScene, quantizeHit, STOP, type TickMark, type TrackLaunch, type Trigger, triggerForTrack, audibleTracks, clipsOf, trackLength } from './sequencer';
@@ -119,6 +120,7 @@ export class Engine {
   private revReturn!: Tone.Filter;
   private reverb!: SendReverb;
   private analyser?: Tone.Analyser;
+  private scopeTap?: Scope;
   private masterGain!: Tone.Gain;
   private masterMeter!: Tone.Meter;
   private bus!: MasterBus;
@@ -410,6 +412,28 @@ export class Engine {
     if (!this.built) return { level: 0, reduction: 0 };
     const v = this.masterMeter.getValue() as number;
     return { level: v <= -60 ? 0 : Math.min(1, (v + 60) / 60), reduction: Math.abs(this.bus.reduction) };
+  }
+
+  /**
+   * Offline only: the output carries every track by itself, after its fader, two channels each, instead of the mix.
+   */
+  splitTracks() {
+    const ctx = Tone.getContext();
+    this.bus.output.disconnect();
+    const merge = ctx.createChannelMerger(this.channels.length * 2);
+    this.channels.forEach((strip, i) => {
+      const split = ctx.createChannelSplitter(2);
+      Tone.connect(strip.output, split);
+      split.connect(merge, 0, i * 2);
+      split.connect(merge, 1, i * 2 + 1);
+    });
+    merge.connect(ctx.rawContext.destination);
+  }
+
+  /** The spectrum and loudness of the finished mix; the listening nodes are made when a mixer first asks. */
+  scope(): ScopeRead | null {
+    if (!this.built) return null;
+    return (this.scopeTap ??= new Scope(this.bus.output)).read();
   }
 
   /** FFT bins in dB (64), or null before the graph exists. */
@@ -872,6 +896,8 @@ export class Engine {
   }
 
   private teardown() {
+    this.scopeTap?.dispose();
+    this.scopeTap = undefined;
     this.voices.forEach((v) => v.dispose());
     this.liveVoices.forEach((v) => v?.dispose());
     [...this.channels, ...this.inputs, ...this.swells, ...this.lfos.flat().flatMap((l) => [l.wave, l.depth]), ...this.sendA, ...this.sendB, ...this.peakTaps, ...this.meters, ...this.nodes].forEach((n) => n.dispose());

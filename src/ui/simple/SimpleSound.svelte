@@ -18,11 +18,13 @@
     engine: Engine;
     performer: Performer;
     col: Column;
+    /** open on this drum's knobs */
+    track?: number;
     userPresets: UserPreset[];
     /** the full sound page: macros, effects, evolve, sampler */
     onMore: () => void;
   }
-  let { project, store, engine, performer, col, userPresets, onMore }: Props = $props();
+  let { project, store, engine, performer, col, track, userPresets, onMore }: Props = $props();
 
   const first = $derived(col.tracks[0]);
   const kind = $derived(project.tracks[first].kind);
@@ -88,7 +90,8 @@
   const color = $derived(`var(--clip-${col.color % 14})`);
 
   // --- knobs: the sound's macros and the track's mix, a row of four per drum on the beat ---
-  let tab = $state<'presets' | 'knobs'>('presets');
+  // svelte-ignore state_referenced_locally
+  let tab = $state<'presets' | 'knobs'>(track === undefined ? 'presets' : 'knobs');
   interface K { id: string; label: string; value: number; min: number; max: number; step: number; reset: number; origin?: number; format: (v: number) => string; set: (v: number) => void }
   const pct = (v: number) => `${Math.round(v * 100)}%`;
   const panTxt = (v: number) => (Math.abs(v) < 0.05 ? 'C' : v < 0 ? `L${Math.round(-v * 100)}` : `R${Math.round(v * 100)}`);
@@ -114,7 +117,8 @@
     ];
   }
   // on the beat one drum at a time: its four knobs fit the screen, so nothing has to be scrolled past a dial
-  let drum = $state(0);
+  // svelte-ignore state_referenced_locally
+  let drum = $state(track === undefined ? 0 : Math.max(0, col.tracks.indexOf(track)));
   const knobTrack = $derived(col.kind === 'beat' ? (col.tracks[drum] ?? first) : first);
   const knobs = $derived(knobsOf(knobTrack, col.kind !== 'beat'));
 </script>
