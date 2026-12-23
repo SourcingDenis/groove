@@ -4,6 +4,7 @@
   import { genFromStyle } from './simple/gen.svelte';
   import { showToast } from './toast.svelte';
   import { tl } from '../i18n.svelte';
+  import { account, ACCOUNTS } from '../connect/account.svelte';
   import type { Library } from '../store/library';
   import type { ProjectMeta } from '../store/persist';
   import { pitchClassName, SCALES } from '../notes';
@@ -18,8 +19,9 @@
     /** a new beat, step by step */
     onGuide: () => void;
     onSettings: () => void;
+    onAccount: () => void;
   }
-  let { library, version, onOpen, onGuide, onSettings }: Props = $props();
+  let { library, version, onOpen, onGuide, onSettings, onAccount }: Props = $props();
 
   let list = $state<ProjectMeta[] | null>(null);
   let renaming = $state<string | null>(null);
@@ -82,6 +84,9 @@
 <main class="home">
   <header>
     <h1>{tl('Projects')}</h1>
+    {#if ACCOUNTS}
+      <button class="acc" onclick={onAccount} title={account.email ?? undefined}><Icon name="user" /> {tl(account.email ? 'Account' : 'Sign in')}</button>
+    {/if}
     <button class="ic" onclick={onSettings} aria-label={tl('Settings')}><Icon name="settings" size={20} /></button>
   </header>
 
@@ -127,7 +132,8 @@
 <style>
   .home { max-width: 640px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; gap: 10px; padding: calc(8px + env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom)); }
   header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  h1 { margin: 0; font-size: 24px; }
+  h1 { margin: 0 auto 0 0; font-size: 24px; }
+  .acc { min-height: var(--ctl); display: inline-flex; align-items: center; gap: 6px; }
   h2 { margin: 8px 0 0; font-size: var(--fs-body); color: var(--text-2); }
   .other { display: flex; flex-wrap: wrap; gap: 6px; }
   .other button { flex: 1; min-height: 44px; }

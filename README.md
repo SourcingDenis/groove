@@ -126,6 +126,17 @@ The drums are built to be hit hard, not just to be clean (`src/engine/instrument
 
 GitHub Actions (`.github/workflows/ci.yml`) runs tests, type checks and the build on every push, and on the default branch publishes `dist/` to GitHub Pages. Pages must be switched on once: repository **Settings → Pages → Source: GitHub Actions**. The build uses relative URLs, so it works at any path.
 
+## Accounts
+
+Optional sign-in with **Google** or with an **email** (a one-time code or link, no passwords), on [Supabase Auth](https://supabase.com/docs/guides/auth): the button on the projects screen and a card in Settings (`src/connect/account.svelte.ts`, `src/ui/AccountPanel.svelte`). The first sign-in creates the user. An account does nothing else yet: projects stay in this browser. Set up once:
+
+1. [Supabase](https://supabase.com/dashboard): **New project**. **Project URL** and the **publishable key** (`sb_publishable_…`, Settings → API Keys) go into `.env` as `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`; commit them, they are public. Never the secret key. While they are empty, accounts are hidden.
+2. **Authentication → URL Configuration**: Site URL `https://<user>.github.io/groove/`; Redirect URLs: the same address and `http://localhost:5173/`.
+3. **Google**: in [Google Cloud Console](https://console.cloud.google.com/auth/clients) create a **Web application** client; authorized origin `https://<user>.github.io` (and `http://localhost:5173`), redirect URI `https://<project-ref>.supabase.co/auth/v1/callback`. Put its client ID and secret into Supabase, **Authentication → Providers → Google**. In Google Auth Platform → **Audience**, publish the app, or only test users can sign in.
+4. **Email**: Supabase's built-in mail only writes to members of your Supabase team, 2 letters an hour. For everyone else connect an SMTP service (Resend, Brevo…) in **Authentication → SMTP**. Then add `{{ .Token }}` to the templates **Magic link or OTP** and **Confirm sign up**: without it the letter has only the link, which works only in the browser that asked for it (not in the installed app on an iPhone).
+
+Anything stored in the database later needs Row Level Security on its tables: the publishable key is open to everyone.
+
 ## Google Drive samples
 
 The sampler (Sound page of an Audio track) has a **Google Drive** button: **Sign in with Google**, open a folder in Google's own window, select as many files as you like, then listen and tap **Use** to put one on the track. The app gets the `drive.file` scope, so it can read only the files picked, never the rest of the Drive; picking a folder as a whole is not offered because that scope is not documented to cover the files inside. The picked files are there again after the next sign-in, on any device. A used file is copied into IndexedDB like any loaded sample, so the project plays offline and does not depend on Drive afterwards (`src/connect/drive.ts`, tested). Limits: 60 s and 50 MB per file, and formats the browser can decode (AIFF only in Safari).
@@ -144,7 +155,7 @@ src/model.ts          project / pattern / track types and the default project
 src/notes.ts          note names, chord shapes
 src/presets.ts        instrument presets, drum kits
 src/engine/           sequencer.ts (pure: pattern + position -> triggers, polymeter, slide / fill / locks, ratchet / probability / nudge / arp expansion, live-hit quantising), instruments.ts, engine.ts (Tone), samples.ts, context.ts
-src/connect/          drive.ts (Google sign-in, file picker, downloads)
+src/connect/          drive.ts (Google sign-in, file picker, downloads), account.svelte.ts (accounts on Supabase)
 src/live/             perform.ts (pads, keys and MIDI -> sound + recording), capture.ts (pure: what was just played -> loops), input.ts (pure keyboard and MIDI parsing), midimap.ts (pure CC mapping, clock follower), midi.ts (Web MIDI: learn, clock in / out)
 src/projects.ts       beat links (#beat=) and .groove files
 src/pwa/              pwa.ts (service worker registration, update prompt, install, wake lock), sw-template.js; sw-plugin.ts writes sw.js at build time
