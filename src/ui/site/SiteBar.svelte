@@ -15,7 +15,7 @@
 <svelte:window bind:scrollY={y} />
 
 {#snippet items()}
-  <a class="brand" href="#/" aria-label={tl('Groove — feature map')}>
+  <a class="brand" href="#/" aria-label={tl('Groove — start page')}>
     <Logo size={28} />
     <span>Groove</span>
   </a>

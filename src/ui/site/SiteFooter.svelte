@@ -49,7 +49,7 @@
     </nav>
   </div>
   <div class="base">
-    <a class="brand" href="#/" aria-label={tl('Groove — feature map')}><Logo size={24} /> Groove</a>
+    <a class="brand" href="#/" aria-label={tl('Groove — start page')}><Logo size={24} /> Groove</a>
     <p>{tl('Free, works offline, nothing to install.')}</p>
     <button onclick={() => setLang(i18n.lang === 'uk' ? 'en' : 'uk')}>{i18n.lang === 'uk' ? 'English' : 'Українська'}</button>
   </div>

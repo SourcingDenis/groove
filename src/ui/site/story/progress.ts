@@ -19,7 +19,7 @@ export function sceneOpacity(p: number, chapter: number, n: number): number {
 /** Where a chapter comes to rest: its scene has played out and the blocks have not taken off yet. */
 export const REST = 0.77;
 /** chapters per second while a scene plays, and the least while the blocks travel */
-const PLAY = 0.2;
+const PLAY = 0.385;
 const FLY = 0.4;
 
 /**

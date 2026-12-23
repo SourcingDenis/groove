@@ -1,7 +1,14 @@
 <script lang="ts">
-  /** The phone's simple interface, drawn as four small live screens: clips, the roll, the sound knobs and the mixer. Pure CSS/SVG, no screenshots. */
+  /**
+   * The phone's simple interface, drawn as four small live screens: clips, the roll, the sound knobs and the mixer. Pure
+   * CSS/SVG, no screenshots. The page stops here (hold.ts) and every gesture slides the next screen in from the right.
+   * With reduced motion, or on a low screen, they are a plain row that swipes.
+   */
+  import { untrack } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
   import { tl } from '../../i18n.svelte';
   import { reveal } from './fx';
+  import { addStop, go, next, type Stop } from './hold';
 
   // clips: [column, row, colour] — column 0 is the Beat
   const CLIPS: [number, number][] = [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [0, 2], [2, 2], [1, 3]];
@@ -32,91 +39,179 @@
     { id: 'sound', title: tl('Sounds'), text: tl('Presets and kits with search, eight knobs, and pads to hear the sound right away.') },
     { id: 'mix', title: tl('Mixer'), text: tl('One tall fader per instrument with mute and solo. Everything else waits under ⋯.') },
   ]);
+
+  const reduced = new MediaQuery('(prefers-reduced-motion: reduce)', true);
+  const roomy = new MediaQuery('(min-height: 500px)', true);
+  const touch = new MediaQuery('(pointer: coarse)');
+  const calm = $derived(reduced.current || !roomy.current);
+
+  /** ms a screen is on show before the next gesture counts */
+  const LOOK = 700;
+  let cur = $state(0);
+  let ready = $state(false);
+  let track: HTMLElement | undefined = $state();
+  let pin: HTMLElement | undefined = $state();
+  let stop: Stop | undefined = $state.raw();
+  const n = $derived(screens.length);
+  $effect(() => {
+    if (calm || !track || !pin) return;
+    const s: Stop = { track, pin, sideways: true, get n() { return n; }, get cur() { return cur; }, set cur(i) { cur = i; }, get ready() { return ready; } };
+    const drop = untrack(() => addStop(s));
+    stop = s;
+    return drop;
+  });
+  $effect(() => {
+    void cur;
+    ready = false;
+    const t = setTimeout(() => (ready = true), LOOK);
+    return () => clearTimeout(t);
+  });
 </script>
 
-<section class="phones" aria-labelledby="phones-title">
-  <div class="head" use:reveal>
-    <p class="kicker">{tl('On a phone')}</p>
-    <h2 id="phones-title">{tl('Three screens and a mixer. Nothing else in the way.')}</h2>
-    <p class="sub">{tl('On a phone Groove is as simple as a notebook: clips, notes, sounds. Tempo, the song, sharing and export, live play and the rest sit under one ⋯ button.')}</p>
-  </div>
+{#snippet phone(s: (typeof screens)[number])}
+  <div class="phone" aria-hidden="true">
+    <div class="bar">
+      {#if s.id === 'clips'}<i class="b-l">‹</i><b>My beat</b><i class="b-r">⋯</i>
+      {:else if s.id === 'roll'}<i class="b-l">‹</i><span class="tabs"><b style="color:var(--track-0)">Beat</b><b class="on" style="color:var(--track-1)">Bass</b><b style="color:var(--track-3)">Lead</b></span>
+      {:else if s.id === 'sound'}<i class="b-l">‹</i><b>Bass</b><i class="b-r small">Done</i>
+      {:else}<i class="b-l">‹</i><b>Mixer</b><i class="b-r"></i>{/if}
+    </div>
 
-  <ol class="row">
-    {#each screens as s, i (s.id)}
-      <li use:reveal={i * 110}>
-        <div class="phone" aria-hidden="true">
-          <div class="bar">
-            {#if s.id === 'clips'}<i class="b-l">‹</i><b>My beat</b><i class="b-r">⋯</i>
-            {:else if s.id === 'roll'}<i class="b-l">‹</i><span class="tabs"><b style="color:var(--track-0)">Beat</b><b class="on" style="color:var(--track-1)">Bass</b><b style="color:var(--track-3)">Lead</b></span>
-            {:else if s.id === 'sound'}<i class="b-l">‹</i><b>Bass</b><i class="b-r small">Done</i>
-            {:else}<i class="b-l">‹</i><b>Mixer</b><i class="b-r"></i>{/if}
-          </div>
-
-          <div class="screen">
-            {#if s.id === 'clips'}
-              <div class="grid">
-                <span class="rh">■</span>
-                {#each [0, 1, 2] as c}
-                  <span class="ch" style="color:{COLS[c]}"><b>{c === 0 ? '▦' : c === 1 ? '∿' : '≋'}</b><small>{[tl('Beat'), tl('Bass'), tl('Lead')][c]}</small></span>
-                {/each}
-                {#each [0, 1, 2, 3, 4] as r}
-                  <span class="rl" class:live={r === 0}>{r + 1}<small>▶</small></span>
-                  {#each [0, 1, 2] as c}
-                    {#if has(c, r)}
-                      <span class="clip" class:live={r === 0} style="--c:{COLS[c]}">
-                        {#each Array.from({ length: c === 0 ? 8 : 4 }, (_, k) => k) as k}<i style="left:{6 + k * (c === 0 ? 11 : 21)}%;top:{c === 0 ? 30 + (k % 3) * 18 : 25 + ((k * 37 + r * 13) % 50)}%"></i>{/each}
-                        {#if r === 0}<em></em>{/if}
-                      </span>
-                    {:else}
-                      <span class="empty">+</span>
-                    {/if}
-                  {/each}
-                {/each}
-              </div>
-            {:else if s.id === 'roll'}
-              <div class="roll">
-                <div class="ruler"><span>1</span><span>1.2</span><span>1.3</span><span>1.4</span></div>
-                <div class="lanes">
-                  {#each [0, 1, 2, 3, 4, 5, 6] as r}<div class="lane"><span>{['D2', 'C2', 'A1', 'G1', 'E1', 'D1', 'C1'][r]}</span></div>{/each}
-                  <div class="notes">
-                    {#each NOTES as [r, st, len]}<i style="top:calc({r} * 100% / 7 + 2px);left:{(st / 16) * 100}%;width:calc({(len / 16) * 100}% - 2px)"></i>{/each}
-                    <em class="head"></em>
-                  </div>
-                </div>
-              </div>
-            {:else if s.id === 'sound'}
-              <div class="sound">
-                <div class="seg"><span>{tl('Presets')}</span><span class="on">{tl('Knobs')}</span></div>
-                <div class="knobs">
-                  {#each KNOBS as k, j}
-                    <span class="knob"><small>{tl(LABELS[j])}</small><svg viewBox="0 0 32 32"><path class="t" d={TRACK} /><path class="f" d={arc(k)} /></svg></span>
-                  {/each}
-                </div>
-                <div class="pads">{#each Array.from({ length: 8 }, (_, k) => k) as k}<span style="--d:{k * 0.37}s"></span>{/each}</div>
-              </div>
-            {:else}
-              <div class="mixer">
-                {#each FADERS as f, j}
-                  <div class="strip" style="--c:{['var(--track-0)', 'var(--track-1)', 'var(--track-3)', 'var(--track-5)'][j]}">
-                    <span class="ms">M</span><span class="ms">S</span>
-                    <span class="fader"><i style="height:{f * 100}%;--j:{j}"></i></span>
-                  </div>
-                {/each}
-              </div>
-            {/if}
-          </div>
-
-          <div class="foot"><i>↶</i><i>↷</i>{#if s.id === 'roll'}<span class="gen">✦ Generate</span>{:else}<span class="bpm">123 BPM</span>{/if}<span class="play">▶</span></div>
+    <div class="screen">
+      {#if s.id === 'clips'}
+        <div class="grid">
+          <span class="rh">■</span>
+          {#each [0, 1, 2] as c}
+            <span class="ch" style="color:{COLS[c]}"><b>{c === 0 ? '▦' : c === 1 ? '∿' : '≋'}</b><small>{[tl('Beat'), tl('Bass'), tl('Lead')][c]}</small></span>
+          {/each}
+          {#each [0, 1, 2, 3, 4] as r}
+            <span class="rl" class:live={r === 0}>{r + 1}<small>▶</small></span>
+            {#each [0, 1, 2] as c}
+              {#if has(c, r)}
+                <span class="clip" class:live={r === 0} style="--c:{COLS[c]}">
+                  {#each Array.from({ length: c === 0 ? 8 : 4 }, (_, k) => k) as k}<i style="left:{6 + k * (c === 0 ? 11 : 21)}%;top:{c === 0 ? 30 + (k % 3) * 18 : 25 + ((k * 37 + r * 13) % 50)}%"></i>{/each}
+                  {#if r === 0}<em></em>{/if}
+                </span>
+              {:else}
+                <span class="empty">+</span>
+              {/if}
+            {/each}
+          {/each}
         </div>
-        <h3>{String(i + 1).padStart(2, '0')} · {s.title}</h3>
-        <p>{s.text}</p>
-      </li>
-    {/each}
-  </ol>
+      {:else if s.id === 'roll'}
+        <div class="roll">
+          <div class="ruler"><span>1</span><span>1.2</span><span>1.3</span><span>1.4</span></div>
+          <div class="lanes">
+            {#each [0, 1, 2, 3, 4, 5, 6] as r}<div class="lane"><span>{['D2', 'C2', 'A1', 'G1', 'E1', 'D1', 'C1'][r]}</span></div>{/each}
+            <div class="notes">
+              {#each NOTES as [r, st, len]}<i style="top:calc({r} * 100% / 7 + 2px);left:{(st / 16) * 100}%;width:calc({(len / 16) * 100}% - 2px)"></i>{/each}
+              <em class="head"></em>
+            </div>
+          </div>
+        </div>
+      {:else if s.id === 'sound'}
+        <div class="sound">
+          <div class="seg"><span>{tl('Presets')}</span><span class="on">{tl('Knobs')}</span></div>
+          <div class="knobs">
+            {#each KNOBS as k, j}
+              <span class="knob"><small>{tl(LABELS[j])}</small><svg viewBox="0 0 32 32"><path class="t" d={TRACK} /><path class="f" d={arc(k)} /></svg></span>
+            {/each}
+          </div>
+          <div class="pads">{#each Array.from({ length: 8 }, (_, k) => k) as k}<span style="--d:{k * 0.37}s"></span>{/each}</div>
+        </div>
+      {:else}
+        <div class="mixer">
+          {#each FADERS as f, j}
+            <div class="strip" style="--c:{['var(--track-0)', 'var(--track-1)', 'var(--track-3)', 'var(--track-5)'][j]}">
+              <span class="ms">M</span><span class="ms">S</span>
+              <span class="fader"><i style="height:{f * 100}%;--j:{j}"></i></span>
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </div>
+
+    <div class="foot"><i>↶</i><i>↷</i>{#if s.id === 'roll'}<span class="gen">✦ Generate</span>{:else}<span class="bpm">123 BPM</span>{/if}<span class="play">▶</span></div>
+  </div>
+{/snippet}
+{#snippet words(s: (typeof screens)[number], i: number)}
+  <h3>{String(i + 1).padStart(2, '0')} · {s.title}</h3>
+  <p>{s.text}</p>
+{/snippet}
+{#snippet head()}
+  <p class="kicker">{tl('On a phone')}</p>
+  <h2 id="phones-title">{tl('Three screens and a mixer. Nothing else in the way.')}</h2>
+  <p class="sub">{tl('On a phone Groove is as simple as a notebook: clips, notes, sounds. Tempo, the song, sharing and export, live play and the rest sit under one ⋯ button.')}</p>
+{/snippet}
+
+<section class="phones" class:calm aria-labelledby="phones-title">
+  {#if calm}
+    <div class="head" use:reveal>{@render head()}</div>
+    <ol class="row">
+      {#each screens as s, i (s.id)}<li use:reveal={i * 110}>{@render phone(s)}{@render words(s, i)}</li>{/each}
+    </ol>
+  {:else}
+    <div class="track" style:--n={n} bind:this={track}>
+      <div class="pin" bind:this={pin}>
+        <div class="head">{@render head()}</div>
+        <div class="fit">
+          <div class="reel" style:--at={cur}>
+            {#each screens as s, i (s.id)}<div class="slide" class:cur={i === cur}>{@render phone(s)}</div>{/each}
+          </div>
+        </div>
+        <ol class="texts">
+          {#each screens as s, i (s.id)}<li class:cur={i === cur} class:past={i < cur}>{@render words(s, i)}</li>{/each}
+        </ol>
+        <nav class="dots" aria-label={tl('On a phone')}>
+          {#each screens as s, i (s.id)}<button class:cur={i === cur} aria-current={i === cur ? 'step' : undefined} aria-label={s.title} onclick={() => stop && go(stop, i)}><i></i></button>{/each}
+        </nav>
+        <button class="next" class:on={ready} aria-disabled={!ready} onclick={() => stop && next(stop)}>
+          {#if cur === n - 1}{tl('Further down the page')}{:else if touch.current}{tl('Swipe left')}{:else}{tl('Scroll on')}{/if}
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" class:side={cur < n - 1}><path d={cur < n - 1 ? (touch.current ? 'M10 3l-5 5 5 5' : 'M6 3l5 5-5 5') : touch.current ? 'M3 10l5-5 5 5' : 'M3 6l5 5 5-5'} /></svg>
+        </button>
+      </div>
+    </div>
+  {/if}
 </section>
 
 <style>
-  .phones { padding-top: 64px; }
+  .phones.calm { padding-top: 64px; }
+
+  /* the pinned screen: words, one big phone with its neighbours on the sides, dots, the hint */
+  .track { height: calc(100svh + var(--n) * 60svh); }
+  .pin { position: sticky; top: 0; height: 100svh; width: 100vw; margin-inline: calc(50% - 50vw); overflow: hidden; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: var(--s-3); padding: var(--s-6) 0 calc(60px + max(12px, env(safe-area-inset-bottom))); box-sizing: border-box; }
+  .pin > .head { flex: none; width: 100%; max-width: 1200px; padding: 0 var(--pad); margin: 0; box-sizing: border-box; text-align: center; justify-items: center; }
+  .pin .sub { max-width: 640px; }
+  /* the phone takes the height that is left; its neighbours look in from the sides */
+  .fit { flex: 1 1 auto; min-height: 0; max-height: 520px; width: 100%; container-type: size; }
+  .reel { --h: min(100cqh, 494px); --w: calc(var(--h) * 9 / 18.5); --gap: clamp(20px, 5cqw, 56px); height: 100%; display: flex; align-items: center; gap: var(--gap); transform: translateX(calc(50cqw - var(--w) / 2 - var(--at) * (var(--w) + var(--gap)))); transition: transform .55s cubic-bezier(.2, .8, .25, 1); }
+  .slide { flex: none; width: var(--w); height: var(--h); opacity: .4; transform: scale(.88); transition: opacity .4s ease, transform .55s cubic-bezier(.2, .8, .25, 1); }
+  .slide.cur { opacity: 1; transform: none; }
+  .slide .phone { width: 100%; max-width: none; height: 100%; aspect-ratio: auto; box-sizing: border-box; }
+  .slide .knob svg { width: min(34px, 90%); height: auto; }
+  .slide .bpm, .slide .gen { white-space: nowrap; }
+  .slide .play { flex: none; }
+  .slide .foot { gap: 6px; }
+  .slide .gen { margin: 0; }
+  .texts { flex: none; list-style: none; margin: 0; padding: 0 var(--pad); display: grid; max-width: 520px; text-align: center; }
+  .texts li { grid-area: 1 / 1; opacity: 0; transform: translateX(24px); transition: opacity .16s ease-in, transform .16s ease-in; }
+  .texts .past { transform: translateX(-24px); }
+  .texts .cur { opacity: 1; transform: none; transition: opacity .35s ease-out .16s, transform .45s cubic-bezier(.2, .7, .3, 1) .16s; }
+  .texts h3 { margin: 0; }
+  .texts p { margin: var(--s-1) 0 0; color: var(--text-2); font-size: 14px; line-height: 1.45; }
+  .dots { flex: none; display: flex; gap: 6px; }
+  .dots button { display: grid; place-items: center; min-width: 32px; min-height: 24px; padding: 0; background: none; border: 0; }
+  .dots i { display: block; width: 100%; height: 5px; border-radius: 2px; background: var(--surface-3); transition: background .3s ease; }
+  .dots .cur i { background: var(--accent); }
+  .next { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 36px; padding: 0 var(--s-4); font: 600 13px var(--mono); color: var(--text-1); background: none; border: 0; opacity: 0; pointer-events: none; transition: opacity .15s ease; }
+  .next.on { opacity: 1; pointer-events: auto; transition: opacity .4s ease; }
+  .next svg { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; animation: nudge 1.4s ease-in-out infinite; }
+  .next svg.side { animation-name: nudge-side; }
+  @keyframes nudge { 0%, 100% { transform: translateY(-2px); } 50% { transform: translateY(3px); } }
+  @keyframes nudge-side { 0%, 100% { transform: translateX(3px); } 50% { transform: translateX(-3px); } }
+  @media (max-width: 899px), (max-height: 820px) { .pin .sub { display: none; } }
+  @media (max-height: 720px) { .pin { gap: var(--s-2); padding-top: var(--s-4); } .pin h2 { font-size: 20px; } .texts p { font-size: 13px; } }
+  @media (max-height: 600px) { .pin .kicker { display: none; } .pin { padding-top: var(--s-3); } }
   .head { max-width: 720px; display: grid; gap: var(--s-2); margin-bottom: var(--s-6); }
   .kicker { margin: 0; font: 600 12px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
   h2 { margin: 0; font: 700 clamp(22px, 3vw, 32px)/1.15 var(--mono); letter-spacing: -0.02em; text-wrap: balance; }

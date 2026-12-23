@@ -2,8 +2,7 @@
   /**
    * The landing page's scroll story: the text and Groove's window stand still together, and one scroll or swipe turns
    * one chapter. The page is then held where it is until the chapter's scene has played out; after that a hint asks for
-   * the next gesture. The first screen above the story is one more stop: a gesture glides between the two. Past the last
-   * chapter the page scrolls on as usual.
+   * the next gesture (hold.ts).
    * With reduced motion, or on a screen too low to hold both, every chapter has a still picture of its own.
    */
   import { untrack } from 'svelte';
@@ -11,7 +10,7 @@
   import { tl } from '../../../i18n.svelte';
   import { features, story } from '../content';
   import { featureHash } from '../route';
-  import { anchorOf, keyStep, nearest, SWIPE, WheelGesture } from './gesture';
+  import { addStop, aimed, go, next, type Stop } from '../hold';
   import { advance, REST, rushTo } from './progress';
   import StoryWindow from './StoryWindow.svelte';
 
@@ -37,178 +36,22 @@
   let pin: HTMLElement | undefined = $state();
   let win: HTMLElement | undefined = $state();
 
-  /** the page is held at the chapter's anchor */
-  let held = false;
-  /** on the way out over this end (-1 top, 1 bottom): not to be caught again before it is out */
-  let exit = 0;
-  /** the end the page was last seen beyond; null before that */
-  let side: -1 | 1 | null = null;
-  /** a wheel or a finger moves the page, not a key or the scrollbar */
-  let pushed = false;
-  /** Home or End was pressed: the page goes past the story without a stop */
-  let passing = false;
-  /** until when the page glides by itself between the first screen and the story */
-  let gliding = 0;
-  /** a chapter picked by hand while the story was not held yet */
-  let aim: number | null = null;
-
-  const room = () => (track && pin ? track.offsetHeight - pin.offsetHeight : 0);
-  /** how far the page is into the track, in px */
-  const place = () => (track && pin ? (parseFloat(getComputedStyle(pin).top) || 0) - track.getBoundingClientRect().top : -1);
-  /** The window and the text are pinned, so moving the page inside the track cannot be seen. */
-  function anchor() {
-    const by = anchorOf(cur, n, room()) - place();
-    if (Math.abs(by) > 1) scrollTo({ top: scrollY + by, behavior: 'instant' });
-  }
-
-  function onScroll() {
-    const pos = place();
-    const max = room();
-    if (pos < 0 || pos > max) {
-      // a busy browser scrolls without asking the handlers: a gesture that was not let out is brought back
-      if (held && pushed && Math.max(-pos, pos - max) < innerHeight / 2) return anchor();
-      side = pos < 0 ? -1 : 1;
-      held = false;
-      exit = 0;
-      if (aim === null) cur = side < 0 ? 0 : n - 1;
-      return;
-    }
-    if (passing) return;
-    if (!held) {
-      if (exit && (exit < 0 ? pos : max - pos) < 12) return;
-      held = true;
-      exit = 0;
-      cur = aim ?? (side === null ? nearest(pos, n, max) : side < 0 ? 0 : n - 1);
-      aim = null;
-    }
-    // whatever still moves the page (the tail of a fling, a dragged scrollbar) does not turn chapters
-    anchor();
-  }
-
-  const leaves = (dir: number) => ready && (dir < 0 ? cur === 0 : cur === n - 1);
-  function release(dir: number) {
-    held = false;
-    exit = dir;
-  }
-  function turn(dir: number) {
-    if (!ready) return;
-    if (dir < 0 && cur === 0) return glide(-1);
-    cur = Math.min(n - 1, Math.max(0, cur + dir));
-    anchor();
-  }
-
-  /** above the story: only the first screen is there */
-  const above = () => !held && place() < 0;
-  const busy = () => performance.now() < gliding;
-  function glide(dir: number) {
-    if (busy()) return;
-    if (dir > 0) go(0);
-    else {
-      release(-1);
-      scrollTo({ top: 0, behavior: 'smooth' });
-    }
-    gliding = performance.now() + 900;
-  }
-
+  let stop: Stop | undefined = $state.raw();
   $effect(() => {
-    if (calm || !win) return;
-    untrack(onScroll);
+    if (calm || !track || !pin || !win) return;
     const io = new IntersectionObserver(([e]) => (seen = e.isIntersecting), { threshold: 0.35 });
     io.observe(win);
-
-    const wheel = new WheelGesture();
-    const onWheel = (e: WheelEvent) => {
-      if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-      aim = null;
-      passing = false;
-      const d = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
-      const dir = wheel.push(d, e.timeStamp, busy() || (held ? !ready : !above()));
-      if (busy() || above()) {
-        if (e.cancelable) e.preventDefault();
-        if (dir) glide(dir);
-        return;
-      }
-      if (!held) {
-        if (exit && d * exit < 0) exit = 0;
-        return;
-      }
-      if (dir > 0 && leaves(dir)) return release(dir);
-      pushed = true;
-      if (e.cancelable) e.preventDefault();
-      if (dir) turn(dir);
-    };
-
-    let y0 = 0;
-    let spent = true;
-    const onStart = (e: TouchEvent) => {
-      aim = null;
-      passing = false;
-      y0 = e.touches[0].clientY;
-      // a finger that brings the story in does not turn it as well
-      spent = !(held || above()) || busy() || e.touches.length > 1;
-    };
-    const onMove = (e: TouchEvent) => {
-      if (e.touches.length > 1) return;
-      if (busy() || (!spent && above())) {
-        if (e.cancelable) e.preventDefault();
-        const up = y0 - e.touches[0].clientY;
-        if (spent || Math.abs(up) < SWIPE) return;
-        spent = true;
-        return glide(Math.sign(up));
-      }
-      if (!held) return;
-      const d = y0 - e.touches[0].clientY;
-      // the browser takes the whole touch or none of it, so the way out is decided on the first move
-      if (!spent && d > 0 && leaves(1)) return release(Math.sign(d));
-      pushed = true;
-      if (e.cancelable) e.preventDefault();
-      if (spent || Math.abs(d) < SWIPE) return;
-      spent = true;
-      turn(Math.sign(d));
-    };
-
-    const onMouse = () => (pushed = false);
-    const onKey = (e: KeyboardEvent) => {
-      pushed = false;
-      if (e.key === 'Home' || e.key === 'End') {
-        passing = true;
-        held = false;
-        aim = null;
-        return;
-      }
-      const dir = keyStep(e.key, e.shiftKey);
-      if (dir) passing = false;
-      if (!(held || above()) || !dir || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === ' ' && (e.target as Element).closest?.('a, button')) return;
-      if (dir > 0 && held && !e.repeat && leaves(dir)) return release(dir);
-      e.preventDefault();
-      if (!e.repeat) held ? turn(dir) : glide(dir);
-    };
-
-    addEventListener('scroll', onScroll, { passive: true });
-    addEventListener('resize', onScroll);
-    addEventListener('wheel', onWheel, { passive: false });
-    addEventListener('touchstart', onStart, { passive: true });
-    addEventListener('touchmove', onMove, { passive: false });
-    addEventListener('keydown', onKey);
-    addEventListener('mousedown', onMouse);
-    return () => {
-      io.disconnect();
-      removeEventListener('scroll', onScroll);
-      removeEventListener('resize', onScroll);
-      removeEventListener('wheel', onWheel);
-      removeEventListener('touchstart', onStart);
-      removeEventListener('touchmove', onMove);
-      removeEventListener('keydown', onKey);
-      removeEventListener('mousedown', onMouse);
-    };
+    const s: Stop = { track, pin, get n() { return n; }, get cur() { return cur; }, set cur(i) { cur = i; }, get ready() { return ready; } };
+    const drop = untrack(() => addStop(s));
+    stop = s;
+    return () => { io.disconnect(); drop(); };
   });
 
   $effect(() => {
     const to = cur;
     if (calm) return;
     // out of sight there is nothing to travel through: the story waits at its nearer end, or where it was sent
-    if (!seen) { p = to === 0 || aim !== null ? to : to + REST; return; }
+    if (!seen) { p = to === 0 || aimed(untrack(() => stop)) ? to : to + REST; return; }
     let now = untrack(() => p);
     const rush = rushTo(now, to);
     let last = performance.now();
@@ -221,21 +64,6 @@
     return () => cancelAnimationFrame(raf);
   });
 
-  /** a chapter picked by hand does not wait for the scene */
-  function go(i: number) {
-    cur = i;
-    passing = false;
-    if (held) return anchor();
-    aim = i;
-    exit = 0;
-    scrollTo({ top: scrollY + anchorOf(i, n, room()) - place(), behavior: 'smooth' });
-  }
-  function next() {
-    if (!ready) return;
-    if (cur < n - 1) return go(cur + 1);
-    release(1);
-    scrollTo({ top: scrollY + room() - place() + (pin?.offsetHeight ?? 0), behavior: 'smooth' });
-  }
   /** a step fills up as its scene plays */
   const filled = (i: number) => (i < cur ? 1 : i > cur ? 0 : Math.min(1, Math.max(0, (p - i) / REST)));
   // the light behind the window takes the colour of the chapter
@@ -265,7 +93,7 @@
       <div class="pin" bind:this={pin}>
         <nav class="steps" aria-label={tl('Chapters')}>
           {#each chapters as c, i}
-            <button class:cur={i === cur} aria-current={i === cur ? 'step' : undefined} aria-label={c.title} onclick={() => go(i)}>
+            <button class:cur={i === cur} aria-current={i === cur ? 'step' : undefined} aria-label={c.title} onclick={() => stop && go(stop, i)}>
               <i><b style:transform="scaleX({filled(i).toFixed(3)})"></b></i>
               <span><small>{String(i + 1).padStart(2, '0')}</small> {c.kicker}</span>
             </button>
@@ -275,7 +103,7 @@
           <ol class="texts">
             {#each chapters as _, i}
               <!-- a link reached with the keyboard brings its chapter -->
-              <li class:cur={i === cur} class:past={i < cur} onfocusin={() => { if (i !== cur) go(i); }}>{@render text(i)}</li>
+              <li class:cur={i === cur} class:past={i < cur} onfocusin={() => { if (i !== cur && stop) go(stop, i); }}>{@render text(i)}</li>
             {/each}
           </ol>
           <div class="fit">
@@ -285,8 +113,8 @@
             </div>
           </div>
         </div>
-        <button class="next" class:on={ready} aria-disabled={!ready} onclick={next}>
-          {cur === n - 1 ? tl('Further down the page') : touch.current ? tl('Swipe up') : tl('Scroll on')}
+        <button class="next" class:on={ready} aria-disabled={!ready} onclick={() => stop && next(stop)}>
+          {touch.current ? tl('Swipe up') : tl('Scroll on')}
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d={touch.current ? 'M3 10l5-5 5 5' : 'M3 6l5 5 5-5'} /></svg>
         </button>
       </div>
