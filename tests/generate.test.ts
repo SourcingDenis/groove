@@ -405,6 +405,12 @@ describe('helpers, preview and the store', () => {
     expect(ev[2].every).toEqual([2, 2]);
   });
 
+  it('swings the odd steps of a preview like the transport does', () => {
+    const hits = [0, 1, 2, 3].map((step) => ({ step, notes: [36], vel: 1, len: 1 }));
+    const at = previewTimes(hits, 120, 0.6).map((e) => e.time / 0.125);
+    [0, 1.4, 2, 3.4].forEach((t, i) => expect(at[i]).toBeCloseTo(t, 6));
+  });
+
   it('writing a generated line is one undo step and keeps its expression', () => {
     const s = new Store(plainProject());
     const before = JSON.stringify(s.get().patterns[0].steps[3]);
