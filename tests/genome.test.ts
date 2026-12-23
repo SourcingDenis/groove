@@ -13,7 +13,7 @@ const inRange = (cfg: VoiceConfig) => {
       if (v === undefined && g.def !== undefined) continue;
       expect(typeof v).toBe('number');
       expect(v as number).toBeGreaterThanOrEqual(g.min);
-      expect(v as number).toBeLessThanOrEqual(g.max);
+      expect(v as number).toBeLessThanOrEqual(g.limit ?? g.max);
     } else {
       expect(g.options).toContain(v);
     }
@@ -44,7 +44,6 @@ describe('genome', () => {
   it('mutation changes numbers, and zero amount leaves them', () => {
     const base = PRESETS.bass[0].config;
     expect(mutate(base, 0.5, mulberry32(3))).not.toEqual(base);
-    // genes the patch did not have yet are written out at their neutral defaults
     expect(mutate(base, 0, mulberry32(3))).toMatchObject(base);
     const full = PRESETS.bass.find((p) => p.id === 'sawx')!.config;
     expect(mutate(full, 0, mulberry32(3))).toEqual(full);
@@ -58,7 +57,7 @@ describe('genome', () => {
     // and evolving it starts the new genes from their default, not from 0.3 of a quiet hat
     const hat = { kind: 'hat', noise: 'white', decay: 0.05, hp: 8000 } as VoiceConfig;
     const kids = nextGeneration([hat], 12, 0.3, mulberry32(5), 0) as unknown as Record<string, number>[];
-    expect(kids.every((k) => k.gain > 0.5)).toBe(true);
+    expect(kids.every((k) => (k.gain ?? 1) > 0.5)).toBe(true);
   });
 
   it('every built-in preset is inside the ranges (so evolving from it is safe)', () => {

@@ -26,6 +26,8 @@ export interface SynthSpec {
   tine: number;
   attack: number; decay: number; sustain: number; release: number;
   glide: number;
+  /** how far a note starts from another wave, and which */
+  morph: number; table: 'growl' | 'vowel';
   /** into the drive, and after it */
   level: number; post: number;
 }
@@ -41,6 +43,8 @@ export function synthSpec(c: SynthCfg): SynthSpec {
     width: c.width ?? 0,
     sustain: c.sustain,
     release: c.release,
+    morph: ('morph' in c && c.morph) || 0,
+    table: 'table' in c && (c.table ?? 0) >= 0.5 ? 'vowel' as const : 'growl' as const,
   };
   switch (c.kind) {
     case 'bass': return { ...shared, sub: c.sub ?? 0, drive: c.drive ?? 0, cutoff: c.base, octaves: c.octaves, Q: c.Q, drift: 0, vibrato: 0, tine: 0, attack: 0.003, decay: c.decay, glide: 0, level: 0.5, post: 1.35 };
@@ -83,13 +87,26 @@ export function cutoffs(s: SynthSpec, midi: number, vel: number, ref: number) {
   return { low, high: Math.min(18000, low * Math.pow(2, s.octaves * (0.35 + 0.65 * vel))) };
 }
 
+/** The two waves a note can start from, by harmonic: a comb that snarls, and three humps like a mouth's. */
+const TABLES = {
+  growl: (n: number) => (n > 48 ? 0 : (n % 3 === 0 ? 1.5 : n % 4 === 1 ? 1 : 0.18) * Math.pow(n, -0.55)),
+  vowel: (n: number) => Math.pow(n, -0.9) * (0.35 + 1.5 * Math.exp(-(((n - 4) / 1.6) ** 2)) + 2.2 * Math.exp(-(((n - 10) / 2.2) ** 2)) + 1.8 * Math.exp(-(((n - 21) / 3) ** 2))) * (n > 40 ? 0 : 1),
+};
+const TABLE_LEVEL = Object.fromEntries(Object.entries(TABLES).map(([k, f]) => {
+  let sum = 0;
+  for (let n = 1; n < 64; n++) sum += f(n) ** 2;
+  // half the power of a saw (0.667): these harmonics sit where the ear is keenest
+  return [k, Math.sqrt(0.333 / sum)];
+})) as Record<keyof typeof TABLES, number>;
+
 /** Harmonics of a waveform with its start moved by `phase` (0..1): copies that start in step would sound like one. */
-export function harmonics(osc: SynthSpec['osc'], phase: number, count = 512): { real: Float32Array<ArrayBuffer>; imag: Float32Array<ArrayBuffer> } {
+export function harmonics(osc: SynthSpec['osc'] | SynthSpec['table'], phase: number, count = 512): { real: Float32Array<ArrayBuffer>; imag: Float32Array<ArrayBuffer> } {
   const real = new Float32Array(count);
   const imag = new Float32Array(count);
   for (let n = 1; n < count; n++) {
     const odd = n % 2 === 1;
-    const a = osc === 'sine' ? (n === 1 ? 1 : 0)
+    const a = osc === 'growl' || osc === 'vowel' ? TABLES[osc](n) * TABLE_LEVEL[osc]
+      : osc === 'sine' ? (n === 1 ? 1 : 0)
       : osc === 'sawtooth' ? 2 / (Math.PI * n)
         : osc === 'square' ? (odd ? 4 / (Math.PI * n) : 0) * 0.7 // evened out against the saw
           : odd ? ((8 / (Math.PI * n) ** 2) * (n % 4 === 1 ? 1 : -1)) : 0;

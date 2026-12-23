@@ -93,3 +93,53 @@ export async function blobToWav(blob: Blob): Promise<Blob> {
   const buf = await new OfflineAudioContext(2, 1, 44100).decodeAudioData(data);
   return audioBufferToWav(buf);
 }
+
+/** The scene on screen first, then as few others as it takes to hear every track that has a clip. */
+export function scenesToHear(p: Project): number[] {
+  const left = new Set(p.tracks.flatMap((_, i) => (p.patterns.some((pt) => pt.has[i]) ? [i] : [])));
+  const out: number[] = [];
+  let next = p.current;
+  while (left.size && next >= 0) {
+    const has = p.patterns[next].has;
+    const news = [...left].filter((i) => has[i]);
+    if (news.length) { out.push(next); news.forEach((i) => left.delete(i)); }
+    const count = (s: number) => [...left].filter((i) => p.patterns[s].has[i]).length;
+    next = p.patterns.reduce((best, _, s) => (count(s) > (best < 0 ? 0 : count(best)) ? s : best), -1);
+  }
+  return out;
+}
+
+/** Bars of a scene that are listened to at most. */
+const HEAR_BARS = 4;
+
+/**
+ * Every track by itself after its devices, at a fader of 0 dB and with nothing muted: what the automatic mix measures.
+ * One pass per scene; a track is heard in the first scene that has it. No sides: no clip anywhere.
+ */
+export async function renderTracks(project: Project, onProgress?: (done: number, total: number) => void): Promise<{ sides: Float32Array[]; sampleRate: number }[]> {
+  const base = plain(project);
+  base.arr = [];
+  base.mode = 'session';
+  base.tracks.forEach((t) => { t.vol = 0; t.muted = t.solo = false; t.sendA = t.sendB = 0; });
+  // an automated fader would be measured instead of the sound
+  for (const pt of base.patterns) if (pt.auto) pt.auto = pt.auto.filter((a) => a.param !== 'vol');
+  const scenes = scenesToHear(base);
+  const out: ({ sides: Float32Array[]; sampleRate: number } | null)[] = base.tracks.map(() => null);
+  const sr = 44100;
+  for (const [k, scene] of scenes.entries()) {
+    onProgress?.(k, scenes.length);
+    const p = plain(base);
+    p.current = scene;
+    const seconds = Math.min(renderSeconds(p, 1), (HEAR_BARS * 4 * 60) / p.bpm);
+    const buf = (await Tone.Offline(async () => {
+      const engine = new Engine(new Store(p), true);
+      await engine.ensureBuilt();
+      engine.splitTracks();
+      engine.startAt(0);
+    }, Math.max(1, seconds), p.tracks.length * 2, sr)).get() as AudioBuffer;
+    p.patterns[scene].has.forEach((has, i) => {
+      if (has && !out[i]) out[i] = { sides: [buf.getChannelData(i * 2), buf.getChannelData(i * 2 + 1)], sampleRate: sr };
+    });
+  }
+  return out.map((o) => o ?? { sides: [], sampleRate: sr });
+}

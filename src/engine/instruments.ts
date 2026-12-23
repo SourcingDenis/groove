@@ -1,6 +1,8 @@
 import * as Tone from 'tone';
 import { defaultParams, type SoundParams, type TrackKind } from '../model';
-import { renderDrum, VARIANTS, VEL_LAYERS, velLayer, type DrumCfg } from './drums';
+import { acidState, renderAcid, SNAP, type AcidSpec, type AcidState } from './acid';
+import { isTone, renderTone, ROOT_STEP, rootOf, TONE_LAYERS, toneLayer, type ToneCfg } from './tones';
+import { renderDrum, takesOf, VEL_LAYERS, velLayer, type DrumCfg } from './drums';
 import { cutoffs, envAt, harmonics, synthSpec, unisonVoices, type Env, type SynthCfg, type SynthSpec } from './synth';
 import { getPreset, type VoiceConfig, type BassCfg, type BellCfg, type ChordCfg, type KickCfg, type LeadCfg, type NoiseCfg } from '../presets';
 
@@ -222,26 +224,31 @@ function sampler(source: SamplerSource): Voice {
 
 /** Rendered hits by patch, decay, layer, take and rate: shared by the sequencer's voice, the live one and renders. */
 const hits = new Map<string, AudioBuffer>();
-const HITS_MAX_SAMPLES = 6_000_000; // ~24 MB
+const HITS_MAX_SAMPLES = 10_000_000; // ~40 MB
 let hitSamples = 0;
 
 function drumHit(c: DrumCfg, sig: string, decay: number, layer: number, variant: number, ctx: Tone.BaseContext): AudioBuffer {
   // 20 positions of the decay knob are enough, and an automated one does not render anew on every step
   const d = Math.round(decay * 20) / 20;
   const key = `${sig}|${d}|${layer}|${variant}|${ctx.sampleRate}`;
+  return kept(key, ctx, () => [renderDrum(c, decayFactor(d), layer, variant, ctx.sampleRate) as Float32Array<ArrayBuffer>]);
+}
+
+/** The buffer for `key`, made by `render` (one array per side) when nobody has asked for it lately. */
+function kept(key: string, ctx: Tone.BaseContext, render: () => Float32Array<ArrayBuffer>[]): AudioBuffer {
   let buf = hits.get(key);
   if (buf) hits.delete(key); // put back at the end: the oldest go first
   else {
-    const data = renderDrum(c, decayFactor(d), layer, variant, ctx.sampleRate);
-    buf = ctx.createBuffer(1, data.length, ctx.sampleRate);
-    buf.copyToChannel(data as Float32Array<ArrayBuffer>, 0);
-    hitSamples += data.length;
+    const sides = render();
+    buf = ctx.createBuffer(sides.length, sides[0].length, ctx.sampleRate);
+    sides.forEach((x, ch) => buf!.copyToChannel(x, ch));
+    hitSamples += sides[0].length * sides.length;
   }
   hits.set(key, buf);
   for (const [k, b] of hits) {
     if (hitSamples <= HITS_MAX_SAMPLES || k === key) break;
     hits.delete(k);
-    hitSamples -= b.length;
+    hitSamples -= b.length * b.numberOfChannels;
   }
   return buf;
 }
@@ -252,13 +259,14 @@ function modelled(c: DrumCfg): Voice {
   const sig = JSON.stringify(c);
   let base = defaultParams();
   let take = 0;
+  const takes = takesOf(c);
   let last: Tone.ToneBufferSource | null = null;
   let warm: ReturnType<typeof setTimeout> | undefined;
   if (!(filter.context instanceof Tone.OfflineContext)) {
     // render ahead, one hit per task, so that the first bar finds them ready and the screen never waits
     let i = 0;
     const next = () => {
-      if (i >= VEL_LAYERS * VARIANTS) return;
+      if (i >= VEL_LAYERS * takes) return;
       drumHit(c, sig, base.decay, VEL_LAYERS - 1 - (i % VEL_LAYERS), Math.floor(i / VEL_LAYERS), filter.context);
       i++;
       warm = setTimeout(next, 4);
@@ -271,7 +279,7 @@ function modelled(c: DrumCfg): Voice {
       const p = o.params ?? base;
       filter.frequency.setValueAtTime(toneHz(p.tone), time);
       const buffer = drumHit(c, sig, p.decay, velLayer(vel), take, filter.context);
-      take = (take + 1) % VARIANTS;
+      take = (take + 1) % takes;
       // a kick is one drum: the next hit takes over from the tail, two lows at once would only cancel or pile up
       if (c.kind === 'kick') last?.stop(time);
       const src: Tone.ToneBufferSource = new Tone.ToneBufferSource({
@@ -543,7 +551,7 @@ function bell(c: BellCfg): Voice {
 /** Waveforms are the same for every note: made once per context. */
 const waves = new WeakMap<object, Map<string, PeriodicWave>>();
 const PHASES = 7;
-function wave(ctx: Tone.BaseContext, osc: SynthSpec['osc'], phase: number): PeriodicWave {
+function wave(ctx: Tone.BaseContext, osc: SynthSpec['osc'] | SynthSpec['table'], phase: number): PeriodicWave {
   let own = waves.get(ctx);
   if (!own) waves.set(ctx, (own = new Map()));
   const key = `${osc}${phase}`;
@@ -657,7 +665,7 @@ function rich(c: SynthCfg): Voice {
       vib.gain.linearRampToValueAtTime(1, time + 0.6);
     }
     const sources: AudioScheduledSourceNode[] = [pitch];
-    const osc = (kind: SynthSpec['osc'], phase: number, ratio: number, detune: number, outs: [gain: number, to: AudioNode][]) => {
+    const osc = (kind: SynthSpec['osc'] | SynthSpec['table'], phase: number, ratio: number, detune: number, outs: [gain: number, to: AudioNode][]) => {
       const o = ctx.createOscillator();
       o.setPeriodicWave(wave(ctx, kind, phase));
       o.frequency.value = hz(midi) * ratio;
@@ -675,10 +683,12 @@ function rich(c: SynthCfg): Voice {
       sources.push(o);
       return gains[0];
     };
+    /** the copies of one wave, into `to` */
+    const stack = (kind: SynthSpec['osc'] | SynthSpec['table'], to: AudioNode) => {
     if (s.width > 0 && copies.length > 1) {
       // two buses instead of a panner per copy
       const merge = ctx.createChannelMerger(2);
-      merge.connect(lp[0]);
+      merge.connect(to);
       const sides = [0, 1].map((ch) => {
         const g = ctx.createGain();
         g.connect(merge, 0, ch);
@@ -688,9 +698,23 @@ function rich(c: SynthCfg): Voice {
         // constant power, 1 on both sides in the centre
         const at = ((u.pan + 1) * Math.PI) / 4;
         const g = u.gain * s.level * Math.SQRT2;
-        osc(s.osc, (i + count) % PHASES, 1, u.cents, [[g * Math.cos(at), sides[0]], [g * Math.sin(at), sides[1]]]);
+        osc(kind, (i + count) % PHASES, 1, u.cents, [[g * Math.cos(at), sides[0]], [g * Math.sin(at), sides[1]]]);
       });
-    } else copies.forEach((u, i) => osc(s.osc, (i + count) % PHASES, 1, u.cents, [[u.gain * s.level, lp[0]]]));
+    } else copies.forEach((u, i) => osc(kind, (i + count) % PHASES, 1, u.cents, [[u.gain * s.level, to]]));
+    };
+    if (s.morph > 0) {
+      // the note sets out from the other wave and travels to its own, a harder hit from further away
+      const [own, other] = [ctx.createGain(), ctx.createGain()];
+      const far = s.morph * (0.5 + 0.5 * vel);
+      const near = far * 0.25;
+      ([[own, 1 - far, 1 - near], [other, far, near]] as const).forEach(([g, a, b]) => {
+        g.gain.setValueAtTime(a, time);
+        g.gain.setTargetAtTime(b, time, (s.decay * k) / 2);
+        g.connect(lp[0]);
+      });
+      stack(s.osc, own);
+      stack(s.table, other);
+    } else stack(s.osc, lp[0]);
     if (s.sub > 0) osc('sine', 0, 0.5, 0, [[s.sub * s.level, vca]]);
     if (s.tine > 0) {
       const g = osc('sine', 0, 7, 0, [[0, vca]]);
@@ -807,10 +831,164 @@ function rich(c: SynthCfg): Voice {
   };
 }
 
+/** A computed buffer on the clock: `start` may lie a little in the past, then it is entered where it would be by now. */
+function playBuffer(ctx: Tone.BaseContext, buf: AudioBuffer, at: number, rate: number, to: AudioNode) {
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.playbackRate.value = rate;
+  const gate = ctx.createGain();
+  src.connect(gate);
+  gate.connect(to);
+  const late = Math.max(0, ctx.currentTime - at);
+  src.start(at + late, late * rate);
+  if (!(ctx instanceof Tone.OfflineContext)) src.onended = () => gate.disconnect();
+  return { src, gate, ends: at + buf.duration / rate };
+}
+
+/** Bells, bars and strings (tones.ts): a buffer every few semitones, played at the right speed. */
+function struck(c: ToneCfg): Voice {
+  const filter = new Tone.Filter(toneHz(1), 'lowpass');
+  const ctx = filter.context;
+  const out = ctx.createGain();
+  // evened out against the voices these stand beside
+  out.gain.value = c.kind === 'bell' ? 0.36 : c.kind === 'chord' ? 1.15 * Math.pow(10, c.level / 20) : c.kind === 'lead' ? 1.2 : 0.75;
+  Tone.connect(out, filter);
+  const mono = c.kind === 'bass' || c.kind === 'lead';
+  const sig = JSON.stringify(c);
+  let base = defaultParams();
+  let sounding: ReturnType<typeof playBuffer>[] = [];
+  const note = (root: number, layer: number, d: number) => kept(`${sig}|${d}|${root}|${layer}|${ctx.sampleRate}`, ctx, () => renderTone(c, root, layer, decayFactor(d), ctx.sampleRate));
+  const near = (decay: number) => Math.round(decay * 20) / 20;
+  let warm: ReturnType<typeof setTimeout> | undefined;
+  if (!(ctx instanceof Tone.OfflineContext)) {
+    // the two octaves this kind mostly plays, ahead of time, one note per task
+    const from = rootOf(c.kind === 'bass' ? 28 : c.kind === 'chord' ? 51 : 60);
+    let i = 0;
+    const next = () => {
+      if (i > 24 / ROOT_STEP) return;
+      note(from + i * ROOT_STEP, TONE_LAYERS - 1, near(base.decay));
+      i++;
+      warm = setTimeout(next, 8);
+    };
+    warm = setTimeout(next, 60);
+  }
+  const end = (n: ReturnType<typeof playBuffer>, t: number, seconds: number) => {
+    n.gate.gain.setTargetAtTime(0, t, seconds / 5);
+    n.src.stop(t + seconds * 1.6);
+  };
+  return {
+    node: filter,
+    trigger(time, vel, notes, o = {}) {
+      const p = o.params ?? base;
+      filter.frequency.setValueAtTime(toneHz(p.tone), time);
+      const d = near(p.decay);
+      sounding = sounding.filter((n) => n.ends > time);
+      // a string under one finger: the new note stops the old one
+      if (mono) { sounding.forEach((n) => end(n, time, 0.02)); sounding = []; }
+      for (const m of mono ? notes.slice(0, 1) : notes) {
+        const midi = Math.min(108, Math.max(21, m + p.tune));
+        const root = rootOf(midi);
+        const buf = note(root, toneLayer(vel), d);
+        while (sounding.length >= MAX_NOTES) end(sounding.shift()!, time, 0.03);
+        const n = playBuffer(ctx, buf, time, Math.pow(2, (midi - root) / 12), out);
+        n.gate.gain.setValueAtTime(vel, time);
+        sounding.push(n);
+      }
+    },
+    setParams(p) {
+      base = p;
+      filter.frequency.value = toneHz(p.tone);
+    },
+    dispose() {
+      clearTimeout(warm);
+      out.disconnect();
+      filter.dispose();
+    },
+  };
+}
+
+/** Seconds an acid note can wait for the slide that ends it, and for the key that is held down. */
+const ACID_HOLD = 1;
+const ACID_KEY = 2.5;
+
+/** The acid machine (acid.ts). It never starts afresh: a new note, a slide or a release goes on from the state it is in. */
+function acid(c: BassCfg): Voice {
+  const filter = new Tone.Filter(toneHz(1), 'lowpass');
+  const ctx = filter.context;
+  const sr = ctx.sampleRate;
+  const out = ctx.createGain();
+  out.gain.value = 0.85;
+  Tone.connect(out, filter);
+  let base = defaultParams();
+  let now: { from: number; states: AcidState[]; node: ReturnType<typeof playBuffer>; midi: number; accent: number; spec: AcidSpec; open: boolean } | null = null;
+  let pressed: number | null = null;
+  let pressing = false;
+
+  const go = (time: number, midi: number, accent: number, spec: AcidSpec, gate: number, slide: boolean, open = false) => {
+    // the last saved state before `time`; what it was playing stops there and this goes on
+    let at = time;
+    let state = acidState(midi);
+    if (now && time > now.from) {
+      const i = Math.floor(((time - now.from) * sr) / SNAP + 1e-6);
+      if (i < now.states.length) {
+        state = now.states[i];
+        at = now.from + (i * SNAP) / sr;
+        if (!slide) state = { ...state, y: [...state.y], env: 1, pitch: midi };
+      }
+    }
+    if (now && now.node.ends > at) now.node.src.stop(Math.max(at, ctx.currentTime));
+    const r = renderAcid(spec, state, midi, accent, Math.round((gate + time - at) * sr), Math.ceil((gate + 0.06 + time - at) * sr), sr);
+    const buf = ctx.createBuffer(1, r.out.length, sr);
+    buf.copyToChannel(r.out, 0);
+    now = { from: at, states: r.states, node: playBuffer(ctx, buf, at, 1, out), midi, accent, spec, open };
+  };
+  const specOf = (p: SoundParams): AcidSpec => ({
+    square: c.osc === 'square',
+    // the brightness knob is this machine's cutoff
+    cutoff: c.base * Math.pow(2, (p.tone - 1) * 2),
+    octaves: c.octaves,
+    resonance: Math.min(1.1, c.Q / 11),
+    decay: c.decay * decayFactor(p.decay),
+    drive: c.drive ?? 0,
+  });
+  const releaseHeld = (time: number) => {
+    if (now?.open) go(time, now.midi, now.accent, now.spec, 0, true);
+    pressed = null;
+  };
+  const voice: Voice = {
+    node: filter,
+    trigger(time, vel, notes, o = {}) {
+      const p = o.params ?? base;
+      filter.frequency.setValueAtTime(toneHz(Math.min(1, p.tone + 0.25)), time);
+      const midi = Math.min(84, Math.max(16, (notes[0] ?? 36) + p.tune));
+      go(time, midi, vel * vel, specOf(p), o.hold ? (o.gate ? o.gate * 1.1 : pressing ? ACID_KEY : ACID_HOLD) : o.gate ?? GATE_16TH, !!o.slide && !!now?.open, o.hold);
+    },
+    press(time, vel, notes) {
+      pressing = true;
+      voice.trigger(time, vel, notes, { hold: true });
+      pressing = false;
+      pressed = notes[0] ?? null;
+    },
+    lift: (time, notes) => { if (pressed === (notes[0] ?? null)) releaseHeld(time); },
+    releaseHeld,
+    setParams(p) {
+      base = p;
+      filter.frequency.value = toneHz(Math.min(1, p.tone + 0.25));
+    },
+    dispose() {
+      out.disconnect();
+      filter.dispose();
+    },
+  };
+  return voice;
+}
+
 /** `preset` is a built-in preset id, or a ready-made patch (an evolved sound). */
 export function createVoice(kind: TrackKind, preset: string | VoiceConfig, source: SamplerSource): Voice {
   const cfg = typeof preset === 'string' ? getPreset(kind, preset).config : preset;
   if ((cfg.kind === 'kick' || cfg.kind === 'snare' || cfg.kind === 'hat') && (cfg.model ?? 0) >= 0.5) return modelled(cfg);
+  if (isTone(cfg)) return struck(cfg as ToneCfg);
+  if (cfg.kind === 'bass' && (cfg.model ?? 0) >= 0.5 && (cfg.acid ?? 0) >= 0.5) return acid(cfg);
   if ((cfg.kind === 'bass' || cfg.kind === 'lead' || cfg.kind === 'chord') && (cfg.model ?? 0) >= 0.5) return rich(cfg);
   switch (cfg.kind) {
     case 'kick': return kick(cfg);

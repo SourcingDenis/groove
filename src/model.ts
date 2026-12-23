@@ -1,3 +1,5 @@
+import { fillParams, isDeviceKind } from './devices';
+import { cleanLfo } from './lfo';
 import type { VoiceConfig } from './presets';
 
 export type TrackKind = 'kick' | 'snare' | 'hat' | 'bass' | 'lead' | 'chord' | 'bell' | 'sampler';
@@ -59,7 +61,7 @@ export interface SoundParams {
   tone: number; // 0..1 brightness (low-pass)
 }
 
-export type DeviceKind = 'eq' | 'comp' | 'filter' | 'sat' | 'delay' | 'reverb' | 'chorus';
+export type DeviceKind = 'eq' | 'comp' | 'filter' | 'sat' | 'crush' | 'delay' | 'reverb' | 'chorus' | 'phaser' | 'width';
 
 /** One effect in a track's chain (see devices.ts for the parameters of each kind). */
 export interface Device {
@@ -70,6 +72,21 @@ export interface Device {
 }
 
 export const MAX_DEVICES = 6;
+
+export type LfoShape = 'sine' | 'triangle' | 'saw' | 'square' | 'random';
+/** A slow (or fast) wave that moves one setting of a track in time with the beat (see lfo.ts). */
+export interface Lfo {
+  id: string;
+  on: boolean;
+  /** tone | vol | pan | d:<deviceId>.cutoff */
+  target: string;
+  shape: LfoShape;
+  /** steps per cycle, one of LFO_RATES */
+  rate: number;
+  /** 0..1 */
+  depth: number;
+}
+export const MAX_LFOS = 2;
 
 export interface Track {
   name: string;
@@ -97,6 +114,8 @@ export interface Track {
   slices: number;
   /** effects after the instrument, in order */
   devices: Device[];
+  /** absent = nothing moves by itself */
+  lfos?: Lfo[];
   /** index into the clip palette (--clip-N); the colour of this track's column in Session */
   color: number;
 }
@@ -260,7 +279,7 @@ const PATTERN_NAMES = [
 
 /** What a new track starts with. Saved projects name their presets, so changing one here never changes an old beat. */
 export const DEFAULT_PRESET: Record<TrackKind, string> = {
-  kick: '909x', snare: '909x', hat: '909x', bass: 'sawx', lead: 'squarex', chord: 'padx', bell: 'bell', sampler: 'default',
+  kick: '909x', snare: '909x', hat: '909x', bass: 'sawx', lead: 'squarex', chord: 'padx', bell: 'bellx', sampler: 'default',
 };
 
 export const defaultParams = (): SoundParams => ({ tune: 0, decay: 0.5, tone: 1 });
@@ -368,7 +387,15 @@ export function migrate(raw: unknown): Project | null {
       else delete pt.follow;
     }
   }
-  p.tracks.forEach((t) => { t.devices ??= []; });
+  p.tracks.forEach((t) => {
+    t.devices = (t.devices ?? []).filter((d) => isDeviceKind(d.kind));
+    // a setting that did not exist when the project was saved gets the value that sounds as it did then
+    for (const d of t.devices) d.params = fillParams(d.kind, d.params);
+    if (t.lfos === undefined) return;
+    const ok = Array.isArray(t.lfos) ? t.lfos.map((l) => cleanLfo(t, l)).filter((l) => l !== null).slice(0, MAX_LFOS) : [];
+    if (ok.length) t.lfos = ok;
+    else delete t.lfos;
+  });
   p.tracks.forEach((t, i) => { if (typeof t.color !== 'number') t.color = [0, 1, 2, 4, 7, 9, 11, 13][i % 8]; });
   if (!QUANTS.includes(p.quant)) p.quant = 16;
   if (typeof p.master !== 'number') p.master = 0;

@@ -33,6 +33,12 @@ export function columns(p: Project): Column[] {
   return out;
 }
 
+/** The mixer's strips: the columns, with every drum a strip of its own after the Beat when it is unfolded. */
+export const strips = (p: Project, cols: Column[], unfolded: boolean): Column[] =>
+  cols.flatMap((c) => (c.kind === 'beat' && unfolded
+    ? [c, ...c.tracks.map((t): Column => ({ id: `d${t}`, kind: p.tracks[t].kind, tracks: [t], color: p.tracks[t].color, name: p.tracks[t].name }))]
+    : [c]));
+
 /** The column a track belongs to. */
 export const columnOf = (cols: Column[], track: number) => cols.find((c) => c.tracks.includes(track)) ?? null;
 

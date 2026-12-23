@@ -1,6 +1,10 @@
 import * as Tone from 'tone';
 import { delaySeconds, FILTER_TYPES } from '../devices';
+import { crushCurve, softenCurve } from '../mixer';
 import type { Device } from '../model';
+import { barrier } from './barrier';
+import { spaceFor } from './room';
+import { sideOf } from './strip';
 
 /** One effect in the audio graph. Bypass is a cross-fade, so switching it never clicks and the effect keeps running. */
 export interface BuiltDevice {
@@ -9,6 +13,8 @@ export interface BuiltDevice {
   apply(params: Record<string, number>, at?: number): void;
   setOn(on: boolean): void;
   dispose(): void;
+  /** what an LFO can move here: a filter's detune, in cents */
+  detune?: Tone.Signal<'cents'>;
   /** resolves once a convolution reverb has built its impulse response */
   ready?: Promise<unknown>;
 }
@@ -22,6 +28,23 @@ interface Core {
   apply(p: Record<string, number>, at?: number): void;
   nodes: Tone.ToneAudioNode[];
   ready?: Promise<unknown>;
+  /** stops what would still happen later */
+  stop?(): void;
+  detune?: Tone.Signal<'cents'>;
+}
+
+/** Curves reach this far past full scale: inside a chain a signal may be louder than what comes out. */
+const HEAD = 4;
+
+/** Room, hall and plate as loud as the classic reverb at the same Mix (measured on a chord). */
+const SPACE_LEVEL = [0.42, 0.36, 0.67];
+
+/** Both sides folded into one. */
+function oneChannel(gain: number) {
+  const g = new Tone.Gain(gain);
+  g.channelCount = 1;
+  g.channelCountMode = 'explicit';
+  return g;
 }
 
 function core(d: Device): Core {
@@ -57,7 +80,7 @@ function core(d: Device): Core {
     case 'filter': {
       const fx = new Tone.Filter(2000, 'lowpass');
       return {
-        head: fx, tail: fx, nodes: [fx],
+        head: fx, tail: fx, nodes: [fx], detune: fx.detune,
         apply: (p, at) => {
           fx.type = FILTER_TYPES[Math.round(p.type)] ?? 'lowpass';
           fx.frequency.rampTo(p.cutoff, RAMP, at);
@@ -98,9 +121,63 @@ function core(d: Device): Core {
       fb.connect(delay);
       peak.connect(wet); // tapped after the filters: even the first repeat is already darker and coloured
       wet.connect(tail);
+      const nodes: Tone.ToneAudioNode[] = [head, tail, dry, delay, lp, hp, peak, sweep, fb, wet];
+      // ping-pong and tape are built when they are first asked for: a plain delay stays the light thing it was
+      let cross: { mono: Tone.Gain; left: Tone.Merge; swap: Tone.Merge } | null = null;
+      let crossed = false;
+      const path = (on: boolean) => {
+        if (on === crossed) return;
+        crossed = on;
+        if (!cross) {
+          // everything enters on the left, and each round of the loop changes sides
+          const mono = oneChannel(1.25);
+          const left = new Tone.Merge(2);
+          const split = new Tone.Split(2);
+          const swap = new Tone.Merge(2);
+          mono.connect(left, 0, 0);
+          fb.connect(split);
+          split.connect(swap, 0, 1);
+          split.connect(swap, 1, 0);
+          nodes.push(mono, left, split, swap);
+          cross = { mono, left, swap };
+        }
+        if (on) {
+          head.disconnect(delay); fb.disconnect(delay);
+          head.connect(cross.mono); cross.left.connect(delay); cross.swap.connect(delay);
+        } else {
+          head.disconnect(cross.mono); cross.left.disconnect(delay); cross.swap.disconnect(delay);
+          head.connect(delay); fb.connect(delay);
+        }
+      };
+      let worn: { curve(x: number): void; wow: Tone.Gain; flutter: Tone.Gain } | null = null;
+      const tape = (x: number, at?: number) => {
+        if (!worn && x <= 0) return;
+        if (!worn) {
+          const into = new Tone.Gain(1 / HEAD);
+          const shaper = new Tone.WaveShaper();
+          const back = new Tone.Gain(HEAD);
+          delay.disconnect(lp);
+          delay.chain(into, shaper, back, lp);
+          // plain gains between the oscillators and the time: they add to it, the note value stays set
+          const wow = new Tone.Gain(0);
+          const flutter = new Tone.Gain(0);
+          const slow = new Tone.Oscillator(0.7, 'sine').connect(wow).start();
+          const fast = new Tone.Oscillator(5.3, 'sine').connect(flutter).start();
+          wow.connect(delay.delayTime);
+          flutter.connect(delay.delayTime);
+          nodes.push(into, shaper, back, wow, flutter, slow, fast);
+          worn = { wow, flutter, curve: (v) => { shaper.curve = softenCurve(v, HEAD); } };
+        }
+        worn.curve(x);
+        worn.wow.gain.rampTo(0.0022 * x, RAMP, at);
+        worn.flutter.gain.rampTo(0.00012 * x, RAMP, at);
+      };
+      let worth = -1;
       return {
-        head, tail, nodes: [head, tail, dry, delay, lp, hp, peak, sweep, fb, wet],
+        head, tail, nodes,
         apply: (p, at) => {
+          path(Math.round(p.mode ?? 0) === 1);
+          if ((p.tape ?? 0) !== worth) { worth = p.tape ?? 0; tape(worth, at); }
           delay.delayTime.value = delaySeconds(p.time, Tone.getTransport().bpm.value);
           fb.gain.rampTo(p.feedback, RAMP, at);
           // the loop gain at the colour is feedback × focus: keep it under 1 or the echoes would run away
@@ -121,18 +198,73 @@ function core(d: Device): Core {
       const head = new Tone.Gain(1);
       const mixer = new Tone.CrossFade(0.3); // 0 = dry (a), 1 = wet (b): the same equal-power law Tone's own effects use
       const pre = new Tone.Delay({ delayTime: 0.01, maxDelay: 0.5 });
-      const fx = new Tone.Reverb({ decay: 2.5, preDelay: 0.01, wet: 1 });
       const hp = new Tone.Filter({ frequency: 20, type: 'highpass', Q: 0.5 });
       const lp = new Tone.Filter({ frequency: 18000, type: 'lowpass', Q: 0.5 });
       const band = new Tone.Filter({ frequency: 1000, type: 'peaking', Q: 0.8, gain: 0 });
       head.connect(mixer.a);
-      head.chain(pre, fx, hp, lp, band, mixer.b);
+      head.connect(pre);
+      hp.chain(lp, band, mixer.b);
+      const nodes: Tone.ToneAudioNode[] = [head, mixer, pre, hp, lp, band];
+      // the classic noise or a computed space, each built when it is first wanted; the other one's tail rings out
+      let classic: Tone.Reverb | null = null;
+      let space: Tone.Convolver | null = null;
+      let level: Tone.Gain | null = null;
+      let from: Tone.ToneAudioNode | null = null;
+      const feed = (to: Tone.ToneAudioNode) => {
+        if (from === to) return;
+        if (from) pre.disconnect(from);
+        pre.connect(to);
+        from = to;
+      };
       let decay = 2.5;
+      const noise = () => {
+        if (!classic) {
+          classic = new Tone.Reverb({ decay: 2.5, preDelay: 0.01, wet: 1 });
+          decay = 2.5;
+          classic.connect(hp);
+          nodes.push(classic);
+        }
+        feed(classic);
+        return classic;
+      };
+      if (Math.round(d.params.type ?? 0) === 0) noise();
+      let shown = '';
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const load = (type: number, seconds: number) => {
+        const ctx = head.context;
+        const sides = spaceFor(type, seconds, ctx.sampleRate);
+        const buf = ctx.createBuffer(2, sides[0].length, ctx.sampleRate);
+        sides.forEach((x, ch) => buf.copyToChannel(x, ch));
+        level!.gain.value = SPACE_LEVEL[type - 1] ?? 1;
+        space!.buffer = new Tone.ToneAudioBuffer(buf);
+      };
+      const place = (type: number, seconds: number) => {
+        const key = `${type}|${seconds.toFixed(1)}`;
+        const first = !space;
+        if (!space) {
+          space = new Tone.Convolver({ normalize: true });
+          level = new Tone.Gain(1);
+          space.chain(level, hp);
+          nodes.push(space, level);
+        }
+        feed(space);
+        if (key === shown) return;
+        shown = key;
+        clearTimeout(timer);
+        // a dragged Tail asks for dozens of spaces: only the one it stops at is computed
+        if (first || head.context instanceof Tone.OfflineContext) load(type, seconds);
+        else timer = setTimeout(() => load(type, seconds), 120);
+      };
       return {
-        head, tail: mixer, nodes: [head, mixer, pre, fx, hp, lp, band], ready: fx.ready,
+        head, tail: mixer, nodes, ready: (classic as Tone.Reverb | null)?.ready, stop: () => clearTimeout(timer),
         apply: (p, at) => {
-          // a new decay rebuilds the impulse response: only do it when it really changed
-          if (Math.abs(p.decay - decay) > 0.04) { decay = p.decay; fx.decay = p.decay; }
+          const type = Math.round(p.type ?? 0);
+          if (type > 0) place(type, p.decay);
+          else {
+            const fx = noise();
+            // a new decay rebuilds the impulse response: only do it when it really changed
+            if (Math.abs(p.decay - decay) > 0.04) { decay = p.decay; fx.decay = p.decay; }
+          }
           pre.delayTime.rampTo(p.predelay, RAMP, at);
           hp.frequency.rampTo(p.lowcut, RAMP, at);
           lp.frequency.rampTo(p.highcut, RAMP, at);
@@ -153,6 +285,84 @@ function core(d: Device): Core {
         },
       };
     }
+    case 'crush': {
+      // An old sampler without a worklet: the sound is multiplied by a train of pulses, which is what taking samples
+      // at a low rate does (foldback and all), and a filter at half that rate joins them up again.
+      const head = new Tone.Gain(1);
+      const tail = new Tone.Gain(1);
+      const dry = new Tone.Gain(0.4);
+      const wet = new Tone.Gain(0.6);
+      const into = new Tone.Gain(1 / HEAD);
+      const steps = new Tone.WaveShaper();
+      const back = new Tone.Gain(HEAD);
+      const taken = new Tone.Gain(1);
+      const lp = new Tone.Filter({ frequency: 4500, type: 'lowpass', Q: 0.5 });
+      const ctx = head.context;
+      const real = new Float32Array(24).fill(2);
+      real[0] = 0;
+      const pulses = new Tone.ToneOscillatorNode({ context: ctx, frequency: 9000 });
+      pulses.setPeriodicWave(ctx.createPeriodicWave(real, new Float32Array(24), { disableNormalization: true }));
+      pulses.connect(taken.gain);
+      pulses.start(ctx instanceof Tone.OfflineContext ? 0 : undefined);
+      head.connect(dry);
+      dry.connect(tail);
+      head.chain(into, steps, back, taken, lp, wet, tail);
+      let bits = 0;
+      return {
+        head, tail, nodes: [head, tail, dry, wet, into, steps, back, taken, lp, pulses],
+        apply: (p, at) => {
+          const b = Math.round(p.bits);
+          if (b !== bits) { bits = b; steps.curve = crushCurve(b, HEAD); }
+          pulses.frequency.rampTo(p.rate, RAMP, at);
+          lp.frequency.rampTo(p.rate / 2, RAMP, at);
+          dry.gain.rampTo(1 - p.mix, RAMP, at);
+          wet.gain.rampTo(p.mix, RAMP, at);
+        },
+      };
+    }
+    case 'phaser': {
+      const fx = new Tone.Phaser({ frequency: 0.2, octaves: 3, stages: 6, Q: 0.7, baseFrequency: 250, wet: 0.5 });
+      return {
+        head: fx, tail: fx, nodes: [fx],
+        apply: (p, at) => {
+          fx.frequency.value = p.rate;
+          fx.octaves = p.depth;
+          fx.baseFrequency = p.base;
+          fx.wet.rampTo(p.mix, RAMP, at);
+        },
+      };
+    }
+    case 'width': {
+      const head = new Tone.Gain(1);
+      const tail = new Tone.Gain(1);
+      const mid = oneChannel(1);
+      head.connect(mid);
+      mid.connect(tail);
+      const side = sideOf(head, 0.5);
+      const own = new Tone.Gain(1);
+      side.output.connect(own);
+      // a late copy of the middle, added on one side and taken off the other: in mono it is gone
+      const late = new Tone.Delay({ delayTime: 0.013, maxDelay: 0.05 });
+      const added = new Tone.Gain(0);
+      const minus = new Tone.Gain(-1);
+      const pair = new Tone.Merge(2);
+      mid.chain(late, added);
+      added.connect(pair, 0, 0);
+      added.connect(minus);
+      minus.connect(pair, 0, 1);
+      const hp = new Tone.Filter({ frequency: 150, type: 'highpass', Q: 0.7 });
+      own.connect(hp);
+      pair.connect(hp);
+      hp.connect(tail);
+      return {
+        head, tail, nodes: [head, tail, mid, ...side.nodes, own, late, added, minus, pair, hp],
+        apply: (p, at) => {
+          own.gain.rampTo(p.width, RAMP, at);
+          added.gain.rampTo(p.spread * 0.7, RAMP, at);
+          hp.frequency.rampTo(p.mono, RAMP, at);
+        },
+      };
+    }
   }
 }
 
@@ -163,15 +373,19 @@ export function buildDevice(d: Device): BuiltDevice {
   input.connect(fade.a);
   input.connect(c.head);
   c.tail.connect(fade.b);
+  const output = barrier();
+  fade.connect(output);
   c.apply(d.params);
   return {
     input,
-    output: fade,
+    output,
     apply: c.apply,
     setOn: (on) => fade.fade.rampTo(on ? 1 : 0, RAMP),
     ready: c.ready,
+    detune: c.detune,
     dispose() {
-      [input, fade, ...c.nodes].forEach((n) => n.dispose());
+      c.stop?.();
+      [input, fade, output, ...c.nodes].forEach((n) => n.dispose());
     },
   };
 }

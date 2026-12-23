@@ -2,7 +2,9 @@ import * as Tone from 'tone';
 import type { MuteScene, Project } from '../model';
 import type { Store } from '../store/store';
 import { setupContext, unlock } from './context';
+import { barrier } from './barrier';
 import { buildDevice, type BuiltDevice } from './devices';
+import { lfoPoints, reachOf } from '../lfo';
 import { chainSignature, chainTailSeconds, delaySeconds, SEND_DELAY_TIME } from '../devices';
 import { arrangementAt, arrBars, songAt, songMoved, songNext, songStart } from '../arrangement';
 import { previewTimes, type GenHit } from '../lab/generate';
@@ -11,6 +13,7 @@ import { MasterBus, SendReverb } from './bus';
 import { Strip } from './strip';
 import { createVoice, type Voice } from './instruments';
 import { clampPatch } from '../lab/genome';
+import { Scope, type ScopeRead } from './scope';
 import { getPreset, ringSeconds, type VoiceConfig } from '../presets';
 import { getSample } from './samples';
 import { ACCENT_VEL, applyFollow, applyLaunches, duckPoints, duckSources, effectiveParams, expandHits, type Placement, queuedSceneOf, queueScene, quantizeHit, STOP, type TickMark, type TrackLaunch, type Trigger, triggerForTrack, audibleTracks, clipsOf, trackLength } from './sequencer';
@@ -87,13 +90,17 @@ export class Engine {
   private channels: Strip[] = [];
   /** per-track entry gain: voices feed this, it feeds the channel (sidechain ducking automates it) */
   private inputs: Tone.Gain[] = [];
+  /** per track: after the devices and the ducking, so that an LFO on the volume multiplies with both */
+  private swells: Tone.Gain[] = [];
+  /** per track and LFO: the wave, how deep it goes, and where it goes; the wave survives a change of target */
+  private lfos: { wave: Tone.Signal; depth: Tone.Gain; to: string; stands: number }[][] = [];
   private voicePreset: string[] = [];
   /** per track: seconds its current voice keeps sounding after a note (see `ringSeconds`) */
   private voiceRing: number[] = [];
   /** per track: what `sync` last pushed to the graph, so an edit elsewhere leaves this track's nodes alone */
   private syncSig: string[] = [];
   /** per track: the voice plugs into `entry`, the devices follow, the last one feeds `inputs[i]` */
-  private chains: { sig: string; entry: Tone.Gain; devices: BuiltDevice[]; ids: string[]; tail: number }[] = [];
+  private chains: { sig: string; entry: Tone.Delay; devices: BuiltDevice[]; ids: string[]; tail: number }[] = [];
   private meters: Tone.Meter[] = [];
   /** peak readings, one per track and the master last; made when a mixer first asks */
   private peakTaps: Tone.Analyser[] = [];
@@ -113,6 +120,7 @@ export class Engine {
   private revReturn!: Tone.Filter;
   private reverb!: SendReverb;
   private analyser?: Tone.Analyser;
+  private scopeTap?: Scope;
   private masterGain!: Tone.Gain;
   private masterMeter!: Tone.Meter;
   private bus!: MasterBus;
@@ -406,6 +414,28 @@ export class Engine {
     return { level: v <= -60 ? 0 : Math.min(1, (v + 60) / 60), reduction: Math.abs(this.bus.reduction) };
   }
 
+  /**
+   * Offline only: the output carries every track by itself, after its fader, two channels each, instead of the mix.
+   */
+  splitTracks() {
+    const ctx = Tone.getContext();
+    this.bus.output.disconnect();
+    const merge = ctx.createChannelMerger(this.channels.length * 2);
+    this.channels.forEach((strip, i) => {
+      const split = ctx.createChannelSplitter(2);
+      Tone.connect(strip.output, split);
+      split.connect(merge, 0, i * 2);
+      split.connect(merge, 1, i * 2 + 1);
+    });
+    merge.connect(ctx.rawContext.destination);
+  }
+
+  /** The spectrum and loudness of the finished mix; the listening nodes are made when a mixer first asks. */
+  scope(): ScopeRead | null {
+    if (!this.built) return null;
+    return (this.scopeTap ??= new Scope(this.bus.output)).read();
+  }
+
   /** FFT bins in dB (64), or null before the graph exists. */
   bins(): Float32Array | null {
     return this.analyser ? (this.analyser.getValue() as Float32Array) : null;
@@ -526,6 +556,7 @@ export class Engine {
       voice.node.connect(chain.entry);
       voice.setParams(withAutomation(track, this.autoOf(i)).params);
       this.liveVoices[i] = voice;
+      this.syncLfos(i, track);
     }
     return voice;
   }
@@ -812,7 +843,10 @@ export class Engine {
     this.voices.forEach((v) => {
       const strip = new Strip();
       const ch = strip.output.connect(dry);
-      const input = new Tone.Gain(1).connect(strip.input);
+      const swell = new Tone.Gain(1).connect(strip.input);
+      const input = new Tone.Gain(1).connect(swell);
+      this.swells.push(swell);
+      this.lfos.push([]);
       const a = new Tone.Gain(0).connect(this.delay);
       const b = new Tone.Gain(0).connect(this.reverb.input);
       const meter = new Tone.Meter({ smoothing: 0.8 });
@@ -862,9 +896,11 @@ export class Engine {
   }
 
   private teardown() {
+    this.scopeTap?.dispose();
+    this.scopeTap = undefined;
     this.voices.forEach((v) => v.dispose());
     this.liveVoices.forEach((v) => v?.dispose());
-    [...this.channels, ...this.inputs, ...this.sendA, ...this.sendB, ...this.peakTaps, ...this.meters, ...this.nodes].forEach((n) => n.dispose());
+    [...this.channels, ...this.inputs, ...this.swells, ...this.lfos.flat().flatMap((l) => [l.wave, l.depth]), ...this.sendA, ...this.sendB, ...this.peakTaps, ...this.meters, ...this.nodes].forEach((n) => n.dispose());
     if (this.built) { this.bus.dispose(); this.reverb.dispose(); }
     this.chains.forEach((c) => this.disposeChain(c));
     this.chains = [];
@@ -872,6 +908,8 @@ export class Engine {
     this.liveVoices = [];
     this.channels = [];
     this.inputs = [];
+    this.swells = [];
+    this.lfos = [];
     this.sendA = [];
     this.sendB = [];
     this.meters = [];
@@ -902,7 +940,7 @@ export class Engine {
       // instead of re-setting every voice and every device (hundreds of AudioParam events) per slider tick
       // a delay's time is a note value, so the tempo is one of its settings
       const tempo = eff.devices.some((d) => d.kind === 'delay') ? p.bpm : 0;
-      const sig = JSON.stringify([tempo, eff.vol, eff.pan, eff.sendA, eff.sendB, eff.params, eff.devices.map((d) => [d.id, d.kind, d.on, d.params])]);
+      const sig = JSON.stringify([tempo, eff.vol, eff.pan, eff.sendA, eff.sendB, eff.params, eff.devices.map((d) => [d.id, d.kind, d.on, d.params]), eff.lfos]);
       if (sig === this.syncSig[i]) return;
       this.syncSig[i] = sig;
       if (!this.autoVals.has(`${i}|vol`)) this.channels[i].volume.value = track.vol <= -60 ? -Infinity : track.vol;
@@ -912,12 +950,72 @@ export class Engine {
       this.voices[i].setParams(eff.params);
       this.liveVoices[i]?.setParams(eff.params);
       this.syncChain(i, eff.devices);
+      this.syncLfos(i, track);
     });
+  }
+
+  /** The nodes an LFO's target stands for now. Voices and chains are replaced while the song plays, so this is asked again. */
+  private lfoSinks(i: number, target: string): Tone.InputNode[] {
+    if (target === 'vol') return [this.swells[i].gain];
+    if (target === 'pan') return [this.channels[i].pan];
+    if (target === 'tone') return [this.voices[i], this.liveVoices[i]].flatMap((v) => (v?.node instanceof Tone.Filter ? [v.node.detune] : []));
+    const chain = this.chains[i];
+    const detune = chain?.devices[chain.ids.indexOf(target.slice(2, target.indexOf('.')))]?.detune;
+    return detune ? [detune] : [];
+  }
+
+  private syncLfos(i: number, track: Project['tracks'][number]) {
+    const want = track.lfos ?? [];
+    const have = this.lfos[i];
+    while (have.length > want.length) {
+      const l = have.pop()!;
+      l.wave.dispose();
+      l.depth.dispose();
+    }
+    want.forEach((l, k) => {
+      let n = have[k];
+      if (!n) {
+        n = { wave: new Tone.Signal(0), depth: new Tone.Gain(0), to: '', stands: 0 };
+        n.wave.connect(n.depth);
+        have[k] = n;
+      }
+      const amount = l.on ? l.depth * reachOf(l.target) : 0;
+      if (n.to !== l.target) { n.depth.gain.cancelScheduledValues(0); n.depth.gain.value = amount; }
+      else n.depth.gain.rampTo(amount, 0.03);
+      n.to = l.target;
+      n.depth.disconnect();
+      // a plain gain adds to what the parameter is set to; a signal would take the parameter over
+      for (const sink of this.lfoSinks(i, l.target)) n.depth.connect(sink);
+    });
+  }
+
+  /** Draws the waves of the next two steps. Even steps only: swing delays the odd ones. */
+  private runLfos(project: Project, at: number, time: number, stepSeconds: number) {
+    if (at % 2) return;
+    project.tracks.forEach((t, i) => t.lfos?.forEach((l, k) => {
+      const n = this.lfos[i]?.[k];
+      if (!n || !l.on) return;
+      n.wave.cancelScheduledValues(time);
+      n.wave.setValueAtTime(n.stands, time);
+      for (const p of lfoPoints(l, at, 2, n.stands, 0.003 / stepSeconds)) {
+        n.wave.linearRampToValueAtTime(p.v, time + p.at * stepSeconds);
+        n.stands = p.v;
+      }
+    }));
+  }
+
+  /** The song stopped: everything eases back to where its knob stands. */
+  private restLfos(at: number) {
+    for (const n of this.lfos.flat()) {
+      n.wave.cancelAndHoldAtTime(at);
+      n.wave.linearRampToValueAtTime(0, at + 0.05);
+      n.stands = 0;
+    }
   }
 
   /** entry -> d1 -> d2 -> ... -> sink; the voice (if given) plugs into the entry */
   private makeChain(devices: Project['tracks'][number]['devices'], voiceNode: Tone.ToneAudioNode | null, sink: Tone.ToneAudioNode) {
-    const entry = new Tone.Gain(1);
+    const entry = barrier();
     const built = devices.map((d) => buildDevice(d));
     let prev: Tone.ToneAudioNode = entry;
     for (const b of built) {
@@ -929,7 +1027,7 @@ export class Engine {
     return { sig: chainSignature(devices), entry, devices: built, ids: devices.map((d) => d.id), tail: chainTailSeconds(devices, this.store.get().bpm) };
   }
 
-  private disposeChain(c: { entry: Tone.Gain; devices: BuiltDevice[] }) {
+  private disposeChain(c: { entry: Tone.Delay; devices: BuiltDevice[] }) {
     c.entry.dispose();
     c.devices.forEach((d) => d.dispose());
   }
@@ -1026,6 +1124,7 @@ export class Engine {
 
   /** Playback ended: every automated parameter goes back to what the project stores. */
   private releaseAutomation(at: number) {
+    this.restLfos(at);
     if (!this.built) { this.autoVals.clear(); return; }
     const mixer = new Set<string>();
     for (const k of this.autoVals.keys()) {
@@ -1174,6 +1273,8 @@ export class Engine {
     if (this.marks.length > 4) this.marks.shift();
 
     this.runAutomation(project, launch, posOf, time);
+    // in the arrangement the waves belong to its bars, wherever playing began
+    this.runLfos(project, bar >= 0 ? bar * 16 + (g % 16) : g, time, stepSeconds);
 
     // a take is being tried out: only it is heard, the clips keep their place
     const alone = this.soloFrom !== null && time >= this.soloFrom - 0.01;

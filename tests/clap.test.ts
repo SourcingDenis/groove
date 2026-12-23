@@ -38,7 +38,7 @@ describe('the clap', () => {
   });
 
   it('can be added to an old project, and comes with a new Beat in one undo step', () => {
-    expect(NEW_TRACKS.map((k) => k.id)).toEqual(['kick', 'snare', 'clap', 'hat', 'bass', 'lead', 'chord', 'bell', 'sampler']);
+    expect(NEW_TRACKS.map((k) => k.id)).toEqual(['kick', 'snare', 'hat', 'clap', 'rim', 'tom', 'conga', 'open', 'ride', 'crash', 'shaker', 'cowbell', 'bass', 'lead', 'chord', 'bell', 'sampler']);
     const s = new Store(plainProject());
     s.addTrack('clap');
     expect(s.get().tracks[8]).toMatchObject({ name: 'Clap', kind: 'snare', preset: 'clapx' });

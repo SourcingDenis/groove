@@ -795,7 +795,7 @@
 {/snippet}
 
 {#snippet mixerPane()}
-    <MixerPage {project} {store} {engine} />
+    <MixerPage {project} {store} {engine} {playing} />
 {/snippet}
 
 {#snippet performPane()}

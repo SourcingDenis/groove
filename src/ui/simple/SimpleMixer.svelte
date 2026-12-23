@@ -2,14 +2,19 @@
   import { onMount } from 'svelte';
   import { tl } from '../../i18n.svelte';
   import type { Engine } from '../../engine/engine';
-  import type { Project } from '../../model';
+  import type { Project, TrackKind } from '../../model';
   import { dbToFader, faderToDb, formatDb, snapDb, FADER_MIN } from '../../mixer';
-  import { columnMuted, columnSolo, columnVol, shiftVols, type Column } from '../../simple';
+  import { columnMuted, columnSolo, columnVol, isDrum, shiftVols, strips, type Column } from '../../simple';
   import type { Store } from '../../store/store';
   import KindIcon from './KindIcon.svelte';
+  import { autoMix, mixing } from '../mixHelp.svelte';
 
   interface Props { project: Project; store: Store; engine: Engine; cols: Column[]; onMore: () => void }
   let { project, store, engine, cols, onMore }: Props = $props();
+
+  /** the drums as strips of their own, after the Beat's */
+  let unfolded = $state(false);
+  const shown = $derived(strips(project, cols, unfolded));
 
   // meters: the loudest track of each column
   let levels = $state<number[]>([]);
@@ -61,17 +66,21 @@
     e.preventDefault();
     setVol(c, snapDb(columnVol(project, c) + dir));
   }
-  const name = (c: Column) => (c.kind === 'beat' ? tl('Beat') : c.name);
+  const name = (c: Column) => (c.kind === 'beat' ? tl('Beat') : tl(c.name));
   const color = (c: Column) => `var(--clip-${c.color % 14})`;
 </script>
 
 <div class="mixer">
-  <div class="cols" class:many={cols.length > 4}>
-    {#each cols as c (c.id)}
+  <div class="cols" class:many={shown.length > 4}>
+    {#each shown as c (c.id)}
       {@const vol = columnVol(project, c)}
       {@const muted = columnMuted(project, c)}
       <div class="col" style:--c={color(c)} class:muted>
-        <span class="head" style:color={color(c)} title={name(c)}><KindIcon kind={c.kind} size={26} /><small>{name(c)}</small></span>
+        {#if c.kind === 'beat' && c.tracks.length > 1}
+          <button class="head" style:color={color(c)} aria-expanded={unfolded} aria-label={tl('Every drum by itself')} title={tl('Every drum by itself')} onclick={() => (unfolded = !unfolded)}><KindIcon kind={c.kind} size={26} /><small>{name(c)} {unfolded ? '‹' : '›'}</small></button>
+        {:else}
+          <span class="head" style:color={color(c)} title={name(c)}><KindIcon kind={c.id[0] === 'd' && isDrum(c.kind as TrackKind) ? 'beat' : c.kind} size={26} /><small>{name(c)}</small></span>
+        {/if}
         <button class="ms" class:on={muted} aria-pressed={muted} onclick={() => mute(c)} aria-label={tl('Mute {name}', { name: name(c) })}>M</button>
         <button class="ms solo" class:on={columnSolo(project, c)} aria-pressed={columnSolo(project, c)} onclick={() => solo(c)} aria-label={tl('Solo {name}', { name: name(c) })}>S</button>
         <div
@@ -97,7 +106,8 @@
       </div>
     {/each}
   </div>
-  <button class="more" onclick={onMore}>{tl('Pan, sends, sidechain, master')} ›</button>
+  <button class="more auto" disabled={mixing.busy} aria-busy={mixing.busy} onclick={() => autoMix(store)}>{mixing.busy ? tl('Listening…') : tl('Balance the mix')}</button>
+  <button class="more" onclick={onMore}>{tl('Pan, sends, sidechain, master, analyser')} ›</button>
 </div>
 
 <style>
@@ -107,6 +117,7 @@
   /* more than fit: the next one peeks in, like on the clip grid */
   .many .col { flex-basis: clamp(88px, calc(100vw / 3.6), 128px); }
   .head { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 6px; background: var(--surface-1); }
+  button.head { border: 0; border-radius: 0; }
   .head small { font-size: var(--fs-caption); color: var(--text-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ms { flex: 0 0 auto; min-height: 64px; border: 0; border-radius: 0; border-top: 1px solid var(--surface-0); background: var(--surface-1); color: var(--text-2); font-size: var(--fs-title); font-weight: 700; }
   .ms.on { background: var(--mute); color: var(--on-mute); }
@@ -119,5 +130,6 @@
   .meter { position: absolute; left: 50%; bottom: 0; width: 6px; margin-left: -3px; background: rgba(255, 255, 255, .55); border-radius: 3px 3px 0 0; transition: height 60ms linear; }
   /* white on a dark pill: legible over the fill, over the empty track and in both themes */
   .db { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 2px 8px; border-radius: 999px; background: rgba(0, 0, 0, .72); color: #fff; white-space: nowrap; font-size: var(--fs-body); font-variant-numeric: tabular-nums; pointer-events: none; }
+  .auto { color: var(--accent); font-weight: 600; }
   .more { flex: 0 0 auto; min-height: 48px; border: 0; border-radius: 0; border-top: 1px solid var(--surface-0); background: var(--surface-1); color: var(--text-2); }
 </style>
