@@ -5,6 +5,7 @@
   import { optionsOf } from '../../help/sets';
   import { labelOf } from '../../help/text';
   import type { ArticleText } from '../../help/types';
+  import { START_HASH } from '../site/route';
   import HelpArt from './HelpArt.svelte';
   import HelpText from './HelpText.svelte';
 
@@ -37,6 +38,7 @@
 <article bind:this={root}>
   <h1 tabindex="-1">{article.title}</h1>
   <p class="lead">{article.summary}</p>
+  {#if meta.id === 'first-beat' || meta.id === 'guide'}<a class="begin" href={START_HASH}>{tl('Make it step by step')} →</a>{/if}
 
   <dl class="ways">
     {@render way(tl('Computer and tablet'), meta.where, tl('Only on a phone'))}
@@ -96,6 +98,8 @@
   h3 { font: 700 18px var(--mono); }
   h2.small { margin: 0 0 var(--s-2); font-size: 17px; }
   .lead { font-size: 18px; color: var(--text-2); }
+
+  .begin { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--s-4); font-weight: 600; color: var(--on-accent); background: var(--accent); border-radius: 6px; text-decoration: none; }
 
   .ways { display: grid; gap: 4px var(--s-4); padding: var(--s-4); background: var(--surface-1); border: 1px solid var(--divider); border-radius: 8px; font-size: 14px; }
   .ways dt { color: var(--text-2); }

@@ -873,6 +873,7 @@ export const UK: Record<string, string> = {
   "Each track has a preset (kit, bass, pad, bell…), the macros Tune, Length and Brightness, and up to six effects: EQ, compressor, filter, saturator, dub delay, reverb, chorus. Let the kick duck the bass and chords for the pump of a club mix.": "Кожна доріжка має пресет (кіт, бас, пад, дзвін…), макроси «Тон», «Довжина» й «Яскравість» та до шести ефектів: еквалайзер, компресор, фільтр, сатуратор, даб-дилей, реверб, хорус. Нехай кік притискає бас і акорди — так виходить клубна «накачка».",
   "Scenes become a song": "Сцени стають піснею",
   "Launch scenes live, or place their clips on the timeline (up to 64 bars) and play the song back. Record your moves as automation, then export a WAV, or one file per track.": "Запускайте сцени наживо або розкладіть їхні кліпи на таймлайні (до 64 тактів) і програйте пісню. Запишіть свої рухи як автоматизацію, а тоді експортуйте WAV або по файлу на доріжку.",
+  "Make it step by step": "Зробити крок за кроком",
   "Your first beat in five minutes": "Ваш перший біт за пʼять хвилин",
   "Play / stop": "Грати / стоп",
   "Play notes (by key position, any layout)": "Грати ноти (за розташуванням клавіш, будь-яка розкладка)",

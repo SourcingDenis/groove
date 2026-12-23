@@ -1,5 +1,6 @@
 <script lang="ts">
   import { help } from './help/state.svelte';
+  import { APP_HASH, START_HASH } from './site/route';
   import Toast from './Toast.svelte';
   import { notify, notifyUndo, revalidateToast, showToast } from './toast.svelte';
   import Icon from './Icon.svelte';
@@ -131,6 +132,7 @@
   /** the empty default a first run was given: it goes once the guide has made a real project */
   let guideReplaces: string | null = null;
   function openGuide(fresh: boolean) {
+    help.open = null;
     sheet = null;
     genFor = null;
     editing = null;
@@ -558,14 +560,27 @@
     void listUserPresets().then((l) => (userPresets = l));
     void library.start().then(() => {
       libraryReady = true;
+      const first = welcomeToOffer(welcomeEnv(), library.firstRun);
+      if (toStart()) {
+        if (first) welcomeGuide();
+        else { welcome = null; openGuide(true); }
+        return;
+      }
       // nothing saved here before: ask what to start with (the library knows only now)
-      if (welcome === 'wait') welcome = welcomeToOffer(welcomeEnv(), library.firstRun) ? 'show' : null;
+      if (welcome === 'wait') welcome = first ? 'show' : null;
       return readSharedLink();
     });
     // storage that never answers must not leave the veil up
     const giveUp = setTimeout(() => { if (welcome === 'wait') welcome = null; }, 4000);
     return () => { clearTimeout(giveUp); library.stop(); };
   });
+
+  /** `#/app/new` asks for the guide, once: a reload or Back must not start another beat. */
+  function toStart(): boolean {
+    if (location.hash !== START_HASH) return false;
+    history.replaceState(null, '', location.pathname + location.search + APP_HASH);
+    return true;
+  }
 
   let starting = false;
   async function toggle() {
@@ -678,7 +693,7 @@
   const localStore = (): Storage | null => { try { return localStorage; } catch { return null; } };
   const welcomeEnv = (): WelcomeEnv => ({ storage: localStore(), phone, webdriver: navigator.webdriver, sharedLink: location.hash.startsWith(SHARE_PREFIX) });
   // 'wait' covers the app while the library looks for saved beats, so a newcomer never sees the default grid flash by
-  let welcome = $state<'wait' | 'show' | null>(welcomeLikely(welcomeEnv()) ? 'wait' : null);
+  let welcome = $state<'wait' | 'show' | null>(location.hash === START_HASH || welcomeLikely(welcomeEnv()) ? 'wait' : null);
   // the one-time hints on the grid are for people who came through the start screen
   let hints = $state(phoneHintsOn(localStore()));
   const launches = countLaunch(localStore());
@@ -734,7 +749,7 @@
   const playingPattern = $derived(playing ? pos.pattern : -1);
 </script>
 
-<svelte:window onkeydowncapture={onKey} onkeyupcapture={onKeyUp} onblur={() => performer.upAll()} />
+<svelte:window onhashchange={() => { if (libraryReady && toStart()) openGuide(true); }} onkeydowncapture={onKey} onkeyupcapture={onKeyUp} onblur={() => performer.upAll()} />
 
 {#snippet clipsPane()}
     <SessionView {project} {store} {engine} {pos} {playing} onEdit={editClip} onGenerate={desktop ? undefined : (t) => (genFor = t)} onDevelop={develop} onSelect={desktop ? editClip : undefined} selTrack={gridTrack} />

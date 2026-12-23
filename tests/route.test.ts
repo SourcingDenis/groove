@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ARTICLE_IDS } from '../src/help';
-import { helpHash, HOW_SECTIONS, howHash, parseRoute } from '../src/ui/site/route';
+import { helpHash, HOW_SECTIONS, howHash, parseRoute, START_HASH } from '../src/ui/site/route';
 import { FEATURE_IDS } from '../src/ui/site/content';
 
 describe('site routes', () => {
@@ -12,6 +12,8 @@ describe('site routes', () => {
   });
   it('opens the app for #/app and for beat links', () => {
     expect(parseRoute('#/app')).toEqual({ name: 'app' });
+    expect(parseRoute(START_HASH)).toEqual({ name: 'app' });
+    expect(parseRoute('#/app/nope')).toEqual({ name: 'home' });
     expect(parseRoute('#beat=abc')).toEqual({ name: 'app' });
   });
   it('opens the how-it-works page', () => {

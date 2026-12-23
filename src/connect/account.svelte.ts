@@ -1,3 +1,4 @@
+import { APP_HASH, START_HASH } from '../ui/site/route';
 import type { AuthError, SupabaseClient } from '@supabase/supabase-js';
 import { tl } from '../i18n.svelte';
 
@@ -72,8 +73,21 @@ async function run(ask: (auth: SupabaseClient['auth']) => Promise<{ error: AuthE
   }
 }
 
-/** Leaves for Google's page and comes back to this one with `?code=`. */
-export const signInWithGoogle = () => run((a) => a.signInWithOAuth({ provider: 'google', options: { redirectTo: home() } }));
+const AFTER = 'groove.after';
+/** Leaves for Google's page and comes back to this one with `?code=`, then on to `after`: the link that was clicked. */
+export function signInWithGoogle(after: string = APP_HASH): Promise<string> {
+  try { sessionStorage.setItem(AFTER, after); } catch { /* no storage: it comes back to the app's own start */ }
+  return google();
+}
+/** Where a sign-in was going, asked once. Only the app's own addresses count. */
+function takeAfter(): string {
+  try {
+    const to = sessionStorage.getItem(AFTER);
+    sessionStorage.removeItem(AFTER);
+    return to === START_HASH ? START_HASH : APP_HASH;
+  } catch { return APP_HASH; }
+}
+const google = () => run((a) => a.signInWithOAuth({ provider: 'google', options: { redirectTo: home() } }));
 
 /** Sends the letter; a new address becomes a new user. */
 export async function sendCode(email: string): Promise<string> {
@@ -113,7 +127,7 @@ let returned: AuthReturn | null = null;
 export function catchReturn(): void {
   if (!ACCOUNTS) return;
   returned = parseReturn(location.search, location.hash);
-  if (returned) history.replaceState(null, '', `${location.pathname}#/app`);
+  if (returned) history.replaceState(null, '', `${location.pathname}${takeAfter()}`);
 }
 
 /** When the app is up: finishes a sign-in that left for Google or for the mail, or renews the session. Null: nothing to tell. */

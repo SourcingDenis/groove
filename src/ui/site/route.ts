@@ -6,6 +6,8 @@ export const HOW_SECTIONS = ['first-beat', 'keys'] as const;
 export type HowSection = (typeof HOW_SECTIONS)[number];
 
 export const APP_HASH = '#/app';
+/** the app, with the step-by-step guide to a new beat open: every part of the track from the style to the song */
+export const START_HASH = '#/app/new';
 export const HOW_HASH = '#/how';
 export const howHash = (section: HowSection) => `${HOW_HASH}/${section}`;
 export const featureHash = (id: string) => `#/f/${id}`;
@@ -13,7 +15,7 @@ export const HELP_HASH = '#/help';
 export const helpHash = (id?: string | null) => (id ? `${HELP_HASH}/${id}` : HELP_HASH);
 
 /**
- * `#/app` and beat links (`#beat=…`) open the app; `#/how` the how-it-works page (`#/how/keys` a part of it); `#/f/<id>` a feature page; `#/help`
+ * `#/app`, `#/app/new` (App.svelte opens the guide for it) and beat links (`#beat=…`) open the app; `#/how` the how-it-works page (`#/how/keys` a part of it); `#/f/<id>` a feature page; `#/help`
  * the knowledge base and `#/help/<id>` an article of it (an unknown one opens its contents); anything else the map.
  * An installed app (standalone) with no hash goes straight to the app: the map is for the web.
  */
@@ -21,7 +23,7 @@ export function parseRoute(hash: string, standalone = false, known?: readonly st
   if (hash.startsWith('#beat=')) return { name: 'app' };
   if (hash === '' || hash === '#') return standalone ? { name: 'app' } : { name: 'home' };
   const h = hash.replace(/^#\/?/, '');
-  if (h === 'app') return { name: 'app' };
+  if (h === 'app' || hash === START_HASH) return { name: 'app' };
   if (h === 'how' || h.startsWith('how/')) {
     const section = HOW_SECTIONS.find((s) => h === `how/${s}`);
     return section ? { name: 'how', section } : { name: 'how' };

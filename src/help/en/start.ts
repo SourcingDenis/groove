@@ -2,9 +2,9 @@ import { art, fix, h, list, p, steps, table, tip } from '../types';
 
 export const start = {
   'first-beat': {
-    title: 'Your first beat in five minutes',
+    title: 'The first beat by hand',
     summary: 'From an empty screen to a loop with drums, bass and chords that you can send to a friend.',
-    keywords: 'start begin beginner quick start tutorial how to make a beat',
+    keywords: 'five minutes start begin beginner quick start tutorial how to make a beat',
     blocks: [
       p('Groove is built from loops. A loop on one instrument is a **clip**. A row of clips that sound together is a **scene**. You make a few scenes and then lay them out as a song. That is the whole idea, and everything else is detail.'),
       art('clips'),
