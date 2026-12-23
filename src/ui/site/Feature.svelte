@@ -6,6 +6,7 @@
   import { APP_HASH, featureHash, helpHash } from './route';
   import Glyph from './Glyph.svelte';
   import { signInFirst } from '../../connect/account.svelte';
+  import { inApp } from './inapp';
   import SignInCta from './SignInCta.svelte';
   import SiteBar from './SiteBar.svelte';
   import { reveal } from './fx';
@@ -87,7 +88,7 @@
   <nav class="pager" aria-label={tl('More features')}>
     {#if prev}<a class="pg" href={featureHash(prev.id)}><small>← {tl('Previous')}</small><span>{prev.title}</span></a>{:else}<span></span>{/if}
     {#if next}<a class="pg nx" href={featureHash(next.id)}><small>{tl('Next')} →</small><span>{next.title}</span></a>
-    {:else}<a class="pg nx" href={APP_HASH}><small>{tl('That is everything')} →</small><span>{tl(signInFirst() ? 'Sign in with Google' : 'Open Groove')}</span></a>{/if}
+    {:else}<a class="pg nx" href={APP_HASH}><small>{tl('That is everything')} →</small><span>{tl(!signInFirst() ? 'Open Groove' : inApp ? 'Sign in by email' : 'Sign in with Google')}</span></a>{/if}
   </nav>
 
   <ol class="strip" aria-label={tl('All features')}>

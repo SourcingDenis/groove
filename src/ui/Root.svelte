@@ -5,6 +5,7 @@
   import { FEATURE_IDS, features } from './site/content';
   import { APP_HASH, parseRoute, START_HASH } from './site/route';
   import { byEmail } from './site/email.svelte';
+  import { inApp } from './site/inapp';
   import { celebrate, opensApp } from './site/confetti';
   import './site/fx.css';
   import Home from './site/Home.svelte';
@@ -20,11 +21,12 @@
   const read = () => parseRoute(location.hash, standalone, FEATURE_IDS, ARTICLE_IDS);
   let route = $state(read());
 
-  /** Every link into the app goes through Google first; it comes back into the app (account.svelte.ts). */
+  /** Every link into the app goes through Google first; it comes back into the app (account.svelte.ts). Inside another app Google refuses: by email there. */
   let leaving = false;
   let signInError = $state('');
   async function signIn(to: string) {
     if (leaving) return;
+    if (inApp) { byEmail.to = to; byEmail.open = true; return; }
     leaving = true;
     signInError = await signInWithGoogle(to);
     if (signInError) leaving = false; // else the page is on its way
@@ -35,7 +37,7 @@
   $effect(() => {
     if (!byEmail.open || !account.email) return;
     byEmail.open = false;
-    location.hash = APP_HASH; // signed in with the code: on into the app
+    location.hash = byEmail.to; // signed in with the code: on into the app
   });
 
   let site: HTMLElement | undefined = $state();
