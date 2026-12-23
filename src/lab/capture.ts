@@ -1,10 +1,10 @@
+import { openMic } from '../engine/mic';
 export interface Take {
   /** mono samples starting at the first beat of the first bar */
   samples: Float32Array;
   sr: number;
 }
 
-export type CaptureError = 'denied' | 'unavailable';
 
 /**
  * Record `bars` bars from the microphone after a one-bar count-in, with a click on every beat.
@@ -12,13 +12,7 @@ export type CaptureError = 'denied' | 'unavailable';
  * Use headphones: the click would otherwise leak into the microphone.
  */
 export async function recordTake(bpm: number, bars: number, onBeat: (beat: number, countIn: boolean) => void, signal?: AbortSignal): Promise<Take> {
-  if (!navigator.mediaDevices?.getUserMedia) throw new Error('unavailable' satisfies CaptureError);
-  let stream: MediaStream;
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-  } catch {
-    throw new Error('denied' satisfies CaptureError);
-  }
+  const { stream, close } = await openMic({ echoCancellation: false, noiseSuppression: false, autoGainControl: false });
   // A context of its own: Tone's wrapped context has no ScriptProcessor, and the click and the
   // microphone only need to share one clock, not the engine's.
   const ctx = new AudioContext({ latencyHint: 'interactive' });
@@ -58,7 +52,7 @@ export async function recordTake(bpm: number, bars: number, onBeat: (beat: numbe
     source.disconnect();
     proc.disconnect();
     mute.disconnect();
-    stream.getTracks().forEach((t) => t.stop());
+    close();
     void ctx.close();
   };
   await new Promise<void>((resolve, reject) => {

@@ -3,7 +3,8 @@
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import { noteName } from '../notes';
-  import { recordTake, type CaptureError } from '../lab/capture';
+  import { recordTake } from '../lab/capture';
+  import { MicError, micSays } from '../engine/mic';
   import { beatboxPhrase, humDrumsPhrase, humPhrase, RANGE, type DrumHit, type NoteHit } from '../lab/phrase';
   import { isMelodic, type Project } from '../model';
   import type { Store } from '../store/store';
@@ -59,9 +60,8 @@
       }
     } catch (e) {
       phase = 'idle';
-      const msg = (e as Error).message as CaptureError | 'aborted';
-      if (msg === 'denied') error = tl('Microphone access was refused.');
-      else if (msg === 'unavailable') error = tl('No microphone available here.');
+      const msg = (e as Error).message;
+      if (e instanceof MicError) error = tl(micSays(e));
       else if (msg !== 'aborted') { console.warn('voice take failed', e); error = tl('Recording failed: {why}', { why: String((e as Error).message) }); }
     }
   }

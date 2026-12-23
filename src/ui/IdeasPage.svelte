@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { micSays } from '../engine/mic';
   import { showToast } from './toast.svelte';
   import Help from './Help.svelte';
   import Icon, { type IconName } from './Icon.svelte';
@@ -115,8 +116,8 @@
     stopPlay();
     try {
       mic = await startMic();
-    } catch {
-      error = tl('No access to the microphone');
+    } catch (e) {
+      error = tl(micSays(e));
       return;
     }
     recording = true;

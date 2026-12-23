@@ -10,6 +10,15 @@ export const PHONE_QUERY = `(max-width: ${PHONE_MAX_WIDTH}px), (max-height: ${PH
 export const isPhoneScreen = (width: number, height: number, coarse: boolean): boolean =>
   width <= PHONE_MAX_WIDTH || (height <= PHONE_MAX_HEIGHT && coarse);
 
+/** The longest short side of a phone's screen; the smallest tablets and unfolded phones start well above it. */
+export const PHONE_MAX_SIDE = 500;
+/**
+ * A phone in the hand, whatever width its browser claims: with "Desktop site" on, the page is about 980 px wide,
+ * but the screen is still small and touched. Such a device always gets the phone's interface.
+ */
+export const isHandheld = (phoneScreen: boolean, screenWidth: number, screenHeight: number, coarse: boolean): boolean =>
+  coarse && (phoneScreen || (Math.min(screenWidth, screenHeight) > 0 && Math.min(screenWidth, screenHeight) <= PHONE_MAX_SIDE));
+
 export function readPref(storage: Pick<Storage, 'getItem'> | null): LayoutPref {
   try {
     const v = storage?.getItem(LAYOUT_KEY);
@@ -18,8 +27,9 @@ export function readPref(storage: Pick<Storage, 'getItem'> | null): LayoutPref {
   return 'auto';
 }
 
-/** The desktop shell is used on wide screens with a mouse, unless the person forced a layout. */
-export function useDesktop(pref: LayoutPref, matches: boolean): boolean {
+/** The desktop shell is used on wide screens with a mouse, unless the person forced a layout. Never on a phone. */
+export function useDesktop(pref: LayoutPref, matches: boolean, handheld = false): boolean {
+  if (handheld) return false;
   return pref === 'desktop' ? true : pref === 'mobile' ? false : matches;
 }
 

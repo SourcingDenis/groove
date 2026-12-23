@@ -2,6 +2,7 @@
   import DriveSheet from './DriveSheet.svelte';
   import Help from './Help.svelte';
   import Icon from './Icon.svelte';
+  import { micSays } from '../engine/mic';
   import { tl } from '../i18n.svelte';
   import { DRIVE_CLIENT_ID } from '../connect/drive';
   import { SLICE_OPTIONS, type Track } from '../model';
@@ -59,8 +60,8 @@
       try {
         mic = await startMic();
         recording = true;
-      } catch {
-        error = tl('No access to the microphone');
+      } catch (e) {
+        error = tl(micSays(e));
       }
       return;
     }

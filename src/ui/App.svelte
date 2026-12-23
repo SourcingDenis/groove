@@ -34,6 +34,7 @@
   import StepGrid from './StepGrid.svelte';
   import Nav, { type ViewId } from './Nav.svelte';
   import TopBar from './TopBar.svelte';
+  import ShrunkNote from './ShrunkNote.svelte';
   import SimpleShell from './simple/SimpleShell.svelte';
   import Welcome from './simple/Welcome.svelte';
   import Guide from './Guide.svelte';
@@ -624,7 +625,7 @@
   // below 600 px the steps pane leaves out the visualizer so the grid starts higher
   // a phone, in either orientation (src/ui/layout.ts): turning it must not swap the whole interface
   const phone = $derived(layout.phone);
-  /** the simple interface is what is showing (the desktop layout can be forced on a phone) */
+  /** the simple interface is what is showing (the desktop layout can be forced in a narrow window of a computer) */
   const phoneUi = $derived(phone && !desktop);
   // the phone's screen stack lives inside the shell: ask it to go home (an idea was just put into the project)
   let shell = $state<ReturnType<typeof SimpleShell> | undefined>();
@@ -1021,6 +1022,7 @@
   {#await import('./help/HelpSheet.svelte') then m}<m.default />{:catch}<div class="update" role="alert"><span>{tl('The articles did not load. Check the connection.')}</span><button onclick={() => (help.open = null)}>{tl('OK')}</button></div>{/await}
 {/if}
 
+<ShrunkNote />
 <Toast />
 
 {#if welcome === 'wait'}

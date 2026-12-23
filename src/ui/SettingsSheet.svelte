@@ -51,16 +51,6 @@
     </div>
   </div>
 
-  <div class="card">
-    <h3>{tl('Layout')}</h3>
-    <p>{tl('Wide screens with a mouse get a desktop layout. Pick one to override.')}</p>
-    <div class="seg2" role="group" aria-label={tl('Layout')}>
-      {#each ['auto', 'desktop', 'mobile'] as l}
-        <button class:sel={layout.pref === l} aria-pressed={layout.pref === l} onclick={() => setLayoutPref(l as 'auto' | 'desktop' | 'mobile')}>{tl(l === 'auto' ? 'Auto' : l === 'desktop' ? 'Desktop' : 'Mobile')}</button>
-      {/each}
-    </div>
-  </div>
-
   {#if Midi.supported}
     <MidiPanel {midi} version={midiVersion} {project} />
   {/if}
@@ -96,6 +86,20 @@
     <button data-tour="tour-again" onclick={() => { onClose(); onTour(); }}>{tl('Show the tour again')}</button>
     <a class="map" href="#/">{tl('What Groove can do')}</a>
   </div>
+
+  <!-- a phone always gets the phone's interface: nothing to choose there -->
+  {#if !layout.handheld}
+    <details class="card">
+      <summary>{tl('Advanced')}</summary>
+      <h3>{tl('Layout')}</h3>
+      <p>{tl('Wide screens with a mouse get a desktop layout. Pick one to override.')}</p>
+      <div class="seg2" role="group" aria-label={tl('Layout')}>
+        {#each ['auto', 'desktop', 'mobile'] as l}
+          <button class:sel={layout.pref === l} aria-pressed={layout.pref === l} onclick={() => setLayoutPref(l as 'auto' | 'desktop' | 'mobile')}>{tl(l === 'auto' ? 'Auto' : l === 'desktop' ? 'Desktop' : 'Mobile')}</button>
+        {/each}
+      </div>
+    </details>
+  {/if}
 </Sheet>
 
 <style>
@@ -103,6 +107,10 @@
   h3 { margin: 0; font-size: var(--fs-body); }
   p { margin: 0; font-size: var(--fs-body); color: var(--text-2); }
   .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 10px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+  summary { min-height: var(--ctl); display: flex; align-items: center; cursor: pointer; font-size: var(--fs-body); color: var(--text-2); }
+  summary::before { content: '▸'; margin-right: 6px; }
+  details[open] summary::before { content: '▾'; }
+  details h3, details p { margin-bottom: 8px; }
   dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: var(--fs-body); }
   dt { font-variant-numeric: tabular-nums; color: var(--text-1); }
   dd { margin: 0; color: var(--text-2); }

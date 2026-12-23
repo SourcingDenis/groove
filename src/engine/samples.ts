@@ -1,3 +1,4 @@
+import { openMic } from './mic';
 import { tl } from '../i18n.svelte';
 
 /** Decoded sample buffers by id. Blobs live in IndexedDB (store/persist.ts); the project only holds ids. */
@@ -36,21 +37,27 @@ export function peaks(buf: AudioBuffer, buckets: number): Float32Array {
   return out;
 }
 
-/** Microphone capture. Resolves with a Blob when `stop` is called. */
-export async function startMic(): Promise<{ stop: () => Promise<Blob> }> {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-  const rec = new MediaRecorder(stream);
-  const chunks: Blob[] = [];
-  rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-  rec.start();
-  return {
-    stop: () =>
-      new Promise<Blob>((resolve) => {
-        rec.onstop = () => {
-          stream.getTracks().forEach((t) => t.stop());
-          resolve(new Blob(chunks, { type: rec.mimeType }));
-        };
-        rec.stop();
-      }),
-  };
+export interface MicTake { stop: () => Promise<Blob> }
+let asking: Promise<MicTake> | null = null;
+/** Microphone capture. Resolves with a Blob when `stop` is called. A second tap while the browser still asks is the same recording. */
+export function startMic(): Promise<MicTake> {
+  asking ??= record().finally(() => { asking = null; });
+  return asking;
+}
+async function record(): Promise<MicTake> {
+  const { stream, close } = await openMic();
+  try {
+    const rec = new MediaRecorder(stream);
+    const chunks: Blob[] = [];
+    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    // ended by the system (a phone call) counts too: `stop` then has the audio up to there
+    const ended = new Promise<Blob>((resolve) => {
+      rec.onstop = () => { close(); resolve(new Blob(chunks, { type: rec.mimeType })); };
+    });
+    rec.start();
+    return { stop: () => { if (rec.state !== 'inactive') rec.stop(); return ended; } };
+  } catch (e) {
+    close();
+    throw e;
+  }
 }
