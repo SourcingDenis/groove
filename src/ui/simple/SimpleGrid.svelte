@@ -1,7 +1,8 @@
 <script lang="ts">
   import { tl } from '../../i18n.svelte';
   import type { Engine, PlayPosition } from '../../engine/engine';
-  import type { Project, TrackKind } from '../../model';
+  import type { Project } from '../../model';
+  import { NEW_DRUMS, type NewTrack } from '../../tracks';
   import { STOP } from '../../engine/sequencer';
   import { clipLen, clipTap, hasClip, thumb, type Column } from '../../simple';
   import Icon from '../Icon.svelte';
@@ -19,7 +20,7 @@
     /** hold on a clip, or its ⋯ */
     onMenu: (c: Column, scene: number) => void;
     onSound: (c: Column) => void;
-    onAdd: (kind: TrackKind | 'beat') => void;
+    onAdd: (kind: NewTrack | 'beat') => void;
     canAdd: boolean;
   }
   let { project, engine, pos, playing, cols, onOpen, onMenu, onSound, onAdd, canAdd }: Props = $props();
@@ -92,7 +93,8 @@
   }
 
   let synthMenu = $state(false);
-  const SYNTHS: { kind: TrackKind; label: string }[] = [
+  let drumMenu = $state(false);
+  const SYNTHS: { kind: Project['tracks'][number]['kind']; label: string }[] = [
     { kind: 'bass', label: 'Bass' }, { kind: 'lead', label: 'Lead' }, { kind: 'chord', label: 'Chords' }, { kind: 'bell', label: 'Bell' },
   ];
 </script>
@@ -160,9 +162,20 @@
       <span class="add-t">{tl('Add track')}</span>
       {#if !hasBeat}
         <button disabled={!canAdd} onclick={() => onAdd('beat')}><KindIcon kind="beat" /><span>{tl('Beat')}</span></button>
+      {:else}
+        <div class="synth">
+          <button disabled={!canAdd} aria-expanded={drumMenu} onclick={() => { drumMenu = !drumMenu; synthMenu = false; }}><KindIcon kind="beat" /><span>{tl('Drum')}</span></button>
+          {#if drumMenu}
+            <div class="pop two" role="menu">
+              {#each NEW_DRUMS as d}
+                <button role="menuitem" onclick={() => { drumMenu = false; onAdd(d.id); }}>{tl(d.label)}</button>
+              {/each}
+            </div>
+          {/if}
+        </div>
       {/if}
       <div class="synth">
-        <button disabled={!canAdd} aria-expanded={synthMenu} onclick={() => (synthMenu = !synthMenu)}><KindIcon kind="chord" /><span>{tl('Synth')}</span></button>
+        <button disabled={!canAdd} aria-expanded={synthMenu} onclick={() => { synthMenu = !synthMenu; drumMenu = false; }}><KindIcon kind="chord" /><span>{tl('Synth')}</span></button>
         {#if synthMenu}
           <div class="pop" role="menu">
             {#each SYNTHS as s}
@@ -236,5 +249,6 @@
   .add button, .synth > button { display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 76px; width: 100%; padding: 8px 0; background: var(--surface-2); border-color: transparent; color: var(--text-2); font-size: var(--fs-label); }
   .synth { position: relative; }
   .pop { position: absolute; right: calc(100% + 6px); top: 0; display: flex; flex-direction: column; gap: 4px; padding: 4px; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-ctl); z-index: 5; min-width: 120px; }
+  .pop.two { display: grid; grid-template-columns: 1fr 1fr; min-width: 224px; }
   .pop button { min-height: var(--ctl); flex-direction: row; justify-content: flex-start; padding: 0 12px; font-size: var(--fs-body); color: var(--text-1); }
 </style>

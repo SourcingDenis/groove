@@ -106,14 +106,21 @@ export function parseMessage(data: ArrayLike<number>): MidiMessage | null {
 /** General MIDI drum notes (channel 10, or pads on any channel) -> drum track kinds. */
 const GM_DRUMS: Record<number, 'kick' | 'snare' | 'hat'> = { 35: 'kick', 36: 'kick', 37: 'snare', 38: 'snare', 39: 'snare', 40: 'snare', 42: 'hat', 44: 'hat', 46: 'hat' };
 
+/** The other drums of a kit, by the sounds they play. */
+const TOM = ['tomx'], CONGA = ['congax'], OPEN = ['openx', 'open'], CRASH = ['crashx'], RIDE = ['ridex'];
+const GM_OWN: Record<number, string[]> = {
+  37: ['rimx', 'rim'], 39: ['clapx', 'clap'], 41: TOM, 43: TOM, 45: TOM, 47: TOM, 48: TOM, 50: TOM, 46: OPEN,
+  49: CRASH, 57: CRASH, 51: RIDE, 53: RIDE, 59: RIDE, 56: ['cowbellx'], 62: CONGA, 63: CONGA, 64: CONGA, 69: ['shakerx'], 70: ['shakerx'], 82: ['shakerx'],
+};
+
 /** Which track and notes a MIDI note-on plays. Channel 10 is drums; others go to the note target. */
 export function routeMidi(project: Project, target: number, msg: MidiNote): { track: number; notes: number[] } | null {
   if (!msg.on) return null;
   if (msg.channel === 10) {
     const kind = GM_DRUMS[msg.note];
-    // note 39 is the hand clap: the clap track when there is one, else the snare
-    const clap = msg.note === 39 ? project.tracks.findIndex((t) => t.kind === 'snare' && (t.preset === 'clapx' || t.preset === 'clap')) : -1;
-    const track = clap >= 0 ? clap : kind ? project.tracks.findIndex((t) => t.kind === kind) : -1;
+    // a drum with a channel of its own answers its note, else the snare or the hat does
+    const own = project.tracks.findIndex((t) => GM_OWN[msg.note]?.includes(t.preset) && (t.kind === 'snare' || t.kind === 'hat'));
+    const track = own >= 0 ? own : kind ? project.tracks.findIndex((t) => t.kind === kind) : -1;
     return track >= 0 ? { track, notes: [] } : null;
   }
   const track = noteTarget(project, target);

@@ -19,7 +19,7 @@
   import type { UserPreset } from '../../presets';
   import { columns, hasClip, isDrum, usedScenes, type Column } from '../../simple';
   import type { Store } from '../../store/store';
-  import { MAX_TRACKS } from '../../tracks';
+  import { MAX_TRACKS, type NewTrack } from '../../tracks';
   import Hint from '../Hint.svelte';
   import { dismissHint, hintSeen } from '../../tour';
   import { autoGenerateLeft, INSTALL_HINT, installOffer, PHONE_HINTS, usedAutoGenerate, type InstallEnv } from '../../welcome';
@@ -212,7 +212,7 @@
 
   // --- adding instruments ---
   const canAdd = $derived(p.project.tracks.length < MAX_TRACKS);
-  function add(kind: TrackKind | 'beat') {
+  function add(kind: NewTrack | 'beat') {
     const before = p.project.tracks.length;
     if (kind === 'beat') {
       p.store.addBeat();

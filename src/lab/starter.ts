@@ -33,7 +33,7 @@ export const GENRES: Genre[] = [
     id: 'techno', label: 'Techno', bpm: 130, key: { root: 9, scale: 'minor' }, density: 0.7, swing: 0, mood: 'hypnotic',
     styles: { drums: 'straight', bass: 'pulse', chords: 'pulse', melody: 'ostinato' },
     sound: {
-      kit: 'techx', presets: { bass: 'offbeatx', lead: 'squarex', chord: 'stabx', bell: 'marimba' },
+      kit: 'techx', presets: { bass: 'offbeatx', lead: 'squarex', chord: 'stabx', bell: 'marimbax' },
       mix: {
         kick: { vol: -3 }, hat: { vol: -13 },
         bass: { vol: -6, duck: 0.7 }, chord: { vol: -5, duck: 0.7 }, lead: { vol: -18, tone: 0.55, duck: 0.3 },
@@ -49,7 +49,7 @@ export const GENRES: Genre[] = [
     id: 'house', label: 'House', bpm: 124, key: { root: 0, scale: 'minor' }, density: 0.65, swing: 0.1, mood: 'nostalgic',
     styles: { drums: 'straight', bass: 'kick', chords: 'push', melody: 'arp' },
     sound: {
-      kit: '909x', presets: { bass: 'sawx', lead: 'softx', chord: 'epianox', bell: 'marimba' },
+      kit: '909x', presets: { bass: 'sawx', lead: 'softx', chord: 'epianox', bell: 'marimbax' },
       mix: {
         hat: { vol: -13 }, bass: { vol: -5, tone: 0.7, duck: 0.6 },
         chord: { vol: -8, duck: 0.7 }, lead: { vol: -18, sendA: 0.25 },
@@ -62,7 +62,7 @@ export const GENRES: Genre[] = [
     id: 'hiphop', label: 'Hip-hop', bpm: 88, key: { root: 5, scale: 'dorian' }, density: 0.6, swing: 0.15, mood: 'melancholy',
     styles: { drums: 'broken', bass: 'walk', chords: 'pad', melody: 'motif' },
     sound: {
-      kit: '808x', presets: { snare: 'lofix', bass: 'subx', lead: 'softx', chord: 'epianox', bell: 'glass' },
+      kit: '808x', presets: { snare: 'lofix', bass: 'subx', lead: 'softx', chord: 'epianox', bell: 'glassx' },
       mix: {
         kick: { vol: -2 }, snare: { vol: -6 }, hat: { vol: -14, tone: 0.85 },
         bass: { vol: -10, duck: 0.35 }, chord: { vol: -6, tone: 0.62, duck: 0.3 }, lead: { vol: -20, tone: 0.6 },
@@ -74,7 +74,7 @@ export const GENRES: Genre[] = [
     id: 'lofi', label: 'Lo-fi', bpm: 78, key: { root: 2, scale: 'major' }, density: 0.55, swing: 0.2, mood: 'nostalgic',
     styles: { drums: 'half', bass: 'walk', chords: 'push', melody: 'motif' },
     sound: {
-      kit: 'lofix', presets: { bass: 'subx', lead: 'softx', chord: 'epianox', bell: 'marimba' },
+      kit: 'lofix', presets: { bass: 'subx', lead: 'softx', chord: 'epianox', bell: 'marimbax' },
       // everything a little dull and a little out of tune, like a worn tape
       mix: {
         kick: { vol: -2 }, hat: { vol: -14 }, bass: { vol: -10, tone: 0.5, duck: 0.35 },
@@ -96,7 +96,7 @@ export const GENRES: Genre[] = [
     id: 'trap', label: 'Trap', bpm: 140, key: { root: 9, scale: 'minor' }, density: 0.7, swing: 0, mood: 'anxious',
     styles: { drums: 'half', bass: 'drone', chords: 'pad', melody: 'motif' },
     sound: {
-      kit: '808x', presets: { snare: 'clapx', bass: '808x', lead: 'softx', chord: 'stringsx', bell: 'bell' },
+      kit: '808x', presets: { snare: 'clapx', bass: '808x', lead: 'softx', chord: 'stringsx', bell: 'bellx' },
       // the bass is the long 808: the kick only knocks in front of it
       mix: {
         kick: { vol: -1, decay: 0.2 }, snare: { vol: -6 }, hat: { vol: -14 },
@@ -109,7 +109,7 @@ export const GENRES: Genre[] = [
     id: 'darkwave', label: 'Dark ambient', bpm: 70, key: { root: 4, scale: 'minor' }, density: 0.5, swing: 0, mood: 'obscure',
     styles: { drums: 'poly', bass: 'drone', chords: 'swell', melody: 'fragments' },
     sound: {
-      kit: 'lofix', presets: { kick: 'deepx', snare: 'rimx', bass: 'reesex', lead: 'softx', chord: 'stringsx', bell: 'glass' },
+      kit: 'lofix', presets: { kick: 'deepx', snare: 'rimx', bass: 'reesex', lead: 'softx', chord: 'stringsx', bell: 'glassx' },
       mix: {
         snare: { vol: -4 }, hat: { vol: -17 },
         bass: { vol: -12, tone: 0.42, duck: 0.3 }, chord: { vol: -9, tone: 0.5, duck: 0.2 }, lead: { vol: -18, tone: 0.55, sendA: 0.3 },
@@ -130,7 +130,7 @@ export const GENRES: Genre[] = [
     id: 'dubtechno', label: 'Dub techno', bpm: 122, key: { root: 2, scale: 'minor' }, density: 0.4, swing: 0, mood: 'hypnotic',
     styles: { drums: 'straight', bass: 'drone', chords: 'push', melody: 'fragments' },
     sound: {
-      kit: 'techx', presets: { kick: 'deepx', bass: 'subx', lead: 'softx', chord: 'stabx', bell: 'glass' },
+      kit: 'techx', presets: { kick: 'deepx', bass: 'subx', lead: 'softx', chord: 'stabx', bell: 'glassx' },
       mix: {
         kick: { vol: -3 }, hat: { vol: -15 },
         bass: { vol: -12, tone: 0.6, duck: 0.6 }, chord: { vol: -4, tone: 0.6, duck: 0.5 }, lead: { vol: -20, tone: 0.5, sendB: 0.3 },
@@ -147,7 +147,7 @@ export const GENRES: Genre[] = [
     id: 'acid', label: 'Acid techno', bpm: 134, key: { root: 9, scale: 'pentaMinor' }, density: 0.75, swing: 0, mood: 'hypnotic',
     styles: { drums: 'straight', bass: 'pulse', chords: 'pulse', melody: 'sequence' },
     sound: {
-      kit: '909x', presets: { bass: 'acidx', lead: 'squarex', chord: 'stabx', bell: 'marimba' },
+      kit: '909x', presets: { bass: 'acid303', lead: 'squarex', chord: 'stabx', bell: 'marimbax' },
       // the bass line is the lead here
       mix: {
         kick: { vol: -3 }, hat: { vol: -13 },
@@ -160,7 +160,7 @@ export const GENRES: Genre[] = [
     id: 'hardtechno', label: 'Hard techno', bpm: 148, key: { root: 9, scale: 'phrygian' }, density: 0.8, swing: 0, mood: 'anxious',
     styles: { drums: 'straight', bass: 'kick', chords: 'pulse', melody: 'ostinato' },
     sound: {
-      kit: 'techx', presets: { kick: 'hardx', snare: 'clapx', bass: 'offbeatx', lead: 'squarex', chord: 'stabx', bell: 'bell' },
+      kit: 'techx', presets: { kick: 'hardx', snare: 'clapx', bass: 'offbeatx', lead: 'squarex', chord: 'stabx', bell: 'bellx' },
       mix: {
         kick: { vol: -1 }, hat: { vol: -12 },
         bass: { vol: -3, duck: 0.85 }, chord: { vol: -5, duck: 0.8 }, lead: { vol: -14, duck: 0.5 },
@@ -176,7 +176,7 @@ export const GENRES: Genre[] = [
     id: 'industrial', label: 'Industrial', bpm: 126, key: { root: 4, scale: 'phrygian' }, density: 0.7, swing: 0, mood: 'anxious',
     styles: { drums: 'straight', bass: 'pulse', chords: 'swell', melody: 'fragments' },
     sound: {
-      kit: 'techx', presets: { kick: 'hardx', snare: 'clapx', bass: 'ebmx', lead: 'sawx', chord: 'stringsx', bell: 'bell' },
+      kit: 'techx', presets: { kick: 'hardx', snare: 'clapx', bass: 'ebmx', lead: 'sawx', chord: 'stringsx', bell: 'bellx' },
       mix: {
         kick: { vol: -1 }, hat: { vol: -12 },
         bass: { vol: -7, duck: 0.55 }, chord: { vol: -9, tone: 0.55, duck: 0.5 }, lead: { vol: -13, tone: 0.6, sendB: 0.25 },
@@ -194,7 +194,7 @@ export const GENRES: Genre[] = [
     id: 'breaks', label: 'Breaks', bpm: 132, key: { root: 7, scale: 'minor' }, density: 0.65, swing: 0.08, mood: 'obscure',
     styles: { drums: 'broken', bass: 'kick', chords: 'push', melody: 'echo' },
     sound: {
-      kit: '909x', presets: { bass: 'reesex', lead: 'sawx', chord: 'padx', bell: 'glass' },
+      kit: '909x', presets: { bass: 'reesex', lead: 'sawx', chord: 'padx', bell: 'glassx' },
       mix: {
         kick: { vol: -2 }, hat: { vol: -13 }, bass: { vol: -7, tone: 0.6, duck: 0.6 },
         chord: { vol: -9 }, lead: { vol: -17, tone: 0.75, sendA: 0.25 },
@@ -211,7 +211,7 @@ export const GENRES: Genre[] = [
     id: 'minimal', label: 'Minimal', bpm: 126, key: { root: 0, scale: 'dorian' }, density: 0.45, swing: 0.12, mood: 'hypnotic',
     styles: { drums: 'poly', bass: 'pulse', chords: 'swell', melody: 'fragments' },
     sound: {
-      kit: 'techx', presets: { snare: 'rimx', bass: 'offbeatx', lead: 'softx', chord: 'stabx', bell: 'marimba' },
+      kit: 'techx', presets: { snare: 'rimx', bass: 'offbeatx', lead: 'softx', chord: 'stabx', bell: 'marimbax' },
       mix: {
         kick: { vol: -3 }, snare: { vol: -3 }, hat: { vol: -14 },
         bass: { vol: -6, duck: 0.6 }, chord: { vol: -5, tone: 0.65, duck: 0.6 }, lead: { vol: -18, tone: 0.6, sendA: 0.3 },
