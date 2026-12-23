@@ -72,10 +72,10 @@ export function softClip(x: number): number {
   return Math.sign(x) * (CLIP_KNEE + r * Math.tanh((a - CLIP_KNEE) / r));
 }
 
-/** WaveShaper curve of `n` points over the input range ±CLIP_RANGE. */
-function curveOf(f: (x: number) => number, n: number): Float32Array {
+/** WaveShaper curve of `n` points over the input range ±`range`. */
+function curveOf(f: (x: number) => number, n: number, range = CLIP_RANGE): Float32Array {
   const c = new Float32Array(n);
-  for (let i = 0; i < n; i++) c[i] = f(((i / (n - 1)) * 2 - 1) * CLIP_RANGE);
+  for (let i = 0; i < n; i++) c[i] = f(((i / (n - 1)) * 2 - 1) * range);
   return c;
 }
 export const softClipCurve = (n = 4096): Float32Array => curveOf(softClip, n);
@@ -87,3 +87,14 @@ export const tape = (x: number): number =>
   (Math.tanh(TAPE_DRIVE * x + TAPE_BIAS) - Math.tanh(TAPE_BIAS)) / (TAPE_DRIVE * (1 - Math.tanh(TAPE_BIAS) ** 2));
 /** an odd count: silence must land on a point of the curve that is exactly zero */
 export const tapeCurve = (n = 4097): Float32Array => curveOf(tape, n);
+
+/** An echo's trip over the tape: loud parts round off, quiet ones pass as they are, so a loop never grows. For signals up to `head`. */
+export function softenCurve(amount: number, head: number, n = 4097): Float32Array {
+  const d = 1.6 * amount;
+  return curveOf((x) => (d > 0.01 ? Math.tanh(d * x * head) / (d * head) : x), n, 1);
+}
+/** Rounds to the levels a sampler with `bits` bits has. For signals up to `head`. */
+export function crushCurve(bits: number, head: number, n = 32769): Float32Array {
+  const levels = 2 ** (bits - 1) * head;
+  return curveOf((x) => Math.round(x * levels) / levels, n, 1);
+}
