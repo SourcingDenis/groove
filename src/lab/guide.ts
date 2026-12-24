@@ -158,10 +158,9 @@ export interface SongPlan {
  * The loop of `scene` as a song. Sections leave instruments out, and the later ones play a copy of the loop with a few
  * small changes (the kick and the chords stay as they are: they hold the song together). A section that would be silent,
  * because its instruments were skipped, plays everything. `alt` is a scene to reuse for the copy, else an empty one is found.
- * `hook`: a track that is what the song is about; the sections that are almost empty (the way in, the breaks) have it too.
- * `perc`: a sampler that plays percussion, heard wherever the hats are.
+ * `own`: tracks with sections of their own, by name; they play as they are in the copy too.
  */
-export function planSong(p: Project, scene: number, form: SongForm, seed: number, alt = -1, hook = -1, perc = -1): SongPlan | null {
+export function planSong(p: Project, scene: number, form: SongForm, seed: number, alt = -1, own: ReadonlyMap<number, readonly string[]> = new Map()): SongPlan | null {
   const pt = p.patterns[scene];
   const live = p.tracks.flatMap((_, t) => (holdsNotes(pt, t) ? [t] : []));
   if (!live.length) return null;
@@ -171,7 +170,7 @@ export function planSong(p: Project, scene: number, form: SongForm, seed: number
     const n = Math.min(pt.trackLen[track] ?? pt.length, pt.length);
     const row = pt.steps[track].slice(0, n);
     const kind = p.tracks[track].kind;
-    const changed = kind === 'kick' || kind === 'chord' ? row : generations(row, n, 3, rng, p.key, isMelodic(kind)).at(-1)!.row.slice(0, n);
+    const changed = kind === 'kick' || kind === 'chord' || own.has(track) ? row : generations(row, n, 3, rng, p.key, isMelodic(kind)).at(-1)!.row.slice(0, n);
     // a change never empties a clip
     return { track, n, row: changed.some((s) => s.on) ? changed : row };
   });
@@ -180,7 +179,7 @@ export function planSong(p: Project, scene: number, form: SongForm, seed: number
   let bar = 0;
   for (const s of PLANS[form]) {
     if (bar + s.bars > MAX_BARS) break;
-    const heard = live.filter((t) => !s.play || s.play.includes(p.tracks[t].kind) || (t === hook && ['Intro', 'Break', 'Bridge'].includes(s.label)) || (t === perc && s.play.includes('hat')));
+    const heard = live.filter((t) => own.get(t)?.includes(s.label) ?? (!s.play || s.play.includes(p.tracks[t].kind)));
     for (const track of heard.length ? heard : live) arr = placeBlock(arr, { track, scene: s.alt && to >= 0 ? to : scene, start: bar, bars: s.bars });
     if (marks.at(-1)?.label !== s.label) marks.push({ bar, label: s.label });
     bar += s.bars;
