@@ -1923,4 +1923,13 @@ export const UK: Record<string, string> = {
   "+20 dB": "+20 дБ",
   "High cut": "Зрізати верх",
   "Same loudness": "Та сама гучність",
+  "Make a beat right in your browser": "Зробіть біт просто в браузері",
+  "Tap the pads and press Play. Like it? Open it in Groove and turn it into a track.": "Натискайте пади й вмикайте звук. Подобається? Відкрийте біт у Groove і зробіть із нього трек.",
+  "Free. No account needed. Works offline.": "Безкоштовно. Без реєстрації. Працює офлайн.",
+  "Finish this beat": "Доробити цей біт",
+  "Beat pads": "Пади біту",
+  "{track}, step {n}": "{track}, крок {n}",
+  "First beat": "Перший біт",
+  "Could not open the beat. Try again.": "Не вдалося відкрити біт. Спробуйте ще раз.",
+  "The sound did not load. Check the connection.": "Звук не завантажився. Перевірте з’єднання.",
 };

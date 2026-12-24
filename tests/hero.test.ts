@@ -1,31 +1,84 @@
 import { describe, expect, it } from 'vitest';
-import { hit, STEP, wall } from '../src/ui/site/hero';
-import { TRACKS } from '../src/ui/site/story/beat';
+import { cellOf, flown, INTRO, laid, wall, word } from '../src/ui/site/hero';
+import { BASS_LINE, decodeGrid, encodeGrid, GRID_KEY, ROWS, startGrid, type Grid } from '../src/lab/firstgrid';
+import { firstBeatProject } from '../src/lab/firstbeat';
+import { migrate } from '../src/model';
+import { getPreset } from '../src/presets';
+import { isTone } from '../src/engine/tones';
+import { BEAT_HASH, parseRoute } from '../src/ui/site/route';
 
-describe('hero wall', () => {
-  it('covers the screen and keeps the whole word on it', () => {
-    for (const [w, h] of [[320, 568], [390, 664], [750, 342], [768, 1024], [1280, 720], [2560, 1080]]) {
-      const a = wall(w, h);
-      const at = `${w}x${h}`;
-      expect(a.left, at).toBeLessThanOrEqual(0);
-      expect(a.top, at).toBeLessThanOrEqual(0);
-      expect(a.left + a.cols * a.cell, at).toBeGreaterThanOrEqual(w - 1);
-      expect(a.top + a.rows * a.cell, at).toBeGreaterThanOrEqual(h - 1);
-      const word = a.pads.filter((p) => p.letter >= 0);
-      expect(new Set(word.map((p) => p.letter)).size, at).toBe(TRACKS.length);
-      for (const p of word) {
-        expect(a.left + p.x * a.cell, at).toBeGreaterThanOrEqual(0);
-        expect(a.left + (p.x + 1) * a.cell, at).toBeLessThanOrEqual(w);
-        expect(a.top + p.y * a.cell, at).toBeGreaterThanOrEqual(0);
-        // the buttons stand under it
-        expect(a.top + (p.y + 1) * a.cell, at).toBeLessThanOrEqual(h * 0.8);
+const half = (g: Grid) => g.map((r) => r.slice(0, 8));
+
+describe('hero picture', () => {
+  it('the word stays inside its box, whatever its shape', () => {
+    for (const [w, h] of [[270, 150], [900, 230], [700, 140], [400, 900]]) {
+      const box = { x: 20, y: 300, w, h };
+      const pads = word(box);
+      expect(new Set(pads.map((p) => p.letter)).size).toBe(6);
+      for (const p of pads) {
+        expect(p.x).toBeGreaterThanOrEqual(20);
+        expect(p.y).toBeGreaterThanOrEqual(300);
+        expect(p.x + p.w).toBeLessThanOrEqual(20 + w);
+        expect(p.y + p.h).toBeLessThanOrEqual(300 + h);
       }
     }
   });
-  it('every letter is hit when its track plays, bar after bar', () => {
-    TRACKS.forEach((t, i) => {
-      for (const s of t.hits) expect(hit(i, (s + 16) * STEP)).toBeCloseTo(1, 5);
-      expect(hit(i, (t.hits[1] - 0.1) * STEP)).toBeLessThan(0.5);
+  it('every cell of the grid gets a pad, and all have landed at the end', () => {
+    const n = word({ x: 0, y: 0, w: 100, h: 100 }).length;
+    for (const cells of [32, 64]) expect(new Set(Array.from({ length: n }, (_, i) => cellOf(i, n, cells))).size).toBe(cells);
+    for (const i of [0, n - 1]) {
+      expect(laid(i, n, 0)).toBe(0);
+      expect(flown(i, n, 1)).toBe(0);
+      expect(laid(i, n, 1)).toBe(1);
+      expect(flown(i, n, INTRO)).toBeCloseTo(1, 6);
+    }
+  });
+  it('the wall covers the screen', () => {
+    for (const [w, h] of [[320, 568], [844, 390], [1440, 900], [2560, 1080]]) {
+      const a = wall(w, h);
+      expect(a.left).toBeLessThanOrEqual(0);
+      expect(a.top).toBeLessThanOrEqual(0);
+      expect(a.left + a.cols * a.cell).toBeGreaterThanOrEqual(w);
+      expect(a.top + a.rows * a.cell).toBeGreaterThanOrEqual(h);
+    }
+  });
+});
+
+describe('the beat of the start page', () => {
+  it('goes through its link and back, a bar and half a bar', () => {
+    for (const g of [startGrid(), half(startGrid()), startGrid().map((r) => r.map(() => false))]) {
+      expect(decodeGrid(encodeGrid(g))).toEqual(g);
+      expect(parseRoute(BEAT_HASH + encodeGrid(g))).toEqual({ name: 'app' });
+    }
+    expect(encodeGrid(startGrid())).toBe('8888080822229220');
+    for (const bad of ['', 'zz', '888808082222922', '8888080822229220ff', '8888-808']) expect(decodeGrid(bad)).toBeNull();
+  });
+  it('becomes a project with the same hits, notes, levels and sounds', () => {
+    const g = startGrid();
+    const p = firstBeatProject(g);
+    const scene = p.patterns[0];
+    expect(migrate(JSON.parse(JSON.stringify(p)))).not.toBeNull();
+    ROWS.forEach((r, i) => {
+      const t = p.tracks.findIndex((x) => x.name === r.track);
+      expect(p.tracks[t]).toMatchObject({ kind: r.kind, vol: r.vol, preset: r.preset });
+      expect(getPreset(r.kind, r.preset).id).toBe(r.preset);
+      expect(scene.steps[t].map((s) => s.on)).toEqual(g[i]);
+      if (r.kind === 'bass') scene.steps[t].forEach((s, k) => { if (s.on) expect(s.notes).toEqual([BASS_LINE[k]]); });
     });
+    // nothing else plays
+    expect(scene.has.filter(Boolean)).toHaveLength(ROWS.length);
+  });
+  it('half a bar goes round twice; an empty row holds no clip', () => {
+    const g = half(startGrid());
+    g[1] = g[1].map(() => false);
+    const p = firstBeatProject(g);
+    expect(p.patterns[0].steps[0].flatMap((s, i) => (s.on ? [i] : []))).toEqual([0, 4, 8, 12]);
+    const bass = p.tracks.findIndex((t) => t.kind === 'bass');
+    expect(p.patterns[0].steps[bass][11].notes).toEqual([BASS_LINE[3]]);
+    expect(p.patterns[0].has[p.tracks.findIndex((t) => t.name === 'Snare')]).toBe(false);
+  });
+  it('the bass is computed, not synthesized live, and every step of it is in the key', () => {
+    expect(isTone(getPreset('bass', ROWS[3].preset).config)).toBe(true);
+    for (const n of BASS_LINE) expect([0, 3, 5, 7, 10]).toContain((n - GRID_KEY.root + 120) % 12);
   });
 });

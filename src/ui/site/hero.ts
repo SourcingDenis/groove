@@ -1,54 +1,56 @@
-import { TRACKS } from './story/beat';
-
-/** The start page's first picture: a wall of pads that spells GROOVE. Pure geometry and timing; Hero.svelte draws it. */
+/**
+ * The first screen's picture: the word GROOVE in pads that fly apart into the sequencer's grid, over a dim wall of pads.
+ * Pure geometry and timing; Hero.svelte draws it.
+ */
 
 const G = ['01110', '10001', '10000', '10111', '10001', '10001', '01110'];
 const R = ['11110', '10001', '10001', '11110', '10100', '10010', '10001'];
 const O = ['01110', '10001', '10001', '10001', '10001', '10001', '01110'];
 const V = ['10001', '10001', '10001', '10001', '10001', '01010', '00100'];
 const E = ['11111', '10000', '10000', '11110', '10000', '10000', '11111'];
-/** six letters, one for each track of the story's beat */
 const WORD = [G, R, O, O, V, E];
+const COLS = WORD.length * 6 - 1;
+const ROWS = 7;
 
-export interface Pad { x: number; y: number; /** the letter it belongs to, -1 for the wall */ letter: number; /** its row in the letter */ row: number; /** 0..1, its own */ seed: number }
-export interface Wall { cell: number; cols: number; rows: number; /** px of the first pad */ left: number; top: number; /** the middle of the word, in pads */ cx: number; cy: number; pads: Pad[] }
+export interface Box { x: number; y: number; w: number; h: number }
+export interface Pad extends Box { letter: number }
 
-/** Fills a `w` × `h` px screen with pads: the word in one line on a wide one, GRO over OVE on a tall one. */
-export function wall(w: number, h: number): Wall {
-  const lines = w < h ? 2 : 1;
-  const per = WORD.length / lines;
-  const wide = per * 6 - 1;
-  const high = lines * 9 - 2;
-  const cell = Math.max(6, Math.min(w / (wide + 3), h / (high + (lines === 2 ? 9 : 8))));
-  // whole pads to the left of the word and above it, so that the wall reaches past every edge
-  const wx = (w - wide * cell) / 2;
-  const wy = Math.max(cell, h * 0.43 - (high * cell) / 2);
-  const x0 = Math.ceil(wx / cell);
-  const y0 = Math.ceil(wy / cell);
-  const cols = Math.ceil((w - wx) / cell) + x0;
-  const rows = Math.ceil((h - wy) / cell) + y0;
+/** The word in one line in the middle of `box`, its pads from left to right. */
+export function word(box: Box): Pad[] {
+  const cell = Math.min(box.w / COLS, box.h / ROWS);
+  const left = box.x + (box.w - COLS * cell) / 2;
+  const top = box.y + (box.h - ROWS * cell) / 2;
+  const s = cell * 0.84;
   const pads: Pad[] = [];
-  for (let y = 0; y < rows; y++) {
-    for (let x = 0; x < cols; x++) {
-      const line = Math.floor((y - y0) / 9);
-      const row = (y - y0) - line * 9;
-      const at = Math.floor((x - x0) / 6);
-      const inside = line >= 0 && line < lines && at >= 0 && at < per;
-      const letter = inside ? line * per + at : -1;
-      const lit = inside && WORD[letter][row]?.[(x - x0) - at * 6] === '1';
-      const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
-      pads.push({ x, y, letter: lit ? letter : -1, row, seed: s - Math.floor(s) });
-    }
-  }
-  return { cell, cols, rows, left: wx - x0 * cell, top: wy - y0 * cell, cx: x0 + wide / 2, cy: y0 + high / 2, pads };
+  WORD.forEach((rows, letter) => rows.forEach((row, y) => [...row].forEach((on, x) => {
+    if (on === '1') pads.push({ letter, x: left + (letter * 6 + x) * cell + (cell - s) / 2, y: top + y * cell + (cell - s) / 2, w: s, h: s });
+  })));
+  return pads.sort((a, b) => a.x - b.x || a.y - b.y);
 }
 
-/** seconds of a sixteenth at 120 BPM */
-export const STEP = 0.125;
-/** How hard letter `i` is hit at `t` seconds, 1 at the hit and fading: every letter plays its own track. */
-export function hit(i: number, t: number): number {
-  const at = t / STEP;
-  let best = 0;
-  for (const h of TRACKS[i].hits) best = Math.max(best, Math.exp(-((((at - h) % 16) + 16) % 16) * 0.75));
-  return best;
+/** Which of `cells` (column by column) pad `i` of `n` flies to: there are more pads than cells, so none stays empty. */
+export const cellOf = (i: number, n: number, cells: number) => Math.floor((i * cells) / n);
+
+/** seconds: the word is laid, stays to be read, and flies */
+export const FLY = 1.1;
+export const FLIGHT = 0.5;
+const SPREAD = 0.25;
+export const INTRO = FLY + FLIGHT + SPREAD;
+
+const clamp = (x: number) => Math.min(1, Math.max(0, x));
+/** How much of pad `i` of `n` has been laid at `t`. */
+export const laid = (i: number, n: number, t: number) => 1 - (1 - clamp((t - (i / n) * 0.35) / 0.25)) ** 3;
+/** How far it has flown. */
+export function flown(i: number, n: number, t: number): number {
+  const k = clamp((t - FLY - (i / n) * SPREAD) / FLIGHT);
+  return k < 0.5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2;
+}
+export const mix = (a: Box, b: Box, k: number): Box => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, w: a.w + (b.w - a.w) * k, h: a.h + (b.h - a.h) * k });
+
+/** The wall behind: the size of its pads and how many cover the screen, the middle one in the middle. */
+export function wall(w: number, h: number): { cell: number; cols: number; rows: number; left: number; top: number } {
+  const cell = Math.min(44, Math.max(24, w / 30));
+  const cols = Math.ceil(w / cell / 2) * 2 + 1;
+  const rows = Math.ceil(h / cell / 2) * 2 + 1;
+  return { cell, cols, rows, left: (w - cols * cell) / 2, top: (h - rows * cell) / 2 };
 }
