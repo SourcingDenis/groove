@@ -635,6 +635,24 @@ export class Engine {
     return (this.scopeTap ??= new Scope(this.bus.output)).read();
   }
 
+  private trace?: { from: Tone.ToneAudioNode; tap: Tone.Analyser };
+  /** The last ~40 ms of what the track's instrument plays, before its effects; null before the graph exists. */
+  traceOf(track: number): Float32Array | null {
+    const from = this.built ? this.chains[track]?.entry : undefined;
+    if (!from) return null;
+    if (this.trace?.from !== from) {
+      this.untrace();
+      this.trace = { from, tap: new Tone.Analyser({ type: 'waveform', size: 2048 }) };
+      from.connect(this.trace.tap);
+    }
+    return this.trace!.tap.getValue() as Float32Array;
+  }
+  /** Nobody looks any more. */
+  untrace() {
+    this.trace?.tap.dispose();
+    this.trace = undefined;
+  }
+
   /** FFT bins in dB (64), or null before the graph exists. */
   bins(): Float32Array | null {
     return this.analyser ? (this.analyser.getValue() as Float32Array) : null;
@@ -707,6 +725,11 @@ export class Engine {
     if (note.up) return;
     note.up = true;
     note.voice?.lift?.(Tone.immediate() + LIVE_MARGIN, note.notes);
+  }
+
+  /** Whether a held note still sounds from the track's voice: a sound that needed another voice has let it go. */
+  noteKept(track: number, note: LiveNote): boolean {
+    return !note.voice || note.voice === this.liveVoices[track];
   }
 
   /** The audio clock, for measuring how long a key is held. */
@@ -1128,6 +1151,7 @@ export class Engine {
   }
 
   private teardown() {
+    this.untrace();
     this.scopeTap?.dispose();
     this.scopeTap = undefined;
     this.voices.forEach((v) => v.dispose());

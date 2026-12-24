@@ -1,4 +1,5 @@
 import type { BassCfg, ChordCfg, LeadCfg } from '../presets';
+import { drawnHarmonics, isDrawn } from './drawn';
 
 /**
  * The maths of the modelled synths: how a patch and one note become numbers. The nodes are in instruments.ts.
@@ -14,6 +15,8 @@ export const FILTERS = ['lowpass', 'bandpass', 'highpass'] as const;
 /** One patch with every knob filled in, whichever instrument it came from. */
 export interface SynthSpec {
   osc: 'sine' | 'triangle' | 'sawtooth' | 'square';
+  /** what the oscillator plays: `osc`, or the wave drawn over it */
+  wave: Wave;
   /** detuned copies of the oscillator and how far the outer ones are, in cents */
   unison: number; detune: number;
   /** 0 = mono, 1 = the copies spread all the way to the sides */
@@ -47,6 +50,7 @@ export function synthSpec(c: SynthCfg): SynthSpec {
   const fat = c.osc === 'fatsawtooth';
   const shared = {
     osc: PLAIN[c.osc],
+    wave: isDrawn(c.drawn) ? `~${c.drawn}` as const : PLAIN[c.osc],
     unison: Math.max(fat ? 3 : 1, Math.min(7, Math.round(c.unison ?? 1))),
     detune: c.detune ?? 12,
     width: c.width ?? 0,
@@ -131,13 +135,22 @@ const TABLE_LEVEL = Object.fromEntries(Object.entries(TABLES).map(([k, f]) => {
   return [k, Math.sqrt(0.333 / sum)];
 })) as Record<keyof typeof TABLES, number>;
 
-export type Wave = SynthSpec['osc'] | TableId;
+export type Wave = SynthSpec['osc'] | TableId | `~${string}`;
 const isTable = (w: Wave): w is TableId => w in TABLES;
 
 /** Harmonics of a waveform with its start moved by `phase` (0..1): copies that start in step would sound like one. */
 export function harmonics(osc: Wave, phase: number, count = 512): { real: Float32Array<ArrayBuffer>; imag: Float32Array<ArrayBuffer> } {
   const real = new Float32Array(count);
   const imag = new Float32Array(count);
+  if (osc.startsWith('~')) {
+    const h = drawnHarmonics(osc.slice(1), count);
+    for (let n = 1; n < count; n++) {
+      const [s, c] = [Math.sin(2 * Math.PI * n * phase), Math.cos(2 * Math.PI * n * phase)];
+      real[n] = h.cos[n] * c + h.sin[n] * s;
+      imag[n] = h.sin[n] * c - h.cos[n] * s;
+    }
+    return { real, imag };
+  }
   for (let n = 1; n < count; n++) {
     const odd = n % 2 === 1;
     const a = isTable(osc) ? TABLES[osc](n) * TABLE_LEVEL[osc]

@@ -14,6 +14,7 @@
   import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import Knob from './simple/Knob.svelte';
+  import WavePad from './WavePad.svelte';
 
   interface Props { project: Project; store: Store; engine: Engine; index: number }
   let { project, store, engine, index }: Props = $props();
@@ -45,7 +46,7 @@
     store.turnPatch(w.index, w.cfg, w.key);
     shown = null;
   }
-  function put(next: VoiceConfig, key: string) {
+  function put(next: VoiceConfig, key: string, hear = true) {
     // another knob: what the last one left goes out first, as its own undo step
     if (waiting && (waiting.key !== key || waiting.index !== index)) send();
     waiting = { cfg: next, key, index };
@@ -53,7 +54,8 @@
     const left = pace(key) - (performance.now() - sentAt);
     if (left <= 0) send();
     else timer ??= setTimeout(send, left);
-    hearSoon();
+    if (hear) hearSoon();
+    else clearTimeout(hearing);
   }
   // with nothing playing, the sound answers when the hand rests
   let hearing: ReturnType<typeof setTimeout> | undefined;
@@ -119,6 +121,7 @@
   </div>
 
   {#if spec}
+    {#key index}<WavePad cfg={now} {engine} {index} notes={() => padNotes(store.get(), index, 4)} {put} flush={send} />{/key}
     <div class="views">
       <svg class="view" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={tl('The wave through one note')}>
         {#each frames as fr, i (i)}<path d={line(fr, i, frames.length)} style:opacity={0.2 + (0.8 * i) / (frames.length - 1)} class:front={i === frames.length - 1} />{/each}
@@ -145,9 +148,11 @@
           <div class="chips" role="group" aria-label={tl(ch.label)}>
             {#each ch.options as o (o.value)}
               {@const cur = bag(now)[ch.key] ?? 0}
-              {@const sel = cur === o.value || (cur === 'fatsawtooth' && o.value === 'sawtooth')}
+              {@const drawn = ch.key === 'osc' && machine === 'synth' && !!bag(now).drawn}
+              {@const sel = !drawn && (cur === o.value || (cur === 'fatsawtooth' && o.value === 'sawtooth'))}
               <button class:sel aria-pressed={sel} onclick={() => set(withValue(now, ch.key, o.value))}>{tl(o.label)}</button>
             {/each}
+            {#if ch.key === 'osc' && machine === 'synth' && bag(now).drawn}<button class="sel" aria-pressed="true">{tl('Drawn')}</button>{/if}
           </div>
         {/if}
         {#if s.knobs.length}

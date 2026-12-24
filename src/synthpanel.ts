@@ -1,4 +1,5 @@
-import { FILTERS, foldAt, foldDrive, foldMix, harmonics, TABLE_IDS, travelOf, type SynthCfg, type SynthSpec } from './engine/synth';
+import { FILTERS, foldAt, foldDrive, foldMix, harmonics, synthSpec, TABLE_IDS, travelOf, type SynthCfg, type SynthSpec } from './engine/synth';
+import { decodeWave, encodeWave, plainWave } from './engine/drawn';
 import { fromUnit, GENES, isNum, mutate, toUnit, type LabKind, type NumGene, type Rng } from './lab/genome';
 import type { VoiceConfig } from './presets';
 
@@ -90,6 +91,8 @@ export function turned(c: VoiceConfig, key: string, at: number): VoiceConfig {
 export function withValue(c: VoiceConfig, key: string, value: number | string): VoiceConfig {
   const b: Bag = { ...bag(c), [key]: value };
   const m = machineOf(c);
+  // another oscillator takes the place of a drawn one
+  if (key === 'osc' && m === 'synth') delete b.drawn;
   if (m === 'synth' || m === 'acid' || m === 'string') {
     if (b.osc === 'fatsawtooth') { b.osc = 'sawtooth'; b.unison ??= 3; }
     b.model = 1;
@@ -110,6 +113,19 @@ export function sayValue(v: number, show: KnobDef['show']): string {
     case 'num': return String(Math.round(v * 10) / 10);
   }
 }
+
+/** The cycle the oscillator plays, as points to draw on. */
+export function wavePoints(c: VoiceConfig): number[] {
+  const s = synthSpec(c as SynthCfg);
+  return s.wave.startsWith('~') ? decodeWave(s.wave.slice(1)) : plainWave(s.osc);
+}
+export const withWave = (c: VoiceConfig, points: number[]) => withValue(c, 'drawn', encodeWave(points));
+/** Two knobs under one finger: sideways and up. */
+export const PAIRS: { x: string; y: string; label: [string, string] }[] = [
+  { x: 'morph', y: 'fold', label: ['Position', 'Wavefold'] },
+  { x: 'fm', y: 'ratio', label: ['FM', 'FM ratio'] },
+  { x: 'pwm', y: 'scan', label: ['Pulse', 'Scan'] },
+];
 
 /** Another sound close to this one: every knob nudged, the machine left alone. */
 export function surprise(c: VoiceConfig, rng: Rng): VoiceConfig {
@@ -140,8 +156,9 @@ const cycles = new Map<string, Float32Array>();
 function cycle(w: Parameters<typeof harmonics>[0]): Float32Array {
   let c = cycles.get(w);
   if (c) return c;
-  const { imag } = harmonics(w, 0, PARTIALS);
-  c = Float32Array.from({ length: POINTS }, (_, i) => { let v = 0; for (let n = 1; n < PARTIALS; n++) v += imag[n] * Math.sin((2 * Math.PI * n * i) / POINTS); return v; });
+  const { real, imag } = harmonics(w, 0, PARTIALS);
+  c = Float32Array.from({ length: POINTS }, (_, i) => { let v = 0; for (let n = 1; n < PARTIALS; n++) v += imag[n] * Math.sin((2 * Math.PI * n * i) / POINTS) + real[n] * Math.cos((2 * Math.PI * n * i) / POINTS); return v; });
+  if (w.startsWith('~')) return c; // one of very many
   cycles.set(w, c);
   return c;
 }
@@ -150,7 +167,7 @@ function cycle(w: Parameters<typeof harmonics>[0]): Float32Array {
  * oscillator, the table, the pulse width, FM and the folder make, before the filter.
  */
 export function waveFrames(s: SynthSpec, frames = 9): number[][] {
-  const [own, other] = [cycle(s.osc), cycle(s.table)];
+  const [own, other] = [cycle(s.wave), cycle(s.table)];
   const way = travelOf(s, 0.9);
   return Array.from({ length: frames }, (_, f) => {
     const t = f / (frames - 1);

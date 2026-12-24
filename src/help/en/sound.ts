@@ -49,6 +49,15 @@ export const sound = {
     keywords: 'synthesizer synthesis oscillator wavetable wavefolder fm pwm pulse supersaw unison filter cutoff resonance envelope adsr analog chorus ensemble knobs sound design serum waldorf arturia roland juno diva',
     blocks: [
       p('Every instrument has a front panel under [[Synth]]. Start from the nearest preset and turn: the sound changes while the beat plays, and with nothing playing it answers when you let go. One turn is one undo step, a double tap puts a knob back where the preset has it.'),
+      h('Draw the wave'),
+      p('The big pad is one cycle of the oscillator, and every line on it is heard at once. While music plays, the notes change under your finger; with nothing playing, the pad holds a note for as long as you touch it. The strip at the bottom is what the instrument really plays, after the filter and everything else.'),
+      table(
+        ['[[Draw]]', 'Your line becomes the wave. Smooth curves are soft, corners and jumps are bright. The thin lines are the strongest pure tones it is made of.'],
+        ['[[Bend]]', 'Fine-tuning: take a place and pull it. Its neighbours follow.'],
+        ['[[Harmonics]]', 'The same wave as bars, from the note itself on the left to its overtones. Raise only a few for an organ or a bell.'],
+        ['[[Shape]]', 'Two knobs under one finger, with the wave they make. Choose which two below the pad.'],
+      ),
+      p('Each stroke is one undo step. [[Smooth]] takes the edge off a drawing, and any button of the [[Oscillator]] replaces it.'),
       h('The two pictures'),
       p('On the left is the wave through one note: the furthest line is its first moment, the nearest one its end. On the right is the filter. **Drag the point** in it: sideways is [[Cutoff]], up is [[Resonance]]. The dashed line shows how far a hit opens it.'),
       h('What the knobs do'),

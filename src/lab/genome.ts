@@ -1,5 +1,6 @@
 import type { TrackKind } from '../model';
 import type { VoiceConfig } from '../presets';
+import { isDrawn } from '../engine/drawn';
 
 /** A sound is a small numeric vector: these are the knobs of each instrument kind. */
 export type Rng = () => number;
@@ -205,6 +206,11 @@ export function crossover(a: VoiceConfig, b: VoiceConfig, rng: Rng): VoiceConfig
     const v = (isNum(g) && g.fixed ? a : rng() < 0.5 ? a : b)[g.key as keyof VoiceConfig];
     if (v !== undefined || !isNum(g) || !g.rare) out[g.key] = v;
   }
+  const [mine, theirs] = [a, b].map((p) => (p as unknown as Bag).drawn);
+  if (mine || theirs) {
+    const drawn = rng() < 0.5 ? mine : theirs;
+    if (drawn) out.drawn = drawn;
+  }
   return out as unknown as VoiceConfig;
 }
 
@@ -239,12 +245,15 @@ export function clampPatch(cfg: unknown, kind: TrackKind): VoiceConfig | null {
       out[g.key] = typeof v === 'string' && g.options.includes(v) ? v : g.options[0];
     }
   }
+  // a wave drawn by hand is not a gene: it is kept whole or not at all
+  if ((kind === 'bass' || kind === 'lead' || kind === 'chord') && isDrawn(c.drawn)) out.drawn = c.drawn;
   return out as unknown as VoiceConfig;
 }
 
 /** Short human label for a tile: the choice genes of a patch, e.g. "saw · Q 4". */
 export function describe(cfg: VoiceConfig): string {
   const c = cfg as unknown as Bag;
+  if (c.drawn) return 'drawn';
   if ('osc' in c) return String(c.osc).replace('sawtooth', 'saw').replace('fat', 'fat ');
   if ('noise' in c) return String(c.noise);
   if ('wave' in c) return `${c.wave}`;

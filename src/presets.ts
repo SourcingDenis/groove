@@ -30,6 +30,8 @@ export interface NoiseCfg {
 }
 /** Knobs every modelled synth has (engine/synth.ts). All are off when unset, so a sound saved before them stays as it was. */
 export interface SynthExtras {
+  /** a wave drawn by hand, instead of `osc` (engine/drawn.ts) */
+  drawn?: string;
   /** 0..1 how far each note starts from another wave, and which one (`TABLES` in engine/synth.ts) */
   morph?: number; table?: number;
   /** 0..1 the wave keeps travelling between the two while the note lasts */

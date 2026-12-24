@@ -719,12 +719,17 @@ function wave(ctx: Tone.BaseContext, osc: Wave, phase: number): PeriodicWave {
   if (!w) {
     // steps of an irrational fraction: no two starting points fall together
     const { real, imag } = harmonics(osc, (phase * 0.618) % 1);
+    // a wave being drawn is another one at every move: only the latest stay
+    if (osc.startsWith('~')) {
+      const old = [...own.keys()].filter((k) => k.startsWith('~'));
+      if (old.length >= 56) own.delete(old[0]);
+    }
     own.set(key, (w = ctx.createPeriodicWave(real, imag, { disableNormalization: true })));
   }
   return w;
 }
 
-interface SynthNote { midi: number; end: number; /** the cutoff knob moved: this note follows */ tilt(cutoff: number, time: number): void; choke(time: number, seconds: number): void; release(time: number): void; glide(time: number, midi: number, seconds: number): void }
+interface SynthNote { midi: number; end: number; /** the cutoff knob moved: this note follows */ tilt(cutoff: number, time: number): void; /** the wave itself changed, and is heard changing */ rewave(next: SynthSpec): void; choke(time: number, seconds: number): void; release(time: number): void; glide(time: number, midi: number, seconds: number): void }
 
 /** Notes one track may ring at once; the oldest makes way. Every note is up to nine oscillators. */
 const MAX_NOTES = 12;
@@ -903,7 +908,8 @@ function rich(c: SynthCfg): Voice {
       o.start(time);
       sources.push(o);
     }
-    const osc = (kind: Wave, phase: number, ratio: number, detune: number, outs: [gain: number, to: AudioNode][]) => {
+    const waving: { o: OscillatorNode; phase: number; of: 'wave' | 'table' }[] = [];
+    const osc = (kind: Wave, phase: number, ratio: number, detune: number, outs: [gain: number, to: AudioNode][], of?: 'wave' | 'table') => {
       const o = ctx.createOscillator();
       o.setPeriodicWave(wave(ctx, kind, phase));
       o.frequency.value = hz(midi) * ratio;
@@ -920,10 +926,12 @@ function rich(c: SynthCfg): Voice {
       });
       o.start(time);
       sources.push(o);
+      if (of) waving.push({ o, phase, of });
       return gains[0];
     };
     /** the copies of one wave, into `to` */
-    const stack = (kind: Wave, to: AudioNode) => {
+    const stack = (of: 'wave' | 'table', to: AudioNode) => {
+    const kind = s[of];
     if (s.width > 0 && copies.length > 1) {
       // two buses instead of a panner per copy
       const merge = ctx.createChannelMerger(2);
@@ -937,9 +945,9 @@ function rich(c: SynthCfg): Voice {
         // constant power, 1 on both sides in the centre
         const at = ((u.pan + 1) * Math.PI) / 4;
         const g = u.gain * s.level * Math.SQRT2;
-        osc(kind, (i + count) % PHASES, 1, u.cents + off(i + 3) * 6 * s.age, [[g * Math.cos(at), sides[0]], [g * Math.sin(at), sides[1]]]);
+        osc(kind, (i + count) % PHASES, 1, u.cents + off(i + 3) * 6 * s.age, [[g * Math.cos(at), sides[0]], [g * Math.sin(at), sides[1]]], of);
       });
-    } else copies.forEach((u, i) => osc(kind, (i + count) % PHASES, 1, u.cents + off(i + 3) * 6 * s.age, [[u.gain * s.level, to]]));
+    } else copies.forEach((u, i) => osc(kind, (i + count) % PHASES, 1, u.cents + off(i + 3) * 6 * s.age, [[u.gain * s.level, to]], of));
     };
     if (s.morph > 0 || s.scan > 0) {
       // the note sets out from the other wave and travels to its own, a harder hit from further away
@@ -952,9 +960,9 @@ function rich(c: SynthCfg): Voice {
         g.connect(entry);
       });
       if (way.swing > 0) { swing(scan!, way.swing, [other.gain]); swing(scan!, -way.swing, [own.gain]); }
-      stack(s.osc, own);
-      stack(s.table, other);
-    } else stack(s.osc, entry);
+      stack('wave', own);
+      stack('table', other);
+    } else stack('wave', entry);
     if (s.sub > 0) osc('sine', 0, 0.5, 0, [[s.sub * s.level, vca]]);
     if (s.tine > 0) {
       const g = osc('sine', 0, 7, 0, [[0, vca]]);
@@ -979,6 +987,7 @@ function rich(c: SynthCfg): Voice {
         const by = 1200 * Math.log2(to / cutoff);
         lp.forEach((f) => f.detune.setTargetAtTime(by, t, 0.012));
       },
+      rewave(next) { waving.forEach((w) => w.o.setPeriodicWave(wave(ctx, next[w.of], w.phase))); },
       release(t) {
         if (ended) return;
         ended = true;
@@ -1071,6 +1080,10 @@ function rich(c: SynthCfg): Voice {
       const next = synthSpec(cfg);
       if (sharedSig(next) !== sharedSig(s)) return false;
       if (next.cutoff !== s.cutoff) sounding.forEach((n) => n.tilt(next.cutoff, ctx.currentTime));
+      if (next.wave !== s.wave || next.table !== s.table) {
+        sounding = sounding.filter((n) => n.end > ctx.currentTime);
+        sounding.forEach((n) => n.rewave(next));
+      }
       if (next.chorus !== s.chorus) ensemble?.set(next.chorus);
       s = next;
       copies = unisonVoices(s.unison, s.detune, s.width);
