@@ -37,7 +37,7 @@ export function peaks(buf: AudioBuffer, buckets: number): Float32Array {
   return out;
 }
 
-export interface MicTake { stop: () => Promise<Blob> }
+export interface MicTake { stop: () => Promise<Blob>; /** what is being recorded, to be watched while it runs */ stream: MediaStream }
 let asking: Promise<MicTake> | null = null;
 /** Microphone capture. Resolves with a Blob when `stop` is called. A second tap while the browser still asks is the same recording. */
 export function startMic(): Promise<MicTake> {
@@ -55,7 +55,7 @@ async function record(): Promise<MicTake> {
       rec.onstop = () => { close(); resolve(new Blob(chunks, { type: rec.mimeType })); };
     });
     rec.start();
-    return { stop: () => { if (rec.state !== 'inactive') rec.stop(); return ended; } };
+    return { stream, stop: () => { if (rec.state !== 'inactive') rec.stop(); return ended; } };
   } catch (e) {
     close();
     throw e;

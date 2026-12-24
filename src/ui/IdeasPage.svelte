@@ -5,11 +5,13 @@
   import Help from './Help.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import * as Tone from 'tone';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { tl } from '../i18n.svelte';
   import { unlock } from '../engine/context';
   import { decodeBlob, newId, registerSample, startMic } from '../engine/samples';
-  import type { Engine } from '../engine/engine';
+  import type { Engine, PlayPosition } from '../engine/engine';
+  import WordTrack from './WordTrack.svelte';
+  import { flow, startWord } from './word.svelte';
   import type { Store } from '../store/store';
   import type { Library } from '../store/library';
   import { defaultProject, type Project } from '../model';
@@ -30,12 +32,17 @@
     store: Store;
     engine: Engine;
     library: Library;
+    pos: PlayPosition;
+    playing: boolean;
+    onToggle: () => Promise<void>;
+    /** the project has just been laid out as a song: show it and play it */
+    onSong: () => void;
     /** a sample was put into the project (the sampler redraws) */
     onLoaded: () => void;
     /** open the clip grid after an idea went into the project; `message` says what happened (this page is left behind) */
     onShowClips: (message?: string) => void;
   }
-  let { project, store, engine, library, onLoaded, onShowClips }: Props = $props();
+  let { project, store, engine, library, pos, playing, onToggle, onSong, onLoaded, onShowClips }: Props = $props();
 
   const LOOPS = 2;
   const MAX_VOICE = 120;
@@ -146,6 +153,27 @@
     };
     await keep(idea);
     renaming = idea.id;
+  }
+
+  // --- one word, a whole track (WordTrack.svelte) ---
+  let wordTrack = $state<WordTrack>();
+  function openWord() {
+    stopPlay();
+    error = notice = '';
+    startWord();
+    window.scrollTo(0, 0);
+  }
+  async function wordOf(i: Idea) {
+    openWord();
+    // "groove 14:05" was the word "groove"; "Voice 14:05" says nothing
+    const said = i.name.replace(/ \d\d:\d\d$/, '').slice(0, 24);
+    if (said !== tl('Voice')) flow.word = said;
+    await tick();
+    await wordTrack?.adopt(i.audio, false);
+  }
+  function keepWord(audio: Blob, seconds: number, name: string) {
+    const now = Date.now();
+    void keep({ id: newId(), kind: 'voice', name: ideaName(name, now), note: '', fav: false, created: now, bpm: project.bpm, key: { ...project.key }, seconds, audio });
   }
 
   // --- 2. a spark: a random line with a random sound, in the project's key and tempo ---
@@ -295,11 +323,23 @@
   const keyLabel = (k: Key) => `${pitchClassName(k.root)} ${tl(SCALES[k.scale]?.label ?? '')}`.trim();
 </script>
 
+{#if flow.open}
+  <WordTrack bind:this={wordTrack} {project} {store} {engine} {library} {pos} {playing} {onToggle} onTake={keepWord} {onLoaded} {onSong}
+    onClips={() => onShowClips()} onClose={() => { flow.open = false; window.scrollTo(0, 0); }} />
+{:else}
 <section class="ideas" data-tour="ideas">
   <header>
     <h2>{tl('Ideas')}</h2>
     <Help article="ideas" text={tl('Catch it before it is gone: sing a phrase, spark a random sound, keep the loop that is playing. Good ones become tracks later.')} />
   </header>
+
+  <button class="hero" onclick={openWord} disabled={!!busy || recording}>
+    <span class="ht">{tl('One word, a whole track')}</span>
+    <span class="hs">{tl('Say “groove”, cut it in two, and it becomes the drums, the bass and the synths.')}</span>
+    <span class="path" aria-hidden="true">
+      <Icon name="mic" size={22} /><i></i><Icon name="scissors" size={22} /><i></i><Icon name="nav-create" size={22} /><i></i><Icon name="nav-arrange" size={22} />
+    </span>
+  </button>
 
   <div class="capture">
     <button class="big mic" class:on={recording} onclick={toggleMic} aria-pressed={recording}>
@@ -392,6 +432,9 @@
         <div class="row acts">
           {#if i.kind === 'spark' && i.spark}
             <button class="primary" onclick={() => sparkHere(i.spark!)}>{tl('Into this project')}</button>
+          {:else if i.kind === 'voice'}
+            <button class="primary" onclick={() => void wordOf(i)}>{tl('Make a track of it')}</button>
+            <button onclick={() => void intoSampler(i)}>{tl('Into the sampler')}</button>
           {:else}
             <button class="primary" onclick={() => void intoSampler(i)}>{tl('Into the sampler')}</button>
           {/if}
@@ -404,6 +447,7 @@
     {/each}
   </ul>
 </section>
+{/if}
 
 <style>
   .ideas { --round: max(var(--ctl), 32px); display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-1) 0; }
@@ -413,6 +457,15 @@
   .meta .sub { overflow-wrap: anywhere; }
   .err { margin: 0; font-size: var(--fs-body); color: var(--danger); }
   .ok { margin: 0; font-size: var(--fs-body); color: var(--text-1); }
+  .hero {
+    display: grid; grid-template-columns: 1fr auto; column-gap: var(--s-4); align-items: center; text-align: left; padding: var(--s-4);
+    border: 2px solid var(--accent); border-radius: var(--r-panel); background: linear-gradient(100deg, color-mix(in srgb, var(--track-1) 26%, var(--surface-1)), color-mix(in srgb, var(--track-0) 26%, var(--surface-1)));
+  }
+  .ht { font-size: var(--fs-display); font-weight: 700; }
+  .hs { grid-row: 2; color: var(--text-1); font-size: var(--fs-body); }
+  .path { grid-row: 1 / 3; grid-column: 2; display: flex; align-items: center; gap: 6px; }
+  .path i { width: 14px; height: 2px; background: currentColor; }
+  @media (max-width: 599px) { .hero { grid-template-columns: 1fr; row-gap: 6px; } .path { grid-row: 3; grid-column: 1; } }
   .capture { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-2); }
   .big {
     display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left;
