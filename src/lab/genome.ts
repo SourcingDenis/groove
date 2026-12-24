@@ -6,7 +6,7 @@ import { isDrawn } from '../engine/drawn';
 export type Rng = () => number;
 
 /** `def`: the value of a patch saved before this gene existed (the middle of the range would change its sound) */
-export type NumGene = { key: string; min: number; max: number; log?: boolean; digits?: number; def?: number; /** picks the machine, not its sound: evolving never changes it */ fixed?: boolean; /** a built-in sound may go this far beyond `max` */ limit?: number; /** a special ingredient: most bred sounds do without it */ rare?: boolean };
+export type NumGene = { key: string; min: number; max: number; log?: boolean; digits?: number; def?: number; /** picks the machine, not its sound: evolving never changes it */ fixed?: boolean; /** a built-in sound may go this far beyond `max` */ limit?: number; /** a special ingredient: most bred sounds do without it */ rare?: boolean; /** breeding stays on these values; a hand may choose any */ snap?: number[] };
 type OptGene = { key: string; options: readonly string[] };
 export type Gene = NumGene | OptGene;
 
@@ -26,6 +26,18 @@ const EXTRAS: Gene[] = [
   { key: 'ftype', min: 0, max: 2, digits: 0, def: 0, rare: true },
   { key: 'age', min: 0, max: 1, digits: 2, def: 0, rare: true },
   { key: 'chorus', min: 0, max: 1, digits: 2, def: 0, rare: true },
+  { key: 'osc2', min: 0, max: 1, digits: 2, def: 0, rare: true },
+  { key: 'wave2', min: 0, max: 9, digits: 0, def: 0, rare: true },
+  { key: 'semi', min: -24, max: 24, digits: 0, def: 0, rare: true, snap: [-24, -12, -5, 0, 7, 12, 19, 24] },
+  { key: 'ring', min: 0, max: 1, digits: 2, def: 0, rare: true },
+  { key: 'layer', min: 0, max: 7, digits: 0, def: 0, rare: true },
+  { key: 'lmix', min: 0, max: 1, digits: 2, def: 0, rare: true },
+  { key: 'fdecay', min: 0.03, max: 2, log: true, digits: 2, def: 0.3, rare: true },
+  { key: 'lfo', min: 0.1, max: 16, log: true, digits: 2, def: 4, rare: true },
+  { key: 'lshape', min: 0, max: 3, digits: 0, def: 0, rare: true },
+  { key: 'lpitch', min: 0, max: 1, digits: 2, def: 0, rare: true },
+  { key: 'lcut', min: 0, max: 1, digits: 2, def: 0, rare: true },
+  { key: 'lamp', min: 0, max: 1, digits: 2, def: 0, rare: true },
 ];
 
 /** Ranges are chosen so that no corner of the space is silent, deafening or broken. */
@@ -165,11 +177,14 @@ export const fromUnit = (g: NumGene, u: number) => {
   return Math.min(g.max, Math.max(g.min, Math.round(v * f) / f));
 };
 
+/** What breeding makes of a value. */
+const settled = (g: NumGene, v: number) => (g.snap ? g.snap.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a)) : v);
+
 export function randomPatch(kind: LabKind, rng: Rng): VoiceConfig {
   const out: Bag = { kind };
   for (const g of GENES[kind]) {
     if (isNum(g) && g.rare && rng() < 0.75) continue; // absent: the voice reads its default
-    out[g.key] = isNum(g) && g.fixed ? g.def : isNum(g) ? fromUnit(g, rng()) : g.options[Math.floor(rng() * g.options.length) % g.options.length];
+    out[g.key] = isNum(g) && g.fixed ? g.def : isNum(g) ? settled(g, fromUnit(g, rng())) : g.options[Math.floor(rng() * g.options.length) % g.options.length];
   }
   return out as unknown as VoiceConfig;
 }
@@ -189,7 +204,7 @@ export function mutate(cfg: VoiceConfig, amount: number, rng: Rng): VoiceConfig 
       if (g.fixed || cur > g.max) continue;
       if (g.rare && out[g.key] === undefined && rng() > a * 0.3) continue;
       const u = toUnit(g, Number.isFinite(cur) ? Math.min(g.max, Math.max(g.min, cur)) : g.min);
-      const v = fromUnit(g, u + gauss(rng) * a * 0.35);
+      const v = settled(g, fromUnit(g, u + gauss(rng) * a * 0.35));
       if (out[g.key] !== undefined || v !== g.def) out[g.key] = v;
     } else if (rng() < a * 0.2) {
       out[g.key] = g.options[Math.floor(rng() * g.options.length) % g.options.length];

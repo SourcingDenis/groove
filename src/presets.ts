@@ -48,6 +48,14 @@ export interface SynthExtras {
   age?: number;
   /** 0..1 a slow two-sided ensemble after everything */
   chorus?: number;
+  /** a second oscillator: its level, its wave (`WAVES2` in engine/synth.ts), how many semitones away, and 0..1 how far it rings the first */
+  osc2?: number; wave2?: number; semi?: number; ring?: number;
+  /** a computed sample under the note: which (`TEXTURES` in engine/textures.ts) and how loud */
+  layer?: number; lmix?: number;
+  /** seconds: the filter closes in its own time, not with the note */
+  fdecay?: number;
+  /** movement that starts with each note: speed in Hz, its shape, and how far it reaches pitch, filter and level */
+  lfo?: number; lshape?: number; lpitch?: number; lcut?: number; lamp?: number;
 }
 export interface BassCfg extends SynthExtras {
   kind: 'bass'; osc: 'sine' | 'sawtooth' | 'square' | 'fatsawtooth'; Q: number; base: number; octaves: number; decay: number; sustain: number; release: number;
@@ -225,6 +233,10 @@ export const PRESETS: Record<TrackKind, Preset[]> = {
     { id: 'foldx', name: 'Fold', config: { kind: 'bass', osc: 'sine', Q: 1.6, base: 380, octaves: 3, decay: 0.3, sustain: 0.35, release: 0.1, model: 1, unison: 1, detune: 6, width: 0, drive: 0.3, sub: 0.7, fold: 0.7 } },
     { id: 'fmbassx', name: 'FM bass', config: { kind: 'bass', osc: 'sine', Q: 0.8, base: 500, octaves: 3, decay: 0.24, sustain: 0.3, release: 0.09, model: 1, unison: 1, detune: 6, width: 0, drive: 0.25, sub: 0.6, fm: 0.7, ratio: 2 } },
     { id: 'scanx', name: 'Wave scan', config: { kind: 'bass', osc: 'sawtooth', Q: 2, base: 340, octaves: 2, decay: 0.4, sustain: 0.65, release: 0.14, model: 1, unison: 3, detune: 14, width: 0.6, drive: 0.4, sub: 0.7, morph: 0.7, table: 4, scan: 0.8 } },
+    // two oscillators, computed samples and movement in every note (engine/textures.ts)
+    { id: 'wobblex', name: 'Wobble', config: { kind: 'bass', osc: 'sawtooth', Q: 5, base: 260, octaves: 1.2, decay: 0.4, sustain: 0.8, release: 0.12, model: 1, unison: 3, detune: 16, width: 0.6, drive: 0.5, sub: 0.7, osc2: 0.6, wave2: 4, semi: 0, lfo: 4.1, lcut: 0.55, lshape: 0 } },
+    { id: 'beastx', name: 'Beast', config: { kind: 'bass', osc: 'square', Q: 3, base: 420, octaves: 2.2, decay: 0.35, sustain: 0.6, release: 0.14, model: 1, unison: 2, detune: 12, width: 0.4, drive: 0.6, sub: 0.8, fold: 0.4, layer: 0, lmix: 0.6, osc2: 0.5, wave2: 5, semi: 12, fdecay: 0.5 } },
+    { id: 'knockx', name: 'Knock bass', config: { kind: 'bass', osc: 'sine', Q: 1, base: 380, octaves: 2, decay: 0.3, sustain: 0.3, release: 0.1, model: 1, unison: 1, detune: 6, width: 0, drive: 0.2, sub: 0.7, layer: 5, lmix: 0.8, fdecay: 0.12 } },
   ],
   lead: [
     { id: 'square', name: 'Square', config: { kind: 'lead', osc: 'square', Q: 3, base: 500, octaves: 3, sustain: 0.5, release: 0.2, portamento: 0.02 } },
@@ -238,6 +250,9 @@ export const PRESETS: Record<TrackKind, Preset[]> = {
     { id: 'pwmx', name: 'Pulse', config: { kind: 'lead', osc: 'sawtooth', Q: 1.2, base: 1000, octaves: 2.4, sustain: 0.65, release: 0.3, portamento: 0.03, model: 1, unison: 2, detune: 7, width: 0.5, drive: 0.1, vibrato: 10, pwm: 0.9, age: 0.35, chorus: 0.4 } },
     { id: 'brutex', name: 'Brute', config: { kind: 'lead', osc: 'sawtooth', Q: 4, base: 700, octaves: 2.6, sustain: 0.6, release: 0.2, portamento: 0.04, model: 1, unison: 1, detune: 6, width: 0, drive: 0.7, vibrato: 12, fold: 0.45, ftype: 1, age: 0.4 } },
     { id: 'wavex', name: 'Wavetable', config: { kind: 'lead', osc: 'sawtooth', Q: 1, base: 1500, octaves: 2, sustain: 0.7, release: 0.35, portamento: 0.01, model: 1, unison: 5, detune: 16, width: 0.9, drive: 0.15, vibrato: 0, morph: 0.9, table: 2, scan: 0.7 } },
+    { id: 'flutex', name: 'Glass flute', config: { kind: 'lead', osc: 'triangle', Q: 0.8, base: 1600, octaves: 1.4, sustain: 0.75, release: 0.3, portamento: 0.04, model: 1, unison: 1, detune: 6, width: 0, drive: 0, vibrato: 16, attack: 0.04, layer: 1, lmix: 0.8, chorus: 0.25 } },
+    { id: 'alienx', name: 'Alien', config: { kind: 'lead', osc: 'sawtooth', Q: 2, base: 1300, octaves: 2, sustain: 0.6, release: 0.35, portamento: 0.06, model: 1, unison: 2, detune: 10, width: 0.7, drive: 0.25, vibrato: 0, ring: 0.7, osc2: 0.25, wave2: 3, semi: 19, lfo: 5.5, lpitch: 0.15, lshape: 1, chorus: 0.3 } },
+    { id: 'fifthx', name: 'Fifth', config: { kind: 'lead', osc: 'sawtooth', Q: 1.4, base: 900, octaves: 2.6, sustain: 0.6, release: 0.25, portamento: 0.03, model: 1, unison: 3, detune: 13, width: 0.7, drive: 0.3, vibrato: 8, osc2: 0.7, wave2: 1, semi: 7, fdecay: 0.4 } },
   ],
   chord: [
     { id: 'pad', name: 'Pad', config: { kind: 'chord', osc: 'sawtooth', attack: 0.02, decay: 0.3, sustain: 0.4, release: 0.5, level: -8 } },
@@ -253,6 +268,11 @@ export const PRESETS: Record<TrackKind, Preset[]> = {
     { id: 'brassx', name: 'Analog brass', config: { kind: 'chord', osc: 'sawtooth', attack: 0.045, decay: 0.45, sustain: 0.55, release: 0.25, level: -8, model: 1, unison: 2, detune: 9, width: 0.5, drive: 0.25, base: 500, octaves: 2.6, Q: 1, age: 0.6, chorus: 0.3 } },
     { id: 'wavepadx', name: 'Wave pad', config: { kind: 'chord', osc: 'triangle', attack: 0.2, decay: 0.6, sustain: 0.8, release: 1.1, level: -9, model: 1, unison: 3, detune: 11, width: 1, drive: 0, base: 1600, octaves: 1, Q: 0.7, drift: 0.4, morph: 0.8, table: 5, scan: 0.9, chorus: 0.4 } },
     { id: 'fmkeysx', name: 'FM keys', config: { kind: 'chord', osc: 'triangle', attack: 0.003, decay: 0.5, sustain: 0.15, release: 0.4, level: -5, model: 1, unison: 2, detune: 4, width: 0.6, drive: 0.1, base: 2600, octaves: 1, Q: 0.6, fm: 0.55, ratio: 3, chorus: 0.45 } },
+    { id: 'choirx', name: 'Choir', config: { kind: 'chord', osc: 'triangle', attack: 0.16, decay: 0.6, sustain: 0.85, release: 1, level: -9, model: 1, unison: 2, detune: 9, width: 0.8, drive: 0, base: 1800, octaves: 0.8, Q: 0.6, layer: 0, lmix: 1, chorus: 0.4, lfo: 4.6, lpitch: 0.08 } },
+    { id: 'bowx', name: 'Bowed metal', config: { kind: 'chord', osc: 'triangle', attack: 0.22, decay: 0.6, sustain: 0.8, release: 1.2, level: -10, model: 1, unison: 1, detune: 6, width: 0, drive: 0.1, base: 1500, octaves: 1.2, Q: 0.8, drift: 0.4, layer: 2, lmix: 0.9, osc2: 0.4, wave2: 6, semi: 12 } },
+    { id: 'grainx', name: 'Grain cloud', config: { kind: 'chord', osc: 'sawtooth', attack: 0.12, decay: 0.6, sustain: 0.7, release: 1.1, level: -10, model: 1, unison: 3, detune: 12, width: 1, drive: 0, base: 1100, octaves: 1.2, Q: 0.8, drift: 0.3, layer: 3, lmix: 1, lfo: 3, lamp: 0.35, chorus: 0.3 } },
+    { id: 'tapex', name: 'Tape keys', config: { kind: 'chord', osc: 'triangle', attack: 0.004, decay: 0.55, sustain: 0.25, release: 0.5, level: -7, model: 1, unison: 2, detune: 5, width: 0.6, drive: 0.3, base: 1100, octaves: 1.2, Q: 0.7, tine: 0.3, layer: 4, lmix: 0.3, age: 0.8, lfo: 0.7, lpitch: 0.12 } },
+    { id: 'reversex', name: 'Reverse stab', config: { kind: 'chord', osc: 'sawtooth', attack: 0.004, decay: 0.3, sustain: 0.35, release: 0.3, level: -8, model: 1, unison: 4, detune: 16, width: 1, drive: 0.2, base: 700, octaves: 2.4, Q: 1.4, layer: 7, lmix: 0.8, osc2: 0.4, wave2: 0, semi: 12, fdecay: 0.2 } },
     // plucked strings (engine/tones.ts)
     { id: 'harpx', name: 'Harp', config: { kind: 'chord', osc: 'triangle', attack: 0.004, decay: 0.6, sustain: 0, release: 0.5, level: -8, model: 1, base: 1300, octaves: 1.6, Q: 0.7, width: 0.8, string: 1 } },
     { id: 'guitarx', name: 'Nylon', config: { kind: 'chord', osc: 'triangle', attack: 0.003, decay: 0.4, sustain: 0, release: 0.3, level: -8, model: 1, base: 800, octaves: 1.8, Q: 0.7, width: 0.5, string: 1 } },

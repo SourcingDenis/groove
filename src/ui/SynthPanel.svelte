@@ -25,6 +25,8 @@
   const machine = $derived(machineOf(cfg));
   const parts = $derived(sections(cfg));
   const machines = $derived(MACHINES[track.kind as LabKind] ?? []);
+  let picked = $state('osc');
+  const part = $derived(parts.some((s) => s.id === picked) ? picked : parts[0]?.id);
   const color = $derived(`var(--clip-${track.color % 14})`);
   const spec = $derived(machine === 'synth' ? synthSpec(cfg as SynthCfg) : null);
 
@@ -139,9 +141,15 @@
     </div>
   {/if}
 
-  <div class="mods">
+  {#if parts.length > 3}
+    <!-- a narrow panel shows one section at a time -->
+    <div class="jump" role="group" aria-label={tl('Synth')}>
+      {#each parts as s (s.id)}<button class:sel={s.id === part} aria-pressed={s.id === part} onclick={() => (picked = s.id)}>{tl(s.label)}</button>{/each}
+    </div>
+  {/if}
+  <div class="mods" class:one={parts.length > 3}>
     {#each parts as s (s.id)}
-      <section class="mod">
+      <section class="mod" class:on={s.id === part}>
         <h4>{tl(s.label)}</h4>
         {#if s.choice}
           {@const ch = s.choice}
@@ -173,7 +181,7 @@
   .panel { container-type: inline-size; display: flex; flex-direction: column; gap: var(--s-2); }
   .head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .seg { display: flex; flex: 1 1 180px; padding: 2px; border-radius: var(--r-ctl); background: var(--surface-0); border: 1px solid var(--divider); }
-  .seg button { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text-2); padding: 0 8px; }
+  .seg button { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text-2); padding: 0 4px; }
   .seg button.sel { background: var(--c); color: var(--on-track); font-weight: 600; }
   .do { flex: 1 1 auto; white-space: nowrap; }
   .views { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
@@ -193,5 +201,12 @@
   .chips button { flex: 1 1 auto; min-width: 0; padding: 0 10px; font-size: var(--fs-label); }
   .chips .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
   .knobs { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 10px 2px; }
+  .jump { display: none; flex-wrap: wrap; gap: 4px; }
+  .jump button { flex: 1 1 auto; padding: 0 10px; font-size: var(--fs-label); }
+  .jump .sel { background: var(--c); color: var(--on-track); border-color: transparent; font-weight: 600; }
+  @container (max-width: 560px) {
+    .jump { display: flex; }
+    .one .mod:not(.on) { display: none; }
+  }
   @container (max-width: 330px) { .views { grid-template-columns: 1fr; } }
 </style>

@@ -11,7 +11,7 @@
   import { synthSpec, type SynthCfg } from '../engine/synth';
   import { tl } from '../i18n.svelte';
   import type { VoiceConfig } from '../presets';
-  import { bag, PAIRS, reading, sayValue, turned, waveFrames, wavePoints, withWave } from '../synthpanel';
+  import { bag, PAIRS, reading, sayValue, sections, turned, waveFrames, wavePoints, withWave } from '../synthpanel';
 
   interface Props {
     cfg: VoiceConfig;
@@ -36,6 +36,7 @@
   let mode = $state<Mode>('draw');
   let pair = $state(0);
   const axes = $derived(PAIRS[pair]);
+  const say = (k: string) => sayValue(reading(cfg, k).value, sections(cfg).flatMap((s) => s.knobs).find((n) => n.key === k)?.show ?? 'pct');
   const BARS = 24, RANGE = 48;
 
   /** the points while a finger works on them, finer than the patch keeps */
@@ -217,7 +218,7 @@
   <div class="foot">
     {#if mode === 'shape'}
       {#each PAIRS as p, i (p.x)}<button class:sel={pair === i} aria-pressed={pair === i} onclick={() => (pair = i)}>{tl(p.label[0])} × {tl(p.label[1])}</button>{/each}
-      <small class="hint">→ {tl(axes.label[0])} {sayValue(reading(cfg, axes.x).value, 'pct')} · ↑ {tl(axes.label[1])} {sayValue(reading(cfg, axes.y).value, axes.y === 'ratio' ? 'x' : 'pct')}</small>
+      <small class="hint">→ {tl(axes.label[0])} {say(axes.x)} · ↑ {tl(axes.label[1])} {say(axes.y)}</small>
     {:else}
       <small class="hint">{tl(MODES.find((m) => m.id === mode)!.hint)}</small>
       <button onclick={soften} disabled={!bag(cfg).drawn}>{tl('Smooth')}</button>

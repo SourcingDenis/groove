@@ -1,3 +1,4 @@
+import { isLoop, isPitched, makeTexture, textureRoot, type TextureId } from './textures';
 import { sliceAt } from '../slices';
 import * as Tone from 'tone';
 import { defaultParams, NO_ROOT, type SoundParams, type TrackKind } from '../model';
@@ -5,7 +6,7 @@ import { acidState, renderAcid, SNAP, type AcidSpec, type AcidState } from './ac
 import { isTone, renderTone, ROOT_STEP, rootOf, TONE_LAYERS, toneLayer, type ToneCfg } from './tones';
 import { renderDrum, takesOf, VEL_LAYERS, velLayer, type DrumCfg } from './drums';
 import { loopReady, soundStart } from '../lab/root';
-import { cutoffs, envAt, harmonics, synthSpec, unisonVoices, type Env, type SynthCfg, type SynthSpec, foldAt, foldDrive, foldMix, travelOf, type Wave } from './synth';
+import { cutoffs, envAt, harmonics, synthSpec, unisonVoices, type Env, type SynthCfg, type SynthSpec, foldAt, foldDrive, foldMix, lfoReach, travelOf, type Wave } from './synth';
 import { getPreset, type VoiceConfig, type BassCfg, type BellCfg, type ChordCfg, type KickCfg, type LeadCfg, type NoiseCfg } from '../presets';
 
 /** How one hit differs from a plain trigger. */
@@ -711,6 +712,8 @@ function bell(c: BellCfg): Voice {
 /** Waveforms are the same for every note: made once per context. */
 const waves = new WeakMap<object, Map<string, PeriodicWave>>();
 const PHASES = 7;
+/** Oscillators whose wave can be changed while they sound. */
+type Waving = 'wave' | 'table' | 'wave2';
 function wave(ctx: Tone.BaseContext, osc: Wave, phase: number): PeriodicWave {
   let own = waves.get(ctx);
   if (!own) waves.set(ctx, (own = new Map()));
@@ -727,6 +730,12 @@ function wave(ctx: Tone.BaseContext, osc: Wave, phase: number): PeriodicWave {
     own.set(key, (w = ctx.createPeriodicWave(real, imag, { disableNormalization: true })));
   }
   return w;
+}
+
+/** A computed sample at the recorded note nearest to `midi`. */
+function textureFor(ctx: Tone.BaseContext, id: TextureId, midi: number) {
+  const root = isPitched(id) ? textureRoot(midi) : 60;
+  return { root, buffer: kept(`texture ${id}|${root}|${ctx.sampleRate}`, ctx, () => makeTexture(id, root, ctx.sampleRate)) };
 }
 
 interface SynthNote { midi: number; end: number; /** the cutoff knob moved: this note follows */ tilt(cutoff: number, time: number): void; /** the wave itself changed, and is heard changing */ rewave(next: SynthSpec): void; choke(time: number, seconds: number): void; release(time: number): void; glide(time: number, midi: number, seconds: number): void }
@@ -786,6 +795,10 @@ function rich(c: SynthCfg): Voice {
   const pulse = s.pwm > 0 ? lfo(0.7, 1) : null;
   const scan = s.scan > 0 ? lfo(0.43, 1) : null;
 
+  // computed ahead of the first note
+  const ready = () => { if (s.lmix > 0) textureFor(ctx, s.layer, ref); };
+  ready();
+
   let base = defaultParams();
   let count = 0;
   let sounding: SynthNote[] = [];
@@ -804,13 +817,15 @@ function rich(c: SynthCfg): Voice {
     const amp: Env = { from: 0, peak: vel, sustain: vel * s.sustain, attack: s.attack, tau: (s.decay * k) / 3 };
     const cut = cutoffs({ ...s, cutoff: s.cutoff * Math.pow(2, off(2) * 0.35 * s.age) }, midi, vel, ref);
     const cutoff = s.cutoff;
-    const sweep: Env = { from: cut.low, peak: cut.high * (0.97 + r * 0.06), sustain: cut.low + (cut.high - cut.low) * 0.12, attack: Math.min(0.02, s.attack), tau: (s.decay * k) / 3 };
+    const sweep: Env = { from: cut.low, peak: cut.high * (0.97 + r * 0.06), sustain: cut.low + (cut.high - cut.low) * 0.12, attack: Math.min(0.02, s.attack), tau: (s.fdecay * k) / 3 };
     const fade = (s.release * (c.kind === 'chord' ? k : 1)) / 5;
 
     const vca = ctx.createGain();
     // a fader of its own for cutting the note short: the envelope may already be on its way down
     const gate = ctx.createGain();
-    vca.connect(gate);
+    const trem = s.lamp > 0 ? ctx.createGain() : null;
+    if (trem) vca.connect(trem).connect(gate);
+    else vca.connect(gate);
     gate.connect(out);
     const lp = [0.6, s.Q].map((q) => {
       const f = ctx.createBiquadFilter();
@@ -892,6 +907,20 @@ function rich(c: SynthCfg): Voice {
       vib.gain.linearRampToValueAtTime(1, time + 0.6);
     }
     const sources: AudioScheduledSourceNode[] = [pitch];
+    // the movement of this note, from its own start: a wobble falls in the same place every time
+    let bendy: GainNode | null = null;
+    if (s.lpitch > 0 || s.lcut > 0 || trem) {
+      const o = ctx.createOscillator();
+      o.type = s.lshape;
+      o.frequency.value = s.lfo;
+      const reach = lfoReach(s);
+      const to = (depth: number) => { const g = ctx.createGain(); g.gain.value = depth; o.connect(g); return g; };
+      if (s.lpitch > 0) bendy = to(reach.pitch);
+      if (s.lcut > 0) { const g = to(reach.cutoff); lp.forEach((f) => g.connect(f.detune)); }
+      if (trem) { trem.gain.value = 1 - s.lamp / 2; to(s.lamp / 2).connect(trem.gain); }
+      o.start(time);
+      sources.push(o);
+    }
     // a sine that shakes the pitch of the others at the speed of sound: strong at the start, then calmer
     let fm: GainNode | null = null;
     if (s.fm > 0) {
@@ -901,6 +930,7 @@ function rich(c: SynthCfg): Voice {
       o.frequency.value = f;
       pitch.connect(o.detune);
       vib?.connect(o.detune);
+      bendy?.connect(o.detune);
       const deep = 3.2 * s.fm * s.fm * f;
       fm.gain.setValueAtTime(deep * (0.35 + 0.65 * vel), time);
       fm.gain.setTargetAtTime(deep * 0.25, time, (s.decay * k) / 1.5);
@@ -908,15 +938,16 @@ function rich(c: SynthCfg): Voice {
       o.start(time);
       sources.push(o);
     }
-    const waving: { o: OscillatorNode; phase: number; of: 'wave' | 'table' }[] = [];
-    const osc = (kind: Wave, phase: number, ratio: number, detune: number, outs: [gain: number, to: AudioNode][], of?: 'wave' | 'table') => {
+    const waving: { o: OscillatorNode; phase: number; of: Waving }[] = [];
+    const osc = (kind: Wave, phase: number, ratio: number, detune: number, outs: [gain: number, to: AudioNode][], of?: Waving) => {
       const o = ctx.createOscillator();
       o.setPeriodicWave(wave(ctx, kind, phase));
       o.frequency.value = hz(midi) * ratio;
       o.detune.value = detune;
-      if (ratio === 1) fm?.connect(o.frequency);
+      if (of && of !== 'wave2') fm?.connect(o.frequency);
       pitch.connect(o.detune);
       vib?.connect(o.detune);
+      bendy?.connect(o.detune);
       const gains = outs.map(([gain, to]) => {
         const g = ctx.createGain();
         g.gain.value = gain;
@@ -930,7 +961,7 @@ function rich(c: SynthCfg): Voice {
       return gains[0];
     };
     /** the copies of one wave, into `to` */
-    const stack = (of: 'wave' | 'table', to: AudioNode) => {
+    const stack = (of: Waving, to: AudioNode) => {
     const kind = s[of];
     if (s.width > 0 && copies.length > 1) {
       // two buses instead of a panner per copy
@@ -949,6 +980,40 @@ function rich(c: SynthCfg): Voice {
       });
     } else copies.forEach((u, i) => osc(kind, (i + count) % PHASES, 1, u.cents + off(i + 3) * 6 * s.age, [[u.gain * s.level, to]], of));
     };
+    if (s.osc2 > 0 || s.ring > 0) {
+      const outs: [number, AudioNode][] = s.osc2 > 0 ? [[s.osc2 * s.level * 0.85, entry]] : [];
+      if (s.ring > 0) {
+        // the first oscillator times the second: neither is left, only their sums and differences
+        const times = ctx.createGain();
+        times.gain.value = 1 - s.ring;
+        times.connect(entry);
+        entry = times;
+        const by = ctx.createGain();
+        by.gain.value = s.ring * 1.5;
+        by.connect(times.gain);
+        outs.push([1, by as unknown as AudioNode]);
+      }
+      osc(s.wave2, (count + 3) % PHASES, Math.pow(2, s.semi / 12), 3 + off(9) * 6 * s.age, outs, 'wave2');
+    }
+    if (s.lmix > 0) {
+      const { buffer, root } = textureFor(ctx, s.layer, midi);
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = isLoop(s.layer);
+      if (isPitched(s.layer)) {
+        src.playbackRate.value = Math.pow(2, (midi - root) / 12);
+        // older Safari has no detune here: the layer then keeps its pitch while the rest slides
+        if (src.detune) { pitch.connect(src.detune); vib?.connect(src.detune); bendy?.connect(src.detune); }
+      }
+      const g = ctx.createGain();
+      // a swell grows while the note already fades: it has its own way out
+      const own = s.layer === 'swell';
+      g.gain.value = s.lmix * s.level * 1.4 * (own ? vel : 1);
+      // a hit stays bright whatever the filter does, a bed goes through it
+      src.connect(g).connect(isLoop(s.layer) ? lp[0] : own ? gate : vca);
+      src.start(time, isLoop(s.layer) ? r * buffer.duration : 0);
+      sources.push(src);
+    }
     if (s.morph > 0 || s.scan > 0) {
       // the note sets out from the other wave and travels to its own, a harder hit from further away
       const [own, other] = [ctx.createGain(), ctx.createGain()];
@@ -1080,12 +1145,13 @@ function rich(c: SynthCfg): Voice {
       const next = synthSpec(cfg);
       if (sharedSig(next) !== sharedSig(s)) return false;
       if (next.cutoff !== s.cutoff) sounding.forEach((n) => n.tilt(next.cutoff, ctx.currentTime));
-      if (next.wave !== s.wave || next.table !== s.table) {
+      if (next.wave !== s.wave || next.table !== s.table || next.wave2 !== s.wave2) {
         sounding = sounding.filter((n) => n.end > ctx.currentTime);
         sounding.forEach((n) => n.rewave(next));
       }
       if (next.chorus !== s.chorus) ensemble?.set(next.chorus);
       s = next;
+      ready();
       copies = unisonVoices(s.unison, s.detune, s.width);
       return true;
     },

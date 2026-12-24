@@ -64,6 +64,10 @@ export const sound = {
       table(
         ['[[Voices]], [[Detune]], [[Width]]', 'Copies of the oscillator, out of tune and spread between the sides. Seven saws with a lot of all three are the trance wall.'],
         ['[[Pulse]]', 'Makes a pulse of the wave and moves its width: the soft, hollow swirl of old string machines.'],
+        ['[[Oscillator 2]]', 'A second wave next to the first. [[Interval]] moves it in semitones: 12 is an octave, 7 a fifth. [[Ring]] multiplies the two, which gives clangs, robots and aliens.'],
+        ['[[Sample layer]]', 'Eight sounds computed here, not taken from a pack. [[Choir]], [[Breath]], [[Bow]], [[Grains]] and [[Tape]] last as long as the note, [[Knock]], [[Strike]] and [[Swell]] are its start.'],
+        ['[[Movement]]', 'A wobble that starts with each note: how fast, and how much of it goes to the pitch, the filter and the loudness.'],
+        ['[[Filter decay]]', 'The filter closes in its own time. Short with a long note is a pluck on top of a pad.'],
         ['[[Wavetable]]', 'Six other waves. [[Position]] is how far from the oscillator each note starts, [[Scan]] keeps it travelling as long as the note lasts.'],
         ['[[Wavefold]]', 'Bends the peaks of the wave back into it. A plain sine becomes metallic and growls; it opens with the hit and closes after it.'],
         ['[[FM]], [[FM ratio]]', 'Shakes the pitch at the speed of sound. Whole ratios ring in tune, the ones between them clang.'],

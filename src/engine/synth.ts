@@ -1,5 +1,6 @@
 import type { BassCfg, ChordCfg, LeadCfg } from '../presets';
 import { drawnHarmonics, isDrawn } from './drawn';
+import { TEXTURES, type TextureId } from './textures';
 
 /**
  * The maths of the modelled synths: how a patch and one note become numbers. The nodes are in instruments.ts.
@@ -11,6 +12,10 @@ export type SynthCfg = BassCfg | LeadCfg | ChordCfg;
 export const TABLE_IDS = ['growl', 'vowel', 'glass', 'organ', 'metal', 'hollow'] as const;
 export type TableId = (typeof TABLE_IDS)[number];
 export const FILTERS = ['lowpass', 'bandpass', 'highpass'] as const;
+
+/** The waves of the second oscillator, in the order of its knob. */
+export const WAVES2 = ['sawtooth', 'square', 'triangle', 'sine', ...TABLE_IDS] as const;
+export const LFO_WAVES = ['sine', 'triangle', 'sawtooth', 'square'] as const;
 
 /** One patch with every knob filled in, whichever instrument it came from. */
 export interface SynthSpec {
@@ -40,6 +45,11 @@ export interface SynthSpec {
   scan: number; pwm: number; fold: number; fm: number; ratio: number;
   ftype: BiquadFilterType & ('lowpass' | 'bandpass' | 'highpass');
   age: number; chorus: number;
+  /** second oscillator, the sampled layer, the filter's own decay and the movement of each note */
+  osc2: number; wave2: Wave; semi: number; ring: number;
+  layer: TextureId; lmix: number;
+  fdecay: number;
+  lfo: number; lshape: (typeof LFO_WAVES)[number]; lpitch: number; lcut: number; lamp: number;
   /** into the drive, and after it */
   level: number; post: number;
 }
@@ -61,6 +71,10 @@ export function synthSpec(c: SynthCfg): SynthSpec {
     scan: c.scan ?? 0, pwm: c.pwm ?? 0, fold: c.fold ?? 0, fm: c.fm ?? 0, ratio: c.ratio ?? 2,
     ftype: FILTERS[Math.round(c.ftype ?? 0)] ?? 'lowpass',
     age: c.age ?? 0, chorus: c.chorus ?? 0,
+    osc2: c.osc2 ?? 0, wave2: WAVES2[Math.round(c.wave2 ?? 0)] ?? 'sawtooth', semi: Math.round(c.semi ?? 0), ring: c.ring ?? 0,
+    layer: TEXTURES[Math.round(c.layer ?? 0)] ?? 'choir', lmix: c.lmix ?? 0,
+    fdecay: c.fdecay ?? c.decay ?? 0.2,
+    lfo: c.lfo ?? 4, lshape: LFO_WAVES[Math.round(c.lshape ?? 0)] ?? 'sine', lpitch: c.lpitch ?? 0, lcut: c.lcut ?? 0, lamp: c.lamp ?? 0,
   };
   switch (c.kind) {
     case 'bass': return { ...shared, sub: c.sub ?? 0, drive: c.drive ?? 0, cutoff: c.base, octaves: c.octaves, Q: c.Q, drift: 0, vibrato: 0, tine: 0, attack: c.attack ?? 0.003, decay: c.decay, glide: 0, level: 0.5, post: 1.35 };
@@ -108,6 +122,9 @@ export function travelOf(s: Pick<SynthSpec, 'morph' | 'scan'>, vel: number) {
   const from = s.morph * (0.5 + 0.5 * vel);
   return { from, to: Math.max(from * 0.25, s.scan * 0.5), swing: s.scan * 0.45 };
 }
+
+/** How far the movement of a note bends its pitch and its filter, in cents each way: a little of it is a vibrato, all of it an octave. */
+export const lfoReach = (s: Pick<SynthSpec, 'lpitch' | 'lcut'>) => ({ pitch: 1200 * s.lpitch ** 2, cutoff: 3000 * s.lcut });
 
 /** The wavefolder takes a wave of about ±1 and is driven up to this many times over; its curve covers the whole of that. */
 const FOLD_REACH = 8;
