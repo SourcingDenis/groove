@@ -21,8 +21,12 @@
   </nav>
 
   <header>
-    <p class="kicker">Max for Live</p>
-    <h1>{tl('Devices for Ableton Live')}</h1>
+    <!-- words only: Ableton's trademark guidelines allow a phrase about compatibility, less prominent than our own name, and never its logo or the Live icon -->
+    <ul class="works">
+      <li><small>{tl('Compatible with')}</small> <b>Ableton Live</b></li>
+      <li><small>{tl('Runs on')}</small> <b>Max for Live</b></li>
+    </ul>
+    <h1>{tl('Groove devices')}</h1>
     <p class="lead">{tl('Five devices from the maker of Groove: for breaks, for sampling, and for the good moments nobody recorded.')}</p>
     <p class="state"><b>{tl('Coming soon')}</b> {tl('The devices are being tested and cannot be downloaded yet.')}</p>
   </header>
@@ -44,7 +48,7 @@
     </section>
   {/each}
 
-  <p class="fine">{tl('Made for Live 12 Suite, or Standard with Max for Live. The pictures are previews of the interface. Ableton and Live are trademarks of Ableton AG, which has no part in this project.')}</p>
+  <p class="fine">{tl('Made for Live 12 Suite, or Standard with Max for Live. The pictures are previews of the interface. Ableton, Live and Max for Live are trademarks of Ableton AG. This is an independent project, not authorized, sponsored or approved by Ableton AG.')}</p>
 </main>
 
 <style>
@@ -55,6 +59,10 @@
 
   header { padding: var(--s-6) 0 56px; }
   .kicker { margin: 0 0 var(--s-3); font: 600 12px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--c, var(--accent)); }
+  .works { display: flex; flex-wrap: wrap; gap: var(--s-3); margin: 0 0 var(--s-6); padding: 0; list-style: none; }
+  .works li { display: grid; gap: 2px; padding: var(--s-3) var(--s-4); background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; }
+  .works small { font: 12px var(--mono); color: var(--text-2); }
+  .works b { font: 700 20px/1.2 var(--mono); }
   h1 { margin: 0; font: 700 clamp(32px, 5vw, 56px)/1.05 var(--mono); letter-spacing: -0.03em; }
   .lead { margin: var(--s-6) 0; font-size: 18px; line-height: 1.65; color: var(--text-2); max-width: 620px; }
   .state { margin: 0; padding: var(--s-3) var(--s-4); max-width: 620px; box-sizing: border-box; font-size: 15px; line-height: 1.5; color: var(--text-2); background: var(--surface-1); border: 1px solid var(--divider); border-left: 3px solid var(--accent); border-radius: 6px; }
@@ -64,8 +72,8 @@
   h2 { margin: 0; font: 700 clamp(24px, 3vw, 32px)/1.1 var(--mono); letter-spacing: -0.02em; }
   .title { margin: var(--s-2) 0 0; font: 600 17px/1.35 var(--mono); }
   .body { margin: var(--s-4) 0 0; font-size: 16px; line-height: 1.6; color: var(--text-2); }
-  ul { margin: var(--s-4) 0 0; padding: 0; list-style: none; display: grid; gap: var(--s-2); }
-  li { padding-left: var(--s-4); border-left: 3px solid var(--c); font-size: 15px; line-height: 1.5; }
+  section ul { margin: var(--s-4) 0 0; padding: 0; list-style: none; display: grid; gap: var(--s-2); }
+  section li { padding-left: var(--s-4); border-left: 3px solid var(--c); font-size: 15px; line-height: 1.5; }
   .shot { overflow-x: auto; width: fit-content; max-width: 100%; box-sizing: border-box; align-self: start; border: 1px solid var(--divider); border-radius: 6px; background: #363636; } /* the face of the devices in the pictures */
   img { display: block; }
   .fine { margin: var(--s-6) 0 0; font-size: 13px; line-height: 1.6; color: var(--text-2); max-width: 720px; }

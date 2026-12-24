@@ -1988,7 +1988,7 @@ export const UK: Record<string, string> = {
   "The devices are being tested and cannot be downloaded yet.": "Девайси ще тестуються, завантажити їх поки не можна.",
   "Five devices from the maker of Groove: for breaks, for sampling, and for the good moments nobody recorded.": "П’ять девайсів від автора Groove: для брейків, для семплінгу і для вдалих моментів, які ніхто не записав.",
   "{name}: the interface": "{name}: інтерфейс",
-  "Made for Live 12 Suite, or Standard with Max for Live. The pictures are previews of the interface. Ableton and Live are trademarks of Ableton AG, which has no part in this project.": "Для Live 12 Suite або Standard із Max for Live. На зображеннях попередній вигляд інтерфейсу. Ableton і Live є торговими марками Ableton AG, яка не має стосунку до цього проєкту.",
+  "Made for Live 12 Suite, or Standard with Max for Live. The pictures are previews of the interface. Ableton, Live and Max for Live are trademarks of Ableton AG. This is an independent project, not authorized, sponsored or approved by Ableton AG.": "Для Live 12 Suite або Standard із Max for Live. На зображеннях попередній вигляд інтерфейсу. Ableton, Live і Max for Live є торговими марками Ableton AG. Це незалежний проєкт, Ableton AG його не авторизувала, не спонсорує й не схвалювала.",
   "A break slicer that keeps the groove": "Слайсер брейків, що зберігає грув",
   "Drop a drum loop: it is cut at the hits and plays in the tempo of your set. Under the waveform is a tracker grid with a row for everything a step can do.": "Перетягніть барабанний луп: він сам розріжеться по ударах і заграє в темпі сету. Під хвилею трекерна сітка, де є рядок для всього, що вміє крок.",
   "Slice, level, pitch, pitch drop, roll, reverse and chance on every step": "Слайс, гучність, висота, падіння висоти, дріб, реверс і ймовірність на кожному кроці",
@@ -2015,4 +2015,7 @@ export const UK: Record<string, string> = {
   "Prints into the first free slot of the track without stopping": "Пише в перший вільний слот доріжки, не зупиняючи музику",
   "Quantizes note starts, or leaves them as played": "Вирівнює початки нот або лишає, як зіграно",
   "One button turns off the devices before it, so the clip does not go through them twice": "Одна кнопка вимикає девайси перед ним, щоб кліп не пройшов крізь них двічі",
+  "Compatible with": "Сумісно з",
+  "Runs on": "Працює на",
+  "Groove devices": "Девайси Groove",
 };
