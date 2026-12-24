@@ -1,6 +1,8 @@
 <script lang="ts">
   import { help } from './help/state.svelte';
-  import { APP_HASH, START_HASH } from './site/route';
+  import { APP_HASH, BEAT_HASH, START_HASH } from './site/route';
+  import { decodeGrid } from '../lab/firstgrid';
+  import { firstBeatProject } from '../lab/firstbeat';
   import Toast from './Toast.svelte';
   import { notify, notifyUndo, revalidateToast, showToast } from './toast.svelte';
   import Icon from './Icon.svelte';
@@ -568,6 +570,7 @@
         else { welcome = null; openGuide(true); }
         return;
       }
+      if (location.hash.startsWith(BEAT_HASH)) return openFirstBeat(library.firstRun);
       // nothing saved here before: ask what to start with (the library knows only now)
       if (welcome === 'wait') welcome = first ? 'show' : null;
       return readSharedLink();
@@ -576,6 +579,31 @@
     const giveUp = setTimeout(() => { if (welcome === 'wait') welcome = null; }, 4000);
     return () => { clearTimeout(giveUp); library.stop(); };
   });
+
+  /** `#/app/beat/<code>`: the beat from the start page's pads becomes a project, once, and is on screen. */
+  async function openFirstBeat(firstRun = false) {
+    const grid = decodeGrid(location.hash.slice(BEAT_HASH.length));
+    history.replaceState(null, '', location.pathname + location.search + APP_HASH);
+    if (!grid) { welcome = null; sharedError = true; return; }
+    const beat = firstBeatProject(grid);
+    const empty = firstRun ? library.current : null;
+    try {
+      const label = tl('First beat');
+      const taken = (await library.list()).map((m) => m.name);
+      let name = label;
+      for (let n = 2; taken.includes(name); n++) name = `${label} ${n}`;
+      await library.create(name, phone ? phoneProject(beat) : beat);
+      // the empty default just made for this browser is not a project anyone chose to keep
+      if (empty && library.current && empty.id !== library.current.id) await library.remove(empty.id);
+    } catch {
+      welcome = null;
+      notify(tl('Could not open the beat. Try again.'), 4000);
+      return;
+    }
+    // on a phone this answers "What shall we start with?"
+    if (welcome) answerWelcome();
+    else showProject();
+  }
 
   /** `#/app/new` asks for the guide, once: a reload or Back must not start another beat. */
   function toStart(): boolean {
@@ -695,7 +723,7 @@
   const localStore = (): Storage | null => { try { return localStorage; } catch { return null; } };
   const welcomeEnv = (): WelcomeEnv => ({ storage: localStore(), phone, webdriver: navigator.webdriver, sharedLink: location.hash.startsWith(SHARE_PREFIX) });
   // 'wait' covers the app while the library looks for saved beats, so a newcomer never sees the default grid flash by
-  let welcome = $state<'wait' | 'show' | null>(location.hash === START_HASH || welcomeLikely(welcomeEnv()) ? 'wait' : null);
+  let welcome = $state<'wait' | 'show' | null>(location.hash === START_HASH || location.hash.startsWith(BEAT_HASH) || welcomeLikely(welcomeEnv()) ? 'wait' : null);
   // the one-time hints on the grid are for people who came through the start screen
   let hints = $state(phoneHintsOn(localStore()));
   const launches = countLaunch(localStore());
@@ -751,7 +779,7 @@
   const playingPattern = $derived(playing ? pos.pattern : -1);
 </script>
 
-<svelte:window onhashchange={() => { if (libraryReady && toStart()) openGuide(true); }} onkeydowncapture={onKey} onkeyupcapture={onKeyUp} onblur={() => performer.upAll()} />
+<svelte:window onhashchange={() => { if (!libraryReady) return; if (toStart()) openGuide(true); else if (location.hash.startsWith(BEAT_HASH)) void openFirstBeat(); }} onkeydowncapture={onKey} onkeyupcapture={onKeyUp} onblur={() => performer.upAll()} />
 
 {#snippet clipsPane()}
     <SessionView {project} {store} {engine} {pos} {playing} onEdit={editClip} onGenerate={desktop ? undefined : (t) => (genFor = t)} onDevelop={develop} onSelect={desktop ? editClip : undefined} selTrack={gridTrack} />
