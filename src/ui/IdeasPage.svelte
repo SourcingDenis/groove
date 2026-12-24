@@ -12,6 +12,8 @@
   import type { Engine, PlayPosition } from '../engine/engine';
   import WordTrack from './WordTrack.svelte';
   import { flow, startWord } from './word.svelte';
+  import SpeechPanel from './SpeechPanel.svelte';
+  import { speech } from './speech.svelte';
   import Chopper from './Chopper.svelte';
   import { chopping } from './chopper.svelte';
   import { MAX_SOURCE } from '../lab/chopper';
@@ -174,6 +176,20 @@
     if (said !== tl('Voice')) flow.word = said;
     await tick();
     await wordTrack?.adopt(i.audio, false);
+  }
+  function openSpeech() {
+    stopPlay();
+    error = notice = '';
+    speech.open = true;
+    window.scrollTo(0, 0);
+  }
+  /** A phrase said by the app is a word like any other: a whole track is made of it. */
+  async function trackOf(audio: Blob, name: string) {
+    speech.open = false;
+    openWord();
+    flow.word = name.slice(0, 24);
+    await tick();
+    await wordTrack?.adopt(audio, true);
   }
   /** Any idea is something to make percussion of; it goes into the open project (Chopper.svelte). */
   async function chopUp(i: Idea) {
@@ -361,6 +377,14 @@
     <Chopper {project} {store} {engine} {playing} {pos} {onToggle} {onLoaded} x={s.x} sampleRate={s.sampleRate} span={s.span} name={s.name} />
     <div class="row acts"><button onclick={() => onShowClips()}><Icon name="pencil" /> {tl('Edit the notes')}</button></div>
   </section>
+{:else if speech.open}
+  <section class="ideas" data-tour="ideas">
+    <header>
+      <button class="back" onclick={() => { speech.open = false; window.scrollTo(0, 0); }}><Icon name="arrow-left" /> {tl('Ideas')}</button>
+      <h2>{tl('Text to speech')}</h2>
+    </header>
+    <SpeechPanel {project} {store} {engine} {onLoaded} onTrack={trackOf} onClips={() => onShowClips()} />
+  </section>
 {:else}
 <section class="ideas" data-tour="ideas">
   <header>
@@ -374,6 +398,12 @@
     <span class="path" aria-hidden="true">
       <Icon name="mic" size={22} /><i></i><Icon name="loop" size={22} /><i></i><Icon name="nav-arrange" size={22} />
     </span>
+  </button>
+
+  <button class="say" onclick={openSpeech} disabled={!!busy || recording}>
+    <Icon name="wave" size={22} />
+    <span class="t">{tl('Text to speech')}</span>
+    <span class="s">{tl('Type a phrase: a robot, a woman or a man says it in your beat.')}</span>
   </button>
 
   <div class="capture">
@@ -503,6 +533,10 @@
   .path { grid-row: 1 / 3; grid-column: 2; display: flex; align-items: center; gap: 6px; }
   .path i { width: 14px; height: 2px; background: currentColor; }
   @media (max-width: 599px) { .hero { grid-template-columns: 1fr; row-gap: 6px; } .path { grid-row: 3; grid-column: 1; } }
+  .say { display: grid; grid-template-columns: auto 1fr; column-gap: var(--s-3); align-items: center; text-align: left; min-height: 64px; padding: var(--s-2) var(--s-4); border-radius: var(--r-panel); background: var(--surface-1); color: var(--accent); }
+  .say :global(svg) { grid-row: 1 / 3; }
+  .say .t { font-size: var(--fs-title); font-weight: 600; color: var(--text-1); }
+  .say .s { font-size: var(--fs-caption); color: var(--text-2); }
   .capture { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-2); }
   .big {
     display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left;

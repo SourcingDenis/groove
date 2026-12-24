@@ -94,6 +94,44 @@ export const ideas = {
     ],
   },
 
+  speech: {
+    title: 'Text to speech: type it, and it is said',
+    summary: 'Type a phrase, pick a robot, a woman or a man, bend the voice and drop it into the beat, a word on every step.',
+    keywords: 'text2speech tts sam robot voice talk say speak vocal synth phrase words computer',
+    blocks: [
+      p('The voice is computed in your browser: no recording, no account, no internet. It reads English, Ukrainian and Russian, also mixed in one phrase.'),
+      steps(
+        'Type up to 160 characters. The wave above the text changes as you type.',
+        'Choose [[Female]], [[Male]] or [[Robot]], and go through the voices with the arrows.',
+        'Press Play and turn the knobs: the phrase goes on and changes under your hand. Tap a word on the wave to hear it from there.',
+        'Press [[Put in the beat]]. The phrase gets a sampler track of its own in the open scene, cut into words, with every word on the step nearest to where it was said.',
+      ),
+      h('The knobs'),
+      table(
+        ['[[Speed]]', 'How fast it talks. Vowels stretch, consonants stay sharp.'],
+        ['[[Pitch]]', 'The note of the voice, in semitones. The note itself is shown beside them.'],
+        ['[[Melody]]', 'How much the voice rises and falls. At 0% every word is on one note, so the voice can be tuned to the track.'],
+        ['[[Throat]]', 'Size of the throat: to the left a giant, to the right a cartoon.'],
+        ['[[Mouth]]', 'How wide the mouth opens.'],
+        ['[[Grit]]', 'Overload and the low resolution of an old computer.'],
+      ),
+      h('More to do with a phrase'),
+      list(
+        '[[Backwards]] turns the whole phrase around.',
+        'The dice picks another voice with other knobs. The round arrow puts the knobs back.',
+        'Change the voice after the phrase is in the beat and press [[Update in the beat]]: the sound changes, the steps you moved stay.',
+        '[[Make a track of it]] on the Ideas page builds a whole loop out of the phrase, as it does with a recorded word.',
+        '[[Save WAV]] saves the phrase as a file.',
+      ),
+      tip('Set [[Melody]] to 0% and [[Pitch]] to the root of your key, then move single words by hand in the [steps](steps): that is the classic robot hook.'),
+      fix(
+        ['The stress is on the wrong syllable', 'In Ukrainian and Russian write the stressed vowel as a capital: “замОк”.'],
+        ['A word is read wrong', 'Write it the way it sounds: “groov” or “bayss”.'],
+        ['The end of the phrase is missing in the beat', 'The clip is shorter than the phrase. Make the clip longer or turn [[Speed]] up, and put it in again.'],
+      ),
+    ],
+  },
+
   'vocal-fx': {
     title: 'Vocal FX: vocoder, robot, radio',
     summary: 'Record your voice, run it through eight effects and put the result in the sampler.',

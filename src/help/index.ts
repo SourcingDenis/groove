@@ -23,6 +23,7 @@ export const ARTICLES = [
 
   { id: 'ideas', group: 'ideas', where: ['Ideas'], phone: ['⋯', 'Ideas'], next: ['voice', 'sampler', 'projects'] },
   { id: 'voice', group: 'ideas', where: ['Create', 'Sound', 'Voice'], phone: ['Instrument icon', 'Effects, Evolve, sampler', 'Voice'], next: ['steps', 'vocal-fx', 'develop'] },
+  { id: 'speech', group: 'ideas', where: ['Ideas', 'Text to speech'], phone: ['⋯', 'Ideas', 'Text to speech'], next: ['sampler', 'steps', 'vocal-fx'] },
   { id: 'vocal-fx', group: 'ideas', where: ['Create', 'Sound', 'Vocal FX'], phone: ['Instrument icon', 'Effects, Evolve, sampler', 'Vocal FX'], next: ['sampler', 'effects', 'voice'] },
 
   { id: 'generate', group: 'generate', where: ['Create', 'Steps', 'Generate'], phone: ['Clips', 'Edit ›', 'Generate'], next: ['moods', 'shapes', 'generate-all'] },
@@ -81,7 +82,7 @@ export function groups(): { id: GroupId; title: string; text: string }[] {
 /** The articles that tell more about a feature page of the site (`FEATURE_IDS`). */
 export const FEATURE_ARTICLES: Record<string, ArticleId[]> = {
   generate: ['generate', 'moods', 'shapes', 'generate-all', 'generate-phone', 'drum-machine', 'acid', 'guide'],
-  voice: ['voice', 'vocal-fx', 'ideas'],
+  voice: ['voice', 'vocal-fx', 'speech', 'ideas'],
   clips: ['clips', 'first-beat'],
   steps: ['steps', 'piano-roll', 'polymeter', 'automation', 'develop'],
   sound: ['presets', 'synth', 'sampler', 'sound-words', 'effects', 'lfo', 'evolve'],

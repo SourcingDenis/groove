@@ -1160,6 +1160,32 @@ export class Store {
     });
   }
 
+  /**
+   * A phrase said by the app (one sample, a slice per word: lab/speech.ts) in scene `scene`, every word on its step.
+   * On `track`, or on a new sampler track (-1). When only the voice changed (`keep`), the steps stay as they are in every
+   * clip. One undo step. Returns the track, or -1 when there is no room.
+   */
+  putPhrase(track: number, s: OwnSound, placed: { cuts: number[]; hits: { step: number; slice: number }[]; length: number }, o: { name: string; scene: number; keep: boolean }): number {
+    const at = track < 0 ? this.project.tracks.length : track;
+    if ((track < 0 && at >= MAX_TRACKS) || !this.project.patterns[o.scene]) return -1;
+    this.edit((p) => {
+      if (track < 0) {
+        addTrack(p, 'sampler');
+        p.tracks[at].name = uniqueName(p, o.name);
+      }
+      const t = p.tracks[at];
+      Object.assign(t, { sample: s.id, sampleName: s.name, slices: placed.cuts.length + 1 });
+      if (placed.cuts.length) t.cuts = [...placed.cuts]; else delete t.cuts;
+      if (o.keep) return;
+      const pt = p.patterns[o.scene];
+      pt.steps[at].forEach((_, i, row) => { row[i] = emptyStep(); });
+      for (const h of placed.hits) if (pt.steps[at][h.step]) pt.steps[at][h.step] = hit([h.slice], 0.9);
+      pt.trackLen[at] = Math.min(pt.length, placed.length);
+      pt.has[at] = true;
+    });
+    return at;
+  }
+
   /** Which note the track's sample is (with cents), when it was heard wrong. */
   setSampleRoot(track: number, root: number) {
     this.editShallow((p) => { p.tracks[track].root = Math.round(Math.min(127, Math.max(0, root)) * 100) / 100; }, `knob:${track}:root`);
