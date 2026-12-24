@@ -14,7 +14,18 @@ export const ideas = {
         '**Cut.** The scissors stand where the word opens up: “gr” and “oove”. Drag them if you want it elsewhere.',
         '**Instruments.** The first half becomes the drums, the second the bass and the synths, and the whole word goes to the sampler. Tap a sound to hear it; tap the label under it to make it out of the other half.',
         '**Track.** Pick a style. Tap the instruments to take them out and bring them in, or press [[Only the word]] and build the beat up by hand. [[Make it a whole song]] lays it out from the intro to the end.',
+        '**Chops.** Sixteen small sounds out of the same word, for percussion. See below.',
       ),
+      h('Chopper: many small sounds out of one'),
+      p('Open it with [[Chop up some percussion]] on the track, or with [[Chop it up]] on any idea in the list: then the chops go into the project that is open.'),
+      list(
+        'Four rows of pads: ticks, hits, textures and long ones. Tap a pad to hear it.',
+        'Press + and the sound gets a rhythm on the steps the other chops left free. The dice gives it another rhythm, the cross takes it out.',
+        'Drag the light part of the waveform to crop another place, or its edges to make it longer or shorter. Below it are ten treatments and the pitch.',
+        '[[Add three at once]] picks three pads from different rows.',
+        '[[16 new sounds]] rolls every pad that is not in the beat.',
+      ),
+      p('All sixteen are one sampler track with a slice for every pad, so you can move the hits by hand like any others.'),
       h('Three ways to catch one'),
       table(
         ['[[Record]]', 'One tap starts the microphone, one tap stops it. A melody, a rhythm on the table, a sound from the street. Up to 2 minutes.'],

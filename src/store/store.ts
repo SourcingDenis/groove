@@ -1,7 +1,7 @@
 import { getPreset, KITS, presetParams, type UserPreset, type VoiceConfig } from '../presets';
 import { clampPatch } from '../lab/genome';
 import { canCut, cutsOf, moveCut, renumber, sliceOf } from '../slices';
-import { addBeat, addTrack, BEAT, kitTracks, MAX_TRACKS, moveTrack, removeTrack, renameTrack, type NewTrack } from '../tracks';
+import { addBeat, addTrack, BEAT, kitTracks, MAX_TRACKS, moveTrack, removeTrack, renameTrack, uniqueName, type NewTrack } from '../tracks';
 import { guessKey, transposeInScale } from '../notes';
 import { clipsOf, MAX_EVERY, trackLength } from '../engine/sequencer';
 import { clampLen } from '../pianoroll';
@@ -17,7 +17,7 @@ import type { Pump } from '../pump';
 import { canAddLfo, cleanLfo, defaultLfo } from '../lfo';
 import { contrasts, kickBass, linearDrums, mutate, splitLine, transform, type SplitMode, type TransformOp } from '../variation';
 import { mulberry32 } from '../lab/generate';
-import { type ArpMode, type ArrBlock, type ArrLoop, type Mark, type DeviceKind, type Follow, isMelodic, isPoly, type Key, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, LENGTHS, type Lfo, type Project, type SoundParams, type Step, type StepLocks, type Track } from '../model';
+import { type ArpMode, type ArrBlock, type ArrLoop, type Mark, type DeviceKind, type Follow, isMelodic, isPoly, type Key, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, hit, LENGTHS, type Lfo, type Project, type SoundParams, type Step, type StepLocks, type Track } from '../model';
 
 type Listener = (p: Project) => void;
 const MAX_CLIP = Math.max(...LENGTHS);
@@ -56,6 +56,8 @@ const putSample = (t: Track, s: OwnSound) => {
   if (s.root !== undefined && isMelodic(t.kind)) t.root = s.root;
   if (s.loop && isMelodic(t.kind)) t.loop = true;
 };
+
+export interface SliceHit { step: number; vel: number; ratchet?: number }
 
 /** One track of a phrase: what `setPhrase` puts into a clip. */
 export interface PhraseWrite { track: number; loop?: number; hits: { step: number; notes: number[]; vel: number; len?: number; slide?: boolean; accent?: boolean; prob?: number; ratchet?: number; nudge?: number; every?: [number, number]; locks?: { tone?: number; decay?: number } }[] }
@@ -1123,6 +1125,38 @@ export class Store {
       dropSample(t);
       if (t.kind === 'sampler') { t.sample = s.id; t.sampleName = s.name; t.slices = 1; delete t.cuts; }
       else putSample(t, s);
+    });
+  }
+
+  /**
+   * A bank of sounds (one sample, cut between them: lab/chopper.ts) on `track`, whose steps go on playing the sounds they
+   * played by number; -1 adds a sampler track for it, with a clip in scene `scene`. Returns the track, or -1 when there is no room.
+   */
+  setBank(track: number, s: OwnSound, cuts: number[], fresh: { name: string; vol: number; scene: number }): number {
+    if (track < 0 && this.project.tracks.length >= MAX_TRACKS) return -1;
+    const at = track < 0 ? this.project.tracks.length : track;
+    this.edit((p) => {
+      if (track < 0) {
+        addTrack(p, 'sampler');
+        p.tracks[at].name = uniqueName(p, fresh.name);
+        p.tracks[at].vol = fresh.vol;
+        p.patterns[fresh.scene].has[at] = true;
+      }
+      Object.assign(p.tracks[at], { sample: s.id, sampleName: s.name, slices: cuts.length + 1, cuts: [...cuts] });
+    });
+    return at;
+  }
+
+  /** The hits of some slices of a sampler in one clip, in place of the ones they had; a step another slice holds is left to it. */
+  setSliceHits(scene: number, track: number, slices: { slice: number; hits: SliceHit[] }[]) {
+    if (!this.project.patterns[scene]?.steps[track]) return;
+    this.edit((p) => {
+      const pt = p.patterns[scene];
+      const row = pt.steps[track];
+      const gone = new Set(slices.map((s) => s.slice));
+      row.forEach((s, i) => { if (s.on && gone.has(s.notes[0])) row[i] = emptyStep(); });
+      for (const { slice, hits } of slices) for (const h of hits) if (row[h.step] && !row[h.step].on) row[h.step] = { ...hit([slice], h.vel), ratchet: h.ratchet ?? 1 };
+      pt.has[track] = true;
     });
   }
 

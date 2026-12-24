@@ -17,6 +17,9 @@
   import { saveSample } from '../store/persist';
   import type { OwnSound, Store } from '../store/store';
   import Icon from './Icon.svelte';
+  import { carryBank } from '../lab/chopper';
+  import Chopper from './Chopper.svelte';
+  import { bankTrack } from './chopper.svelte';
   import { flow, wordData, type WordStep } from './word.svelte';
 
   interface Props {
@@ -38,7 +41,7 @@
   let { project, store, engine, library, pos, playing, onToggle, onTake, onLoaded, onClose, onClips, onSong }: Props = $props();
 
   const STEPS: { id: WordStep; label: string }[] = [
-    { id: 1, label: 'Record' }, { id: 2, label: 'Cut' }, { id: 3, label: 'Instruments' }, { id: 4, label: 'Track' },
+    { id: 1, label: 'Record' }, { id: 2, label: 'Cut' }, { id: 3, label: 'Instruments' }, { id: 4, label: 'Track' }, { id: 5, label: 'Chops' },
   ];
   let error = $state('');
   let busy = $state('');
@@ -50,7 +53,7 @@
   /** the project on screen is the one made here (another may have been opened meanwhile) */
   const mine = $derived.by(() => { void project; return !!wordData.project && library.current?.id === wordData.project; });
   const at = $derived(mine ? wordTracks(project) : {});
-  const reached = $derived<WordStep>(!take ? 1 : !made || !mine ? 2 : 4);
+  const reached = $derived<WordStep>(!take ? 1 : !made || !mine ? 2 : 5);
   const step = $derived(Math.min(flow.step, reached) as WordStep);
   const fail = (e: unknown, or: string) => (error = e instanceof Error && e.message ? e.message : tl(or));
 
@@ -59,12 +62,12 @@
     hush();
     if (to < 4 && playing) await onToggle();
     // the song may have been made and looked at: here the loop plays
-    if (to === 4) store.setMode('session');
+    if (to >= 4) store.setMode('session');
     flow.step = to;
   }
 
   onMount(() => {
-    if (step === 4 && !playing) store.setMode('session');
+    if (step >= 4 && !playing) store.setMode('session');
     return () => { hush(); void stop(true); };
   });
 
@@ -276,9 +279,12 @@
   /** The project gets these sounds and a new beat; one that this run made already is written over. */
   async function writeProject(sounds: WordSounds, heard: Partial<Record<WordPart, Heard>>) {
     if (playing) await onToggle();
-    const p = wordProject(genre, sounds, cutInWord(), flow.seed, heard);
+    let p = wordProject(genre, sounds, cutInWord(), flow.seed, heard);
     const open = library.current?.id;
     if (wordData.project && open === wordData.project) {
+      // the percussion chopped out of this take stays under the new beat
+      const now = store.get(), t = bankTrack(now, wordData.take?.x);
+      if (t >= 0) p = carryBank(now, t, p);
       store.replace(p);
       if (library.current!.name !== title) await library.rename(open, title);
     } else {
@@ -378,6 +384,8 @@
     await onToggle();
   }
   const audible = $derived(WORD_PARTS.filter((p) => at[p.id] !== undefined && !project.tracks[at[p.id]!]?.muted).length);
+  /** the percussion made in the chopper, if there is any */
+  const chops = $derived(mine ? bankTrack(project, take?.x) : -1);
   /** Everything off but the word: then the instruments come in one by one, by hand. */
   function strip() {
     const all = audible > 1;
@@ -385,19 +393,21 @@
       const t = at[id];
       if (t !== undefined && project.tracks[t].muted !== (all && id !== 'word')) store.toggleMute(t);
     }
+    if (chops >= 0 && project.tracks[chops].muted !== all) store.toggleMute(chops);
   }
   async function song() {
     if (busy) return;
     if (playing) await onToggle();
     WORD_PARTS.forEach(({ id }) => { const t = at[id]; if (t !== undefined && store.get().tracks[t].muted) store.toggleMute(t); });
-    const plan = planSong(store.get(), 0, formFor(flow.genre), flow.seed, -1, at.word);
+    if (chops >= 0 && store.get().tracks[chops].muted) store.toggleMute(chops);
+    const plan = planSong(store.get(), 0, formFor(flow.genre), flow.seed, -1, at.word, chops);
     if (!plan) return;
     store.arrSong({ ...plan, marks: plan.marks.map((m) => ({ ...m, label: tl(m.label) })) });
     onSong();
   }
   /** the 16 steps of the bar that is playing: which of them the part plays */
-  function lane(id: WordPart): boolean[] {
-    const t = at[id];
+  const lane = (id: WordPart) => laneOf(at[id]);
+  function laneOf(t: number | undefined): boolean[] {
     const row = t === undefined ? [] : project.patterns[0]?.steps[t] ?? [];
     const bar = playing && pos.pos >= 0 ? Math.floor((pos.pos % (project.patterns[0]?.length ?? 16)) / 16) * 16 : 0;
     return Array.from({ length: 16 }, (_, i) => !!row[bar + i]?.on);
@@ -534,6 +544,9 @@
         </div>
       {/if}
     </div>
+  {:else if step === 5 && take}
+    <Chopper {project} {store} {engine} {playing} {pos} {onToggle} {onLoaded} x={take.x} sampleRate={take.sampleRate} span={[flow.cut.from, flow.cut.to]} name={title} eager />
+    <button class="main" disabled={!!busy} onclick={() => void song()}>{tl('Make it a whole song')} <Icon name="arrow-right" size={20} /></button>
   {:else}
     <div class="wave" class:small={step > 2} bind:this={box} bind:clientWidth={width}>
       <canvas bind:this={canvas} aria-label={tl('Sample waveform')}></canvas>
@@ -588,12 +601,22 @@
             {#each WORD_PARTS.filter((p) => p.group === g.id) as p (p.id)}{@render card(p)}{/each}
           </div>
         {/each}
+        {#if step === 4 && chops >= 0}
+          {@const on = !project.tracks[chops]?.muted}
+          <div class="card perc" class:off={!on}>
+            <button class="face" onclick={() => store.toggleMute(chops)} aria-pressed={on} aria-label={tl('Chops')}>
+              <span class="cname">{tl('Chops')}</span>
+              <span class="lane" aria-hidden="true">{#each laneOf(chops) as hit, i}<i class:hit class:now={playing && pos.step === i}></i>{/each}</span>
+            </button>
+          </div>
+        {/if}
       </div>
       {#if step === 3}
         {#if stale}<button class="main" disabled={!!busy} onclick={() => void makeAll()}>{tl('Make them again')}</button>
         {:else}<button class="main" disabled={!!busy} onclick={() => void start()}>{tl('Make a track')} <Icon name="arrow-right" size={20} /></button>{/if}
       {:else if step === 4}
         <div class="row">
+          <button class="chop" onclick={() => void go(5)} disabled={!!busy}><Icon name="scissors" /> {tl('Chop up some percussion')}</button>
           <button onclick={strip} disabled={!!busy}>{audible > 1 ? tl('Only the word') : tl('Everything in')}</button>
           <button onclick={() => void beat()} disabled={!!busy}><Icon name="dice" /> {tl('Another beat')}</button>
           <button onclick={onClips} disabled={!!busy}><Icon name="pencil" /> {tl('Edit the notes')}</button>
@@ -615,7 +638,7 @@
   .row button, .btn { min-height: max(36px, var(--ctl)); padding: 0 var(--s-3); display: inline-flex; align-items: center; gap: 6px; }
   .btn { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); cursor: pointer; }
 
-  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+  .steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
   .steps button { width: 100%; min-height: 48px; padding: 0 4px; display: flex; align-items: center; justify-content: center; gap: var(--s-2); background: none; border: 0; border-bottom: 4px solid var(--divider); border-radius: 0; color: var(--text-2); opacity: 1; font-size: var(--fs-title); }
   .steps button:disabled { cursor: default; }
   .steps .done button { border-color: var(--accent); color: var(--text-1); }
@@ -664,6 +687,9 @@
   .group.word { display: grid; grid-template-columns: 1fr; padding: 0; max-width: none; }
   .card { display: flex; flex-direction: column; min-width: 0; border-radius: 12px; border: 2px solid var(--hue); overflow: hidden; background: color-mix(in srgb, var(--hue) calc(12% + 62% * var(--lit)), var(--surface-1)); }
   .card.both { border-image: none; border-color: transparent; background: linear-gradient(90deg, color-mix(in srgb, var(--a) calc(16% + 60% * var(--lit)), var(--surface-1)), color-mix(in srgb, var(--b) calc(16% + 60% * var(--lit)), var(--surface-1))) padding-box, linear-gradient(90deg, var(--a), var(--b)) border-box; }
+  .card.perc { --hue: var(--track-2); }
+  .perc .face { min-height: 0; }
+  .row .chop { border: 2px solid var(--track-2); font-weight: 700; }
   .card.empty { border-color: var(--divider); background: var(--surface-1); }
   .card:not(.empty) { animation: born .28s ease-out; }
   @keyframes born { from { transform: scale(.86); } }
@@ -697,7 +723,7 @@
     .wave.small { height: 56px; }
     .half { min-height: 48px; }
     /* one screen: the shell has a title, a way back and Play of its own */
-    .s3 header, .s4 header, .s4 .halves, .s4 .go, .s3 .half small { display: none; }
+    .s3 header, .s4 header, .s5 header, .s4 .halves, .s4 .go, .s3 .half small { display: none; }
     .from { min-height: 32px; }
     .main { min-height: 56px; }
     .s2 .main, .s3 .main { position: sticky; bottom: 0; z-index: 3; box-shadow: 0 0 0 8px var(--surface-0); }

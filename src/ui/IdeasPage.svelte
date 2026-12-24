@@ -12,6 +12,10 @@
   import type { Engine, PlayPosition } from '../engine/engine';
   import WordTrack from './WordTrack.svelte';
   import { flow, startWord } from './word.svelte';
+  import Chopper from './Chopper.svelte';
+  import { chopping } from './chopper.svelte';
+  import { MAX_SOURCE } from '../lab/chopper';
+  import { findWord } from '../lab/word';
   import type { Store } from '../store/store';
   import type { Library } from '../store/library';
   import { defaultProject, type Project } from '../model';
@@ -171,6 +175,25 @@
     await tick();
     await wordTrack?.adopt(i.audio, false);
   }
+  /** Any idea is something to make percussion of; it goes into the open project (Chopper.svelte). */
+  async function chopUp(i: Idea) {
+    stopPlay();
+    error = notice = '';
+    try {
+      const buf = await decodeBlob(i.audio);
+      const all = new Float32Array(buf.length);
+      for (let c = 0; c < buf.numberOfChannels; c++) buf.getChannelData(c).forEach((v, k) => { all[k] += v / buf.numberOfChannels; });
+      const max = all.reduce((a, b) => Math.max(a, Math.abs(b)), 0);
+      if (max < 0.005) throw new Error(tl('There is nothing to hear in it.'));
+      const most = MAX_SOURCE * buf.sampleRate;
+      // the silence before the first sound is not worth a part of the fifteen seconds
+      const first = Math.max(0, all.findIndex((v) => Math.abs(v) > max * 0.05) - Math.round(0.02 * buf.sampleRate));
+      const x = all.slice(first, first + most);
+      const w = findWord(x, buf.sampleRate);
+      chopping.source = { x, sampleRate: buf.sampleRate, name: i.name, span: x.length > 3 * buf.sampleRate ? [0, 1] : [w.from, w.to], long: all.length - first > most };
+      window.scrollTo(0, 0);
+    } catch (e) { error = e instanceof Error && e.message ? e.message : tl('Could not read the audio'); }
+  }
   function keepWord(audio: Blob, seconds: number, name: string) {
     const now = Date.now();
     void keep({ id: newId(), kind: 'voice', name: ideaName(name, now), note: '', fav: false, created: now, bpm: project.bpm, key: { ...project.key }, seconds, audio });
@@ -326,6 +349,18 @@
 {#if flow.open}
   <WordTrack bind:this={wordTrack} {project} {store} {engine} {library} {pos} {playing} {onToggle} onTake={keepWord} {onLoaded} {onSong}
     onClips={() => onShowClips()} onClose={() => { flow.open = false; window.scrollTo(0, 0); }} />
+{:else if chopping.source}
+  {@const s = chopping.source}
+  <section class="ideas" data-tour="ideas">
+    <header>
+      <button class="back" onclick={() => (chopping.source = null)}><Icon name="arrow-left" /> {tl('Ideas')}</button>
+      <h2>{tl('Chopper')}</h2>
+      <span class="sub">{s.name}</span>
+    </header>
+    <p class="sub">{tl('The chops go into the project that is open, as one sampler track.')}{#if s.long} {tl('Only the first {n} seconds are used.', { n: MAX_SOURCE })}{/if}</p>
+    <Chopper {project} {store} {engine} {playing} {pos} {onToggle} {onLoaded} x={s.x} sampleRate={s.sampleRate} span={s.span} name={s.name} />
+    <div class="row acts"><button onclick={() => onShowClips()}><Icon name="pencil" /> {tl('Edit the notes')}</button></div>
+  </section>
 {:else}
 <section class="ideas" data-tour="ideas">
   <header>
@@ -438,6 +473,7 @@
           {:else}
             <button class="primary" onclick={() => void intoSampler(i)}>{tl('Into the sampler')}</button>
           {/if}
+          <button onclick={() => void chopUp(i)}><Icon name="scissors" /> {tl('Chop it up')}</button>
           <button onclick={() => void openAsProject(i)}>{tl('Start a project')}</button>
           {#if !i.note && noting !== i.id}<button onclick={() => (noting = i.id)}>{tl('Add a note')}</button>{/if}
           <button onclick={() => void saveFile(i)}>WAV</button>
@@ -457,6 +493,7 @@
   .meta .sub { overflow-wrap: anywhere; }
   .err { margin: 0; font-size: var(--fs-body); color: var(--danger); }
   .ok { margin: 0; font-size: var(--fs-body); color: var(--text-1); }
+  .back { display: inline-flex; align-items: center; gap: 4px; }
   .hero {
     display: grid; grid-template-columns: 1fr auto; column-gap: var(--s-4); align-items: center; text-align: left; padding: var(--s-4);
     border: 2px solid var(--accent); border-radius: var(--r-panel); background: linear-gradient(100deg, color-mix(in srgb, var(--track-1) 26%, var(--surface-1)), color-mix(in srgb, var(--track-0) 26%, var(--surface-1)));

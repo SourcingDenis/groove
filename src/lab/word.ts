@@ -95,7 +95,7 @@ export function piece(x: Float32Array, sr: number, from: number, to: number): Fl
   return finish(out, sr, 0.001, 0.006);
 }
 
-function finish(x: Float32Array<ArrayBuffer>, sr: number, fadeIn = 0.001, fadeOut = 0.01): Float32Array<ArrayBuffer> {
+export function finish(x: Float32Array<ArrayBuffer>, sr: number, fadeIn = 0.001, fadeOut = 0.01): Float32Array<ArrayBuffer> {
   const a = Math.min(x.length, Math.round(fadeIn * sr)), b = Math.min(x.length, Math.round(fadeOut * sr));
   for (let i = 0; i < a; i++) x[i] *= i / a;
   for (let i = 0; i < b; i++) x[x.length - 1 - i] *= i / b;
@@ -105,7 +105,7 @@ function finish(x: Float32Array<ArrayBuffer>, sr: number, fadeIn = 0.001, fadeOu
   return x;
 }
 
-const read = (x: Float32Array, pos: number): number => {
+export const read = (x: Float32Array, pos: number): number => {
   const i = Math.floor(pos), f = pos - i;
   return (x[i] ?? 0) * (1 - f) + (x[i + 1] ?? 0) * f;
 };
@@ -237,7 +237,7 @@ export const WORD_PARTS: { id: WordPart; label: string; group: 'drums' | 'notes'
 
 export interface Made { x: Float32Array<ArrayBuffer>; root?: number; loop?: boolean }
 
-const through = (x: Float32Array<ArrayBuffer>, sr: number, kind: 'lp' | 'hp' | 'bp', hz: number, q = 0.7, times = 1) => {
+export const through = (x: Float32Array<ArrayBuffer>, sr: number, kind: 'lp' | 'hp' | 'bp', hz: number, q = 0.7, times = 1) => {
   for (let n = 0; n < times; n++) {
     const f = new Biquad(kind, hz, q, sr);
     for (let i = 0; i < x.length; i++) x[i] = f.process(x[i]);
