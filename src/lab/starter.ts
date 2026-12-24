@@ -69,7 +69,7 @@ export const GENRES: Genre[] = [
         kick: { vol: -2 }, snare: { vol: -6 }, hat: { vol: -14, tone: 0.85 },
         bass: { vol: -10, duck: 0.35 }, chord: { vol: -6, tone: 0.62, duck: 0.3 }, lead: { vol: -20, tone: 0.6 },
       },
-      fx: [{ kind: 'snare', device: 'sat', params: { drive: 0.3, out: -2, mix: 0.5 } }],
+      fx: [{ kind: 'snare', device: 'sat', params: { type: 0, drive: 0.3, out: -2, mix: 0.5 } }],
     },
   },
   {
@@ -83,7 +83,7 @@ export const GENRES: Genre[] = [
         chord: { vol: -6, tone: 0.5, duck: 0.35 }, lead: { vol: -20, tone: 0.5 }, bell: { tone: 0.55 },
       },
       fx: [
-        { kind: 'chord', device: 'sat', params: { drive: 0.2, out: -1, mix: 0.4 } },
+        { kind: 'chord', device: 'sat', params: { type: 0, drive: 0.2, out: -1, mix: 0.4 } },
         { kind: 'chord', device: 'chorus', params: { rate: 0.6, depth: 0.7, mix: 0.45 } },
         { kind: 'lead', device: 'chorus', params: { rate: 0.5, depth: 0.6, mix: 0.4 } },
         // the drums came off an old sampler
@@ -168,7 +168,7 @@ export const GENRES: Genre[] = [
         bass: { vol: -3, duck: 0.85 }, chord: { vol: -5, duck: 0.8 }, lead: { vol: -14, duck: 0.5 },
       },
       fx: [
-        { kind: 'lead', device: 'sat', params: { drive: 0.5, out: -4, mix: 0.6 } },
+        { kind: 'lead', device: 'sat', params: { type: 0, drive: 0.5, out: -4, mix: 0.6 } },
         { kind: 'chord', device: 'reverb', params: { type: 3, decay: 2, lowcut: 400, highcut: 6000, mix: 0.3 } },
       ],
       lfos: [{ kind: 'lead', target: 'pan', shape: 'square', rate: 8, depth: 0.35 }],
@@ -184,9 +184,9 @@ export const GENRES: Genre[] = [
         bass: { vol: -7, duck: 0.55 }, chord: { vol: -9, tone: 0.55, duck: 0.5 }, lead: { vol: -13, tone: 0.6, sendB: 0.25 },
       },
       fx: [
-        { kind: 'snare', device: 'sat', params: { drive: 0.6, out: -3, mix: 0.6 } },
+        { kind: 'snare', device: 'sat', params: { type: 0, drive: 0.6, out: -3, mix: 0.6 } },
         { kind: 'snare', device: 'reverb', params: { type: 3, decay: 1.2, lowcut: 300, highcut: 6000, mix: 0.25 } },
-        { kind: 'lead', device: 'sat', params: { drive: 0.6, out: -5, mix: 0.6 } },
+        { kind: 'lead', device: 'sat', params: { type: 0, drive: 0.6, out: -5, mix: 0.6 } },
         { kind: 'lead', device: 'crush', params: { bits: 6, rate: 7000, mix: 0.35 } },
       ],
       lfos: [{ kind: 'chord', target: 'tone', shape: 'random', rate: 8, depth: 0.25 }],

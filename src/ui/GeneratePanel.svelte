@@ -17,6 +17,7 @@
   import { notify } from './toast.svelte';
   import Slider from './Slider.svelte';
   import AcidPanel from './AcidPanel.svelte';
+  import DrumPanel from './DrumPanel.svelte';
   import { sceneContext, type Role } from '../lab/build';
   import { rankPart, TERM_LABELS, type Features, type Part as CPart } from '../lab/critic';
   import { passedOver, tasteOf, wrote } from './critic.svelte';
@@ -78,6 +79,7 @@
   let withDrums = $state(true);
   let locked = $state<Record<PartKind, boolean>>({ chords: false, bass: false, melody: false, drums: false });
   let counter = 0;
+  let machine = $state(false);
 
   const style = $derived(styleOf[kind]);
   const writes = $derived(cand ? cand.parts.map((p) => ({ track: p.track, hits: p.hits })) : []);
@@ -324,6 +326,13 @@
       <AcidPanel {project} {store} {engine} {selected} />
     </details>
   {/if}
+  {/if}
+  <!-- it writes new clips only, so a slot with notes does not hide it -->
+  {#if isDrum}
+    <details class="acid-box" bind:open={machine} ontoggle={() => stop()}>
+      <summary>{tl('Drum machine: a groove with variations')}</summary>
+      {#if machine}<DrumPanel {project} {store} {engine} />{/if}
+    </details>
   {/if}
 </div>
 

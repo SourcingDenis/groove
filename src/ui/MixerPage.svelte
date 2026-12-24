@@ -1,5 +1,8 @@
 <script lang="ts">
   import Help from './Help.svelte';
+  import PumpPanel from './PumpPanel.svelte';
+  import Sheet from './Sheet.svelte';
+  import { PUMP_SHAPES, shapeId } from '../pump';
   import { tl } from '../i18n.svelte';
   import { onMount } from 'svelte';
   import { CLIP_COLORS, DUCK_RELEASE_DEFAULT, type Project } from '../model';
@@ -13,6 +16,7 @@
   import MixHelp from './MixHelp.svelte';
 
   let { project, store, engine, playing }: { project: Project; store: Store; engine: Engine; playing: boolean } = $props();
+  let pumping = $state(false);
 
   let levels = $state<number[]>([]);
   let master = $state({ level: 0, reduction: 0 });
@@ -106,20 +110,23 @@
       {#if dense}
         <!-- the rows the tracks have and the master has not: its fader stays level with theirs -->
         <div class="knob"></div><div class="knob"></div>
-        <label class="knob" title={tl('Sidechain: release')}><span><b>{tl('Release')}</b> {ms(project.duckRelease)}</span><input type="range" min="0.05" max="0.5" step="0.01" value={project.duckRelease} data-reset={DUCK_RELEASE_DEFAULT} aria-label={tl('Sidechain: release')} oninput={(e) => store.setDuckRelease(+e.currentTarget.value)} /></label>
+        <label class="knob" title={project.pump ? tl('The curve sets how the sound comes back') : tl('Sidechain: release')}><span><b>{tl('Release')}</b> {ms(project.duckRelease)}</span><input type="range" min="0.05" max="0.5" step="0.01" disabled={!!project.pump} value={project.duckRelease} data-reset={DUCK_RELEASE_DEFAULT} aria-label={tl('Sidechain: release')} oninput={(e) => store.setDuckRelease(+e.currentTarget.value)} /></label>
       {/if}
     </div>
   </div>
 
-  {#if !dense}
+  {#if !dense && !project.pump}
   <div class="global">
     <Slider label={tl('Sidechain: release')} value={project.duckRelease} reset={DUCK_RELEASE_DEFAULT} min={0.05} max={0.5} step={0.01} format={ms} onChange={(v) => store.setDuckRelease(v)} />
   </div>
   {/if}
+  <button class="curve" onclick={() => (pumping = true)}>{tl('Sidechain curve')} · {project.pump ? tl(PUMP_SHAPES.find((s) => s.id === shapeId(project.pump))?.label ?? 'Drawn') : tl('Plain')} ›</button>
+  {#if pumping}<Sheet title={tl('Sidechain')} onClose={() => (pumping = false)}><PumpPanel {project} {store} {engine} /></Sheet>{/if}
   <Help article="mixer" text={tl('The number over a fader is its highest peak in dB: tap it to start over. Double-click a fader, or tap the number under it, to return it to 0 dB. Double-click a slider for its default; hold Shift for fine moves.')} />
 </section>
 
 <style>
+  .curve { min-height: var(--ctl); }
   .page { display: flex; flex-direction: column; gap: 6px; }
   .pager { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; }
   .pager button { min-height: var(--ctl); }

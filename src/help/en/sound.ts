@@ -162,7 +162,7 @@ export const sound = {
 
   effects: {
     title: 'Effects: every device and every knob',
-    summary: 'The effect chain of a track, all ten devices, ready settings and an order that works.',
+    summary: 'The effect chain of a track, all eleven devices, ready settings and an order that works.',
     keywords: 'fx plugin eq equalizer compressor filter saturator distortion bitcrusher delay echo reverb chorus phaser stereo width insert chain dub tape ping-pong',
     blocks: [
       art('chain'),
@@ -179,7 +179,7 @@ export const sound = {
         'Every setting can be moved by a curve: see [Automation](automation). The cutoff of the filter can also follow an [LFO](lfo).',
       ),
       h('An order that works'),
-      p('EQ or Filter → Compressor → Saturator or Bitcrusher → Chorus or Phaser → Delay → Reverb → Stereo width. First clean up, then add colour, then space. Breaking the order is an effect too: a filter **after** the reverb closes the whole room.'),
+      p('EQ or Filter → Compressor → Saturator, Analog drive or Bitcrusher → Chorus or Phaser → Delay → Reverb → Stereo width. First clean up, then add colour, then space. Breaking the order is an effect too: a filter **after** the reverb closes the whole room.'),
       h('Tone and level'),
       device('eq', 'Three bands: turn the low, the middle and the high part of a sound up or down. Cutting usually helps more than boosting.', {
         low: 'Take it down on everything except the kick and the bass. This one move cleans up a mix.',
@@ -201,10 +201,22 @@ export const sound = {
         q: 'Emphasises the cut-off point. From 6× it starts to whistle.',
       }),
       h('Dirt'),
-      device('sat', 'Warm distortion. It thickens the sound and makes it audible on small speakers.', {
+      device('sat', 'Gentle warmth. It thickens the sound and makes it audible on small speakers.', {
+        type: '**Warm** is tape, **Tube** adds more colour, **Clipper** shaves the peaks. These three keep the loudness; **Classic** is the older, rougher curve and gets louder.',
         drive: '20–40% is warmth, 70% and more is an obvious distortion.',
         out: 'Distortion makes things louder. Turn it down here so that loudness does not fool you.',
         mix: 'On a bass try 50%: the clean low end stays under the dirt.',
+      }),
+      device('heat', 'The rough one: five analog circuits pushed until they give in, with filters around them. The picture shows what is left of a clean tone.', {
+        style: '**Tape** is round and dark, **Console** firm and clear, **Transistor** buzzes, **Triode** is thick and soft, **Pentode** growls like a guitar amp.',
+        drive: '10–30% colours a drum bus or a bass, 50% is heard at once, 100% is a wall.',
+        push: '20 dB more into the same circuit. For a kick or a synth that must fall apart.',
+        lowcut: 'Keeps the lows out of the circuit. On a bass from 100–150 Hz up the distortion stays clear.',
+        tone: 'To the left darker, to the right brighter.',
+        highcut: 'Takes the fizz off. 5–8 kHz sounds like a speaker cabinet.',
+        auto: 'Turns the output down as the drive goes up, so that you hear the character and not the volume.',
+        out: 'The final level.',
+        mix: 'Crush a drum all the way and bring it in at 20–40%: the hit stays, the body grows.',
       }),
       device('crush', 'The sound of old samplers and game consoles: fewer steps of loudness, fewer samples per second.', {
         bits: '12 is barely grainy, 8 is lo-fi, below 5 it falls to pieces.',

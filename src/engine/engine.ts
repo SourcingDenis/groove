@@ -17,6 +17,7 @@ import { clampPatch } from '../lab/genome';
 import { Scope, type ScopeRead } from './scope';
 import { getPreset, ringSeconds, type VoiceConfig } from '../presets';
 import { getSample } from './samples';
+import { pumpPoints } from '../pump';
 import { ACCENT_VEL, applyFollow, applyLaunches, duckPoints, duckSources, effectiveParams, expandHits, type Placement, queuedSceneOf, queueScene, quantizeHit, STOP, type TickMark, type TrackLaunch, type Trigger, triggerForTrack, audibleTracks, clipsOf, trackLength } from './sequencer';
 
 /** One Session column as the screen shows it. */
@@ -429,6 +430,8 @@ export class Engine {
     this.liveVoices.forEach((v) => v?.hush?.(Tone.immediate()));
     this.stopTransport();
     this.unscheduleTicks();
+    this.unpump(now);
+    this.duckedAt = [];
     this.running = false;
     this.run++;
     this.countLeft = 0;
@@ -1004,17 +1007,38 @@ export class Engine {
     return this.recorder.stop();
   }
 
-  /** Sidechain: every kick pulls the ducked tracks down and lets them swell back. */
-  private duck(time: number, project: Project) {
+  /** Sidechain: every kick (or every beat, when the curve says so) pulls the ducked tracks down and lets them swell back. */
+  private duck(time: number, project: Project, stepSeconds: number) {
+    const { pump } = project;
+    if (!this.offline) this.duckedAt = [...this.duckedAt.slice(-7), time];
     project.tracks.forEach((t, i) => {
       if (t.duck <= 0 || t.kind === 'kick') return;
       const g = this.inputs[i]?.gain;
       if (!g) return;
-      const [dip, back] = duckPoints(time, t.duck, project.duckRelease);
       g.cancelAndHoldAtTime(time);
-      g.linearRampToValueAtTime(dip.gain, dip.time);
-      g.linearRampToValueAtTime(back.gain, back.time);
+      for (const q of pump ? pumpPoints(time, t.duck, pump, stepSeconds) : duckPoints(time, t.duck, project.duckRelease)) g.linearRampToValueAtTime(q.gain, q.time);
+      if (pump?.by === 'beat') this.pumped.add(i);
     });
+  }
+  /** a curve on every beat ends where the next begins, which may be shut: tracks it no longer moves are opened again */
+  private pumped = new Set<number>();
+  private unpump(time: number, project?: Project) {
+    for (const i of this.pumped) {
+      const t = project?.tracks[i];
+      if (t && project.pump?.by === 'beat' && t.duck > 0 && t.kind !== 'kick') continue;
+      this.pumped.delete(i);
+      const g = this.inputs[i]?.gain;
+      g?.cancelAndHoldAtTime(time);
+      g?.linearRampToValueAtTime(1, time + 0.02);
+    }
+  }
+  /** when the last dips began: some of them are still ahead */
+  private duckedAt: number[] = [];
+  /** Seconds since the dip that is heard now began, null before the first: for the picture of the curve. */
+  sinceDuck(): number | null {
+    const now = Tone.immediate();
+    const at = this.duckedAt.filter((t) => t <= now).pop();
+    return at === undefined || !this.running ? null : now - at;
   }
 
   /** The track list changed (added, removed, moved): stop the song and rebuild the graph for the new layout. */
@@ -1164,6 +1188,7 @@ export class Engine {
     this.liveVoices = [];
     this.channels = [];
     this.inputs = [];
+    this.pumped.clear();
     this.swells = [];
     this.lfos = [];
     this.sendA = [];
@@ -1556,11 +1581,16 @@ export class Engine {
     if (alone) this.voices.forEach((v, i) => { if (this.previewTracks.includes(i)) return; v.releaseHeld?.(time); v.cut?.(time); });
     else this.voices.forEach((v, i) => { if (!gliding.has(i) && time >= (this.holdUntil[i] ?? 0) - stepSeconds * 0.4) v.releaseHeld?.(time); });
 
+    // a curve on every beat needs no kick
+    const onBeat = project.pump?.by === 'beat';
+    this.unpump(time, project);
+    if (onBeat && !alone && g % project.pump!.len === 0) this.duck(Math.max(time, floor), project, stepSeconds);
+
     const sendLocked = new Set<number>();
     triggers.forEach((trig, n) => {
       const track = project.tracks[trig.track];
       if (!audible[trig.track]) {
-        hits[n].forEach((h) => this.duck(Math.max(time + h.offset, floor), project));
+        if (!onBeat) hits[n].forEach((h) => this.duck(Math.max(time + h.offset, floor), project, stepSeconds));
         return;
       }
       const drum = track.kind === 'kick' || track.kind === 'snare' || track.kind === 'hat';
@@ -1578,7 +1608,7 @@ export class Engine {
           const gate = long ? trig.len * stepSeconds * 0.98 : undefined;
           if (long && trig.legato) this.holdUntil[trig.track] = time + trig.len * stepSeconds;
           this.voices[trig.track]?.trigger(at, vel, h.notes, { params, slide: trig.slide && k === 0, hold: trig.legato, gate });
-          if (track.kind === 'kick') this.duck(at, project);
+          if (track.kind === 'kick' && !onBeat) this.duck(at, project, stepSeconds);
           if (!this.offline) this.draw(() => this.onHit(trig.track, vel), at);
         } catch (e) {
           // a voice refusing a retrigger must not take the whole transport down

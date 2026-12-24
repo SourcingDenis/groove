@@ -13,6 +13,7 @@ import type { SongEdit } from '../parts';
 import { keepPlace } from '../history';
 import { findParam, movePoint, removePoint, setPoint, snapT } from '../automation';
 import { canAddDevice, clampParams, defaultDevice, moveDevice, newDeviceId } from '../devices';
+import type { Pump } from '../pump';
 import { canAddLfo, cleanLfo, defaultLfo } from '../lfo';
 import { contrasts, kickBass, linearDrums, mutate, splitLine, transform, type SplitMode, type TransformOp } from '../variation';
 import { mulberry32 } from '../lab/generate';
@@ -55,6 +56,9 @@ const putSample = (t: Track, s: OwnSound) => {
   if (s.root !== undefined && isMelodic(t.kind)) t.root = s.root;
   if (s.loop && isMelodic(t.kind)) t.loop = true;
 };
+
+/** One track of a phrase: what `setPhrase` puts into a clip. */
+export interface PhraseWrite { track: number; loop?: number; hits: { step: number; notes: number[]; vel: number; len?: number; slide?: boolean; accent?: boolean; prob?: number; ratchet?: number; nudge?: number; every?: [number, number]; locks?: { tone?: number; decay?: number } }[] }
 
 /** Single source of truth. Every edit is a command; each command is one undo step. */
 export class Store {
@@ -125,9 +129,9 @@ export class Store {
   /** Puts the project as it is on the undo stack, unless this edit (by `key`) goes on from the last one. */
   private remember(key: string) {
     const now = Date.now();
-    // a recording take (key `rec:` / `autorec:` / `arrrec:` + pass) or a piano-roll gesture (`roll:` + its number) stays one entry however long it runs;
+    // a recording take (key `rec:` / `autorec:` / `arrrec:` + pass) or a gesture on the piano roll or the sidechain curve (`roll:`, `pump:` + its number) stays one entry however long it runs;
     // other keys (knob drags) only join edits that follow within COALESCE_MS
-    const take = /^(rec|autorec|arrrec|roll|cut):/.test(key);
+    const take = /^(rec|autorec|arrrec|roll|cut|pump):/.test(key);
     const coalesce = key !== '' && key === this.lastKey && (take || now - this.lastAt < COALESCE_MS) && this.past.length > 0;
     if (!coalesce) {
       this.made.set(this.project, this.lastAt);
@@ -310,54 +314,62 @@ export class Store {
    * A write's `loop` makes the track repeat after that many steps (a polymeter against the bar).
    * `clear`: tracks the phrase replaces with nothing (the snare of a beat that is now only a kick).
    */
-  setPhrase(scene: number, bars: number, writes: { track: number; loop?: number; hits: { step: number; notes: number[]; vel: number; len?: number; slide?: boolean; accent?: boolean; prob?: number; ratchet?: number; nudge?: number; every?: [number, number]; locks?: { tone?: number; decay?: number } }[] }[], clear: number[] = []) {
+  setPhrase(scene: number, bars: number, writes: PhraseWrite[], clear: number[] = []) {
+    if (!LENGTHS.includes(bars * 16) || !this.project.patterns[scene]) return;
+    this.edit((p) => this.phrase(p, scene, bars, writes, clear));
+  }
+
+  /** Several phrases, each into its own scene, as one undo step: a beat and its variations. */
+  setPhrases(list: { scene: number; bars: number; writes: PhraseWrite[] }[]) {
+    const ok = list.filter((x) => LENGTHS.includes(x.bars * 16) && this.project.patterns[x.scene]);
+    if (ok.length) this.edit((p) => ok.forEach((x) => this.phrase(p, x.scene, x.bars, x.writes, [])));
+  }
+
+  private phrase(p: Project, scene: number, bars: number, writes: PhraseWrite[], clear: number[]) {
     const length = bars * 16;
-    if (!LENGTHS.includes(length) || !this.project.patterns[scene]) return;
-    this.edit((p) => {
-      const pt = p.patterns[scene];
-      if (pt.length < length) {
-        // a clip with notes keeps its own loop: a one-bar beat repeats under a two-bar bass, it does not fall silent
-        pt.trackLen = pt.trackLen.map((n, t) => (n === pt.length && !pt.steps[t].some((s) => s.on) ? length : n));
-        pt.length = length;
-      }
-      ensureRows(pt, length);
-      for (const w of writes) {
-        if (!p.tracks[w.track]) continue;
-        const loop = w.loop && w.loop >= 1 && w.loop < length ? Math.floor(w.loop) : length;
-        pt.trackLen[w.track] = loop;
-        pt.steps[w.track] = Array.from({ length: Math.max(pt.length, length) }, emptyStep);
-        for (const h of w.hits) {
-          if (h.step < 0 || h.step >= loop) continue;
-          const st = pt.steps[w.track][h.step];
-          st.on = true;
-          st.notes = [...h.notes];
-          st.vel = Math.min(1, Math.max(0.05, h.vel));
-          if (h.len && h.len > 1) st.len = Math.min(h.len, loop - h.step);
-          if (h.slide) st.slide = true;
-          if (h.accent) st.accent = true;
-          if (h.prob !== undefined) st.prob = Math.min(1, Math.max(0, h.prob));
-          if (h.ratchet && h.ratchet > 1) st.ratchet = Math.min(4, Math.round(h.ratchet));
-          if (h.nudge) st.nudge = Math.min(0.5, Math.max(-0.5, h.nudge));
-          if (h.locks) {
-            const lk: { tone?: number; decay?: number } = {};
-            if (h.locks.tone !== undefined) lk.tone = Math.min(1, Math.max(0, h.locks.tone));
-            if (h.locks.decay !== undefined) lk.decay = Math.min(1, Math.max(0, h.locks.decay));
-            if (Object.keys(lk).length) st.locks = lk;
-          }
-          if (h.every) {
-            const b = Math.max(1, Math.min(MAX_EVERY, Math.round(h.every[1])));
-            if (b > 1) st.every = [Math.max(1, Math.min(b, Math.round(h.every[0]))), b];
-          }
+    const pt = p.patterns[scene];
+    if (pt.length < length) {
+      // a clip with notes keeps its own loop: a one-bar beat repeats under a two-bar bass, it does not fall silent
+      pt.trackLen = pt.trackLen.map((n, t) => (n === pt.length && !pt.steps[t].some((s) => s.on) ? length : n));
+      pt.length = length;
+    }
+    ensureRows(pt, length);
+    for (const w of writes) {
+      if (!p.tracks[w.track]) continue;
+      const loop = w.loop && w.loop >= 1 && w.loop < length ? Math.floor(w.loop) : length;
+      pt.trackLen[w.track] = loop;
+      pt.steps[w.track] = Array.from({ length: Math.max(pt.length, length) }, emptyStep);
+      for (const h of w.hits) {
+        if (h.step < 0 || h.step >= loop) continue;
+        const st = pt.steps[w.track][h.step];
+        st.on = true;
+        st.notes = [...h.notes];
+        st.vel = Math.min(1, Math.max(0.05, h.vel));
+        if (h.len && h.len > 1) st.len = Math.min(h.len, loop - h.step);
+        if (h.slide) st.slide = true;
+        if (h.accent) st.accent = true;
+        if (h.prob !== undefined) st.prob = Math.min(1, Math.max(0, h.prob));
+        if (h.ratchet && h.ratchet > 1) st.ratchet = Math.min(4, Math.round(h.ratchet));
+        if (h.nudge) st.nudge = Math.min(0.5, Math.max(-0.5, h.nudge));
+        if (h.locks) {
+          const lk: { tone?: number; decay?: number } = {};
+          if (h.locks.tone !== undefined) lk.tone = Math.min(1, Math.max(0, h.locks.tone));
+          if (h.locks.decay !== undefined) lk.decay = Math.min(1, Math.max(0, h.locks.decay));
+          if (Object.keys(lk).length) st.locks = lk;
         }
-        pt.has[w.track] = true;
+        if (h.every) {
+          const b = Math.max(1, Math.min(MAX_EVERY, Math.round(h.every[1])));
+          if (b > 1) st.every = [Math.max(1, Math.min(b, Math.round(h.every[0]))), b];
+        }
       }
-      for (const t of clear) {
-        if (!p.tracks[t]) continue;
-        pt.has[t] = false;
-        pt.steps[t] = Array.from({ length: pt.length }, emptyStep);
-        pt.trackLen[t] = pt.length;
-      }
-    });
+      pt.has[w.track] = true;
+    }
+    for (const t of clear) {
+      if (!p.tracks[t]) continue;
+      pt.has[t] = false;
+      pt.steps[t] = Array.from({ length: pt.length }, emptyStep);
+      pt.trackLen[t] = pt.length;
+    }
   }
 
   /**
@@ -1081,6 +1093,11 @@ export class Store {
 
   setDuckRelease(seconds: number) {
     this.editShallow((p) => { p.duckRelease = Math.min(0.5, Math.max(0.05, seconds)); }, 'knob:release');
+  }
+
+  /** The sidechain's curve; undefined goes back to the plain duck. `key`: edits under one key are one undo step. */
+  setPump(pump: Pump | undefined, key = `pump:${Date.now()}:${this.past.length}`) {
+    this.editShallow((p) => { if (pump) p.pump = { ...pump, shape: [...pump.shape] }; else delete p.pump; }, key);
   }
 
   setSwing(amount: number) {

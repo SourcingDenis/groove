@@ -31,6 +31,13 @@ The site opens on a **landing page** (`src/ui/site/`), not the app. The features
 
 What is accepted is written to the project at once, so leaving half way loses nothing: **Continue step by step** (project menu, Generate) goes on from the first part the open scene lacks. **Without the guide** makes the plain default project.
 
+## Drum machine
+
+Generate on a drum (on a phone: the first button in the row of rhythms) has a **drum machine** (`src/lab/drummachine.ts`, pure and seeded, tested; `src/ui/DrumPanel.svelte`). A style is a table of weights: how likely each drum is on each 16th. One bar is rolled from it as the groove; **Other hats**, **Other kick**, **Break** and **Drum fill** are derived from that bar, and a chain of 1, 2, 4 or 8 bars says which comes when.
+
+- Every drum has its own roll, density and **Keep this drum**; a step is tapped loud, quiet, off, and a drum touched by hand is kept through the next roll. Density only adds or takes away hits, it never reshuffles them.
+- It is heard while it is changed, alone or over the other parts of the scene. **Use** writes the chain into a new clip, **Each variation as a clip** writes each bar into a scene of its own (`Store.setPhrases`, one undo). Notes are never overwritten.
+
 ## What works now
 
 **Projects screen** — the app starts here, not inside a project: the saved projects with their tempo, key and date (the last one open first), rename and delete (with Undo), **+ New beat** (the guide above), **Start from a style**, **Without the guide** and **Import file**. On a phone ‹ above the clips goes back to it; elsewhere, the project menu has **All projects**.
@@ -233,6 +240,8 @@ tests/                vitest
 - The shared delay and the delay devices follow the tempo, also when it changes while playing (`delaySeconds` in `src/devices.ts`).
 - A kick silenced only by another track's solo still drives the sidechain (`duckSources`), so solo, stems and Freeze keep the pumping of the mix. Muting the kick removes it.
 - Sidechain is gain automation on a per-track input gain, scheduled from the kick's own hit time, so it is sample-accurate and renders offline identically.
+- **Sidechain curve** (`src/pump.ts`, tested; `src/ui/PumpPanel.svelte`; Mixer, a phone's mixer, Sound → Sidechain): `Project.pump` holds a curve of 33 points, picked or drawn with a finger, its length (1/8 to a bar) and what starts it: every kick, or every beat with no kick at all. It is laid down as straight ramps on the same input gain (`pumpPoints`); the depth stays each track's `duck`. A project without `pump` has the plain duck with `duckRelease` as before. A curve on every beat may end shut, so the engine opens those tracks when it stops or no longer applies (`unpump`).
+- **Saturation** (`src/heat.ts`, tested): every character is one fixed transfer curve, and Drive is the gain in front of it, so turning it costs nothing. The **Analog drive** device has five (Tape, Console, Transistor, Triode, Pentode) with their own tone, +20 dB, low and high cut, a tilt and Same loudness (`heatMakeup`: the curve measured on noise with the spread of music). The **Saturator** has three gentle ones beside **Classic**, the old curve that saved projects keep. The dry side of Mix goes through a straight line with the same oversampling, so both arrive together.
 - Chrome stops pulling an all-silent graph and MediaRecorder then never reports it started, so a silent mix couldn't be recorded; the recorder gets a -120 dB oscillator to keep the stream alive.
 - Slide: a note followed by a sliding step is started without a release; the sliding step moves the same voice's pitch (`setNote` with portamento), and any step that doesn't continue the glide releases it.
 - Parameter locks are applied per hit: the filter is set at the hit's own audio time, so the next plain hit restores the track's sound; locked sends go back on the next step.

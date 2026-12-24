@@ -12,6 +12,7 @@
   import { applyUserSound, type Take } from './ownsound';
   import { notify } from './toast.svelte';
   import SamplerPanel from './SamplerPanel.svelte';
+  import PumpPanel from './PumpPanel.svelte';
   import DeviceView from './DeviceView.svelte';
   import LfoView from './LfoView.svelte';
   import SynthPanel from './SynthPanel.svelte';
@@ -202,6 +203,13 @@
 
   {#if track.kind === 'sampler'}
     <SamplerPanel {track} index={selected} {store} {engine} {activeSlice} {sampleVersion} {onSlice} {onLoaded} />
+  {/if}
+
+  {#if track.kind !== 'kick'}
+    <details class="fold">
+      <summary>{tl('Sidechain')}{#if track.duck > 0}&nbsp;<small>{Math.round(track.duck * 100)}%</small>{/if}</summary>
+      <PumpPanel {project} {store} {engine} track={selected} />
+    </details>
   {/if}
 
   <DeviceView {track} index={selected} {store} />

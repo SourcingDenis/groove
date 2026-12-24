@@ -5,7 +5,8 @@
   import SpectralPad from './SpectralPad.svelte';
   import { tl } from '../i18n.svelte';
   import { canAddDevice, DEVICE_DEFS, defOf, formatParam, fromSlider, toSlider } from '../devices';
-  import type { DeviceKind, Track } from '../model';
+  import { heatGain, heatPicture, HEATS, WARMTHS } from '../heat';
+  import type { Device, DeviceKind, Track } from '../model';
   import type { Store } from '../store/store';
 
   interface Props {
@@ -17,6 +18,15 @@
 
   /** devices with a colour × amount pad: the two parameters it moves */
   const PADS: Partial<Record<DeviceKind, [string, string]>> = { delay: ['color', 'focus'], reverb: ['bloom', 'bloomAmt'] };
+
+  /** what a drive does to one cycle of a loud tone; the classic saturator draws its own curve in the engine and shows none */
+  function picture(d: Device): string {
+    const p = d.params;
+    const pts = d.kind === 'heat' ? heatPicture(HEATS[Math.round(p.style)], heatGain(p.drive, p.push >= 0.5))
+      : d.kind === 'sat' && p.type >= 0.5 ? heatPicture(WARMTHS[Math.round(p.type) - 1], heatGain(p.drive, false, 24)) : [];
+    return pts.map((y, i) => `${i ? 'L' : 'M'}${((i / (pts.length - 1)) * 200).toFixed(1)} ${(24 - y * 21).toFixed(1)}`).join('');
+  }
+  const SINE = Array.from({ length: 41 }, (_, i) => `${i ? 'L' : 'M'}${i * 5} ${(24 - Math.sin((i / 20) * Math.PI) * 21).toFixed(1)}`).join('');
 
   let open = $state<string | null>(null);
   let adding = $state(false);
@@ -55,11 +65,14 @@
               onChange={(a, b) => { store.setDeviceParam(index, d.id, kx, a); store.setDeviceParam(index, d.id, ky, b); }}
             />
           {/if}
+          {#if picture(d)}
+            <svg class="bent" viewBox="0 0 200 48" preserveAspectRatio="none" role="img" aria-label={tl('One cycle of a tone after the drive')}><path class="was" d={SINE} /><path d={picture(d)} /></svg>
+          {/if}
           {#each def.params as p}
             {#if p.options}
               <div class="opt" role="group" aria-label={tl(p.label)}>
                 <span class="name">{tl(p.label)}</span>
-                <div class="seg" class:many={p.options.length === 4}>
+                <div class="seg" class:many={p.options.length === 4} class:three={p.options.length === 5}>
                   {#each p.options as o, n}
                     <button class:sel={Math.round(d.params[p.key]) === n} aria-pressed={Math.round(d.params[p.key]) === n} onclick={() => store.setDeviceParam(index, d.id, p.key, n)}>{tl(o)}</button>
                   {/each}
@@ -117,6 +130,11 @@
   .seg { display: flex; gap: 2px; }
   /* four words do not fit side by side in a narrow panel */
   .seg.many { display: grid; grid-template-columns: 1fr 1fr; }
+  .seg.three { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .seg.three button { font-size: var(--fs-label); }
+  .bent { width: 100%; height: 64px; background: var(--surface-1); border-radius: var(--r-ctl); }
+  .bent path { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+  .bent .was { stroke: var(--text-2); stroke-width: 1; stroke-dasharray: 3 3; opacity: .6; }
   .seg button { flex: 1; min-width: 0; padding: 0; }
   .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
   .kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 4px; }
