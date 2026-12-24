@@ -158,8 +158,9 @@ export interface SongPlan {
  * The loop of `scene` as a song. Sections leave instruments out, and the later ones play a copy of the loop with a few
  * small changes (the kick and the chords stay as they are: they hold the song together). A section that would be silent,
  * because its instruments were skipped, plays everything. `alt` is a scene to reuse for the copy, else an empty one is found.
+ * `hook`: a track that is what the song is about; the sections that are almost empty (the way in, the breaks) have it too.
  */
-export function planSong(p: Project, scene: number, form: SongForm, seed: number, alt = -1): SongPlan | null {
+export function planSong(p: Project, scene: number, form: SongForm, seed: number, alt = -1, hook = -1): SongPlan | null {
   const pt = p.patterns[scene];
   const live = p.tracks.flatMap((_, t) => (holdsNotes(pt, t) ? [t] : []));
   if (!live.length) return null;
@@ -178,7 +179,7 @@ export function planSong(p: Project, scene: number, form: SongForm, seed: number
   let bar = 0;
   for (const s of PLANS[form]) {
     if (bar + s.bars > MAX_BARS) break;
-    const heard = live.filter((t) => !s.play || s.play.includes(p.tracks[t].kind));
+    const heard = live.filter((t) => !s.play || s.play.includes(p.tracks[t].kind) || (t === hook && ['Intro', 'Break', 'Bridge'].includes(s.label)));
     for (const track of heard.length ? heard : live) arr = placeBlock(arr, { track, scene: s.alt && to >= 0 ? to : scene, start: bar, bars: s.bars });
     if (marks.at(-1)?.label !== s.label) marks.push({ bar, label: s.label });
     bar += s.bars;

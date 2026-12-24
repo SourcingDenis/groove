@@ -864,7 +864,12 @@
 {/snippet}
 
 {#snippet ideasPane()}
-    <IdeasPage {project} {store} {engine} {library} onLoaded={() => sampleVersion++}
+    <IdeasPage {project} {store} {engine} {library} {pos} {playing} onToggle={toggle} onLoaded={() => sampleVersion++}
+      onSong={() => {
+        if (phone) shell?.showSong(); else { section = 'arrange'; visuals = false; }
+        window.scrollTo(0, 0);
+        void playFrom(0);
+      }}
       onShowClips={(message) => {
         // the phone has no tabs: go back to its clip grid, and say what happened since the Ideas page is left behind
         if (phone) { shell?.home(); if (message) notify(message, 6000); }
