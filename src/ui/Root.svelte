@@ -11,6 +11,7 @@
   import Home from './site/Home.svelte';
   import Feature from './site/Feature.svelte';
   import HowPage from './site/HowPage.svelte';
+  import DevicesPage from './site/DevicesPage.svelte';
   import { ARTICLE_IDS } from '../help';
   import SiteBar from './site/SiteBar.svelte';
   import SiteFooter from './site/SiteFooter.svelte';
@@ -98,6 +99,7 @@
       const f = features().find((x) => x.id === id);
       document.title = f ? `${f.title} · Groove` : base;
     } else if (route.name === 'how') document.title = `${tl('How it works')} · Groove`;
+    else if (route.name === 'devices') document.title = `${tl('Devices for Ableton Live')} · Groove`;
     else if (route.name === 'help') { if (!route.id) document.title = `${tl('Knowledge base')} · Groove`; } // an article sets its own (HelpBrowser)
     else document.title = base;
   });
@@ -111,7 +113,7 @@
 {:else}
   <!-- every link into the app throws confetti; for who is not signed in it leads to Google -->
   <div class="site" bind:this={site}>
-    {#if route.name === 'feature'}<Feature id={route.id} />{:else if route.name === 'how'}<HowPage />{:else if route.name === 'help'}
+    {#if route.name === 'feature'}<Feature id={route.id} />{:else if route.name === 'how'}<HowPage />{:else if route.name === 'devices'}<DevicesPage />{:else if route.name === 'help'}
       {#if HelpPage}<HelpPage id={route.id ?? null} />
       {:else if helpFailed}<div class="loading" role="alert"><p>{tl('The articles did not load. Check the connection.')}</p><button onclick={loadHelp}>{tl('Try again')}</button></div>
       {:else}<div class="loading" role="status">Groove…</div>{/if}

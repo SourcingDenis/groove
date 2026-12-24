@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ARTICLE_IDS } from '../src/help';
-import { helpHash, HOW_SECTIONS, howHash, parseRoute, START_HASH } from '../src/ui/site/route';
+import { DEVICES_HASH, helpHash, HOW_SECTIONS, howHash, parseRoute, START_HASH } from '../src/ui/site/route';
 import { FEATURE_IDS } from '../src/ui/site/content';
 
 describe('site routes', () => {
@@ -24,6 +24,11 @@ describe('site routes', () => {
     for (const section of HOW_SECTIONS) expect(parseRoute(howHash(section))).toEqual({ name: 'how', section });
     expect(parseRoute('#/how/nope')).toEqual({ name: 'how' });
     expect(parseRoute('#/however')).toEqual({ name: 'home' });
+  });
+  it('opens the page of the Max for Live devices', () => {
+    expect(parseRoute(DEVICES_HASH)).toEqual({ name: 'devices' });
+    expect(parseRoute(DEVICES_HASH, true)).toEqual({ name: 'devices' });
+    expect(parseRoute('#/devices/nope')).toEqual({ name: 'home' });
   });
   it('opens known feature pages and sends unknown ones to the map', () => {
     for (const id of FEATURE_IDS) expect(parseRoute(`#/f/${id}`, false, FEATURE_IDS)).toEqual({ name: 'feature', id });
