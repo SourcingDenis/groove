@@ -68,3 +68,18 @@
 > But the critic is code. You have ears. Keep or scrap?
 >
 > #generativemusic #musicproduction #ukgarage #twostep #beatmaking
+
+## 14.01: «These notes never change»
+Файл `notes.mp4`, обложка `notes-cover.jpg`. Музыка: Deep Well, 122 BPM.
+
+> Same notes from start to finish, only the sound changes.
+>
+> 1. glass flute
+> 2. pluck
+> 3. voice
+> 4. metal
+> 5. sunrise
+>
+> Every one is synthesis, made in a browser tab. Where would you stop, 1 to 5?
+>
+> #sounddesign #synthesis #dubtechno #wavetable #musicproduction

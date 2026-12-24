@@ -8,9 +8,9 @@ node promo/beats/render.cjs                                    # compose and bal
 node promo/beats/render.cjs --wav                              # the same files as WAV, about 3 minutes each
 python3 promo/check.py promo/out/beats/undertow.wav@126        # loudness, peaks, bands, eight bars at a time
 
-node promo/stems.cjs undertow Drop                             # a reel is mixed from stems (also glassteeth, firstlight, papermoon)
-node promo/reels/rec.cjs draw patches > draw.json              # `draw` and `layers` also need one stem per patch
-node promo/stems.cjs undertow Drop --patches draw.json         # (layers: glassteeth)
+node promo/stems.cjs undertow Drop                             # a reel is mixed from stems (also glassteeth, firstlight, papermoon, deepwell)
+node promo/reels/rec.cjs draw patches > draw.json              # `draw`, `layers` and `notes` also need one stem per patch
+node promo/stems.cjs undertow Drop --patches draw.json         # (layers: glassteeth, notes: deepwell)
 promo/reels/make.sh draw                                       # sound, frames, video
 ```
 
