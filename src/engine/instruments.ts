@@ -1,3 +1,4 @@
+import { isLoop, isPitched, makeTexture, textureRoot, type TextureId } from './textures';
 import { sliceAt } from '../slices';
 import * as Tone from 'tone';
 import { defaultParams, NO_ROOT, type SoundParams, type TrackKind } from '../model';
@@ -5,7 +6,7 @@ import { acidState, renderAcid, SNAP, type AcidSpec, type AcidState } from './ac
 import { isTone, renderTone, ROOT_STEP, rootOf, TONE_LAYERS, toneLayer, type ToneCfg } from './tones';
 import { renderDrum, takesOf, VEL_LAYERS, velLayer, type DrumCfg } from './drums';
 import { loopReady, soundStart } from '../lab/root';
-import { cutoffs, envAt, harmonics, synthSpec, unisonVoices, type Env, type SynthCfg, type SynthSpec } from './synth';
+import { cutoffs, envAt, harmonics, synthSpec, unisonVoices, type Env, type SynthCfg, type SynthSpec, foldAt, foldDrive, foldMix, lfoReach, travelOf, type Wave } from './synth';
 import { getPreset, type VoiceConfig, type BassCfg, type BellCfg, type ChordCfg, type KickCfg, type LeadCfg, type NoiseCfg } from '../presets';
 
 /** How one hit differs from a plain trigger. */
@@ -35,6 +36,8 @@ export interface Voice {
   /** Stop was pressed: hits that could ring for many seconds fade out */
   hush?(time: number): void;
   setParams(p: SoundParams): void;
+  /** Takes another patch without being built again; false when it needs a new voice. What sounds goes on. */
+  respec?(cfg: VoiceConfig): boolean;
   dispose(): void;
 }
 
@@ -709,7 +712,9 @@ function bell(c: BellCfg): Voice {
 /** Waveforms are the same for every note: made once per context. */
 const waves = new WeakMap<object, Map<string, PeriodicWave>>();
 const PHASES = 7;
-function wave(ctx: Tone.BaseContext, osc: SynthSpec['osc'] | SynthSpec['table'], phase: number): PeriodicWave {
+/** Oscillators whose wave can be changed while they sound. */
+type Waving = 'wave' | 'table' | 'wave2';
+function wave(ctx: Tone.BaseContext, osc: Wave, phase: number): PeriodicWave {
   let own = waves.get(ctx);
   if (!own) waves.set(ctx, (own = new Map()));
   const key = `${osc}${phase}`;
@@ -717,12 +722,23 @@ function wave(ctx: Tone.BaseContext, osc: SynthSpec['osc'] | SynthSpec['table'],
   if (!w) {
     // steps of an irrational fraction: no two starting points fall together
     const { real, imag } = harmonics(osc, (phase * 0.618) % 1);
+    // a wave being drawn is another one at every move: only the latest stay
+    if (osc.startsWith('~')) {
+      const old = [...own.keys()].filter((k) => k.startsWith('~'));
+      if (old.length >= 56) own.delete(old[0]);
+    }
     own.set(key, (w = ctx.createPeriodicWave(real, imag, { disableNormalization: true })));
   }
   return w;
 }
 
-interface SynthNote { midi: number; end: number; choke(time: number, seconds: number): void; release(time: number): void; glide(time: number, midi: number, seconds: number): void }
+/** A computed sample at the recorded note nearest to `midi`. */
+function textureFor(ctx: Tone.BaseContext, id: TextureId, midi: number) {
+  const root = isPitched(id) ? textureRoot(midi) : 60;
+  return { root, buffer: kept(`texture ${id}|${root}|${ctx.sampleRate}`, ctx, () => makeTexture(id, root, ctx.sampleRate)) };
+}
+
+interface SynthNote { midi: number; end: number; /** the cutoff knob moved: this note follows */ tilt(cutoff: number, time: number): void; /** the wave itself changed, and is heard changing */ rewave(next: SynthSpec): void; choke(time: number, seconds: number): void; release(time: number): void; glide(time: number, midi: number, seconds: number): void }
 
 /** Notes one track may ring at once; the oldest makes way. Every note is up to nine oscillators. */
 const MAX_NOTES = 12;
@@ -732,16 +748,25 @@ const MAX_NOTES = 12;
  * dropped when it has faded. Unison copies start at different phases and sit across the stereo field, the filter
  * opens with the strength of the hit, and no two notes are tuned quite alike.
  */
+const isRich = (c: VoiceConfig): c is SynthCfg => (c.kind === 'bass' || c.kind === 'lead' || c.kind === 'chord') && (c.model ?? 0) >= 0.5
+  && !(c.kind === 'bass' && (c.acid ?? 0) >= 0.5) && (c.string ?? 0) < 0.5;
+/** What the notes of a voice share: another value of any of these needs another voice. */
+const sharedSig = (s: SynthSpec) => JSON.stringify([s.drive, s.post, s.drift, s.vibrato, s.chorus > 0, s.pwm > 0, s.scan > 0]);
+let foldCurve: Float32Array<ArrayBuffer> | null = null;
+
 function rich(c: SynthCfg): Voice {
-  const s = synthSpec(c);
+  let s = synthSpec(c);
   const mono = c.kind !== 'chord';
   const ref = c.kind === 'bass' ? 36 : 60;
   const filter = new Tone.Filter(toneHz(1), 'lowpass');
   const ctx = filter.context;
   const offline = ctx instanceof Tone.OfflineContext;
-  const copies = unisonVoices(s.unison, s.detune, s.width);
+  let copies = unisonVoices(s.unison, s.detune, s.width);
   const out = ctx.createGain();
   let shaper: WaveShaperNode | null = null;
+  // where the voice ends: its filter, with the ensemble in front of it when it has one
+  const ensemble = s.chorus > 0 ? ensembleInto(ctx, filter, s.chorus) : null;
+  const toEnd = (n: AudioNode) => (ensemble ? n.connect(ensemble.input) : Tone.connect(n, filter));
   if (s.drive > 0) {
     shaper = ctx.createWaveShaper();
     const pre = 1 + s.drive * 4;
@@ -749,10 +774,10 @@ function rich(c: SynthCfg): Voice {
     shaper.curve = Float32Array.from({ length: 2049 }, (_, i) => Math.tanh((i / 1024 - 1) * pre * 1.4) / Math.tanh(pre * 0.7) * 0.5 * s.post);
     shaper.oversample = '2x';
     out.connect(shaper);
-    Tone.connect(shaper, filter);
+    toEnd(shaper);
   } else {
     out.gain.value = s.post;
-    Tone.connect(out, filter);
+    toEnd(out);
   }
   // one slow movement for the whole chord, one vibrato clock for every note
   const lfo = (hz: number, depth: number) => {
@@ -766,6 +791,13 @@ function rich(c: SynthCfg): Voice {
   };
   const drift = s.drift > 0 ? lfo(0.13, s.drift * 600) : null;
   const vibrato = s.vibrato > 0 ? lfo(5.4, s.vibrato) : null;
+  // the depth of these two is each note's own
+  const pulse = s.pwm > 0 ? lfo(0.7, 1) : null;
+  const scan = s.scan > 0 ? lfo(0.43, 1) : null;
+
+  // computed ahead of the first note
+  const ready = () => { if (s.lmix > 0) textureFor(ctx, s.layer, ref); };
+  ready();
 
   let base = defaultParams();
   let count = 0;
@@ -779,26 +811,78 @@ function rich(c: SynthCfg): Voice {
     count++;
     const wobble = Math.sin(count * 12.9898) * 43758.5453;
     const r = wobble - Math.floor(wobble); // 0..1, the same in every render
-    const k = decayFactor(p.decay);
+    /** another such number for the `i`th part of this note, -1..1 */
+    const off = (i: number) => { const x = Math.sin((count + i * 31.7) * 78.233) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; };
+    const k = decayFactor(p.decay) * (1 + off(1) * 0.2 * s.age);
     const amp: Env = { from: 0, peak: vel, sustain: vel * s.sustain, attack: s.attack, tau: (s.decay * k) / 3 };
-    const cut = cutoffs(s, midi, vel, ref);
-    const sweep: Env = { from: cut.low, peak: cut.high * (0.97 + r * 0.06), sustain: cut.low + (cut.high - cut.low) * 0.12, attack: Math.min(0.02, s.attack), tau: (s.decay * k) / 3 };
+    const cut = cutoffs({ ...s, cutoff: s.cutoff * Math.pow(2, off(2) * 0.35 * s.age) }, midi, vel, ref);
+    const cutoff = s.cutoff;
+    const sweep: Env = { from: cut.low, peak: cut.high * (0.97 + r * 0.06), sustain: cut.low + (cut.high - cut.low) * 0.12, attack: Math.min(0.02, s.attack), tau: (s.fdecay * k) / 3 };
     const fade = (s.release * (c.kind === 'chord' ? k : 1)) / 5;
 
     const vca = ctx.createGain();
     // a fader of its own for cutting the note short: the envelope may already be on its way down
     const gate = ctx.createGain();
-    vca.connect(gate);
+    const trem = s.lamp > 0 ? ctx.createGain() : null;
+    if (trem) vca.connect(trem).connect(gate);
+    else vca.connect(gate);
     gate.connect(out);
     const lp = [0.6, s.Q].map((q) => {
       const f = ctx.createBiquadFilter();
-      f.type = 'lowpass';
-      f.Q.value = 20 * Math.log10(q); // a low-pass takes its resonance in dB
+      f.type = s.ftype;
+      // a low-pass and a high-pass take their resonance in dB, a band-pass as it is
+      f.Q.value = s.ftype === 'bandpass' ? 0.4 + q * 0.25 : 20 * Math.log10(q);
       drift?.g.connect(f.detune);
       return f;
     });
     lp[0].connect(lp[1]);
-    lp[1].connect(vca);
+    if (s.ftype === 'bandpass') {
+      const makeUp = ctx.createGain();
+      makeUp.gain.value = 1.8;
+      lp[1].connect(makeUp);
+      makeUp.connect(vca);
+    } else lp[1].connect(vca);
+    /** a slow wave shared by all notes, as deep as this one wants it; taken off when the note is over */
+    const undo: (() => void)[] = [];
+    const swing = (from: { g: GainNode }, depth: number, to: AudioParam[]) => {
+      const g = ctx.createGain();
+      g.gain.value = depth;
+      from.g.connect(g);
+      to.forEach((a) => g.connect(a));
+      undo.push(() => from.g.disconnect(g));
+    };
+    // from the oscillators to the filter, last stage first
+    let entry: AudioNode = lp[0];
+    if (s.fold > 0) {
+      foldCurve ??= Float32Array.from({ length: 4097 }, (_, i) => foldAt(i / 2048 - 1));
+      const [into, pre, back, wet, dry] = Array.from({ length: 5 }, () => ctx.createGain());
+      const ws = ctx.createWaveShaper();
+      ws.curve = foldCurve;
+      ws.oversample = '2x';
+      // the folds open with the hit and close as it decays
+      pre.gain.setValueAtTime((foldDrive(s.fold * (0.4 + 0.6 * vel))) / s.level, time);
+      pre.gain.setTargetAtTime(foldDrive(s.fold * 0.35) / s.level, time, (s.decay * k) / 1.5);
+      back.gain.value = s.level;
+      wet.gain.value = foldMix(s.fold);
+      dry.gain.value = 1 - foldMix(s.fold);
+      into.connect(pre).connect(ws).connect(back).connect(wet).connect(entry);
+      into.connect(dry).connect(entry);
+      entry = into;
+    }
+    if (s.pwm > 0) {
+      // a saw less a later copy of itself is a pulse, and the delay between them is its width
+      const period = 1 / hz(midi);
+      const into = ctx.createGain();
+      const late = ctx.createDelay(0.1);
+      const minus = ctx.createGain();
+      into.gain.value = 1 / Math.hypot(1, s.pwm * 0.9);
+      minus.gain.value = -s.pwm * 0.9;
+      late.delayTime.value = period * 0.5;
+      swing(pulse!, period * 0.32, [late.delayTime]);
+      into.connect(entry);
+      into.connect(late).connect(minus).connect(entry);
+      entry = into;
+    }
     const freqs = lp.map((f) => f.frequency);
     const start = (e: Env, params: AudioParam[]) => params.forEach((a) => {
       a.setValueAtTime(e.from, time);
@@ -810,7 +894,7 @@ function rich(c: SynthCfg): Voice {
 
     // every oscillator's pitch hangs on one value in cents: slides and vibrato move them together
     const pitch = ctx.createConstantSource();
-    const cents = (r - 0.5) * 5;
+    const cents = (r - 0.5) * 5 * (1 + 4 * s.age);
     const from = s.glide > 0.004 && last && time - last.time < 1 ? (last.midi - midi) * 100 : 0;
     pitch.offset.setValueAtTime(cents + from, time);
     if (from) pitch.offset.linearRampToValueAtTime(cents, time + s.glide);
@@ -823,13 +907,47 @@ function rich(c: SynthCfg): Voice {
       vib.gain.linearRampToValueAtTime(1, time + 0.6);
     }
     const sources: AudioScheduledSourceNode[] = [pitch];
-    const osc = (kind: SynthSpec['osc'] | SynthSpec['table'], phase: number, ratio: number, detune: number, outs: [gain: number, to: AudioNode][]) => {
+    // the movement of this note, from its own start: a wobble falls in the same place every time
+    let bendy: GainNode | null = null;
+    if (s.lpitch > 0 || s.lcut > 0 || trem) {
+      const o = ctx.createOscillator();
+      o.type = s.lshape;
+      o.frequency.value = s.lfo;
+      const reach = lfoReach(s);
+      const to = (depth: number) => { const g = ctx.createGain(); g.gain.value = depth; o.connect(g); return g; };
+      if (s.lpitch > 0) bendy = to(reach.pitch);
+      if (s.lcut > 0) { const g = to(reach.cutoff); lp.forEach((f) => g.connect(f.detune)); }
+      if (trem) { trem.gain.value = 1 - s.lamp / 2; to(s.lamp / 2).connect(trem.gain); }
+      o.start(time);
+      sources.push(o);
+    }
+    // a sine that shakes the pitch of the others at the speed of sound: strong at the start, then calmer
+    let fm: GainNode | null = null;
+    if (s.fm > 0) {
+      const f = hz(midi) * s.ratio;
+      const o = ctx.createOscillator();
+      fm = ctx.createGain();
+      o.frequency.value = f;
+      pitch.connect(o.detune);
+      vib?.connect(o.detune);
+      bendy?.connect(o.detune);
+      const deep = 3.2 * s.fm * s.fm * f;
+      fm.gain.setValueAtTime(deep * (0.35 + 0.65 * vel), time);
+      fm.gain.setTargetAtTime(deep * 0.25, time, (s.decay * k) / 1.5);
+      o.connect(fm);
+      o.start(time);
+      sources.push(o);
+    }
+    const waving: { o: OscillatorNode; phase: number; of: Waving }[] = [];
+    const osc = (kind: Wave, phase: number, ratio: number, detune: number, outs: [gain: number, to: AudioNode][], of?: Waving) => {
       const o = ctx.createOscillator();
       o.setPeriodicWave(wave(ctx, kind, phase));
       o.frequency.value = hz(midi) * ratio;
       o.detune.value = detune;
+      if (of && of !== 'wave2') fm?.connect(o.frequency);
       pitch.connect(o.detune);
       vib?.connect(o.detune);
+      bendy?.connect(o.detune);
       const gains = outs.map(([gain, to]) => {
         const g = ctx.createGain();
         g.gain.value = gain;
@@ -839,10 +957,12 @@ function rich(c: SynthCfg): Voice {
       });
       o.start(time);
       sources.push(o);
+      if (of) waving.push({ o, phase, of });
       return gains[0];
     };
     /** the copies of one wave, into `to` */
-    const stack = (kind: SynthSpec['osc'] | SynthSpec['table'], to: AudioNode) => {
+    const stack = (of: Waving, to: AudioNode) => {
+    const kind = s[of];
     if (s.width > 0 && copies.length > 1) {
       // two buses instead of a panner per copy
       const merge = ctx.createChannelMerger(2);
@@ -856,23 +976,58 @@ function rich(c: SynthCfg): Voice {
         // constant power, 1 on both sides in the centre
         const at = ((u.pan + 1) * Math.PI) / 4;
         const g = u.gain * s.level * Math.SQRT2;
-        osc(kind, (i + count) % PHASES, 1, u.cents, [[g * Math.cos(at), sides[0]], [g * Math.sin(at), sides[1]]]);
+        osc(kind, (i + count) % PHASES, 1, u.cents + off(i + 3) * 6 * s.age, [[g * Math.cos(at), sides[0]], [g * Math.sin(at), sides[1]]], of);
       });
-    } else copies.forEach((u, i) => osc(kind, (i + count) % PHASES, 1, u.cents, [[u.gain * s.level, to]]));
+    } else copies.forEach((u, i) => osc(kind, (i + count) % PHASES, 1, u.cents + off(i + 3) * 6 * s.age, [[u.gain * s.level, to]], of));
     };
-    if (s.morph > 0) {
+    if (s.osc2 > 0 || s.ring > 0) {
+      const outs: [number, AudioNode][] = s.osc2 > 0 ? [[s.osc2 * s.level * 0.85, entry]] : [];
+      if (s.ring > 0) {
+        // the first oscillator times the second: neither is left, only their sums and differences
+        const times = ctx.createGain();
+        times.gain.value = 1 - s.ring;
+        times.connect(entry);
+        entry = times;
+        const by = ctx.createGain();
+        by.gain.value = s.ring * 1.5;
+        by.connect(times.gain);
+        outs.push([1, by as unknown as AudioNode]);
+      }
+      osc(s.wave2, (count + 3) % PHASES, Math.pow(2, s.semi / 12), 3 + off(9) * 6 * s.age, outs, 'wave2');
+    }
+    if (s.lmix > 0) {
+      const { buffer, root } = textureFor(ctx, s.layer, midi);
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = isLoop(s.layer);
+      if (isPitched(s.layer)) {
+        src.playbackRate.value = Math.pow(2, (midi - root) / 12);
+        // older Safari has no detune here: the layer then keeps its pitch while the rest slides
+        if (src.detune) { pitch.connect(src.detune); vib?.connect(src.detune); bendy?.connect(src.detune); }
+      }
+      const g = ctx.createGain();
+      // a swell grows while the note already fades: it has its own way out
+      const own = s.layer === 'swell';
+      g.gain.value = s.lmix * s.level * 1.4 * (own ? vel : 1);
+      // a hit stays bright whatever the filter does, a bed goes through it
+      src.connect(g).connect(isLoop(s.layer) ? lp[0] : own ? gate : vca);
+      src.start(time, isLoop(s.layer) ? r * buffer.duration : 0);
+      sources.push(src);
+    }
+    if (s.morph > 0 || s.scan > 0) {
       // the note sets out from the other wave and travels to its own, a harder hit from further away
       const [own, other] = [ctx.createGain(), ctx.createGain()];
-      const far = s.morph * (0.5 + 0.5 * vel);
-      const near = far * 0.25;
+      const way = travelOf(s, vel);
+      const { from: far, to: near } = way;
       ([[own, 1 - far, 1 - near], [other, far, near]] as const).forEach(([g, a, b]) => {
         g.gain.setValueAtTime(a, time);
         g.gain.setTargetAtTime(b, time, (s.decay * k) / 2);
-        g.connect(lp[0]);
+        g.connect(entry);
       });
-      stack(s.osc, own);
-      stack(s.table, other);
-    } else stack(s.osc, lp[0]);
+      if (way.swing > 0) { swing(scan!, way.swing, [other.gain]); swing(scan!, -way.swing, [own.gain]); }
+      stack('wave', own);
+      stack('table', other);
+    } else stack('wave', entry);
     if (s.sub > 0) osc('sine', 0, 0.5, 0, [[s.sub * s.level, vca]]);
     if (s.tine > 0) {
       const g = osc('sine', 0, 7, 0, [[0, vca]]);
@@ -893,6 +1048,11 @@ function rich(c: SynthCfg): Voice {
     const note: SynthNote = {
       midi,
       end: Infinity,
+      tilt(to, t) {
+        const by = 1200 * Math.log2(to / cutoff);
+        lp.forEach((f) => f.detune.setTargetAtTime(by, t, 0.012));
+      },
+      rewave(next) { waving.forEach((w) => w.o.setPeriodicWave(wave(ctx, next[w.of], w.phase))); },
       release(t) {
         if (ended) return;
         ended = true;
@@ -922,6 +1082,7 @@ function rich(c: SynthCfg): Voice {
       gate.disconnect();
       lp.forEach((f) => drift?.g.disconnect(f.detune));
       if (vib) vibrato?.g.disconnect(vib);
+      undo.forEach((f) => f());
     };
     last = { midi, time };
     sounding = sounding.filter((n) => n.end > time);
@@ -979,14 +1140,63 @@ function rich(c: SynthCfg): Voice {
       base = p;
       filter.frequency.value = toneHz(p.tone);
     },
+    respec(cfg) {
+      if (!isRich(cfg) || cfg.kind !== c.kind) return false;
+      const next = synthSpec(cfg);
+      if (sharedSig(next) !== sharedSig(s)) return false;
+      if (next.cutoff !== s.cutoff) sounding.forEach((n) => n.tilt(next.cutoff, ctx.currentTime));
+      if (next.wave !== s.wave || next.table !== s.table || next.wave2 !== s.wave2) {
+        sounding = sounding.filter((n) => n.end > ctx.currentTime);
+        sounding.forEach((n) => n.rewave(next));
+      }
+      if (next.chorus !== s.chorus) ensemble?.set(next.chorus);
+      s = next;
+      ready();
+      copies = unisonVoices(s.unison, s.detune, s.width);
+      return true;
+    },
     dispose() {
-      [drift, vibrato].forEach((l) => { l?.o.stop(); l?.g.disconnect(); });
+      ensemble?.dispose();
+      [drift, vibrato, pulse, scan].forEach((l) => { l?.o.stop(); l?.g.disconnect(); });
       sounding.forEach((n) => { if (n.end === Infinity) n.release(ctx.currentTime); });
       out.disconnect();
       shaper?.disconnect();
       filter.dispose();
     },
   };
+}
+
+/** Two short delays that lengthen and shorten against each other, one for each side: one oscillator becomes a section of them. */
+function ensembleInto(ctx: Tone.BaseContext, to: Tone.ToneAudioNode, amount: number) {
+  const input = ctx.createGain();
+  const dry = ctx.createGain();
+  const wet = ctx.createGain();
+  const sides = ctx.createChannelMerger(2);
+  const levels = (a: number) => { const all = 1 / Math.hypot(1, a * 0.75); return [all, all * a * 0.85]; };
+  [dry.gain.value, wet.gain.value] = levels(amount);
+  const lfo = ctx.createOscillator();
+  lfo.type = 'triangle';
+  lfo.frequency.value = 0.55;
+  const mono = ctx.createGain();
+  mono.channelCount = 1;
+  mono.channelCountMode = 'explicit';
+  input.connect(mono);
+  [0.0042, 0.0061].forEach((seconds, ch) => {
+    const d = ctx.createDelay(0.05);
+    const depth = ctx.createGain();
+    d.delayTime.value = seconds;
+    depth.gain.value = ch ? -0.0017 : 0.0017;
+    lfo.connect(depth).connect(d.delayTime);
+    mono.connect(d);
+    d.connect(sides, 0, ch);
+  });
+  sides.connect(wet);
+  input.connect(dry);
+  Tone.connect(dry, to);
+  Tone.connect(wet, to);
+  lfo.start();
+  const set = (a: number) => levels(a).forEach((v, i) => (i ? wet : dry).gain.setTargetAtTime(v, ctx.currentTime, 0.02));
+  return { input, set, dispose() { lfo.stop(); lfo.disconnect(); input.disconnect(); } };
 }
 
 /** A computed buffer on the clock: `start` may lie a little in the past, then it is entered where it would be by now. */

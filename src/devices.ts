@@ -50,8 +50,21 @@ export const DEVICE_DEFS: DeviceDef[] = [
     { key: 'q', label: 'Resonance', min: 0.5, max: 12, step: 0.1, def: 1, unit: 'x' },
   ] },
   { kind: 'sat', name: 'Saturator', params: [
+    // Classic is the curve it had before there was a choice; the others keep the loudness as they are driven
+    { key: 'type', label: 'Character', min: 0, max: 3, step: 1, def: 0, fresh: 1, options: ['Classic', 'Warm', 'Tube', 'Clipper'] },
     { key: 'drive', label: 'Drive', min: 0, max: 1, step: 0.01, def: 0.4, unit: '%' },
     { key: 'out', label: 'Level', min: -12, max: 6, step: 0.5, def: 0, unit: 'dB' },
+    { ...MIX, def: 1 },
+  ] },
+  { kind: 'heat', name: 'Analog drive', params: [
+    { key: 'style', label: 'Character', min: 0, max: 4, step: 1, def: 0, options: ['Tape', 'Console', 'Transistor', 'Triode', 'Pentode'] },
+    { key: 'drive', label: 'Drive', min: 0, max: 1, step: 0.01, def: 0.35, unit: '%' },
+    { key: 'push', label: 'Push', min: 0, max: 1, step: 1, def: 0, options: ['Off', '+20 dB'] },
+    { key: 'lowcut', label: 'Low cut', min: 20, max: 1000, step: 1, def: 20, unit: 'Hz', log: true },
+    { key: 'tone', label: 'Tilt', min: -1, max: 1, step: 0.01, def: 0, unit: '%' },
+    { key: 'highcut', label: 'High cut', min: 1000, max: 18000, step: 1, def: 18000, unit: 'Hz', log: true },
+    { key: 'auto', label: 'Same loudness', min: 0, max: 1, step: 1, def: 1, options: ['Off', 'On'] },
+    { key: 'out', label: 'Level', min: -24, max: 12, step: 0.5, def: 0, unit: 'dB' },
     { ...MIX, def: 1 },
   ] },
   { kind: 'crush', name: 'Bitcrusher', params: [

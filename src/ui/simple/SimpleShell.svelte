@@ -10,6 +10,7 @@
   import Sheet from '../Sheet.svelte';
   import { notify, notifyUndo } from '../toast.svelte';
   import { closeTopSheet } from '../sheets';
+  import { longhold } from '../longhold';
   import { holdsNotes } from '../../engine/sequencer';
   import { newSeed } from '../../lab/generate';
   import type { Engine, PlayPosition } from '../../engine/engine';
@@ -67,6 +68,10 @@
     /** back to the projects screen */
     onHome: () => void;
     onSettings: () => void;
+    /** Undo is held, and let go */
+    onHold: () => void;
+    onLetGo: () => void;
+    onHistory: () => void;
     onMetro: () => void;
     onRecNotes: () => void;
     canCapture: boolean;
@@ -521,7 +526,7 @@
 
   <!-- bottom: undo, redo, play. In the clip editor also the generator. -->
   <footer>
-    <button class="ic" onclick={() => p.store.undo()} disabled={!p.canUndo} aria-label={tl('Undo')}><Icon name="undo" size={22} /></button>
+    <button class="ic" onclick={() => p.store.undo()} use:longhold={{ start: p.onHold, end: p.onLetGo }} disabled={!p.canUndo} aria-label={tl('Undo')}><Icon name="undo" size={22} /></button>
     <button class="ic" onclick={() => p.store.redo()} disabled={!p.canRedo} aria-label={tl('Redo')}><Icon name="redo" size={22} /></button>
     <span class="mid">
       {#if top.kind === 'clip'}
@@ -571,6 +576,7 @@
     {#each PAGES as pg}
       <button class="mi big" onclick={() => openPage(pg.id)}><b>{tl(pg.label)}</b><small>{tl(pg.hint)}</small></button>
     {/each}
+    <button class="mi big" onclick={() => { more = false; p.onHistory(); }}><b>{tl('History')}</b><small>{tl('Hear how the beat was, go back')}</small></button>
     <button class="mi big" onclick={() => { more = false; p.onSettings(); }}><b>{tl('Settings')}</b><small>{tl('Language, theme, MIDI, help')}</small></button>
     <button class="mi big" onclick={() => { more = false; openHelp(); }}><b>{tl('Knowledge base')}</b><small>{tl('Every feature, step by step')}</small></button>
   </Sheet>

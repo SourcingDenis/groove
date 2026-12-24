@@ -71,7 +71,7 @@ export const song = {
   mixer: {
     title: 'Mixer: levels, sends, sidechain, master',
     summary: 'Balance the tracks, give the kick its place, and get a loud, clean master.',
-    keywords: 'mix volume fader pan panning send return sidechain duck pump glue master limiter compressor loudness db headroom mute solo automatic auto balance analyser spectrum lufs',
+    keywords: 'kickstart curve volume shaper mix volume fader pan panning send return sidechain duck pump glue master limiter compressor loudness db headroom mute solo automatic auto balance analyser spectrum lufs',
     blocks: [
       p('Most of a good mix is volume. Before you reach for effects, set the faders. If that is right, the rest is polish.'),
       h('Let Groove do the first pass'),
@@ -103,6 +103,15 @@ export const song = {
         ['50–70%', 'House: the music breathes with the kick.'],
         ['80–100%', 'Pumping as an effect. On pads and long notes.'],
         ['[[Release]]', 'How fast the sound comes back, from 50 to 500 ms. At 120 BPM about 200–250 ms brings it back just before the next kick is due.'],
+      ),
+      h('The curve'),
+      p('[[Sidechain curve]] under the faders (on a phone [[Sidechain]] in the mixer) shows how the volume moves after a hit. Pick a ready curve or draw one with a finger. The curve is shared by the whole project, and each track has its own depth. **Plain** is the simple way down and back.'),
+      table(
+        ['**Pump**, **Soft**', 'The breathing of house and techno.'],
+        ['**Tight**', 'Only makes room for the hit. For a mix that must not pump.'],
+        ['**Late**, **Gate**, **Double**', 'A rhythm of its own: a held chord turns into a pattern.'],
+        ['[[Every kick]]', 'The curve starts with each kick you hear.'],
+        ['[[Steady, no kick needed]]', 'It runs on every beat, so an intro without drums breathes already.'],
       ),
       h('Master and Glue'),
       p('The master has its own fader and a limiter that keeps the peaks below −1 dB, so the file will not clip.'),

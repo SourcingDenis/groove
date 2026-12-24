@@ -7,6 +7,7 @@
   import { isSampled, MACROS, type Project, type SoundParams } from '../../model';
   import { dbToFader, faderToDb, formatDb, snapDb } from '../../mixer';
   import Knob from './Knob.svelte';
+  import SynthPanel from '../SynthPanel.svelte';
   import { KITS, macroDefaults, PRESETS, type UserPreset } from '../../presets';
   import { drumTracks, isDrum, noteLabel, padNotes, type Column } from '../../simple';
   import type { Store } from '../../store/store';
@@ -35,13 +36,17 @@
   const kind = $derived(project.tracks[first].kind);
   const drum = $derived(isDrum(kind));
   let query = $state('');
-  let tab = $state<'presets' | 'knobs' | 'kits'>(untrack(() => (col.kind === 'beat' && track === undefined ? 'kits' : 'presets')));
+  let tab = $state<'presets' | 'knobs' | 'synth' | 'kits'>(untrack(() => (col.kind === 'beat' && track === undefined ? 'kits' : 'presets')));
   function choose(t: number) {
     chosen = t;
     query = '';
     if (tab === 'kits') tab = 'presets';
     void engine.audition(t, []);
   }
+
+  /** a track that plays a sample has no synth to show */
+  const synth = $derived(kind !== 'sampler' && !isSampled(project.tracks[first]));
+  $effect(() => { if (tab === 'synth' && !synth) tab = 'knobs'; });
 
   interface Item { id: string; name: string; user?: UserPreset }
   const items = $derived.by<Item[]>(() => {
@@ -109,7 +114,7 @@
   let list: HTMLUListElement | undefined = $state();
   $effect(() => {
     void first;
-    if (tab !== 'knobs') list?.querySelector('.sel')?.scrollIntoView?.({ block: 'center' });
+    if (tab === 'presets' || tab === 'kits') list?.querySelector('.sel')?.scrollIntoView?.({ block: 'center' });
   });
   const color = $derived(`var(--clip-${(tab === 'kits' ? col.color : project.tracks[first].color) % 14})`);
 
@@ -160,12 +165,19 @@
     <button role="tab" aria-selected={tab === 'knobs'} class:sel={tab === 'knobs'} onclick={() => (tab = 'knobs')}>
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7 18.5a8 8 0 1 1 10 0M12 12l3-4" /></svg>{tl('Knobs')}
     </button>
+    {#if synth}
+      <button role="tab" aria-selected={tab === 'synth'} class:sel={tab === 'synth'} onclick={() => (tab = 'synth')}>
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 12c2.5-9 5-9 7.5 0s5 9 7.5 0 2-4 3-5" /></svg>{tl('Synth')}
+      </button>
+    {/if}
     {#if drum}
       <button role="tab" aria-selected={tab === 'kits'} class:sel={tab === 'kits'} onclick={() => (tab = 'kits')}><KindIcon kind="beat" size={20} />{tl('Kits')}</button>
     {/if}
   </div>
 
-  {#if tab === 'knobs'}
+  {#if tab === 'synth'}
+    <div class="synth"><SynthPanel {project} {store} {engine} index={first} /></div>
+  {:else if tab === 'knobs'}
     <div class="knobs">
       {#key first}
         <div class="kgrid">
@@ -198,7 +210,7 @@
   </ul>
   {/if}
 
-  <div class="pads" class:few={pads.length <= 4} class:low={tab === 'knobs' || kind !== 'sampler'} style:--n={drum && [5, 6, 9].includes(pads.length) ? 3 : Math.min(4, pads.length)}>
+  <div class="pads" class:few={pads.length <= 4} class:low={tab === 'knobs' || tab === 'synth' || kind !== 'sampler'} style:--n={drum && [5, 6, 9].includes(pads.length) ? 3 : Math.min(4, pads.length)}>
     {#each ordered as p, i}
       <button class="pad" class:lit={lit === i} onpointerdown={(e) => press(e, p, i)} onpointerleave={lift} oncontextmenu={(e) => e.preventDefault()} onclick={(e) => { if (e.detail === 0) hit(p, i); }} aria-label={p.label || tl('Pad {n}', { n: i + 1 })}>
         {#if p.label}<span>{p.label}</span>{/if}
@@ -220,6 +232,12 @@
   .tabs button.sel { color: var(--c); background: var(--surface-0); }
   .tabs svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
   .knobs { flex: 1 1 0; overflow: auto; min-height: 120px; background: #000; padding: 12px 6px; display: flex; flex-direction: column; gap: 10px; }
+  /* the panel is long: it scrolls, and the pads give it the room of two rows */
+  .synth { flex: 1 1 0; overflow: auto; min-height: 120px; padding: 8px; }
+  .sound:has(.synth) .pads:not(.few) .pad:nth-last-child(n + 9) { display: none; }
+  .sound:has(.synth) .pad { aspect-ratio: auto; min-height: 0; height: 52px; }
+  /* four tabs on a narrow phone: words only */
+  @media (max-width: 480px) { .tabs:has(> :nth-child(4)) :global(svg) { display: none; } }
   .kgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 4px; }
   .knobs .more { margin-top: auto; min-height: 44px; background: transparent; border-color: transparent; color: var(--text-2); }
   .search { display: flex; align-items: center; gap: 8px; padding: 0 14px; min-height: 52px; background: var(--surface-1); border-bottom: 1px solid var(--surface-0); color: var(--text-2); }
