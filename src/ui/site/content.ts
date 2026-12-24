@@ -113,6 +113,9 @@ export function features(): Feature[] {
       lead: tl('Eight instruments with presets and macros, a sampler that slices any file or microphone take, a chain of up to six effects per track — and Evolve, which breeds new sounds from the ones you like.'),
       items: [
         { t: tl('Presets and kits'), d: tl('Drum kits 808+, 909+, Techno+, Lo-fi+, 808, 909, Lo-fi and Techno (with a clap, rim and open hat); kicks Techno, Hard and Sub; bass Saw, Sub, Reese, Pluck, Acid, Offbeat and EBM; a Dub stab chord; wide stereo versions marked + with a Supersaw, Strings and an E-piano; leads, pads, bells and your own saved sounds.') },
+        { t: tl('Draw a wave'), d: tl('Draw one cycle with a finger, bend it, or raise its harmonics one by one. Notes that sound change under your hand.') },
+        { t: tl('Wavetables, FM and folding'), d: tl('Six wavetables to travel through, FM with its own ratio, a wavefolder, ring modulation and moving pulse width: two at a time under one finger.') },
+        { t: tl('Layers and movement'), d: tl('A second oscillator, computed choirs, breath, bowed metal and tape under the note, and an LFO that starts with every note.') },
         { t: tl('Knobs and pads'), d: tl('Tune, length, brightness, volume, pan, delay, reverb and sidechain on round knobs, with pads to hear the sound as you turn them. Double-tap a knob to reset it.') },
         { t: tl('Sampler'), d: tl('Load a file or record from the microphone, slice it into 4, 8 or 16 and put slices on steps.') },
         { t: tl('Effect chain'), d: tl('EQ, compressor, filter, saturator, delay, reverb and chorus: reorder them, bypass without clicks, hear them in exports.') },
@@ -213,7 +216,7 @@ export function story(): Chapter[] {
     },
     {
       kicker: tl('Sound'), title: tl('Shape the sound, or breed a new one'), links: ['sound'],
-      text: tl('Presets, knobs and up to six effects on every track. In Evolve you mark the sounds you like, and the next generation grows from them.'),
+      text: tl('Draw a wave with your finger, send it through wavetables and FM, and add up to six effects on every track. In Evolve you mark the sounds you like, and the next generation grows from them.'),
     },
     {
       kicker: tl('Song'), title: tl('Lay the scenes out and it is a song'), links: ['arrange'],

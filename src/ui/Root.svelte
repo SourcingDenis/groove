@@ -3,7 +3,7 @@
   import { tl } from '../i18n.svelte';
   import { account, signInFirst, signInWithGoogle } from '../connect/account.svelte';
   import { FEATURE_IDS, features } from './site/content';
-  import { APP_HASH, BEAT_HASH, parseRoute, START_HASH } from './site/route';
+  import { APP_HASH, BEAT_HASH, parseRoute, SOUND_HASH, START_HASH } from './site/route';
   import { byEmail } from './site/email.svelte';
   import { inApp } from './site/inapp';
   import { celebrate, opensApp } from './site/confetti';
@@ -45,9 +45,9 @@
     const el = site;
     if (!el) return;
     const onClick = (e: MouseEvent) => {
-      // a beat made on the start page opens at once: nobody signs in before hearing what for
+      // what was made on the start page opens at once: nobody signs in before hearing what for
       const beat = (e.target as Element).closest?.('a')?.getAttribute('href');
-      if (beat?.startsWith(BEAT_HASH)) return celebrate(e, beat);
+      if (beat && [BEAT_HASH, SOUND_HASH].some((h) => beat.startsWith(h))) return celebrate(e, beat);
       const to = [APP_HASH, START_HASH].find((h) => opensApp(e, h));
       if (!to) return;
       if (signInFirst()) {

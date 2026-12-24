@@ -7,20 +7,19 @@
   import { onMount, tick } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { i18n, setLang, tl } from '../../i18n.svelte';
-  import { encodeGrid, ROWS, startGrid } from '../../lab/firstgrid';
+  import { encodeGrid, ROWS } from '../../lab/firstgrid';
   import Logo from '../Logo.svelte';
   import { cellOf, flown, INTRO, laid, mix, wall, word, type Box } from './hero';
   import type { HeroPlayer } from './heroplayer';
+  import { audio, closeAudio, mine, myBeat } from './mine.svelte';
   import SignInCta from './SignInCta.svelte';
   import { BEAT_HASH } from './route';
 
   const reduced = new MediaQuery('(prefers-reduced-motion: reduce)', true);
   const touch = new MediaQuery('(pointer: coarse)');
-  /** sixteen pads across a phone are too small for a finger: half a bar goes round there */
-  const narrow = new MediaQuery('(max-width: 640px)');
 
-  let grid = $state(startGrid());
-  const shown = $derived(grid.map((row) => row.slice(0, narrow.current ? 8 : 16)));
+  const grid = mine.grid;
+  const shown = $derived(myBeat());
   const steps = $derived(shown[0].length);
   /** something was played or pressed: from here the way on is the main button */
   let started = $state(false);
@@ -31,20 +30,17 @@
   let intro = $state(!matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   // --- sound: made by the first press, as browsers allow it nowhere else ---
-  let ctx: AudioContext | null = null;
   let player: HeroPlayer | null = null;
   let gone = false;
   const load = () => import('./heroplayer');
   async function sound(): Promise<HeroPlayer | null> {
     failed = false;
     try {
-      ctx ??= new AudioContext({ latencyHint: 'interactive' });
-      const awake = ctx.state === 'running' ? null : ctx.resume();
+      const ctx = audio();
       const { HeroPlayer } = await load();
-      if (gone || !ctx) return null;
+      if (gone) return null;
       player ??= new HeroPlayer(ctx, () => shown);
-      await awake;
-      return gone ? null : player;
+      return player;
     } catch {
       failed = true;
       return null;
@@ -249,7 +245,7 @@
       io.disconnect();
       document.removeEventListener('visibilitychange', hide);
       player?.stop();
-      void ctx?.close();
+      closeAudio();
     };
   });
 </script>
@@ -299,7 +295,7 @@
     <p class="note" role="status">{failed ? tl('The sound did not load. Check the connection.') : tl('Free. No account needed. Works offline.')}</p>
   </div>
 
-  <button class="down" onclick={() => document.getElementById('story')?.scrollIntoView({ behavior: reduced.current ? 'auto' : 'smooth', block: 'start' })}>
+  <button class="down" onclick={() => document.getElementById('sound')?.scrollIntoView({ behavior: reduced.current ? 'auto' : 'smooth', block: 'start' })}>
     {touch.current ? tl('Swipe up') : tl('Scroll on')}
     <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d={touch.current ? 'M3 10l5-5 5 5' : 'M3 6l5 5 5-5'} /></svg>
   </button>
