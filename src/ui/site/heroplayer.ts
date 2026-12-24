@@ -9,7 +9,7 @@ import { claimSession } from '../../engine/mic';
 import { getPreset } from '../../presets';
 import { BASS_LINE, BPM, ROWS, type Grid } from '../../lab/firstgrid';
 
-const STEP = 60 / BPM / 4;
+export const STEP = 60 / BPM / 4;
 /** seconds written ahead: rides out a busy main thread */
 const AHEAD = 0.15;
 /** the engine's level for a picked bass (instruments.ts, `struck`) */
@@ -21,6 +21,8 @@ export class HeroPlayer {
   private buffers = new Map<string, AudioBuffer>();
   private timer: ReturnType<typeof setInterval> | undefined;
   private at = 0;
+  /** steps since Play */
+  private count = 0;
   private next = 0;
   private take = 0;
   private bass: GainNode | null = null;
@@ -29,8 +31,8 @@ export class HeroPlayer {
   private queue: { step: number; time: number }[] = [];
   private heard = -1;
 
-  /** `grid` is read as it plays: a pad pressed now sounds on this lap. */
-  constructor(private ctx: AudioContext, private grid: () => Grid) {
+  /** `grid` is read as it plays: a pad pressed now sounds on this lap. `onStep` may add notes of its own to every step. */
+  constructor(private ctx: AudioContext, private grid: () => Grid, private onStep?: (n: number, time: number) => void) {
     claimSession(); // or the iPhone's silent switch mutes it
     this.out = ctx.createDynamicsCompressor();
     this.out.threshold.value = -6;
@@ -88,7 +90,7 @@ export class HeroPlayer {
 
   play() {
     if (this.playing) return;
-    this.at = 0;
+    this.at = this.count = 0;
     this.heard = -1;
     this.queue = [];
     this.next = this.ctx.currentTime + 0.06;
@@ -99,6 +101,7 @@ export class HeroPlayer {
       while (this.next < this.ctx.currentTime + AHEAD) {
         const step = this.at % g[0].length;
         g.forEach((row, i) => { if (row[step]) this.hit(i, step, this.next); });
+        this.onStep?.(this.count++, this.next);
         this.queue.push({ step, time: this.next });
         this.at = step + 1;
         this.next += STEP;

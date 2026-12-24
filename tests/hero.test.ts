@@ -5,7 +5,9 @@ import { firstBeatProject } from '../src/lab/firstbeat';
 import { migrate } from '../src/model';
 import { getPreset } from '../src/presets';
 import { isTone } from '../src/engine/tones';
-import { BEAT_HASH, parseRoute } from '../src/ui/site/route';
+import { decodeSound, encodeSound, PHRASE, soundPatch, startSound } from '../src/lab/firstsound';
+import { clampPatch } from '../src/lab/genome';
+import { BEAT_HASH, parseRoute, SOUND_HASH } from '../src/ui/site/route';
 
 const half = (g: Grid) => g.map((r) => r.slice(0, 8));
 
@@ -80,5 +82,27 @@ describe('the beat of the start page', () => {
   it('the bass is computed, not synthesized live, and every step of it is in the key', () => {
     expect(isTone(getPreset('bass', ROWS[3].preset).config)).toBe(true);
     for (const n of BASS_LINE) expect([0, 3, 5, 7, 10]).toContain((n - GRID_KEY.root + 120) % 12);
+  });
+});
+
+describe('the sound of the start page', () => {
+  const made = { ...startSound(), table: 4, morph: 0.85, fold: 0.29, fm: 0.57, ratio: 3.5 };
+  it('goes through its link and back', () => {
+    for (const s of [startSound(), made]) expect(decodeSound(encodeSound(s))).toEqual(s);
+    expect(parseRoute(`${SOUND_HASH}${encodeSound(made)}/${encodeGrid(startGrid())}`)).toEqual({ name: 'app' });
+    const w = startSound().drawn;
+    for (const bad of ['', w, `${w}.9.0.0.0.20`, `${w}.1.101.0.0.20`, `${w}.1.0.0.0.99`, `${w}.1.0.0.0.-9`, `short.1.0.0.0.20`]) expect(decodeSound(bad)).toBeNull();
+  });
+  it('is the lead of the project as it was, inside the ranges of the app, playing its line', () => {
+    const p = firstBeatProject(startGrid(), made);
+    const t = p.tracks.findIndex((x) => x.kind === 'lead');
+    expect(p.tracks[t].patch).toEqual(soundPatch(made));
+    expect(clampPatch(p.tracks[t].patch!, 'lead')).toMatchObject(soundPatch(made));
+    expect(p.tracks[t].vol).toBe(-12); // VOLUME in labplayer.ts
+    for (const [s, midi, len] of PHRASE) {
+      expect(p.patterns[0].steps[t][s]).toMatchObject({ on: true, notes: [midi], len });
+      expect([0, 3, 5, 7, 10]).toContain((midi - GRID_KEY.root) % 12);
+    }
+    expect(p.patterns[0].has[t]).toBe(true);
   });
 });
