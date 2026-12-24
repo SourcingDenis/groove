@@ -8,14 +8,23 @@ export const ideas = {
     blocks: [
       p('The Ideas page is a notebook, not a project. Nothing there changes the track you are working on until you ask it to. Every idea keeps its own audio, so it sounds the same a month later even if the project has changed.'),
       h('One word, a whole track'),
-      p('The big button at the top. You say a word, and every instrument of a new project is made out of that recording.'),
+      p('The big button at the top. You say a word, and a loop made of it plays at once, in a new project. It stays your voice: you can still hear what was said.'),
       steps(
-        '**Record.** Tap, say “groove”, tap again. A clap or a door will do too.',
-        '**Cut.** The scissors stand where the word opens up: “gr” and “oove”. Drag them if you want it elsewhere.',
-        '**Instruments.** The first half becomes the drums, the second the bass and the synths, and the whole word goes to the sampler. Tap a sound to hear it; tap the label under it to make it out of the other half.',
-        '**Track.** Pick a style. Tap the instruments to take them out and bring them in, or press [[Only the word]] and build the beat up by hand. [[Make it a whole song]] lays it out from the intro to the end.',
-        '**Chops.** Sixteen small sounds out of the same word, for percussion. See below.',
+        '**Say it.** Tap, say “groove”, tap again. A clap or a door will do too.',
+        '**Pick the parts.** Tap one to bring it in or take it out. The dice on it makes another take while the music goes on; [[Everything new]] rolls them all.',
+        '**Pick what plays under it.** Drums, bass and chords in a style, or [[Only the word]].',
+        '**Finish it.** [[Make it a whole song]] lays out what is switched on, from the intro to the end.',
       ),
+      table(
+        ['Part', 'What it is'],
+        ['[[The word]]', 'The word said in time, with its first syllable running up to it.'],
+        ['[[Cut-up]]', 'Its syllables as a rhythm, tuned to the key.'],
+        ['[[Vocal line]]', 'The word sings a melody over the chords.'],
+        ['[[Beatbox]]', 'Kick, snare and hat made of it. Try it with the drums off.'],
+        ['[[Percussion]]', 'Ticks and small hits between the beats.'],
+        ['[[Choir]]', 'Its vowel held as chords.'],
+      ),
+      tip('If a part starts late or has a breath in it, drag the white lines on the waveform to the edges of the word: every part is made again.'),
       h('Chopper: many small sounds out of one'),
       p('Open it with [[Chop up some percussion]] on the track, or with [[Chop it up]] on any idea in the list: then the chops go into the project that is open.'),
       list(
@@ -41,7 +50,7 @@ export const ideas = {
       h('From an idea to a track'),
       table(
         ['[[Into this project]]', 'For sparks: notes and sound go to a matching track, in the first scene where the slot is free. A missing track is added.'],
-        ['[[Make a track of it]]', 'For recordings: the word goes straight to the scissors, see above.'],
+        ['[[Make a track of it]]', 'For recordings: a loop is made of it at once, see above.'],
         ['[[Into the sampler]]', 'For recordings and loops: the audio lands on a sampler track, ready to be sliced. See [Sampler](sampler).'],
         ['[[Start a project]]', 'A new project that begins with this idea, at the tempo it was caught at.'],
         ['WAV', 'Saves the audio as a file.'],

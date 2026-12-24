@@ -214,7 +214,8 @@ function sampler(source: SamplerSource): Voice {
         playbackRate: Math.pow(2, p.tune / 12),
         fadeIn: 0.002,
         fadeOut: 0.01,
-        onended: () => { sounding.delete(src); src.dispose(); },
+        // offline the whole song is scheduled before a sample of it is rendered: a source thrown away then is never heard
+        onended: () => { sounding.delete(src); if (!filter.context.isOffline) src.dispose(); },
       });
       sounding.add(src);
       src.connect(filter);

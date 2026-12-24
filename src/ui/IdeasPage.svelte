@@ -370,9 +370,9 @@
 
   <button class="hero" onclick={openWord} disabled={!!busy || recording}>
     <span class="ht">{tl('One word, a whole track')}</span>
-    <span class="hs">{tl('Say “groove”, cut it in two, and it becomes the drums, the bass and the synths.')}</span>
+    <span class="hs">{tl('Say one word: it becomes a hook, a melody, percussion and a choir, looping at once.')}</span>
     <span class="path" aria-hidden="true">
-      <Icon name="mic" size={22} /><i></i><Icon name="scissors" size={22} /><i></i><Icon name="nav-create" size={22} /><i></i><Icon name="nav-arrange" size={22} />
+      <Icon name="mic" size={22} /><i></i><Icon name="loop" size={22} /><i></i><Icon name="nav-arrange" size={22} />
     </span>
   </button>
 

@@ -3,7 +3,7 @@ import { bankOf, carryBank, CHOP_FX, chopSet, clampChop, MAX_CROP, MIN_CROP, PAD
 import { defaultProject } from '../src/model';
 import { sliceAt } from '../src/slices';
 import { Store } from '../src/store/store';
-import { planSong } from '../src/lab/guide';
+import { wordSong } from '../src/lab/wordtrack';
 import { UK } from '../src/lang/uk';
 
 const SR = 44100;
@@ -138,7 +138,7 @@ describe('in the project', () => {
     const { store, t } = withBank();
     store.setPhrase(0, 1, [{ track: 0, hits: [{ step: 0, notes: [], vel: 1 }] }, { track: 2, hits: [{ step: 2, notes: [], vel: 1 }] }]);
     store.setSliceHits(0, t, [{ slice: 3, hits: [{ step: 3, vel: 0.8 }] }]);
-    const bars = (perc: number) => planSong(store.get(), 0, 'song', 1, -1, -1, perc)!.arr.filter((b) => b.track === t).reduce((n, b) => n + b.bars, 0);
+    const bars = (perc: number) => wordSong(store.get(), 'hiphop', 1, new Map(), perc)!.arr.filter((b) => b.track === t).reduce((n, b) => n + b.bars, 0);
     expect(bars(t)).toBeGreaterThan(bars(-1));
   });
 });

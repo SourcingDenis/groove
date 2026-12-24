@@ -1,16 +1,11 @@
-import { applyMix, hear, planMix, type Heard } from '../automix';
-import { LENGTHS, type Project, type TrackKind } from '../model';
-import { Store, type OwnSound } from '../store/store';
-import { kitParts } from '../tracks';
 import { hzToMidi, pitchTrack, yin } from './analysis';
-import { mulberry32, type GenHit } from './generate';
+import { mulberry32 } from './generate';
 import { soundStart } from './root';
-import { starterProject, type Genre } from './starter';
 import { Biquad, drive } from './vocalfx';
 
 /**
- * One word, a whole track: a short recording is cut in two, and every instrument of a project is made out of one of
- * the two halves. Pure maths on samples and a pure project, so it is tested in Node; the screen is ui/WordTrack.svelte.
+ * A short recording as raw material: where the word in it is, a piece of it, a held note and drums made of it. Pure maths
+ * on samples, so it is tested in Node. What a track is made of out of these is lab/wordtrack.ts.
  */
 
 /** Longer takes are cut to this many seconds: it is one word. */
@@ -80,16 +75,7 @@ export function clampCut(c: WordCut, seconds: number): WordCut {
   return { from, to, cut: Math.min(to - min, Math.max(from + min, c.cut)) };
 }
 
-/** "groove" → "gr", "oove": what the two halves are called. A word with no consonants before its vowel is split in the middle. */
-export function splitWord(word: string): [string, string] {
-  const w = [...word.trim()];
-  if (w.length < 2) return [w.join('') || '1', '2'];
-  const v = w.findIndex((c) => /[aeiouyаеёиіїоуыэюяє]/i.test(c));
-  const at = v > 0 ? v : Math.ceil(w.length / 2);
-  return [w.slice(0, at).join(''), w.slice(at).join('')];
-}
-
-/** The two halves (or the whole word), at full level, with edges that do not click. */
+/** A part of the recording, at full level, with edges that do not click. */
 export function piece(x: Float32Array, sr: number, from: number, to: number): Float32Array<ArrayBuffer> {
   const out = new Float32Array(x.subarray(Math.floor(from * x.length), Math.max(Math.floor(from * x.length) + 1, Math.floor(to * x.length))));
   return finish(out, sr, 0.001, 0.006);
@@ -209,34 +195,6 @@ function noteOf(x: Float32Array, sr: number): number | null {
   return got.length ? Math.round(got[Math.floor(got.length / 2)] * 100) / 100 : null;
 }
 
-/** Six drums and four instruments come out of the same two halves: each is held steady once. */
-const kept = new WeakMap<Float32Array, ReturnType<typeof steady>>();
-function heldOf(half: Float32Array, sr: number) {
-  let h = kept.get(half);
-  if (!h) kept.set(half, (h = steady(half, sr, 2.4)));
-  return h;
-}
-
-export type WordPart = 'kick' | 'snare' | 'clap' | 'closed' | 'open' | 'tom' | 'bass' | 'lead' | 'chord' | 'bell' | 'word';
-/** Which half a sound is made of: 0 or 1. The sampler has the word itself. */
-export type Half = 0 | 1;
-/** In the order they are shown and heard: the drums, then the notes, then the word. */
-export const WORD_PARTS: { id: WordPart; label: string; group: 'drums' | 'notes' | 'word'; half: Half }[] = [
-  { id: 'kick', label: 'Kick', group: 'drums', half: 0 },
-  { id: 'snare', label: 'Snare', group: 'drums', half: 0 },
-  { id: 'clap', label: 'Clap', group: 'drums', half: 0 },
-  { id: 'closed', label: 'Closed hat', group: 'drums', half: 0 },
-  { id: 'open', label: 'Open hat', group: 'drums', half: 0 },
-  { id: 'tom', label: 'Tom', group: 'drums', half: 0 },
-  { id: 'bass', label: 'Bass', group: 'notes', half: 1 },
-  { id: 'lead', label: 'Lead', group: 'notes', half: 1 },
-  { id: 'chord', label: 'Chord', group: 'notes', half: 1 },
-  { id: 'bell', label: 'Bell', group: 'notes', half: 1 },
-  { id: 'word', label: 'Sample', group: 'word', half: 0 },
-];
-
-export interface Made { x: Float32Array<ArrayBuffer>; root?: number; loop?: boolean }
-
 export const through = (x: Float32Array<ArrayBuffer>, sr: number, kind: 'lp' | 'hp' | 'bp', hz: number, q = 0.7, times = 1) => {
   for (let n = 0; n < times; n++) {
     const f = new Biquad(kind, hz, q, sr);
@@ -254,12 +212,20 @@ const mix = (a: Float32Array<ArrayBuffer>, b: Float32Array, gain: number) => {
   return a;
 };
 
+/** Three drums come out of the same sound: it is held steady once. */
+const kept = new WeakMap<Float32Array, ReturnType<typeof steady>>();
+function heldOf(x: Float32Array, sr: number) {
+  let h = kept.get(x);
+  if (!h) kept.set(x, (h = steady(x, sr, 2.4)));
+  return h;
+}
+
 /**
- * One instrument out of a half of the word. The drums that drop (kick, tom, the body of a snare) are the voice's own
- * wave played down a slope; the ones that hiss are the voice scattered by noise, so they keep its colour; the notes are
- * the voice held steady. `half` is a `piece`.
+ * A drum beatboxed with a piece of the word. What drops (a kick, the body of a snare) is the voice's own wave played down
+ * a slope; what hisses is the voice scattered by noise, so it keeps its colour. The start of the piece itself is laid over
+ * both, so that it can still be told what it was.
  */
-export function makePart(id: Exclude<WordPart, 'word'>, half: Float32Array, sr: number): Made {
+export function drumOf(id: 'kick' | 'snare' | 'closed', half: Float32Array, sr: number): Float32Array<ArrayBuffer> {
   const rng = mulberry32(7);
   const held = heldOf(half, sr);
   const f0 = 440 * 2 ** ((held.root - 69) / 12);
@@ -287,141 +253,15 @@ export function makePart(id: Exclude<WordPart, 'word'>, half: Float32Array, sr: 
     case 'kick': {
       const body = finish(through(drop(0.42, 210, 47, 0.028, 0.15), sr, 'lp', 190, 0.7, 2), sr, 0.001, 0.05);
       const click = through(itself(0.03, 0.008), sr, 'hp', 900);
-      return { x: finish(new Float32Array(drive(mix(body, click, 0.35), { amount: 0.12, mix: 1 })), sr, 0.0005, 0.05) };
-    }
-    case 'tom': {
-      const body = finish(through(drop(0.45, 210, 98, 0.06, 0.15), sr, 'lp', 700, 0.7, 2), sr, 0.001, 0.05);
-      return { x: finish(mix(body, itself(0.12, 0.03), 0.35), sr, 0.0005, 0.05) };
+      return finish(new Float32Array(drive(mix(body, click, 0.5), { amount: 0.12, mix: 1 })), sr, 0.0005, 0.05);
     }
     case 'snare': {
       const hiss = finish(through(scatter(0.3, (t) => Math.exp(-t / 0.07)), sr, 'hp', 1300, 0.7, 2), sr);
       const body = finish(through(drop(0.3, 330, 185, 0.018, 0.06), sr, 'lp', 1200), sr);
-      return { x: finish(mix(mix(hiss, body, 0.75), itself(0.2, 0.05), 0.5), sr, 0.0005, 0.03) };
-    }
-    case 'clap': {
-      const bursts = (t: number) => [0, 0.011, 0.023].reduce((a, s) => a + (t >= s && t < s + 0.011 ? Math.exp(-(t - s) / 0.003) : 0), 0) + (t >= 0.033 ? Math.exp(-(t - 0.033) / 0.075) : 0);
-      const hiss = finish(through(through(scatter(0.35, bursts), sr, 'hp', 800), sr, 'bp', 1600, 0.9), sr);
-      const own = itself(0.35, 0.09);
-      return { x: finish(mix(hiss, through(own, sr, 'hp', 700), 0.35), sr, 0.0005, 0.03) };
+      return finish(mix(mix(hiss, body, 0.75), itself(0.2, 0.05), 0.8), sr, 0.0005, 0.03);
     }
     case 'closed':
-      return { x: finish(press(through(scatter(0.16, (t) => Math.exp(-t / 0.034)), sr, 'hp', 7000, 0.8, 3)), sr, 0.0003, 0.01) };
-    case 'open':
-      return { x: finish(press(through(scatter(0.45, (t) => Math.exp(-t / 0.13)), sr, 'hp', 6200, 0.8, 3)), sr, 0.0003, 0.05) };
-    case 'bass': {
-      const x = finish(through(new Float32Array(held.x), sr, 'lp', Math.min(1400, f0 * 6), 0.8, 2), sr);
-      return { x: finish(new Float32Array(drive(x, { amount: 0.22, mix: 0.7 })), sr, 0.003), root: held.root, loop: true };
-    }
-    case 'lead':
-      return { x: finish(new Float32Array(drive(held.x, { amount: 0.1, mix: 0.6 })), sr, 0.004), root: held.root, loop: true };
-    case 'chord':
-      return { x: finish(through(new Float32Array(held.x), sr, 'lp', 3200), sr, 0.03), root: held.root, loop: true };
-    case 'bell': {
-      // an octave up, with the overtone that makes metal of it
-      const ring = make(1.1, sr, (t, i) => {
-        const v = read(held.x, (i * 2) % (held.x.length - 2));
-        return v * Math.exp(-t / 0.28) * (1 + 0.8 * Math.sin(2 * Math.PI * f0 * 7 * t) * Math.exp(-t / 0.05));
-      });
-      return { x: finish(through(ring, sr, 'hp', f0 * 1.5), sr, 0.001, 0.05), root: held.root + 12 };
-    }
+      return finish(press(through(scatter(0.16, (t) => Math.exp(-t / 0.034)), sr, 'hp', 7000, 0.8, 3)), sr, 0.0003, 0.01);
   }
 }
 
-/**
- * The note each instrument is weighed at, and how much louder (dB) it is in a beat than one full hit of it: a chord is
- * three notes, hats and ghost notes are played softly and seldom. Checked against rendered beats.
- */
-const WEIGHED: Record<WordPart, [note: number, more: number]> = {
-  kick: [0, 0], snare: [0, -3], clap: [0, -3], closed: [0, -7], open: [0, -7], tom: [0, -5],
-  bass: [36, 0], lead: [70, -3], chord: [60, 4.5], bell: [76, -3], word: [0, 0],
-};
-
-/**
- * How loud a part will be at a fader of 0 dB, for the automatic mix: every voice is recorded differently. Worked out from
- * the sound itself, as the engine plays it, so nothing has to be rendered while a person waits for the beat.
- */
-export function weigh(id: WordPart, m: Made, sr: number): Heard {
-  const [note, more] = WEIGHED[id];
-  const rate = m.root === undefined ? 1 : 2 ** ((note - m.root) / 12);
-  const top = m.x.reduce((a, b) => Math.max(a, Math.abs(b)), 1e-6);
-  // the engine brings a sample's peak to 0.7; the sampler plays its slices as they are
-  const gain = (id === 'word' ? 1 : 0.7 / top) * 10 ** (more / 20);
-  // a whole second, whatever the length: loudness is measured in blocks longer than a hat
-  const x = make(1, sr, (_, i) => read(m.x, i * rate) * gain);
-  return hear([x, x], sr);
-}
-
-/** Which track plays which part. */
-export function wordTracks(p: Pick<Project, 'tracks'>): Partial<Record<WordPart, number>> {
-  const kind = (k: TrackKind) => { const i = p.tracks.findIndex((t) => t.kind === k); return i < 0 ? undefined : i; };
-  return { ...kitParts(p.tracks), bass: kind('bass'), lead: kind('lead'), chord: kind('chord'), bell: kind('bell'), word: kind('sampler') };
-}
-
-/** The word chopped over two bars, and rushed at the end of the fourth: [step, half, repeats]. */
-const CHOPS: [number, Half, number][][] = [
-  [[0, 0, 1], [2, 1, 1], [16, 0, 1], [19, 0, 1], [22, 1, 1]],
-  [[0, 0, 1], [3, 0, 1], [6, 1, 1], [24, 0, 1], [26, 1, 1]],
-  [[4, 0, 1], [6, 1, 1], [12, 0, 1], [14, 1, 1], [20, 0, 1], [22, 1, 1]],
-];
-
-function chops(bars: number, seed: number): GenHit[] {
-  const c = CHOPS[Math.abs(seed) % CHOPS.length];
-  const out: GenHit[] = [];
-  for (let b = 0; b < bars; b += 2) {
-    const turn = b % 4 === 2;
-    for (const [step, half, ratchet] of c) if (step < (bars - b) * 16 && !(turn && step >= 24)) out.push({ step: b * 16 + step, notes: [half], vel: 0.9, len: 1, ratchet });
-    if (turn) out.push({ step: b * 16 + 24, notes: [0], vel: 0.7, len: 1 }, { step: b * 16 + 26, notes: [0], vel: 0.8, len: 1 }, { step: b * 16 + 28, notes: [0], vel: 0.85, len: 1, ratchet: 2 }, { step: b * 16 + 30, notes: [1], vel: 0.95, len: 1 });
-  }
-  return out;
-}
-
-/** What the bell plays: the notes of the chords one by one, an octave up, in every second bar. */
-function bells(chords: GenHit[], bars: number): GenHit[] {
-  const out: GenHit[] = [];
-  for (let b = 1; b < bars; b += 2) {
-    const notes = chords.filter((h) => h.step < (b + 1) * 16).at(-1)?.notes ?? [];
-    if (notes.length) [2, 5, 8, 11].forEach((s, i) => out.push({ step: b * 16 + s, notes: [notes[(i * 2) % notes.length] + 12], vel: 0.75 - i * 0.08, len: 2 }));
-  }
-  return out;
-}
-
-/** The levels for these sounds, over the style's own. */
-export function mixWord(store: Store, heard: Partial<Record<WordPart, Heard>>) {
-  const at = wordTracks(store.get());
-  const none: Heard = { lufs: -Infinity, peak: -Infinity, low: -Infinity, lowShare: -Infinity };
-  const all = store.get().tracks.map((_, t) => heard[WORD_PARTS.find((p) => at[p.id] === t)?.id ?? 'word'] ?? none);
-  const changes = planMix(store.get(), all);
-  if (changes.length) store.mixdown((d) => applyMix(d, changes));
-}
-
-export type WordSounds = Partial<Record<WordPart, OwnSound>>;
-
-/** Puts the sounds on their tracks; the word goes to the sampler in its two halves (`cut`: where, 0..1 of the word). */
-export function putSounds(store: Store, sounds: WordSounds, cut: number) {
-  const at = wordTracks(store.get());
-  for (const { id } of WORD_PARTS) {
-    const s = sounds[id], t = at[id];
-    if (!s || t === undefined) continue;
-    store.useSample(t, s);
-    if (id === 'word') store.addCut(t, cut, 0);
-  }
-}
-
-/** A project in a style whose every sound is made of the word, with a beat in its first scene. */
-export function wordProject(genre: Genre, sounds: WordSounds, cut: number, seed: number, heard: Partial<Record<WordPart, Heard>> = {}): Project {
-  const base = starterProject(genre, seed);
-  const store = new Store(base);
-  const at = wordTracks(base);
-  const bars = Math.max(1, Math.round(base.patterns[0].length / 16));
-  const chord = at.chord === undefined ? [] : base.patterns[0].steps[at.chord].flatMap((s, step): GenHit[] => (s.on ? [{ step, notes: s.notes, vel: s.vel, len: s.len ?? 1 }] : []));
-  // the sounds first: a new cut renumbers the steps that are there
-  putSounds(store, sounds, cut);
-  if (LENGTHS.includes(bars * 16)) {
-    store.setPhrase(0, bars, [
-      ...(at.bell !== undefined ? [{ track: at.bell, hits: bells(chord, bars) }] : []),
-      ...(at.word !== undefined ? [{ track: at.word, hits: chops(bars, seed) }] : []),
-    ].filter((w) => w.hits.length));
-  }
-  mixWord(store, heard);
-  return store.get();
-}
