@@ -28,6 +28,7 @@ export const start = {
         'Open ⋯ → [[Share and export]] and send a link.',
       ),
       tip('You cannot break anything. Undo takes back every change, one step at a time, and the project saves itself as you go.'),
+      p('Not sure a change made it better? While the beat plays, **hold** the undo button: you hear it without the last change until you let go. [[History]] (the clock in the top bar, on a phone ⋯) lists the earlier moments of the beat. Tap one to hear it, and [[Go back to this version]] if it was better.'),
       h('If something is off'),
       fix(
         ['There is no sound', 'Press ▶ once more: browsers allow sound only after a tap. Then check that the track is not muted (**M**) and that no other track is on solo (**S**).'],
@@ -60,6 +61,7 @@ export const start = {
         ['[[Swing]]', 'Delays every second 16th note. 0% is straight, 15–30% is a shuffle.'],
         ['[[Key]]', 'The root and the scale. Generated parts, the keyboard and the piano roll follow it.'],
         ['[[Sketch]]', 'A timer of 10, 20 or 45 minutes in which nothing can be deleted. See [Arrangement](arrangement).'],
+        ['[[History]]', 'Earlier moments of this beat, to hear and to go back to. It lasts until the project is closed.'],
         ['[[Record]]', 'Notes, a live set, a WAV file or stems. See [Projects and export](projects).'],
       ),
       h('Phone: three screens and ⋯'),

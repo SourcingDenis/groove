@@ -36,6 +36,8 @@
   import StepGrid from './StepGrid.svelte';
   import Nav, { type ViewId } from './Nav.svelte';
   import TopBar from './TopBar.svelte';
+  import HistorySheet from './HistorySheet.svelte';
+  import { comparing, hearBefore, hearNow } from './history.svelte';
   import ShrunkNote from './ShrunkNote.svelte';
   import SimpleShell from './simple/SimpleShell.svelte';
   import Welcome from './simple/Welcome.svelte';
@@ -190,7 +192,7 @@
   // on a narrow screen Create shows one of its parts at a time
   let pane = $state<'clips' | 'steps' | 'sound'>('clips');
   let visuals = $state(false);
-  let sheet = $state<'project' | 'settings' | 'account' | null>(null);
+  let sheet = $state<'project' | 'settings' | 'account' | 'history' | null>(null);
   // the generator, opened from Steps or Clips on a track
   let genFor = $state<number | null>(null);
   // Generate makes new clips; a clip that has notes gets Develop, under the steps or the roll
@@ -295,7 +297,7 @@
   }
   function onKey(e: KeyboardEvent) {
     const el = e.target as HTMLElement | null;
-    if (home || guide || editing || touring || help.open !== null || sheet === 'project' || sheet === 'account') return; // the step editor, the tour and these sheets have their own keys
+    if (home || guide || editing || touring || help.open !== null || sheet === 'project' || sheet === 'account' || sheet === 'history') return; // the step editor, the tour and these sheets have their own keys
     const a = keyAction(e);
     if (!a) return;
     // the settings, the generator or a list has the focus: letters are not notes there, but play and undo always work
@@ -547,7 +549,7 @@
   onMount(() => installRanges(document));
   // projects follow the account; sync never swaps the open one under someone's hands
   let libraryReady = $state(false);
-  library.mayReplace = (gone) => !engine.isPlaying && !rec && !busy && !guide && !editing && !welcome && genFor === null && (home || !gone);
+  library.mayReplace = (gone) => !engine.isPlaying && !rec && !busy && !guide && !editing && !welcome && genFor === null && sheet !== 'history' && (home || !gone);
   library.onReplaced = () => { if (!home) notify(tl('Updated from another device')); };
   $effect(() => {
     if (libraryReady && account.email) return untrack(() => startCloud(library, store));
@@ -927,6 +929,9 @@
     onStems={() => void renderStemsZip()}
     onUndo={() => store.undo()}
     onRedo={() => store.redo()}
+    onHold={() => hearBefore(store, engine)}
+    onLetGo={() => hearNow(engine)}
+    onHistory={() => (sheet = 'history')}
     onSettings={() => (sheet = 'settings')}
   />
 {/snippet}
@@ -975,6 +980,9 @@
       onProjects={() => (sheet = 'project')}
       onHome={showProjects}
       onSettings={() => (sheet = 'settings')}
+      onHold={() => hearBefore(store, engine)}
+      onLetGo={() => hearNow(engine)}
+      onHistory={() => (sheet = 'history')}
       onMetro={toggleMetro}
       onRecNotes={() => void toggleRec()}
     {canCapture}
@@ -1064,6 +1072,8 @@
   <ProjectSheet {project} {library} {libVersion} onNew={() => openGuide(true)} onGuide={() => openGuide(false)} onAll={showProjects} onClose={() => (sheet = null)} />
 {:else if sheet === 'settings'}
   <SettingsSheet {project} {engine} {midi} {midiVersion} {link} {linkVersion} onTour={() => { if (home) showProject(); startTour('full'); }} onClose={() => (sheet = null)} />
+{:else if sheet === 'history'}
+  <HistorySheet {project} {store} {engine} {playing} onToggle={toggle} onClose={() => (sheet = null)} />
 {:else if sheet === 'account'}
   <Sheet title={tl('Account')} onClose={() => (sheet = null)}><AccountPanel /></Sheet>
 {/if}
@@ -1085,6 +1095,7 @@
 {/if}
 
 <ShrunkNote />
+<div class="compare" role="status">{#if comparing.without !== null}<span><Icon name="history" size={18} /> {tl('Without the last change: {what}', { what: comparing.without })}</span>{/if}</div>
 <Toast />
 
 {#if welcome === 'wait'}
@@ -1098,6 +1109,8 @@
 {/if}
 
 <style>
+  .compare { position: fixed; left: 0; right: 0; top: calc(12px + env(safe-area-inset-top)); z-index: 61; display: flex; justify-content: center; padding: 0 8px; pointer-events: none; }
+  .compare span { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-weight: 600; box-shadow: 0 6px 24px #0008; }
   .update {
     position: fixed;
     left: 8px;

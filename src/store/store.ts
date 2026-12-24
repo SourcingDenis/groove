@@ -10,6 +10,7 @@ import type { SongPlan } from '../lab/guide';
 import { requantize, timing } from '../quantize';
 import { arrBars, BAR_STEPS, barOfClip, blocksAt, cleanMarks, emptyScene, eraseRange, fillAll, layering, stopHit, stripDown, MAX_BARS, moveBlock, placeBlock, recordBar, removeBlock, resizeBlock, skeleton, validLoop, type FormId } from '../arrangement';
 import type { SongEdit } from '../parts';
+import { keepPlace } from '../history';
 import { findParam, movePoint, removePoint, setPoint, snapT } from '../automation';
 import { canAddDevice, clampParams, defaultDevice, moveDevice, newDeviceId } from '../devices';
 import { canAddLfo, cleanLfo, defaultLfo } from '../lfo';
@@ -63,6 +64,8 @@ export class Store {
   private listeners = new Set<Listener>();
   private lastKey = '';
   private lastAt = 0;
+  /** when each kept version was finished, ms */
+  private made = new WeakMap<Project, number>();
   /** last notes the user set per track, so a freshly switched-on step repeats them */
   private lastNotes: Record<number, number[]> = {};
   /** told about every knob move (mixer, macros, devices): App uses it to record movements while REC runs */
@@ -127,6 +130,7 @@ export class Store {
     const take = /^(rec|autorec|arrrec|roll|cut):/.test(key);
     const coalesce = key !== '' && key === this.lastKey && (take || now - this.lastAt < COALESCE_MS) && this.past.length > 0;
     if (!coalesce) {
+      this.made.set(this.project, this.lastAt);
       this.past.push(this.project);
       if (this.past.length > HISTORY_LIMIT) this.past.shift();
     }
@@ -163,6 +167,7 @@ export class Store {
     this.project = p;
     this.past = [];
     this.future = [];
+    this.lastAt = 0;
     this.emit();
   }
 
@@ -174,15 +179,35 @@ export class Store {
   undo() {
     const prev = this.past.pop();
     if (!prev) return;
+    this.made.set(this.project, this.lastAt);
     this.future.push(this.project);
     this.project = prev;
+    this.lastAt = this.made.get(prev) ?? 0;
     this.emit();
   }
 
   redo() {
     const next = this.future.pop();
     if (!next) return;
+    this.made.set(this.project, this.lastAt);
     this.past.push(this.project);
+    this.project = next;
+    this.lastAt = this.made.get(next) ?? 0;
+    this.emit();
+  }
+
+  /** Every version undo and redo can reach, oldest first; `now` is the index of the one on screen. */
+  versions(): { list: { project: Project; at: number }[]; now: number } {
+    const kept = (project: Project) => ({ project, at: this.made.get(project) ?? 0 });
+    return { list: [...this.past.map(kept), { project: this.project, at: this.lastAt }, ...this.future.map(kept).reverse()], now: this.past.length };
+  }
+
+  /** Goes back to a version from `versions`, as an edit of its own: undo returns to what was here. The open scene and the mutes stay. */
+  restore(version: Project) {
+    if (version === this.project) return;
+    const next = keepPlace(version, this.project);
+    this.blockedOn = null;
+    this.remember('');
     this.project = next;
     this.emit();
   }

@@ -6,6 +6,7 @@
   import type { Key, ScaleId } from '../model';
   import { pitchClassName, SCALES } from '../notes';
   import type { Snippet } from 'svelte';
+  import { longhold } from './longhold';
 
   interface Props {
     /** extra controls at the start of the right-hand group (the sketch timer) */
@@ -47,6 +48,10 @@
     onStems: () => void;
     onUndo: () => void;
     onRedo: () => void;
+    /** Undo is held, and let go */
+    onHold: () => void;
+    onLetGo: () => void;
+    onHistory: () => void;
     onSettings: () => void;
     /** phone: play, tempo and record live in the bottom dock, so the bar keeps the project, counter and a fold-out */
     docked?: boolean;
@@ -140,8 +145,9 @@
     {#if !p.docked}
       <RecordMenu recNotes={p.recNotes} recSet={p.recSet} busy={p.busy} renderHint={p.renderHint} onRecNotes={p.onRecNotes} canCapture={p.canCapture} onCapture={p.onCapture} onRecSet={p.onRecSet} onRender={p.onRender} stemsHint={p.stemsHint} onStems={p.onStems} />
     {/if}
-    <button onclick={p.onUndo} disabled={!p.canUndo} aria-label={tl('Undo')}><Icon name="undo" size={18} /></button>
+    <button onclick={p.onUndo} use:longhold={{ start: p.onHold, end: p.onLetGo }} disabled={!p.canUndo} aria-label={tl('Undo')} title={tl('Undo. Hold to hear the beat without the last change')}><Icon name="undo" size={18} /></button>
     <button class="x" onclick={p.onRedo} disabled={!p.canRedo} aria-label={tl('Redo')}><Icon name="redo" size={18} /></button>
+    <button class="x" onclick={p.onHistory} aria-haspopup="dialog" aria-label={tl('History')} title={tl('History')}><Icon name="history" size={18} /></button>
     <button class="x" data-tour="settings" onclick={p.onSettings} aria-haspopup="dialog" aria-label={tl('Settings')}><Icon name="settings" size={18} /></button>
     <button class="more" class:on={more} data-tour-alt="settings" aria-expanded={more} aria-label={tl('More controls')} onclick={() => (more = !more)}>⋯</button>
   </div>

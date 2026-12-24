@@ -336,14 +336,15 @@
         <button class="play" class:on={playingId === 'spark'} onclick={() => (playingId === 'spark' ? stopPlay() : void play('spark', spark!.audio, spark!.loopSec))} aria-label={playingId === 'spark' ? tl('Stop') : tl('Play')}><Icon name={playingId === 'spark' ? 'stop' : 'play'} size={18} /></button>
         <div class="meta">
           <strong>{tl('Spark')} · {whatLabel(spark.spark.what)}</strong>
-          <span class="sub">{#if spark.spark.mood}{moodLabel(spark.spark.mood)} · {/if}{keyLabel(spark.spark.key)} · {project.bpm} BPM · {tl('seed {seed}', { seed: spark.spark.seed })}</span>
+          <span class="sub">{[spark.spark.mood ? moodLabel(spark.spark.mood) : '', keyLabel(spark.spark.key), `${project.bpm} BPM`].filter(Boolean).join(' · ')}</span>
+          <span class="sub seed">{tl('seed {seed}', { seed: spark.spark.seed })}</span>
         </div>
+        <button class="fav" aria-label={tl('Discard')} title={tl('Discard')} onclick={() => { if (playingId === 'spark') stopPlay(); spark = null; }}><Icon name="close" size={18} /></button>
       </div>
       <div class="row acts">
+        <button class="primary" onclick={keepSpark} disabled={!!busy}><Icon name="heart" /> {tl('Keep it')}</button>
         <button onclick={newSpark} disabled={!!busy}><Icon name="dice" /> {tl('Another')}</button>
         <button onclick={newSound} disabled={!!busy}>{tl('Same notes, new sound')}</button>
-        <button class="primary" onclick={keepSpark} disabled={!!busy}><Icon name="heart" /> {tl('Keep it')}</button>
-        <button onclick={() => { if (playingId === 'spark') stopPlay(); spark = null; }}>{tl('Discard')}</button>
       </div>
     </div>
   {/if}
@@ -405,10 +406,11 @@
 </section>
 
 <style>
-  .ideas { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-1) 0; }
+  .ideas { --round: max(var(--ctl), 32px); display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-1) 0; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-2); }
   header h2 { margin: 0; font-size: var(--fs-display); }
   .sub { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
-  .meta .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .meta .sub { overflow-wrap: anywhere; }
   .err { margin: 0; font-size: var(--fs-body); color: var(--danger); }
   .ok { margin: 0; font-size: var(--fs-body); color: var(--text-1); }
   .capture { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-2); }
@@ -445,22 +447,25 @@
   .row { display: flex; align-items: center; gap: var(--s-2); }
   .acts { flex-wrap: wrap; gap: 4px; }
   .acts button { min-height: var(--ctl); padding: 0 12px; font-size: var(--fs-body); }
-  .idea .acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
-  .idea .acts .primary { grid-column: 1 / -1; min-height: 48px; }
-  .idea .acts button { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 8px; }
+  /* a narrow screen: the main button across the card, the rest share the rows under it and never get narrower than their words */
+  @media (max-width: 599px) {
+    .acts button { flex: 1 1 auto; padding: 0 10px; }
+    .acts .primary { flex-basis: 100%; min-height: 48px; }
+    .acts .danger { flex: 0 0 var(--ctl); padding: 0; }
+  }
   .primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-  .play { width: var(--ctl); height: var(--ctl); flex: none; border-radius: 50%; font-size: var(--fs-title); }
+  .play { width: var(--round); height: var(--round); padding: 0; display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 50%; font-size: var(--fs-title); }
   .play.on { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
   .meta { display: flex; flex-direction: column; min-width: 0; flex: 1; }
   .meta strong { font-size: var(--fs-body); }
   .title { background: none; border: 0; padding: 0; min-height: 0; text-align: left; font-size: var(--fs-body); font-weight: 600; color: var(--text-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .name { font-size: var(--fs-body); min-height: 32px; }
-  .fav { width: var(--ctl); height: var(--ctl); flex: none; font-size: var(--fs-value); background: none; border-color: transparent; color: var(--text-2); }
+  .fav { width: var(--round); height: var(--round); padding: 0; display: inline-flex; align-items: center; justify-content: center; flex: none; font-size: var(--fs-value); background: none; border-color: transparent; color: var(--text-2); }
   .fav.on { color: var(--solo); }
   .note { background: none; border: 0; padding: 0; min-height: 0; text-align: left; color: var(--text-2); font-size: var(--fs-label); white-space: pre-wrap; }
   textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: var(--fs-body); background: var(--surface-2); color: var(--text-1); border: 1px solid var(--border); border-radius: var(--r-ctl); padding: var(--s-2); }
   .bar { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; justify-content: space-between; margin-top: var(--s-2); }
-  .search { flex: 1 1 100%; min-width: 160px; min-height: var(--ctl); font-size: var(--fs-body); }
+  .search { flex: 1 1 100%; min-width: 160px; min-height: var(--ctl); padding: 0 var(--s-3); font: inherit; font-size: var(--fs-body); color: var(--text-1); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); }
   .bar { position: sticky; top: 0; z-index: 2; background: var(--surface-0); padding: var(--s-1) 0; }
   @media (min-width: 600px) { .search { flex: 1; } }
   .list { display: flex; flex-direction: column; gap: var(--s-2); margin: 0; padding: 0; }

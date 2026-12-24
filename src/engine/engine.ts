@@ -1,6 +1,7 @@
 import * as Tone from 'tone';
 import { isSampled, type MuteScene, type Project } from '../model';
 import type { Store } from '../store/store';
+import { heardBeside } from '../history';
 import { setupContext, unlock } from './context';
 import { barrier } from './barrier';
 import { buildDevice, type BuiltDevice } from './devices';
@@ -221,7 +222,40 @@ export class Engine {
   perfMode: PerfMode = 'filter';
 
   constructor(private store: Store, private offline = false) {
-    store.subscribe((p) => { this.relayout(p); this.sync(p); });
+    store.subscribe((p) => {
+      // another project was opened, or the tracks changed: the version being heard belongs to neither
+      if (this.past && (store.loads !== this.pastOf || !heardBeside(this.past, p))) this.past = null;
+      this.relayout(p);
+      this.sync(this.heard());
+    });
+  }
+
+  /** an earlier version that sounds in place of the project, and the number of the load it belongs to */
+  private past: Project | null = null;
+  private pastOf = 0;
+  private pastView: { past: Project; now: Project; p: Project } | null = null;
+
+  /** What sounds: the project, or the earlier version being listened to. */
+  private heard(): Project {
+    const now = this.store.get();
+    const past = this.past;
+    if (!past) return now;
+    // asked for on every step: worked out again only when either changed
+    if (this.pastView?.past !== past || this.pastView.now !== now) this.pastView = { past, now, p: heardBeside(past, now) ?? now };
+    return this.pastView.p;
+  }
+
+  /**
+   * Plays an earlier version instead of the project, without stopping and without touching the project; null goes back.
+   * False when its tracks differ too much to be swapped while the music plays.
+   */
+  listenTo(past: Project | null): boolean {
+    if (past && !heardBeside(past, this.store.get())) return false;
+    this.past = past;
+    this.pastOf = this.store.loads;
+    if (!past) this.pastView = null;
+    this.sync(this.heard());
+    return true;
   }
 
   get isPlaying() { return this.running; }
@@ -255,7 +289,7 @@ export class Engine {
   /** Call from a user gesture. Builds the audio graph on first use. */
   async ensureBuilt() {
     if (!this.offline) await unlock();
-    this.build(this.store.get());
+    this.build(this.heard());
     await this.reverb.ready;
     await Promise.all(this.chains.flatMap((c) => c.devices.map((d) => d.ready ?? null)));
   }
@@ -266,7 +300,7 @@ export class Engine {
     // the song was asked for: a take that was looping makes way for it
     if (this.previewing) { this.stopPreview(); this.onPreviewEnd?.(); }
     await this.lead?.prepare(this.audioToPerf(Tone.immediate() + START_DELAY));
-    const project = this.store.get();
+    const project = this.heard();
     this.resetPosition(project, from);
     this.countLeft = countIn ? COUNT_IN : 0;
     this.meetLead();
@@ -307,7 +341,7 @@ export class Engine {
   }
 
   /** The tempo to play at: the lead's exact one, else the project's. */
-  private tempo() { return (this.offline ? null : this.lead?.bpm) ?? this.store.get().bpm; }
+  private tempo() { return (this.offline ? null : this.lead?.bpm) ?? this.heard().bpm; }
 
   /** Starts over with keeping up: nothing is known about being late. */
   private meetLead() {
@@ -382,7 +416,7 @@ export class Engine {
 
   /** Offline rendering: start the transport at 0 of the offline clock. */
   startAt(seconds: number) {
-    this.resetPosition(this.store.get(), 'current');
+    this.resetPosition(this.heard(), 'current');
     this.scheduleTicks();
     this.transport.start(seconds);
     this.running = true;
@@ -434,20 +468,20 @@ export class Engine {
       if (startIfStopped) void this.play('current');
       return;
     }
-    this.launch = queueScene(this.ensureLaunch(), clipsOf(this.store.get().patterns[i]), i);
+    this.launch = queueScene(this.ensureLaunch(), clipsOf(this.heard().patterns[i]), i);
     this.follow = i;
     this.announce();
   }
 
   /** Clip launch: track `t` switches to the clip of scene `i`; an empty slot stops the track. */
   launchClip(t: number, i: number) {
-    const has = clipsOf(this.store.get().patterns[i])[t];
+    const has = clipsOf(this.heard().patterns[i])[t];
     this.setQueued(t, has ? i : STOP);
   }
 
   /** A clip just written into a scene that is playing starts with the rest of it. */
   joinScene(tracks: number[], scene: number) {
-    if (!this.running || this.store.get().mode === 'arrangement' || !this.launch.some((l) => l.clip === scene)) return;
+    if (!this.running || this.heard().mode === 'arrangement' || !this.launch.some((l) => l.clip === scene)) return;
     for (const t of tracks) this.launchClip(t, scene);
   }
 
@@ -463,7 +497,7 @@ export class Engine {
 
   /** Launching by hand takes over from the timeline (Live's "Back to Arrangement" is the Arrangement button). */
   private leaveArrangement() {
-    if (this.store.get().mode === 'arrangement') this.store.setMode('session');
+    if (this.heard().mode === 'arrangement') this.store.setMode('session');
   }
 
   private setQueued(t: number, q: number) {
@@ -484,7 +518,7 @@ export class Engine {
   private pending: { track: number; scene: number } | null = null;
 
   private ensureLaunch(): TrackLaunch[] {
-    const n = this.store.get().tracks.length;
+    const n = this.heard().tracks.length;
     if (this.launch.length !== n) this.launch = Array.from({ length: n }, (_, i) => this.launch[i] ?? { clip: null, started: 0, queued: null });
     return this.launch;
   }
@@ -639,7 +673,7 @@ export class Engine {
     this.warming = setTimeout(() => {
       this.warming = null;
       if (!this.built) return;
-      const i = this.expected.find((t) => !this.liveVoices[t] && this.chains[t] && this.store.get().tracks[t]);
+      const i = this.expected.find((t) => !this.liveVoices[t] && this.chains[t] && this.heard().tracks[t]);
       if (i === undefined) return;
       this.liveVoice(i);
       this.warm();
@@ -694,7 +728,7 @@ export class Engine {
 
   /** Plays the clip of `scene` on `track` as if it had been looping since step `started`: a captured loop goes on in phase. */
   continueClip(track: number, scene: number, started: number) {
-    const p = this.store.get();
+    const p = this.heard();
     if (!this.running || (p.mode === 'arrangement' && p.arr.length > 0)) return;
     this.launch = this.ensureLaunch().map((l, i) => (i === track ? { clip: scene, started: Math.min(started, this.g), queued: null } : l));
     this.voices[track]?.releaseHeld?.(Tone.now());
@@ -703,13 +737,13 @@ export class Engine {
 
   /** A part was just recorded on a track that plays nothing: its clip joins in, on the clock it was recorded against. */
   joinClip(track: number, scene: number) {
-    const p = this.store.get();
+    const p = this.heard();
     if (!this.running || (p.mode === 'arrangement' && p.arr.length > 0)) return;
     this.launch = this.ensureLaunch().map((l, i) => (i === track && l.clip === null && l.queued === null ? { clip: scene, started: 0, queued: null } : l));
   }
 
   private liveVoice(i: number): Voice | null {
-    const track = this.store.get().tracks[i];
+    const track = this.heard().tracks[i];
     const chain = this.chains[i];
     if (!track || !chain) return null;
     let voice = this.liveVoices[i];
@@ -759,7 +793,7 @@ export class Engine {
     await this.ensureBuilt();
     // stopped, or another take asked for, while the engine was being built
     if (mine !== this.previewId) return;
-    const { bpm, swing } = this.store.get();
+    const { bpm, swing } = this.heard();
     const going = this.previewLoop?.bpm === bpm ? this.previewLoop : null;
     const before = this.previewTracks;
     if (this.previewTimer !== null) clearInterval(this.previewTimer);
@@ -857,7 +891,7 @@ export class Engine {
   async auditionPatch(track: number, cfg: VoiceConfig, notes: number[], vel = 1) {
     await this.ensureBuilt();
     const chain = this.chains[track];
-    const t = this.store.get().tracks[track];
+    const t = this.heard().tracks[track];
     if (!chain || !t) return;
     const voice = createVoice(t.kind, cfg, () => ({ buffer: null, slices: 0 }));
     try {
@@ -879,7 +913,7 @@ export class Engine {
   placeHit(track: number): Placement | null {
     if (!this.running) return null;
     const heard = this.heardNow();
-    const cur = this.store.get().current;
+    const cur = this.heard().current;
     if (!this.marks.length && this.startsAt !== null) {
       // still counting in: only a hit that leans into the first beat belongs to it
       const step = this.stepSec();
@@ -1048,7 +1082,7 @@ export class Engine {
 
   private makeVoice(i: number, track: Project['tracks'][number]): Voice {
     const source = () => {
-      const tr = this.store.get().tracks[i];
+      const tr = this.heard().tracks[i];
       return { buffer: getSample(tr?.sample ?? null), slices: tr?.slices ?? 1, cuts: tr?.cuts, root: tr?.root, loop: tr?.loop };
     };
     return ownSound(track) ? sampled(track.kind, source) : createVoice(track.kind, voiceSpec(track), source);
@@ -1056,7 +1090,7 @@ export class Engine {
 
   /** Samples have been loaded: tracks that were waiting for theirs on a preset change over. */
   samplesReady() {
-    this.sync(this.store.get());
+    this.sync(this.heard());
   }
 
   /** Replace one track's instrument without touching the rest of the graph or the transport. */
@@ -1209,7 +1243,7 @@ export class Engine {
     }
     prev.connect(sink);
     voiceNode?.connect(entry);
-    return { sig: chainSignature(devices), entry, devices: built, ids: devices.map((d) => d.id), tail: chainTailSeconds(devices, this.store.get().bpm) };
+    return { sig: chainSignature(devices), entry, devices: built, ids: devices.map((d) => d.id), tail: chainTailSeconds(devices, this.heard().bpm) };
   }
 
   private disposeChain(c: { entry: Tone.Delay; devices: BuiltDevice[] }) {
@@ -1237,7 +1271,7 @@ export class Engine {
       chain.devices[k].apply(d.params);
       chain.devices[k].setOn(d.on);
     });
-    chain.tail = chainTailSeconds(devices, this.store.get().bpm);
+    chain.tail = chainTailSeconds(devices, this.heard().bpm);
   }
 
   /** values the curves hold for track i right now */
@@ -1323,7 +1357,7 @@ export class Engine {
     this.autoVals.clear();
     // curves moved the parameters behind sync's back: write everything back
     this.syncSig = [];
-    this.sync(this.store.get());
+    this.sync(this.heard());
   }
 
   // --- recording Session launches into the arrangement ---
@@ -1362,7 +1396,7 @@ export class Engine {
   }
 
   private tick(time: number) {
-    let project = this.store.get();
+    let project = this.heard();
     if (this.countLeft > 0) { this.countStep(time); return; }
     const arrOn = project.mode === 'arrangement' && project.arr.length > 0;
     // with a lead the song moves on its bar line, or the bars would part
@@ -1546,7 +1580,7 @@ export class Engine {
         // drawn late on a slow output: Stop may have come in between
         if (!this.running || this.run !== run) return;
         this.onPosition(at);
-        if (arrOn && this.store.get().current !== at.pattern) this.store.selectPattern(at.pattern);
+        if (arrOn && this.heard().current !== at.pattern) this.store.selectPattern(at.pattern);
       }, time);
     }
 
