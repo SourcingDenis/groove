@@ -1093,6 +1093,19 @@ export class Engine {
     this.sync(this.heard());
   }
 
+  /** A knob of the instrument moved: the voice takes the new patch as it plays, where it can. */
+  private respec(i: number, track: Project['tracks'][number]): boolean {
+    const was = this.voicePreset[i];
+    if (ownSound(track) || (was !== track.preset && !was.startsWith(`${track.preset}|`))) return false;
+    const spec = voiceSpec(track);
+    const cfg = typeof spec === 'string' ? getPreset(track.kind, spec).config : spec;
+    if (!this.voices[i].respec?.(cfg)) return false;
+    if (this.liveVoices[i] && !this.liveVoices[i]!.respec?.(cfg)) return false;
+    this.voicePreset[i] = voiceSig(track);
+    this.voiceRing[i] = Math.max(this.voiceRing[i] ?? 0, ringOf(track));
+    return true;
+  }
+
   /** Replace one track's instrument without touching the rest of the graph or the transport. */
   private swapVoice(i: number, p: Project) {
     const track = p.tracks[i];
@@ -1151,7 +1164,7 @@ export class Engine {
     p.tracks.forEach((track, i) => {
       if (!this.channels[i]) return;
       if (this.voicePreset[i] !== voiceSig(track)) {
-        this.swapVoice(i, p);
+        if (!this.respec(i, track)) this.swapVoice(i, p);
         this.syncSig[i] = '';
       }
       const eff = withAutomation(track, this.autoOf(i));

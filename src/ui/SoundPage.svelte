@@ -14,6 +14,7 @@
   import SamplerPanel from './SamplerPanel.svelte';
   import DeviceView from './DeviceView.svelte';
   import LfoView from './LfoView.svelte';
+  import SynthPanel from './SynthPanel.svelte';
   import EvolvePanel from './EvolvePanel.svelte';
   import VoicePanel from './VoicePanel.svelte';
   import VocalFxPanel from './VocalFxPanel.svelte';
@@ -134,6 +135,13 @@
       onChange={(v) => store.setParam(selected, m.key, v)}
     />
   {/each}
+
+  {#if canEvolve(track.kind) && !isSampled(track)}
+    <details class="fold" open={isMelodic(track.kind)} data-tour="synth">
+      <summary>{tl('Synth')}{#if track.patch}&nbsp;<Icon name="dot" />{/if}</summary>
+      <SynthPanel {project} {store} {engine} index={selected} />
+    </details>
+  {/if}
 
   {#if hasArp(track.kind)}
     <div class="arp">

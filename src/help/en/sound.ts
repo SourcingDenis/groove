@@ -43,6 +43,40 @@ export const sound = {
     ],
   },
 
+  synth: {
+    title: 'Synth: build the sound yourself',
+    summary: 'The front panel of the instrument: waves, wavetables, folding, FM, filter and envelope.',
+    keywords: 'synthesizer synthesis oscillator wavetable wavefolder fm pwm pulse supersaw unison filter cutoff resonance envelope adsr analog chorus ensemble knobs sound design serum waldorf arturia roland juno diva',
+    blocks: [
+      p('Every instrument has a front panel under [[Synth]]. Start from the nearest preset and turn: the sound changes while the beat plays, and with nothing playing it answers when you let go. One turn is one undo step, a double tap puts a knob back where the preset has it.'),
+      h('The two pictures'),
+      p('On the left is the wave through one note: the furthest line is its first moment, the nearest one its end. On the right is the filter. **Drag the point** in it: sideways is [[Cutoff]], up is [[Resonance]]. The dashed line shows how far a hit opens it.'),
+      h('What the knobs do'),
+      table(
+        ['[[Voices]], [[Detune]], [[Width]]', 'Copies of the oscillator, out of tune and spread between the sides. Seven saws with a lot of all three are the trance wall.'],
+        ['[[Pulse]]', 'Makes a pulse of the wave and moves its width: the soft, hollow swirl of old string machines.'],
+        ['[[Wavetable]]', 'Six other waves. [[Position]] is how far from the oscillator each note starts, [[Scan]] keeps it travelling as long as the note lasts.'],
+        ['[[Wavefold]]', 'Bends the peaks of the wave back into it. A plain sine becomes metallic and growls; it opens with the hit and closes after it.'],
+        ['[[FM]], [[FM ratio]]', 'Shakes the pitch at the speed of sound. Whole ratios ring in tune, the ones between them clang.'],
+        ['[[Analog]]', 'Notes, copies and filters are each a little off, differently every time.'],
+        ['[[Ensemble]]', 'A slow two-sided chorus over everything. It widens a single oscillator into a section.'],
+        ['[[Low-pass]], [[Band-pass]], [[High-pass]]', 'What the filter leaves: the bottom, the middle or the top.'],
+      ),
+      h('Four sounds to start from'),
+      list(
+        '**Warm pad.** Chords, Saw, one voice, [[Pulse]] and [[Ensemble]] high, a long attack.',
+        '**Growling bass.** Sine with [[Wavefold]] at 70% and some [[Sub]]. Move the cutoff while it plays.',
+        '**Glassy lead.** The Glass wavetable, [[Position]] and [[Scan]] high, five voices.',
+        '**Electric keys.** Chords, Triangle, [[FM]] at 50% with a ratio of 3, a short decay.',
+      ),
+      tip('[[Surprise me]] nudges every knob and adds one ingredient the sound did not have. Undo brings the old one back, and [[+ Save current sound]] keeps the lucky ones.'),
+      fix(
+        ['My preset sounded a little different after the first turn', 'The oldest presets (the ones without a +) play on a simpler synth that has few of these knobs. The first turn moves the sound to the full one.'],
+        ['There is no Synth here', 'The track plays a sample. Choose a preset and the panel comes back.'],
+      ),
+    ],
+  },
+
   sampler: {
     title: 'Sampler',
     summary: 'Load or record a sound, cut it into slices and play the slices on steps.',

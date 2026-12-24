@@ -38,7 +38,8 @@ export const ARTICLES = [
   { id: 'polymeter', group: 'clips', where: ['Create', 'Steps', 'Tools'], phone: [], next: ['steps', 'develop', 'shapes'] },
   { id: 'develop', group: 'clips', where: ['Create', 'Steps', 'Develop'], phone: ['Clips', 'Edit ›', 'Develop'], next: ['clips', 'arrangement', 'generate'] },
 
-  { id: 'presets', group: 'sound', where: ['Create', 'Sound'], phone: ['Instrument icon', 'Presets'], next: ['effects', 'evolve', 'mixer'] },
+  { id: 'presets', group: 'sound', where: ['Create', 'Sound'], phone: ['Instrument icon', 'Presets'], next: ['synth', 'effects', 'mixer'] },
+  { id: 'synth', group: 'sound', where: ['Create', 'Sound', 'Synth'], phone: ['Instrument icon', 'Synth'], next: ['presets', 'evolve', 'lfo'] },
   { id: 'sampler', group: 'sound', where: ['Create', 'Sound'], phone: ['Instrument icon', 'Effects, Evolve, sampler'], next: ['steps', 'vocal-fx', 'develop'] },
   { id: 'sound-words', group: 'sound', where: ['Create', 'Sound', 'Sound from words'], phone: ['Instrument icon', 'Effects, Evolve, sampler', 'Sound from words'], next: ['presets', 'sampler', 'effects'] },
   { id: 'effects', group: 'sound', where: ['Create', 'Sound', 'Devices'], phone: ['Instrument icon', 'Effects, Evolve, sampler', 'Devices'], next: ['lfo', 'automation', 'mixer'] },
@@ -81,7 +82,7 @@ export const FEATURE_ARTICLES: Record<string, ArticleId[]> = {
   voice: ['voice', 'vocal-fx', 'ideas'],
   clips: ['clips', 'first-beat'],
   steps: ['steps', 'piano-roll', 'polymeter', 'automation', 'develop'],
-  sound: ['presets', 'sampler', 'sound-words', 'effects', 'lfo', 'evolve'],
+  sound: ['presets', 'synth', 'sampler', 'sound-words', 'effects', 'lfo', 'evolve'],
   arrange: ['arrangement'],
   mix: ['mixer', 'effects'],
   perform: ['perform'],

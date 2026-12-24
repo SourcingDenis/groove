@@ -5,7 +5,7 @@ import type { VoiceConfig } from '../presets';
 export type Rng = () => number;
 
 /** `def`: the value of a patch saved before this gene existed (the middle of the range would change its sound) */
-type NumGene = { key: string; min: number; max: number; log?: boolean; digits?: number; def?: number; /** picks the machine, not its sound: evolving never changes it */ fixed?: boolean; /** a built-in sound may go this far beyond `max` */ limit?: number };
+export type NumGene = { key: string; min: number; max: number; log?: boolean; digits?: number; def?: number; /** picks the machine, not its sound: evolving never changes it */ fixed?: boolean; /** a built-in sound may go this far beyond `max` */ limit?: number; /** a special ingredient: most bred sounds do without it */ rare?: boolean };
 type OptGene = { key: string; options: readonly string[] };
 export type Gene = NumGene | OptGene;
 
@@ -14,6 +14,18 @@ export const LAB_KINDS: LabKind[] = ['kick', 'snare', 'hat', 'bass', 'lead', 'ch
 export const canEvolve = (kind: TrackKind): kind is LabKind => kind !== 'sampler';
 
 const noise = ['white', 'pink', 'brown'] as const;
+
+/** The knobs all modelled synths share (SynthExtras in presets.ts). */
+const EXTRAS: Gene[] = [
+  { key: 'scan', min: 0, max: 1, digits: 2, def: 0, rare: true },
+  { key: 'pwm', min: 0, max: 1, digits: 2, def: 0, rare: true },
+  { key: 'fold', min: 0, max: 1, digits: 2, def: 0, rare: true },
+  { key: 'fm', min: 0, max: 1, digits: 2, def: 0, rare: true },
+  { key: 'ratio', min: 0.5, max: 8, digits: 1, def: 2, rare: true },
+  { key: 'ftype', min: 0, max: 2, digits: 0, def: 0, rare: true },
+  { key: 'age', min: 0, max: 1, digits: 2, def: 0, rare: true },
+  { key: 'chorus', min: 0, max: 1, digits: 2, def: 0, rare: true },
+];
 
 /** Ranges are chosen so that no corner of the space is silent, deafening or broken. */
 export const GENES: Record<LabKind, Gene[]> = {
@@ -63,7 +75,9 @@ export const GENES: Record<LabKind, Gene[]> = {
     { key: 'sub', min: 0, max: 1, digits: 2, def: 0 },
     { key: 'model', min: 0, max: 1, digits: 0, def: 0 },
     { key: 'morph', min: 0, max: 1, digits: 2, def: 0 },
-    { key: 'table', min: 0, max: 1, digits: 0, def: 0 },
+    { key: 'table', min: 0, max: 5, digits: 0, def: 0 },
+    { key: 'attack', min: 0.002, max: 0.3, log: true, digits: 3, def: 0.003, rare: true },
+    ...EXTRAS,
     { key: 'acid', min: 0, max: 1, digits: 0, def: 0, fixed: true },
     { key: 'string', min: 0, max: 1, digits: 0, def: 0, fixed: true },
   ],
@@ -82,7 +96,10 @@ export const GENES: Record<LabKind, Gene[]> = {
     { key: 'vibrato', min: 0, max: 40, digits: 0, def: 0 },
     { key: 'model', min: 0, max: 1, digits: 0, def: 0 },
     { key: 'morph', min: 0, max: 1, digits: 2, def: 0 },
-    { key: 'table', min: 0, max: 1, digits: 0, def: 0 },
+    { key: 'table', min: 0, max: 5, digits: 0, def: 0 },
+    { key: 'attack', min: 0.002, max: 0.3, log: true, digits: 3, def: 0.006, rare: true },
+    { key: 'decay', min: 0.05, max: 1, log: true, digits: 2, def: 0.2, rare: true },
+    ...EXTRAS,
     { key: 'string', min: 0, max: 1, digits: 0, def: 0, fixed: true },
   ],
   chord: [
@@ -101,6 +118,9 @@ export const GENES: Record<LabKind, Gene[]> = {
     { key: 'Q', min: 0.5, max: 6, log: true, digits: 1, def: 0.8 },
     { key: 'drift', min: 0, max: 1, digits: 2, def: 0 },
     { key: 'tine', min: 0, max: 1, digits: 2, def: 0 },
+    { key: 'morph', min: 0, max: 1, digits: 2, def: 0, rare: true },
+    { key: 'table', min: 0, max: 5, digits: 0, def: 0, rare: true },
+    ...EXTRAS,
     { key: 'model', min: 0, max: 1, digits: 0, def: 0 },
     { key: 'string', min: 0, max: 1, digits: 0, def: 0, fixed: true },
   ],
@@ -118,7 +138,7 @@ export const GENES: Record<LabKind, Gene[]> = {
   ],
 };
 
-const isNum = (g: Gene): g is NumGene => 'min' in g;
+export const isNum = (g: Gene): g is NumGene => 'min' in g;
 type Bag = Record<string, unknown>;
 
 /** Deterministic generator, so a seed reproduces a generation. */
@@ -135,9 +155,9 @@ export function mulberry32(seed: number): Rng {
 
 const gauss = (rng: Rng) => Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng());
 
-const toUnit = (g: NumGene, v: number) =>
+export const toUnit = (g: NumGene, v: number) =>
   g.log ? (Math.log(v) - Math.log(g.min)) / (Math.log(g.max) - Math.log(g.min)) : (v - g.min) / (g.max - g.min);
-const fromUnit = (g: NumGene, u: number) => {
+export const fromUnit = (g: NumGene, u: number) => {
   const c = Math.min(1, Math.max(0, u));
   const v = g.log ? Math.exp(Math.log(g.min) + c * (Math.log(g.max) - Math.log(g.min))) : g.min + c * (g.max - g.min);
   const f = Math.pow(10, g.digits ?? 2);
@@ -147,6 +167,7 @@ const fromUnit = (g: NumGene, u: number) => {
 export function randomPatch(kind: LabKind, rng: Rng): VoiceConfig {
   const out: Bag = { kind };
   for (const g of GENES[kind]) {
+    if (isNum(g) && g.rare && rng() < 0.75) continue; // absent: the voice reads its default
     out[g.key] = isNum(g) && g.fixed ? g.def : isNum(g) ? fromUnit(g, rng()) : g.options[Math.floor(rng() * g.options.length) % g.options.length];
   }
   return out as unknown as VoiceConfig;
@@ -165,6 +186,7 @@ export function mutate(cfg: VoiceConfig, amount: number, rng: Rng): VoiceConfig 
       const cur = Number(out[g.key] ?? g.def);
       // stays as it is, absent ones too
       if (g.fixed || cur > g.max) continue;
+      if (g.rare && out[g.key] === undefined && rng() > a * 0.3) continue;
       const u = toUnit(g, Number.isFinite(cur) ? Math.min(g.max, Math.max(g.min, cur)) : g.min);
       const v = fromUnit(g, u + gauss(rng) * a * 0.35);
       if (out[g.key] !== undefined || v !== g.def) out[g.key] = v;
@@ -179,7 +201,10 @@ export function mutate(cfg: VoiceConfig, amount: number, rng: Rng): VoiceConfig 
 export function crossover(a: VoiceConfig, b: VoiceConfig, rng: Rng): VoiceConfig {
   if (a.kind !== b.kind || !canEvolve(a.kind)) return a;
   const out: Bag = { kind: a.kind };
-  for (const g of GENES[a.kind]) out[g.key] = (isNum(g) && g.fixed ? a : rng() < 0.5 ? a : b)[g.key as keyof VoiceConfig];
+  for (const g of GENES[a.kind]) {
+    const v = (isNum(g) && g.fixed ? a : rng() < 0.5 ? a : b)[g.key as keyof VoiceConfig];
+    if (v !== undefined || !isNum(g) || !g.rare) out[g.key] = v;
+  }
   return out as unknown as VoiceConfig;
 }
 

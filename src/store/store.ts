@@ -1032,6 +1032,14 @@ export class Store {
     });
   }
 
+  /** One knob (`key`) of the track's own sound; a drag is one undo step. */
+  turnPatch(track: number, cfg: VoiceConfig, key: string) {
+    const kind = this.project.tracks[track]?.kind;
+    const clean = kind && clampPatch(cfg, kind);
+    if (!clean) return;
+    this.editShallow((p) => { p.tracks[track].patch = clean; }, this.knobKey(`patch:${track}:${key}`));
+  }
+
   /** Swap kick, snare and hat to the same kit (808 / 909 / lofi) in one undo step; see kitTracks. */
   applyKit(kitId: string) {
     if (!KITS.some((k) => k.id === kitId)) return;
