@@ -295,7 +295,7 @@
     <p class="note" role="status">{failed ? tl('The sound did not load. Check the connection.') : tl('Free. No account needed. Works offline.')}</p>
   </div>
 
-  <button class="down" onclick={() => document.getElementById('sound')?.scrollIntoView({ behavior: reduced.current ? 'auto' : 'smooth', block: 'start' })}>
+  <button class="down" onclick={() => document.getElementById('story')?.scrollIntoView({ behavior: reduced.current ? 'auto' : 'smooth', block: 'start' })}>
     {touch.current ? tl('Swipe up') : tl('Scroll on')}
     <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d={touch.current ? 'M3 10l5-5 5 5' : 'M3 6l5 5 5-5'} /></svg>
   </button>
