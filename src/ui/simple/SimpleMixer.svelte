@@ -6,12 +6,16 @@
   import { dbToFader, faderToDb, formatDb, snapDb, FADER_MIN } from '../../mixer';
   import { atLevel, balanceOf, columnMuted, columnSolo, columnVol, type Column } from '../../simple';
   import type { Store } from '../../store/store';
+  import PumpPanel from '../PumpPanel.svelte';
+  import Sheet from '../Sheet.svelte';
   import KindIcon from './KindIcon.svelte';
   import { colLabel } from './names';
   import { autoMix, mixing } from '../mixHelp.svelte';
 
   interface Props { project: Project; store: Store; engine: Engine; cols: Column[]; onMore: () => void }
   let { project, store, engine, cols, onMore }: Props = $props();
+
+  let pumping = $state(false);
 
   // meters
   let levels = $state<number[]>([]);
@@ -106,6 +110,8 @@
     {/each}
   </div>
   <button class="more auto" disabled={mixing.busy} aria-busy={mixing.busy} onclick={() => autoMix(store)}>{mixing.busy ? tl('Listening…') : tl('Balance the mix')}</button>
+  <button class="more" onclick={() => (pumping = true)}>{tl('Sidechain')} ›</button>
+  {#if pumping}<Sheet title={tl('Sidechain')} onClose={() => (pumping = false)}><PumpPanel {project} {store} {engine} /></Sheet>{/if}
   <button class="more" onclick={onMore}>{tl('Pan, sends, sidechain, master, analyser')} ›</button>
 </div>
 

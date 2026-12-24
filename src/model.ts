@@ -1,5 +1,6 @@
 import { fillParams, isDeviceKind } from './devices';
 import { cleanLfo } from './lfo';
+import { cleanPump, type Pump } from './pump';
 import type { VoiceConfig } from './presets';
 
 export type TrackKind = 'kick' | 'snare' | 'hat' | 'bass' | 'lead' | 'chord' | 'bell' | 'sampler';
@@ -61,7 +62,7 @@ export interface SoundParams {
   tone: number; // 0..1 brightness (low-pass)
 }
 
-export type DeviceKind = 'eq' | 'comp' | 'filter' | 'sat' | 'crush' | 'delay' | 'reverb' | 'chorus' | 'phaser' | 'width';
+export type DeviceKind = 'eq' | 'comp' | 'filter' | 'sat' | 'heat' | 'crush' | 'delay' | 'reverb' | 'chorus' | 'phaser' | 'width';
 
 /** One effect in a track's chain (see devices.ts for the parameters of each kind). */
 export interface Device {
@@ -210,6 +211,8 @@ export interface Project {
   marks?: Mark[];
   /** seconds for a ducked track to come back up after a kick */
   duckRelease: number;
+  /** the sidechain as a drawn curve; absent: the plain duck with `duckRelease` */
+  pump?: Pump;
   /** note editor and keyboards offer only the notes of this key */
   key: Key;
   /** saved mute/solo states for the Live page; null = empty slot */
@@ -419,6 +422,7 @@ export function migrate(raw: unknown): Project | null {
   if (!QUANTS.includes(p.quant)) p.quant = 16;
   if (typeof p.master !== 'number') p.master = 0;
   if (p.glue !== true) delete p.glue;
+  if (p.pump !== undefined) { const ok = cleanPump(p.pump); if (ok) p.pump = ok; else delete p.pump; }
   p.key ??= { root: 9, scale: 'chromatic' };
   if (!Array.isArray(p.muteScenes)) p.muteScenes = Array.from({ length: MUTE_SCENES }, () => null);
   // the old song chain became the arrangement

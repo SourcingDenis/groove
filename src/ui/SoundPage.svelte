@@ -12,8 +12,10 @@
   import { applyUserSound, type Take } from './ownsound';
   import { notify } from './toast.svelte';
   import SamplerPanel from './SamplerPanel.svelte';
+  import PumpPanel from './PumpPanel.svelte';
   import DeviceView from './DeviceView.svelte';
   import LfoView from './LfoView.svelte';
+  import SynthPanel from './SynthPanel.svelte';
   import EvolvePanel from './EvolvePanel.svelte';
   import VoicePanel from './VoicePanel.svelte';
   import VocalFxPanel from './VocalFxPanel.svelte';
@@ -135,6 +137,13 @@
     />
   {/each}
 
+  {#if canEvolve(track.kind) && !isSampled(track)}
+    <details class="fold" open={isMelodic(track.kind)} data-tour="synth">
+      <summary>{tl('Synth')}{#if track.patch}&nbsp;<Icon name="dot" />{/if}</summary>
+      <SynthPanel {project} {store} {engine} index={selected} />
+    </details>
+  {/if}
+
   {#if hasArp(track.kind)}
     <div class="arp">
       <span class="lbl">{tl('Arpeggiator')}</span>
@@ -194,6 +203,13 @@
 
   {#if track.kind === 'sampler'}
     <SamplerPanel {track} index={selected} {store} {engine} {activeSlice} {sampleVersion} {onSlice} {onLoaded} />
+  {/if}
+
+  {#if track.kind !== 'kick'}
+    <details class="fold">
+      <summary>{tl('Sidechain')}{#if track.duck > 0}&nbsp;<small>{Math.round(track.duck * 100)}%</small>{/if}</summary>
+      <PumpPanel {project} {store} {engine} track={selected} />
+    </details>
   {/if}
 
   <DeviceView {track} index={selected} {store} />

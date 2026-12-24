@@ -12,6 +12,8 @@
   import { NEW_BARS, type Project } from '../../model';
   import { holdsNotes, newClipScene } from '../../engine/sequencer';
   import { clipLen, type Column } from '../../simple';
+  import DrumPanel from '../DrumPanel.svelte';
+  import Sheet from '../Sheet.svelte';
   import DevelopTools from '../DevelopTools.svelte';
   import { notify } from '../toast.svelte';
   import type { Store } from '../../store/store';
@@ -262,6 +264,9 @@
     if (!first && untrack(() => listening)) untrack(() => void listen());
   });
 
+  let machine = $state(false);
+  function openMachine() { if (listening) hush(); machine = true; }
+
   let stepsEl: HTMLDivElement | undefined = $state();
   onMount(() => {
     stepsEl?.querySelector<HTMLElement>('.cur')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
@@ -322,6 +327,7 @@
     <div class="develop">
       {#if col.tracks.length > 1}
         <div class="which" role="group" aria-label={tl('Drums')}>
+          {#if role === 'beat'}<button onclick={openMachine}>▦ {tl('Drum machine')}</button>{/if}
           {#each col.tracks as t (t)}
             <button class:sel={t === devTrack} aria-pressed={t === devTrack} onclick={() => (devPick = t)}>{tl(project.tracks[t].name)}</button>
           {/each}
@@ -356,6 +362,7 @@
     </div>
     {#if role === 'beat'}
       <div class="chips" role="group" aria-label={tl('Rhythm')}>
+        <button onclick={openMachine}>▦ {tl('Drum machine')}</button>
         {#each shapes as s (s.id)}
           <button class:sel={gen.shape.beat === s.id} aria-pressed={gen.shape.beat === s.id} title={s.hint ? tl(s.hint) : undefined} onclick={() => setShape(s.id)}>{tl(s.label)}</button>
         {/each}
@@ -398,6 +405,10 @@
     <p class="cap">{tl('Audio tracks are not generated. Pick a part above.')}</p>
   {/if}
 </div>
+
+{#if machine}
+  <Sheet title={tl('Drum machine')} onClose={() => (machine = false)}><DrumPanel {project} {store} {engine} {scene} onDone={(s) => { machine = false; cand = null; ghost = null; if (s !== scene) onScene(s); }} /></Sheet>
+{/if}
 
 <style>
   .gen { flex: 0 0 auto; display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; background: var(--surface-1); border-top: 1px solid var(--surface-0); }

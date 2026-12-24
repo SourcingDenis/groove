@@ -32,13 +32,16 @@ export const ARTICLES = [
   { id: 'generate-phone', group: 'generate', where: [], phone: ['Clips', 'Edit ›', 'Generate'], next: ['shapes', 'develop', 'arrangement'] },
   { id: 'acid', group: 'generate', where: ['Create', 'Steps', 'Generate', 'Acid line: the critic picks 3 of 500'], phone: [], next: ['presets', 'effects', 'lfo'] },
 
+  { id: 'drum-machine', group: 'generate', where: ['Create', 'Steps', 'Generate', 'Drum machine: a groove with variations'], phone: ['Clips', 'Edit ›', 'Generate', 'Drum machine'], next: ['generate', 'mixer', 'arrangement'] },
+
   { id: 'clips', group: 'clips', where: ['Create', 'Clips'], phone: ['Clips'], next: ['steps', 'arrangement', 'generate'] },
   { id: 'steps', group: 'clips', where: ['Create', 'Steps', 'Step'], phone: ['Clips', 'Edit ›'], next: ['piano-roll', 'polymeter', 'automation'] },
   { id: 'piano-roll', group: 'clips', where: ['Create', 'Steps', 'Roll'], phone: ['Clips', 'Edit ›'], next: ['steps', 'develop', 'automation'] },
   { id: 'polymeter', group: 'clips', where: ['Create', 'Steps', 'Tools'], phone: [], next: ['steps', 'develop', 'shapes'] },
   { id: 'develop', group: 'clips', where: ['Create', 'Steps', 'Develop'], phone: ['Clips', 'Edit ›', 'Develop'], next: ['clips', 'arrangement', 'generate'] },
 
-  { id: 'presets', group: 'sound', where: ['Create', 'Sound'], phone: ['Instrument icon', 'Presets'], next: ['effects', 'evolve', 'mixer'] },
+  { id: 'presets', group: 'sound', where: ['Create', 'Sound'], phone: ['Instrument icon', 'Presets'], next: ['synth', 'effects', 'mixer'] },
+  { id: 'synth', group: 'sound', where: ['Create', 'Sound', 'Synth'], phone: ['Instrument icon', 'Synth'], next: ['presets', 'evolve', 'lfo'] },
   { id: 'sampler', group: 'sound', where: ['Create', 'Sound'], phone: ['Instrument icon', 'Effects, Evolve, sampler'], next: ['steps', 'vocal-fx', 'develop'] },
   { id: 'sound-words', group: 'sound', where: ['Create', 'Sound', 'Sound from words'], phone: ['Instrument icon', 'Effects, Evolve, sampler', 'Sound from words'], next: ['presets', 'sampler', 'effects'] },
   { id: 'effects', group: 'sound', where: ['Create', 'Sound', 'Devices'], phone: ['Instrument icon', 'Effects, Evolve, sampler', 'Devices'], next: ['lfo', 'automation', 'mixer'] },
@@ -77,11 +80,11 @@ export function groups(): { id: GroupId; title: string; text: string }[] {
 
 /** The articles that tell more about a feature page of the site (`FEATURE_IDS`). */
 export const FEATURE_ARTICLES: Record<string, ArticleId[]> = {
-  generate: ['generate', 'moods', 'shapes', 'generate-all', 'generate-phone', 'acid', 'guide'],
+  generate: ['generate', 'moods', 'shapes', 'generate-all', 'generate-phone', 'drum-machine', 'acid', 'guide'],
   voice: ['voice', 'vocal-fx', 'ideas'],
   clips: ['clips', 'first-beat'],
   steps: ['steps', 'piano-roll', 'polymeter', 'automation', 'develop'],
-  sound: ['presets', 'sampler', 'sound-words', 'effects', 'lfo', 'evolve'],
+  sound: ['presets', 'synth', 'sampler', 'sound-words', 'effects', 'lfo', 'evolve'],
   arrange: ['arrangement'],
   mix: ['mixer', 'effects'],
   perform: ['perform'],

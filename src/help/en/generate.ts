@@ -233,4 +233,43 @@ export const generate = {
       p('The critic learns from what you use and skip. [[Learn from this project’s clips]] shows it lines you already like, and [[Forget my taste]] starts over.'),
     ],
   },
+  'drum-machine': {
+    title: 'Drum machine: a groove with variations',
+    summary: 'Writes a beat, three variations of it and a fill, and puts them in the order you like. Drum by drum, with a grid to tap.',
+    keywords: 'drumazon 909 808 drum pattern step sequencer beat variation fill flam roll accent shuffle techno house',
+    blocks: [
+      p('A loop gets boring when every bar is the same, and falls apart when every bar is different. The drum machine writes one **groove** and makes everything else out of it, so the bars belong together.'),
+      steps(
+        'Open [[Generate]] on any drum and then [[Drum machine: a groove with variations]]. On a phone it is the first button in the row of rhythms.',
+        'Choose a style and press [[New beat]] until the groove is right.',
+        'Press [[Preview]]: it goes on while you change things.',
+        'Tap a bar in the chain and choose what plays there.',
+        'Press [[Use]]. The beat goes into new clips, never over your notes.',
+      ),
+      h('The bars'),
+      table(
+        ['[[Groove]]', 'The main bar. What you change in it changes in all the others.'],
+        ['[[Other hats]]', 'The same kick and snare, other hats and toms.'],
+        ['[[Other kick]]', 'More going on between the main hits of the kick and the snare.'],
+        ['[[Break]]', 'The kick steps out.'],
+        ['[[Drum fill]]', 'Snares and toms run into the next bar.'],
+      ),
+      h('One drum at a time'),
+      list(
+        'Tap a step: loud, quiet, off. A number on a step is a flam or a roll.',
+        'Tap the name of a drum for its own density. At 0% it stays out.',
+        '[[Only this drum]] rolls it again and leaves the rest.',
+        '[[Keep this drum]] holds a drum while you roll a new beat. A drum you have tapped in is kept by itself.',
+      ),
+      h('Knobs'),
+      table(
+        ['[[Density]]', 'Adds hits or takes them away, the ones that are there do not move.'],
+        ['[[Accents]]', 'Even like a machine on the left, loud and quiet on the right.'],
+        ['[[Flams and rolls]]', 'Double hits and short rolls on hats, snares and toms.'],
+        ['[[How far the variations go]]', 'From a detail to another beat. It also makes the fill longer.'],
+      ),
+      tip('[[Each variation as a clip]] writes the groove, the variations and the fill into scenes of their own. Launch them by hand on [Perform](perform) or lay them out in the [arrangement](arrangement).'),
+      p('The machine plays the kit of your project. For the classic sound choose the kit **909+** or **808+**, and give the drums an **Analog drive** from [effects](effects).'),
+    ],
+  },
 };

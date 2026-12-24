@@ -1,5 +1,6 @@
 import * as Tone from 'tone';
 import { delaySeconds, FILTER_TYPES } from '../devices';
+import { HEAT_RANGE, HEATS, heatGain, heatMakeup, heatTable, WARMTHS, type Heat } from '../heat';
 import { crushCurve, softenCurve } from '../mixer';
 import type { Device } from '../model';
 import { barrier } from './barrier';
@@ -47,6 +48,39 @@ function oneChannel(gain: number) {
   return g;
 }
 
+/** The sound driven into one of the curves of heat.ts. The shaper's oversampling delays it a little: `level` goes through the same. */
+function heatStage() {
+  const into = new Tone.Gain(1 / HEAT_RANGE);
+  const shaper = new Tone.WaveShaper();
+  shaper.oversample = '4x';
+  // an uneven curve pushes the whole wave to one side: that is taken out again
+  const centre = new Tone.Filter({ frequency: 8, type: 'highpass', Q: 0.5 });
+  const back = new Tone.Gain(1);
+  into.chain(shaper, centre, back);
+  let used: Heat | null = null;
+  let last = '';
+  return {
+    into, back, nodes: [into, shaper, centre, back] as Tone.ToneAudioNode[],
+    set(h: Heat, db: number, level: number, auto: boolean, at?: number) {
+      if (used !== h) shaper.curve = heatTable(h);
+      used = h;
+      const now = `${h.id}:${db}:${level}:${auto}`;
+      if (now === last) return;
+      last = now;
+      into.gain.rampTo(Tone.dbToGain(db) / HEAT_RANGE, RAMP, at);
+      back.gain.rampTo(Tone.dbToGain(level) * (auto ? heatMakeup(h, db) : 1), RAMP, at);
+    },
+  };
+}
+/** A straight line through the same oversampling, so that the dry sound arrives together with the driven one. */
+function straight() {
+  const into = new Tone.Gain(1 / HEAT_RANGE);
+  const line = new Tone.WaveShaper(Float32Array.of(-HEAT_RANGE, 0, HEAT_RANGE));
+  line.oversample = '4x';
+  into.connect(line);
+  return { into, line, nodes: [into, line] as Tone.ToneAudioNode[] };
+}
+
 function core(d: Device): Core {
   switch (d.kind) {
     case 'eq': {
@@ -89,15 +123,71 @@ function core(d: Device): Core {
       };
     }
     case 'sat': {
+      const head = new Tone.Gain(1);
       const fx = new Tone.Distortion({ distortion: 0.4, oversample: '2x', wet: 1 });
       const out = new Tone.Gain(1);
+      head.connect(fx);
       fx.connect(out);
+      const nodes: Tone.ToneAudioNode[] = [head, fx, out];
+      // the other characters are built when one is first chosen
+      let warm: { stage: ReturnType<typeof heatStage>; dry: ReturnType<typeof straight>; wet: Tone.Gain; plain: Tone.Gain } | null = null;
+      let on = false;
+      const swap = (to: boolean) => {
+        if (to === on) return;
+        on = to;
+        if (!warm) {
+          warm = { stage: heatStage(), dry: straight(), wet: new Tone.Gain(1), plain: new Tone.Gain(0) };
+          warm.stage.back.chain(warm.wet, out);
+          warm.dry.line.chain(warm.plain, out);
+          nodes.push(...warm.stage.nodes, ...warm.dry.nodes, warm.wet, warm.plain);
+        }
+        if (to) { head.disconnect(fx); head.connect(warm.stage.into); head.connect(warm.dry.into); }
+        else { head.disconnect(warm.stage.into); head.disconnect(warm.dry.into); head.connect(fx); }
+      };
       return {
-        head: fx, tail: out, nodes: [fx, out],
+        head, tail: out, nodes,
         apply: (p, at) => {
-          fx.distortion = p.drive;
+          const type = Math.round(p.type ?? 0);
+          swap(type > 0);
+          if (type > 0) {
+            warm!.stage.set(WARMTHS[type - 1] ?? WARMTHS[0], heatGain(p.drive, false, 24), 0, true, at);
+            warm!.wet.gain.rampTo(p.mix, RAMP, at);
+            warm!.plain.gain.rampTo(1 - p.mix, RAMP, at);
+          } else fx.distortion = p.drive;
           fx.wet.rampTo(p.mix, RAMP, at);
           out.gain.rampTo(Tone.dbToGain(p.out), RAMP, at);
+        },
+      };
+    }
+    case 'heat': {
+      const head = new Tone.Gain(1);
+      const tail = new Tone.Gain(1);
+      const cut = new Tone.Filter({ frequency: 20, type: 'highpass', Q: 0.7 });
+      const stage = heatStage();
+      const body = [new Tone.Filter({ type: 'lowshelf' }), new Tone.Filter({ type: 'peaking', Q: 0.7 }), new Tone.Filter({ type: 'highshelf' })];
+      // the tilt: one side up as the other goes down
+      const dark = new Tone.Filter({ frequency: 700, type: 'lowshelf' });
+      const light = new Tone.Filter({ frequency: 700, type: 'highshelf' });
+      const top = new Tone.Filter({ frequency: 18000, type: 'lowpass', Q: 0.7 });
+      const wet = new Tone.Gain(1);
+      const dry = straight();
+      const plain = new Tone.Gain(0);
+      head.chain(cut, stage.into);
+      stage.back.chain(...body, dark, light, top, wet, tail);
+      head.connect(dry.into);
+      dry.line.chain(plain, tail);
+      return {
+        head, tail, nodes: [head, tail, cut, ...stage.nodes, ...body, dark, light, top, wet, ...dry.nodes, plain],
+        apply: (p, at) => {
+          const h = HEATS[Math.round(p.style)] ?? HEATS[0];
+          cut.frequency.rampTo(p.lowcut, RAMP, at);
+          stage.set(h, heatGain(p.drive, Math.round(p.push) === 1), p.out, Math.round(p.auto) === 1, at);
+          [h.low, h.mid, h.high].forEach(([hz, db], i) => { body[i].frequency.value = hz; body[i].gain.rampTo(db * p.drive, RAMP, at); });
+          dark.gain.rampTo(-7 * p.tone, RAMP, at);
+          light.gain.rampTo(7 * p.tone, RAMP, at);
+          top.frequency.rampTo(p.highcut, RAMP, at);
+          wet.gain.rampTo(p.mix, RAMP, at);
+          plain.gain.rampTo(1 - p.mix, RAMP, at);
         },
       };
     }

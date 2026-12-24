@@ -43,6 +43,53 @@ export const sound = {
     ],
   },
 
+  synth: {
+    title: 'Synth: build the sound yourself',
+    summary: 'The front panel of the instrument: waves, wavetables, folding, FM, filter and envelope.',
+    keywords: 'synthesizer synthesis oscillator wavetable wavefolder fm pwm pulse supersaw unison filter cutoff resonance envelope adsr analog chorus ensemble knobs sound design serum waldorf arturia roland juno diva',
+    blocks: [
+      p('Every instrument has a front panel under [[Synth]]. Start from the nearest preset and turn: the sound changes while the beat plays, and with nothing playing it answers when you let go. One turn is one undo step, a double tap puts a knob back where the preset has it.'),
+      h('Draw the wave'),
+      p('The big pad is one cycle of the oscillator, and every line on it is heard at once. While music plays, the notes change under your finger; with nothing playing, the pad holds a note for as long as you touch it. The strip at the bottom is what the instrument really plays, after the filter and everything else.'),
+      table(
+        ['[[Draw]]', 'Your line becomes the wave. Smooth curves are soft, corners and jumps are bright. The thin lines are the strongest pure tones it is made of.'],
+        ['[[Bend]]', 'Fine-tuning: take a place and pull it. Its neighbours follow.'],
+        ['[[Harmonics]]', 'The same wave as bars, from the note itself on the left to its overtones. Raise only a few for an organ or a bell.'],
+        ['[[Shape]]', 'Two knobs under one finger, with the wave they make. Choose which two below the pad.'],
+      ),
+      p('Each stroke is one undo step. [[Smooth]] takes the edge off a drawing, and any button of the [[Oscillator]] replaces it.'),
+      h('The two pictures'),
+      p('On the left is the wave through one note: the furthest line is its first moment, the nearest one its end. On the right is the filter. **Drag the point** in it: sideways is [[Cutoff]], up is [[Resonance]]. The dashed line shows how far a hit opens it.'),
+      h('What the knobs do'),
+      table(
+        ['[[Voices]], [[Detune]], [[Width]]', 'Copies of the oscillator, out of tune and spread between the sides. Seven saws with a lot of all three are the trance wall.'],
+        ['[[Pulse]]', 'Makes a pulse of the wave and moves its width: the soft, hollow swirl of old string machines.'],
+        ['[[Oscillator 2]]', 'A second wave next to the first. [[Interval]] moves it in semitones: 12 is an octave, 7 a fifth. [[Ring]] multiplies the two, which gives clangs, robots and aliens.'],
+        ['[[Sample layer]]', 'Eight sounds computed here, not taken from a pack. [[Choir]], [[Breath]], [[Bow]], [[Grains]] and [[Tape]] last as long as the note, [[Knock]], [[Strike]] and [[Swell]] are its start.'],
+        ['[[Movement]]', 'A wobble that starts with each note: how fast, and how much of it goes to the pitch, the filter and the loudness.'],
+        ['[[Filter decay]]', 'The filter closes in its own time. Short with a long note is a pluck on top of a pad.'],
+        ['[[Wavetable]]', 'Six other waves. [[Position]] is how far from the oscillator each note starts, [[Scan]] keeps it travelling as long as the note lasts.'],
+        ['[[Wavefold]]', 'Bends the peaks of the wave back into it. A plain sine becomes metallic and growls; it opens with the hit and closes after it.'],
+        ['[[FM]], [[FM ratio]]', 'Shakes the pitch at the speed of sound. Whole ratios ring in tune, the ones between them clang.'],
+        ['[[Analog]]', 'Notes, copies and filters are each a little off, differently every time.'],
+        ['[[Ensemble]]', 'A slow two-sided chorus over everything. It widens a single oscillator into a section.'],
+        ['[[Low-pass]], [[Band-pass]], [[High-pass]]', 'What the filter leaves: the bottom, the middle or the top.'],
+      ),
+      h('Four sounds to start from'),
+      list(
+        '**Warm pad.** Chords, Saw, one voice, [[Pulse]] and [[Ensemble]] high, a long attack.',
+        '**Growling bass.** Sine with [[Wavefold]] at 70% and some [[Sub]]. Move the cutoff while it plays.',
+        '**Glassy lead.** The Glass wavetable, [[Position]] and [[Scan]] high, five voices.',
+        '**Electric keys.** Chords, Triangle, [[FM]] at 50% with a ratio of 3, a short decay.',
+      ),
+      tip('[[Surprise me]] nudges every knob and adds one ingredient the sound did not have. Undo brings the old one back, and [[+ Save current sound]] keeps the lucky ones.'),
+      fix(
+        ['My preset sounded a little different after the first turn', 'The oldest presets (the ones without a +) play on a simpler synth that has few of these knobs. The first turn moves the sound to the full one.'],
+        ['There is no Synth here', 'The track plays a sample. Choose a preset and the panel comes back.'],
+      ),
+    ],
+  },
+
   sampler: {
     title: 'Sampler',
     summary: 'Load or record a sound, cut it into slices and play the slices on steps.',
@@ -115,7 +162,7 @@ export const sound = {
 
   effects: {
     title: 'Effects: every device and every knob',
-    summary: 'The effect chain of a track, all ten devices, ready settings and an order that works.',
+    summary: 'The effect chain of a track, all eleven devices, ready settings and an order that works.',
     keywords: 'fx plugin eq equalizer compressor filter saturator distortion bitcrusher delay echo reverb chorus phaser stereo width insert chain dub tape ping-pong',
     blocks: [
       art('chain'),
@@ -132,7 +179,7 @@ export const sound = {
         'Every setting can be moved by a curve: see [Automation](automation). The cutoff of the filter can also follow an [LFO](lfo).',
       ),
       h('An order that works'),
-      p('EQ or Filter → Compressor → Saturator or Bitcrusher → Chorus or Phaser → Delay → Reverb → Stereo width. First clean up, then add colour, then space. Breaking the order is an effect too: a filter **after** the reverb closes the whole room.'),
+      p('EQ or Filter → Compressor → Saturator, Analog drive or Bitcrusher → Chorus or Phaser → Delay → Reverb → Stereo width. First clean up, then add colour, then space. Breaking the order is an effect too: a filter **after** the reverb closes the whole room.'),
       h('Tone and level'),
       device('eq', 'Three bands: turn the low, the middle and the high part of a sound up or down. Cutting usually helps more than boosting.', {
         low: 'Take it down on everything except the kick and the bass. This one move cleans up a mix.',
@@ -154,10 +201,22 @@ export const sound = {
         q: 'Emphasises the cut-off point. From 6× it starts to whistle.',
       }),
       h('Dirt'),
-      device('sat', 'Warm distortion. It thickens the sound and makes it audible on small speakers.', {
+      device('sat', 'Gentle warmth. It thickens the sound and makes it audible on small speakers.', {
+        type: '**Warm** is tape, **Tube** adds more colour, **Clipper** shaves the peaks. These three keep the loudness; **Classic** is the older, rougher curve and gets louder.',
         drive: '20–40% is warmth, 70% and more is an obvious distortion.',
         out: 'Distortion makes things louder. Turn it down here so that loudness does not fool you.',
         mix: 'On a bass try 50%: the clean low end stays under the dirt.',
+      }),
+      device('heat', 'The rough one: five analog circuits pushed until they give in, with filters around them. The picture shows what is left of a clean tone.', {
+        style: '**Tape** is round and dark, **Console** firm and clear, **Transistor** buzzes, **Triode** is thick and soft, **Pentode** growls like a guitar amp.',
+        drive: '10–30% colours a drum bus or a bass, 50% is heard at once, 100% is a wall.',
+        push: '20 dB more into the same circuit. For a kick or a synth that must fall apart.',
+        lowcut: 'Keeps the lows out of the circuit. On a bass from 100–150 Hz up the distortion stays clear.',
+        tone: 'To the left darker, to the right brighter.',
+        highcut: 'Takes the fizz off. 5–8 kHz sounds like a speaker cabinet.',
+        auto: 'Turns the output down as the drive goes up, so that you hear the character and not the volume.',
+        out: 'The final level.',
+        mix: 'Crush a drum all the way and bring it in at 20–40%: the hit stays, the body grows.',
       }),
       device('crush', 'The sound of old samplers and game consoles: fewer steps of loudness, fewer samples per second.', {
         bits: '12 is barely grainy, 8 is lo-fi, below 5 it falls to pieces.',
