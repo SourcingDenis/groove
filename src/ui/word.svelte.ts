@@ -1,7 +1,7 @@
 import type { Heard } from '../automix';
 import type { Half, WordCut, WordPart, WordSounds } from '../lab/word';
 
-export type WordStep = 1 | 2 | 3 | 4;
+export type WordStep = 1 | 2 | 3 | 4 | 5;
 export interface WordTake { blob: Blob; x: Float32Array; sampleRate: number; seconds: number }
 
 /**
