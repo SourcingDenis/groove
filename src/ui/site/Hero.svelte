@@ -342,7 +342,7 @@
   .cta { display: flex; justify-content: center; gap: var(--s-3); }
   .cta .btn { white-space: nowrap; }
   .play { min-width: 140px; }
-  .play svg { fill: currentColor; }
+  .play svg { flex: none; fill: currentColor; }
   .note { margin: 0; font-size: 14px; color: var(--text-2); }
   .down { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 44px; padding: 0 var(--s-4); font: 600 13px var(--mono); color: var(--text-1); background: none; border: 0; }
   .down svg { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; animation: nudge 1.4s ease-in-out infinite; }
@@ -353,7 +353,7 @@
     .cta { width: 100%; gap: var(--s-2); }
     .cta .btn.big { flex: 1 1 auto; min-width: 0; padding: 0 var(--s-3); font-size: 15px; }
   }
-  @media (max-width: 370px) { .cta .btn.big { padding: 0 var(--s-2); font-size: 14px; } .note { font-size: 12px; } }
+  @media (max-width: 370px) { .cta .btn.big { padding: 0 var(--s-2); gap: 6px; font-size: 13px; } .note { font-size: 12px; } }
   @media (max-height: 640px) { .mid { gap: var(--s-2); } .board { margin: var(--s-1) 0; } h1 { font-size: clamp(24px, 4vw, 40px); } .cta .btn.big { min-height: 44px; } }
   /* a phone on its side: the pads and the buttons fit, the explanation gives way */
   @media (max-height: 460px) { .lead, .note { display: none; } .hero { gap: var(--s-1); padding-bottom: 0; } .board { --gap: 5px; } .top { padding-top: var(--s-1); } .down { min-height: 36px; } }
