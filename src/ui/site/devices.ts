@@ -25,7 +25,7 @@ export function liveDevices(): LiveDevice[] {
       ],
     },
     {
-      id: 'gross-warp', name: 'Gross Warp', kind: tl('Audio effect'), title: tl('Time and volume drawn as curves'),
+      id: 'warpback', name: 'Warpback', kind: tl('Audio effect'), title: tl('Time and volume drawn as curves'),
       lead: tl('Draw how time runs inside a bar: half speed, tape stops, stutters, jumps back. A second curve chops the volume, both in the tempo of the set.'),
       points: [
         tl('Eight slots for time and eight for volume, switched by automation'),

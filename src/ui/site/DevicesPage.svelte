@@ -7,7 +7,7 @@
 
   // the pictures by file name, which is the id of the device
   const files = import.meta.glob<string>('./devices/*.webp', { eager: true, import: 'default', query: '?url' });
-  const WIDTH: Record<string, number> = { breakback: 702, catchback: 500, 'gross-warp': 560, jamback: 500, noteback: 480 };
+  const WIDTH: Record<string, number> = { breakback: 702, catchback: 500, jamback: 500, noteback: 480, warpback: 560 };
   const all = $derived(liveDevices());
 </script>
 
