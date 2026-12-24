@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * The second screen: a sound made by hand. One wave goes through four steps — drawn, built of harmonics, sent through a
+   * A part of its own after the tour of the app: a sound made by hand. One wave goes through four steps — drawn, built of harmonics, sent through a
    * wavetable, shaken by FM — and is heard all the way, alone under the finger or as a lead over the beat of the first
    * screen. The link opens both in the app. One gesture turns one step (hold.ts); a finger on the pad only draws. With
    * reduced motion or on a low screen the steps are plain buttons and nothing holds the page.
@@ -359,6 +359,10 @@
 <section class="lab" class:calm id="sound" aria-labelledby="lab-title">
   <div class="track" style:--n={n} bind:this={track}>
     <div class="pin" bind:this={pin} style:--c="var(--track-{step.c})">
+      <header class="head">
+        <p class="kicker">{tl('Sound design')}</p>
+        <h2 id="lab-title">{tl('Make a sound of your own')}</h2>
+      </header>
       <nav class="steps" aria-label={tl('Sound design')}>
         {#each steps as s, i (s.id)}
           <button class:cur={i === cur} aria-current={i === cur ? 'step' : undefined} onclick={() => pick(i)}><i></i><span>{s.name}</span></button>
@@ -366,8 +370,6 @@
       </nav>
       <div class="stage">
         <div class="words">
-          <p class="kicker">{tl('Sound design')}</p>
-          <h2 id="lab-title" class="sr">{tl('Make a sound of your own')}</h2>
           <ol class="texts">
             {#each steps as s, i (s.id)}<li class:cur={i === cur} class:past={i < cur} aria-hidden={i !== cur}><h3>{s.title}</h3><p>{s.text}</p></li>{/each}
           </ol>
@@ -428,18 +430,20 @@
   .steps .cur i { background: var(--c); }
 
   .stage { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-3); }
-  .kicker { display: none; margin: 0 0 var(--s-2); font: 600 12px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+  .head { flex: none; display: grid; gap: var(--s-1); text-align: center; }
+  .kicker { margin: 0; font: 600 12px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+  h2 { margin: 0; font: 700 clamp(22px, 3vw, 32px)/1.15 var(--mono); letter-spacing: -0.02em; text-wrap: balance; }
   .texts { list-style: none; margin: 0; padding: 0; display: grid; }
   .texts li { grid-area: 1 / 1; opacity: 0; visibility: hidden; transform: translateY(16px); transition: opacity .16s ease-in, transform .16s ease-in, visibility 0s .16s; }
   .texts .past { transform: translateY(-16px); }
   .texts .cur { opacity: 1; visibility: visible; transform: none; transition: opacity .35s ease-out .16s, transform .45s cubic-bezier(.2, .7, .3, 1) .16s; }
-  h3 { margin: 0; font: 700 clamp(22px, 3.2vw, 42px)/1.1 var(--mono); letter-spacing: -0.03em; text-wrap: balance; }
+  h3 { margin: 0; font: 700 clamp(18px, 2.6vw, 34px)/1.15 var(--mono); letter-spacing: -0.03em; text-wrap: balance; }
   .texts p { margin: var(--s-2) 0 0; font-size: 15px; line-height: 1.45; color: var(--text-2); }
 
   .desk { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-3); }
   .light { position: absolute; inset: -16% -12%; z-index: -1; opacity: .2; pointer-events: none; background: var(--c); mask: radial-gradient(closest-side, #000, transparent); -webkit-mask: radial-gradient(closest-side, #000, transparent); transition: background .8s ease; }
   .pad { position: relative; }
-  canvas { display: block; width: 100%; height: clamp(170px, 34svh, 460px); box-sizing: border-box; background: var(--canvas); border: 1px solid color-mix(in srgb, var(--c) 45%, var(--border)); border-radius: 14px; cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: border-color .5s ease; }
+  canvas { display: block; width: 100%; height: clamp(150px, 30svh, 440px); box-sizing: border-box; background: var(--canvas); border: 1px solid color-mix(in srgb, var(--c) 45%, var(--border)); border-radius: 14px; cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: border-color .5s ease; }
   canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .pad small { position: absolute; padding: 2px 6px; border-radius: 4px; font: 600 12px var(--mono); color: var(--text-2); background: color-mix(in srgb, var(--canvas) 78%, transparent); pointer-events: none; }
   .pad .hint { top: 10px; right: 10px; color: #000; background: var(--c); }
@@ -469,6 +473,9 @@
   @media (max-width: 899px) and (max-height: 760px) { .pin { gap: var(--s-2); } .stage, .desk { gap: var(--s-2); } h3 { font-size: 20px; } .texts p { font-size: 13px; line-height: 1.4; } .next { min-height: 32px; } canvas { height: clamp(130px, 27svh, 300px); } .chips button { min-height: 34px; } .desk .cta .btn.big { min-height: 44px; } }
   /* the dock lies over the foot of a very low screen; a swipe turns the page all the same */
   @media (max-width: 899px) and (max-height: 600px) and (orientation: portrait) { .next { display: none; } }
+  /* little height: the title gives way to the pad */
+  @media (max-height: 700px) { .lab:not(.calm) .kicker { display: none; } h2 { font-size: 20px; } }
+  @media (max-height: 640px) { .lab:not(.calm) .head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
   @media (max-width: 370px) { .desk .cta .btn.big { padding: 0 4px; gap: 4px; font-size: 11.5px; letter-spacing: -0.02em; } .chips button { padding: 0 2px; font-size: 12px; } }
 
   /* side by side */
@@ -479,9 +486,8 @@
     .pin { gap: var(--s-6); }
     .steps { gap: var(--s-3); }
     .steps button { font-size: 13px; }
-    .kicker { display: block; }
     .texts p { margin-top: var(--s-4); font-size: 17px; line-height: 1.6; }
-    canvas { height: clamp(240px, 48svh, 480px); }
+    canvas { height: clamp(220px, 42svh, 460px); }
   }
   @media (orientation: landscape) and (max-height: 540px) {
     .pin { gap: var(--s-1); padding-top: var(--s-1); }

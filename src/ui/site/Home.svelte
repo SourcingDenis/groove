@@ -9,11 +9,11 @@
 <main class="home">
   <Hero />
 
-  <SoundLab />
-
   <Story />
 
   <PhoneScreens />
+
+  <SoundLab />
 
   <Finale />
 </main>
