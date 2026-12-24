@@ -1,0 +1,17 @@
+# Promo: beats and reels
+
+Six beats written with the app's own generators and critics, and the reels made from them. Everything finished lands in `promo/out` (not in git).
+
+```sh
+node node_modules/.bin/vite --config promo/vite.config.mjs     # keep it running, port 5199
+node promo/beats/render.cjs                                    # compose and balance: .groove files and links
+node promo/beats/render.cjs --wav                              # the same files as WAV, about 3 minutes each
+python3 promo/check.py promo/out/beats/undertow.wav@126        # loudness, peaks, bands, eight bars at a time
+
+node promo/stems.cjs undertow Drop                             # a reel is mixed from stems (also glassteeth, firstlight, papermoon)
+node promo/reels/rec.cjs draw patches > draw.json              # `draw` and `layers` also need one stem per patch
+node promo/stems.cjs undertow Drop --patches draw.json         # (layers: glassteeth)
+promo/reels/make.sh draw                                       # sound, frames, video
+```
+
+`six` takes its sound from the WAVs of all six beats. `reels/takes.cjs` writes `takes.json`, the real takes shown in `keep`. Post texts: `captions.md`.
