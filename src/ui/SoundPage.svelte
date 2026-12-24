@@ -18,6 +18,7 @@
   import SynthPanel from './SynthPanel.svelte';
   import EvolvePanel from './EvolvePanel.svelte';
   import VoicePanel from './VoicePanel.svelte';
+  import SpeechPanel from './SpeechPanel.svelte';
   import VocalFxPanel from './VocalFxPanel.svelte';
   import GeneratePanel from './GeneratePanel.svelte';
   import { canEvolve } from '../lab/genome';
@@ -64,6 +65,8 @@
   async function apply(u: UserPreset) {
     if (!(await applyUserSound(store, engine, selected, u))) notify(tl('The audio of this sound is not in this browser any more.'));
   }
+
+  let speechOpen = $state(false);
 
   let naming = $state(false);
   let name = $state('');
@@ -173,6 +176,12 @@
   <details class="fold" data-tour="voice">
     <summary>{tl('Voice')}</summary>
     <VoicePanel {project} {store} {selected} {playing} />
+  </details>
+
+  <details class="fold" data-tour="speech" bind:open={speechOpen}>
+    <summary>{tl('Text to speech')}</summary>
+    <!-- made when it is opened: the voice is computed as soon as the panel is there -->
+    {#if speechOpen}<SpeechPanel {project} {store} {engine} {onLoaded} />{/if}
   </details>
 
   <details class="fold" data-tour="vocalfx">
