@@ -46,6 +46,7 @@
     onRecSet: () => void;
     onRender: () => void;
     onStems: () => void;
+    onLive: () => void;
     onUndo: () => void;
     onRedo: () => void;
     /** Undo is held, and let go */
@@ -143,7 +144,7 @@
     {/if}
     {#if p.extra && !p.docked}{@render p.extra()}{/if}
     {#if !p.docked}
-      <RecordMenu recNotes={p.recNotes} recSet={p.recSet} busy={p.busy} renderHint={p.renderHint} onRecNotes={p.onRecNotes} canCapture={p.canCapture} onCapture={p.onCapture} onRecSet={p.onRecSet} onRender={p.onRender} stemsHint={p.stemsHint} onStems={p.onStems} />
+      <RecordMenu recNotes={p.recNotes} recSet={p.recSet} busy={p.busy} renderHint={p.renderHint} onRecNotes={p.onRecNotes} canCapture={p.canCapture} onCapture={p.onCapture} onRecSet={p.onRecSet} onRender={p.onRender} stemsHint={p.stemsHint} onStems={p.onStems} onLive={p.onLive} />
     {/if}
     <button onclick={p.onUndo} use:longhold={{ start: p.onHold, end: p.onLetGo }} disabled={!p.canUndo} aria-label={tl('Undo')} title={tl('Undo. Hold to hear the beat without the last change')}><Icon name="undo" size={18} /></button>
     <button class="x" onclick={p.onRedo} disabled={!p.canRedo} aria-label={tl('Redo')}><Icon name="redo" size={18} /></button>
