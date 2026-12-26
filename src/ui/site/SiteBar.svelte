@@ -7,6 +7,7 @@
   import { i18n, setLang, tl } from '../../i18n.svelte';
   import SignInCta from './SignInCta.svelte';
   import Logo from '../Logo.svelte';
+  import { BEATS_HREF } from './route';
 
   /** `onSame`: the brand's link to the page that is already open goes to its top */
   let { float = false, onSame }: { float?: boolean; onSame?: () => void } = $props();
@@ -25,6 +26,7 @@
   </a>
   {#if float}<p class="free">{tl('Free, works offline, nothing to install.')}</p>{/if}
   <div class="end">
+    <a class="beats" href={BEATS_HREF}>{tl('Beats')}</a>
     <button class="lang" onclick={() => setLang(i18n.lang === 'uk' ? 'en' : 'uk')}
       aria-label={tl('Switch language')}>{i18n.lang === 'uk' ? 'EN' : 'UA'}</button>
     <SignInCta small />
@@ -86,5 +88,8 @@
   .brand { display: flex; align-items: center; gap: var(--s-2); color: var(--text-1); text-decoration: none; font: 700 18px var(--mono); letter-spacing: -0.02em; }
   .brand :global(.logo) { border-radius: 6px; }
   .end { display: flex; align-items: center; gap: var(--s-2); }
+  .beats { padding: 10px var(--s-2); font: 600 14px var(--font); color: var(--text-1); text-decoration: none; }
+  .beats:hover { color: var(--accent); }
+  @media (max-width: 480px) { .beats { display: none; } }
   .lang { min-height: 40px; min-width: 44px; padding: 0 var(--s-2); font: 600 13px var(--mono); }
 </style>

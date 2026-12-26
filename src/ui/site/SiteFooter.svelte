@@ -8,7 +8,7 @@
   import SignInCta from './SignInCta.svelte';
   import { features, stages } from './content';
   import { groups as helpGroups, ARTICLES } from '../../help';
-  import { APP_HASH, DEVICES_HASH, featureHash, HELP_HASH, helpHash, HOW_HASH, howHash, START_HASH } from './route';
+  import { APP_HASH, BEATS_HREF, DEVICES_HASH, featureHash, HELP_HASH, helpHash, HOW_HASH, howHash, START_HASH } from './route';
 
   const REPO = 'https://github.com/SourcingDenis/groove';
   /** `onSame`: a link to the page that is already open changes no hash, so the site has to be told to scroll */
@@ -38,6 +38,7 @@
       <h2 id="ft-start">{tl('Get started')}</h2>
       <ul>
         {#if !signInFirst()}<li><a href={APP_HASH}>{tl('Open Groove')}</a></li>{/if}
+        <li><a href={BEATS_HREF}>{tl('Beats to play and change')}</a></li>
         <li><a href={HOW_HASH}>{tl('How it works')}</a></li>
         <li><a href={howHash('keys')}>{tl('Keyboard shortcuts')}</a></li>
       </ul>

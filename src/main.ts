@@ -11,4 +11,6 @@ applyTheme(loadTheme());
 setLang(i18n.lang, false);
 initPwa();
 catchReturn(); // before the router reads the address
-mount(Root, { target: document.getElementById('app')! });
+const target = document.getElementById('app')!;
+target.replaceChildren(); // a beat's page comes with its words in it, for who runs no scripts (beats-plugin.ts)
+mount(Root, { target });

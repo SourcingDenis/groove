@@ -106,7 +106,8 @@ export async function enterCode(code: string): Promise<string> {
 /** On this device only. */
 export const signOut = () => run((a) => a.signOut({ scope: 'local' }));
 
-const home = () => location.origin + location.pathname;
+/** The site's root, also from a beat's page, whose <base> points there: the only address the sign-in may return to. */
+const home = () => new URL('.', document.baseURI).href;
 
 export interface AuthReturn { code?: string; error?: { code: string; message: string } }
 

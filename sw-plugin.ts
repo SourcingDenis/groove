@@ -21,7 +21,9 @@ export function serviceWorker(): Plugin {
         hash.update(name);
         hash.update(chunk.type === 'chunk' ? chunk.code : typeof chunk.source === 'string' ? chunk.source : Buffer.from(chunk.source));
       }
-      for (const name of readdirSync('public')) {
+      for (const entry of readdirSync('public', { withFileTypes: true })) {
+        const { name } = entry;
+        if (entry.isDirectory()) continue; // the covers of the beats: for link previews too, the pages draw their own
         if (name.startsWith('og-')) continue; // link-preview image: for crawlers, not needed offline
         files.add('./' + name);
         hash.update(name);

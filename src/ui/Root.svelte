@@ -3,7 +3,7 @@
   import { tl } from '../i18n.svelte';
   import { account, signInFirst, signInWithGoogle } from '../connect/account.svelte';
   import { FEATURE_IDS, features } from './site/content';
-  import { APP_HASH, BEAT_HASH, parseRoute, SOUND_HASH, START_HASH } from './site/route';
+  import { APP_HASH, BEAT_HASH, beatsPath, parseRoute, SOUND_HASH, START_HASH, TAKE_HASH } from './site/route';
   import { byEmail } from './site/email.svelte';
   import { inApp } from './site/inapp';
   import { celebrate, opensApp } from './site/confetti';
@@ -19,7 +19,9 @@
   // an installed app opens straight into the groovebox; the web opens the feature map
   const standalone = (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches)
     || (navigator as Navigator & { standalone?: boolean }).standalone === true;
-  const read = () => parseRoute(location.hash, standalone, FEATURE_IDS, ARTICLE_IDS);
+  /** a page of the library of beats is an address of its own; any `#/…` link there leads to the site's root (its <base>) */
+  const library = beatsPath(location.pathname);
+  const read = () => library ?? parseRoute(location.hash, standalone, FEATURE_IDS, ARTICLE_IDS);
   let route = $state(read());
 
   /** Every link into the app goes through Google first; it comes back into the app (account.svelte.ts). Inside another app Google refuses: by email there. */
@@ -38,7 +40,7 @@
   $effect(() => {
     if (!byEmail.open || !account.email) return;
     byEmail.open = false;
-    location.hash = byEmail.to; // signed in with the code: on into the app
+    location.href = new URL(byEmail.to, document.baseURI).href; // signed in with the code: on into the app
   });
 
   let site: HTMLElement | undefined = $state();
@@ -48,7 +50,7 @@
     const onClick = (e: MouseEvent) => {
       // what was made on the start page opens at once: nobody signs in before hearing what for
       const beat = (e.target as Element).closest?.('a')?.getAttribute('href');
-      if (beat && [BEAT_HASH, SOUND_HASH].some((h) => beat.startsWith(h))) return celebrate(e, beat);
+      if (beat && [BEAT_HASH, SOUND_HASH, TAKE_HASH].some((h) => beat.startsWith(h))) return celebrate(e, beat);
       const to = [APP_HASH, START_HASH].find((h) => opensApp(e, h));
       if (!to) return;
       if (signInFirst()) {
@@ -74,6 +76,15 @@
     import('./help/HelpPage.svelte').then((m) => (HelpPage = m.default), () => (helpFailed = true));
   }
   $effect(() => { if (route.name === 'help' && !HelpPage) loadHelp(); });
+
+  // and the library of beats with its catalogue
+  let BeatsPage = $state<Component<{ slug: string | null }> | null>(null);
+  let beatsFailed = $state(false);
+  function loadBeats() {
+    beatsFailed = false;
+    import('./site/BeatsPage.svelte').then((m) => (BeatsPage = m.default), () => (beatsFailed = true));
+  }
+  $effect(() => { if (route.name === 'beats' && !BeatsPage) loadBeats(); });
 
   function onHash() {
     const next = read();
@@ -101,7 +112,7 @@
     } else if (route.name === 'how') document.title = `${tl('How it works')} · Groove`;
     else if (route.name === 'devices') document.title = `${tl('Devices for Ableton Live')} · Groove`;
     else if (route.name === 'help') { if (!route.id) document.title = `${tl('Knowledge base')} · Groove`; } // an article sets its own (HelpBrowser)
-    else document.title = base;
+    else if (route.name !== 'beats') document.title = base; // a beat sets its own (BeatsPage)
   });
 </script>
 
@@ -113,7 +124,11 @@
 {:else}
   <!-- every link into the app throws confetti; for who is not signed in it leads to Google -->
   <div class="site" bind:this={site}>
-    {#if route.name === 'feature'}<Feature id={route.id} />{:else if route.name === 'how'}<HowPage />{:else if route.name === 'devices'}<DevicesPage />{:else if route.name === 'help'}
+    {#if route.name === 'feature'}<Feature id={route.id} />{:else if route.name === 'how'}<HowPage />{:else if route.name === 'devices'}<DevicesPage />{:else if route.name === 'beats'}
+      {#if BeatsPage}<BeatsPage slug={route.slug ?? null} />
+      {:else if beatsFailed}<div class="loading" role="alert"><p>{tl('The beats did not load. Check the connection.')}</p><button onclick={loadBeats}>{tl('Try again')}</button></div>
+      {:else}<div class="loading" role="status">Groove…</div>{/if}
+    {:else if route.name === 'help'}
       {#if HelpPage}<HelpPage id={route.id ?? null} />
       {:else if helpFailed}<div class="loading" role="alert"><p>{tl('The articles did not load. Check the connection.')}</p><button onclick={loadHelp}>{tl('Try again')}</button></div>
       {:else}<div class="loading" role="status">Groove…</div>{/if}
