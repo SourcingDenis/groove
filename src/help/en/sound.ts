@@ -25,6 +25,7 @@ export const sound = {
         '**Kit.** [[Kit (all drums)]] changes kick, snare and closed hat together; on a phone it is the tab [[Kits]] in the sound of any drum. Tap the name of the folded drums for the kits and a row of drums: choose one to change only its sound. The open hat, the clap and the tom keep their sounds. Kits with a + are heavier. 808 suits trap and electro, 909 house and techno, Lo-fi hip-hop.',
         '**Bass.** Sub lies under everything and is almost inaudible on a phone speaker. Reese and Growl are characters in their own right, and Vowel almost speaks. Acid 303 and Acid square come alive with slides and accents. Offbeat and EBM are made for short notes.',
         '**Lead.** Supersaw is wide and loud, Soft leaves room for a voice. Pluck is a string, Digital changes its wave inside every note.',
+        '**106.** The ten presets whose name starts with 106 are in the spirit of the chorus polysynths of the eighties: one oscillator, a square an octave below it and a wide, slow chorus. 106 pad and 106 strings for long chords, 106 brass and 106 stab for hits, 106 bass under them.',
         '**Chords.** Pad and Strings for long notes, E-piano and Organ for playing, Dub stab for short hits with a delay. Harp, Nylon and Pizzicato are plucked strings.',
         '**Bell.** Marimba+ and Kalimba for rhythm, Glass+ and Bell+ for air.',
         '**Single drums.** Tom, conga, ride, crash, shaker and cowbell are best on [tracks of their own](clips).',

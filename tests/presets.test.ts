@@ -1,6 +1,8 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_PRESET, defaultProject, type TrackKind } from '../src/model';
+import type { SynthCfg } from '../src/engine/synth';
+import { clampPatch } from '../src/lab/genome';
 import { getPreset, KITS, PRESETS, presetParams, ringSeconds, type UserPreset } from '../src/presets';
 import { deleteUserPreset, listUserPresets, saveUserPreset } from '../src/store/persist';
 import { Store } from '../src/store/store';
@@ -14,6 +16,18 @@ describe('preset catalogue', () => {
       expect(PRESETS[kind].length).toBeGreaterThan(0);
       expect(new Set(PRESETS[kind].map((p) => p.id)).size).toBe(PRESETS[kind].length);
       for (const p of PRESETS[kind]) expect(p.config.kind).toBe(kind);
+    }
+  });
+
+  it('the 106 presets are one oscillator made wide by the chorus, and the lab can breed them unchanged', () => {
+    const all = (['bass', 'lead', 'chord'] as const).flatMap((kind) => PRESETS[kind].filter((p) => p.id.startsWith('poly106')).map((p) => ({ kind, p })));
+    expect(all).toHaveLength(10);
+    for (const { kind, p } of all) {
+      const c = p.config as SynthCfg;
+      expect(c.unison, p.id).toBe(1);
+      if (p.id !== 'poly106bass') expect(c.chorus, p.id).toBeGreaterThan(0.5);
+      // every knob lies within its range, so turning one does not move another
+      expect(clampPatch(c, kind), p.id).toEqual(c);
     }
   });
 
