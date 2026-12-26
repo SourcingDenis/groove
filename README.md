@@ -283,3 +283,13 @@ bass → warp, brightness → hue, highs → glitch, …) turns those into scene
 in `src/visual/shaders.ts` (Kaleido, Bloom) with four palettes and an intensity slider; full-screen is one tap.
 Without WebGL it falls back to a plain Canvas2D version, it pauses when the tab is hidden, lowers its own
 resolution when frames get slow, and keeps envelopes on a bounded slope (≤ 3 flashes/s, soft) for photosensitive viewers.
+
+**Board** (`src/visual/board/`, the scene that opens first; Canvas 2D, no assets) draws the track itself in black, grey and red, and red is only
+what sounds now. Three shapes take turns in the large place, when the part changes or every eight bars: **rings** (a ring per track, a turn per bar, a
+stroke per note, so a track with a length of its own drifts against the others), the **wave** of the master and the **relief** of its spectrum. The
+song stands under them with the energy of every bar, or the scenes in Session. `data.ts` works out what is drawn and `layout.ts` where (both pure,
+tested in `tests/board.test.ts`), `shapes.ts` draws, `board.ts` runs the frames.
+It is played too (`src/ui/BoardControls.svelte`): a tap on a part goes there on the next bar, **Hold the part** loops it, and FILL, Darker and Break
+(no kick, no bass) work while held. All this lives in the engine's `stage` (`src/live/stage.ts`) for as long as the music plays: the project, its loop
+and the undo history are not touched. The buttons fade after 2 s, and the touch that brings them back presses nothing. Where a browser gives an
+element no full screen (iPhone), the picture is laid over the page.

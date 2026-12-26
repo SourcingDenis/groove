@@ -2,7 +2,7 @@ import * as Tone from 'tone';
 import { gated, kWeighting, powerToLufs } from '../loudness';
 
 /** One reading of the master. `power` is what the ear weighs (BS.1770), `low` everything below 120 Hz. */
-export interface ScopeRead { spectrum: Float32Array; power: number; low: number; hz: number }
+export interface ScopeRead { spectrum: Float32Array; power: number; low: number; hz: number; /** the last 8192 samples, the newest at the end */ wave: Float32Array }
 
 /** Listens to the finished mix: a spectrum, and the two powers the loudness reading needs. Hangs beside the output, changes nothing. */
 export class Scope {
@@ -13,6 +13,7 @@ export class Scope {
   private entry: AudioNode[];
   private bins: Float32Array<ArrayBuffer>;
   private wave: Float32Array<ArrayBuffer>;
+  private whole: Float32Array<ArrayBuffer>;
   private hz: number;
 
   constructor(from: Tone.ToneAudioNode) {
@@ -24,6 +25,7 @@ export class Scope {
     this.spec.smoothingTimeConstant = 0.82;
     this.bins = new Float32Array(this.spec.frequencyBinCount);
     this.wave = new Float32Array(4096);
+    this.whole = new Float32Array(this.spec.fftSize);
     const split = ctx.createChannelSplitter(2);
     this.nodes = [this.spec, split];
     this.taps = [0, 1].map((ch) => {
@@ -51,13 +53,14 @@ export class Scope {
 
   read(): ScopeRead {
     this.spec.getFloatFrequencyData(this.bins);
+    this.spec.getFloatTimeDomainData(this.whole);
     const power = (a: AnalyserNode) => {
       a.getFloatTimeDomainData(this.wave);
       let p = 0;
       for (const v of this.wave) p += v * v;
       return p / this.wave.length;
     };
-    return { spectrum: this.bins, power: this.taps.reduce((s, t) => s + power(t.k), 0), low: this.taps.reduce((s, t) => s + power(t.low), 0), hz: this.hz };
+    return { spectrum: this.bins, power: this.taps.reduce((s, t) => s + power(t.k), 0), low: this.taps.reduce((s, t) => s + power(t.low), 0), hz: this.hz, wave: this.whole };
   }
 
   dispose() {
