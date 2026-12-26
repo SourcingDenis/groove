@@ -60,7 +60,16 @@ export const play = {
       ),
       p('Whoever changes the tempo changes it for all. If Groove is a little early or late, correct it with [[Shift Groove, ms]].'),
       h('Visuals'),
-      p('[[Open visuals]] draws a picture that follows the sound. Choose the scene, the palette and the intensity, and switch to [[Full screen]] for a projector or for recording a video.'),
+      p('[[Open visuals]] draws a picture that follows the sound. Choose the scene and the intensity, and switch to [[Full screen]] for a projector or for recording a video.'),
+      p('[[Board]] draws the track itself: the rings are your tracks, one turn is a bar, and red is only what sounds now. You can play the song from it. The buttons go away after two seconds without a movement, so the audience sees only the picture; the first touch brings them back.'),
+      table(
+        ['A part of the song', 'Press it to go there on the next bar. Press it again to change your mind. In Session these are the scenes.'],
+        ['[[Hold the part]]', 'The part goes round until you press again.'],
+        ['**FILL**', 'While held, steps marked “fill” play.'],
+        ['[[Darker]]', 'While held, the highs are closed.'],
+        ['[[Break]]', 'While held, kick and bass are silent.'],
+      ),
+      p('None of this changes the project.'),
       fix(
         ['Keys and pads sound late', 'Bluetooth headphones add 0.15 to 0.3 seconds, and no app can take that away. Use a cable or the speakers. [[Settings]] show the delay of your output. Recording allows for it, so notes played to the beat land on the beat.'],
         ['The computer keys do not play', 'The cursor is in a text field, or a window is open over the page. Click on an empty place.'],

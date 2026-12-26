@@ -87,7 +87,8 @@
   const engine = new Engine(store);
   const performer = new Performer(engine, store);
   const tracker = new SignalTracker();
-  engine.onHit = (t, v) => tracker.hit(t, v, store.get().tracks[t]?.kind === 'kick');
+  let boardHit: ((track: number, vel: number) => void) | null = null;
+  engine.onHit = (t, v) => { tracker.hit(t, v, store.get().tracks[t]?.kind === 'kick'); boardHit?.(t, v); };
   store.paramHook = (t, p, v) => performer.move(t, p, v);
   store.takeKey = () => performer.takeKey();
   const library = new Library(store);
@@ -943,7 +944,7 @@
 {#snippet performPane()}
     {#if visuals}
       <button class="back" onclick={() => (visuals = false)}><Icon name="arrow-left" /> {tl('Back to Perform')}</button>
-      <Visuals {engine} {tracker} bpm={project.bpm} {playing} />
+      <Visuals {engine} {store} {tracker} {project} {pos} {playing} onHits={(fn) => (boardHit = fn)} onPlayFrom={(b) => void playFrom(b)} onToggle={() => void toggle()} />
     {:else}
       {#if !phoneUi}<button class="back" onclick={() => (visuals = true)}><Icon name="spark" /> {tl('Open visuals')}</button>{/if}
       <LivePage {project} {store} {engine} {playingPattern} {queued} onPick={pickPattern} pos={pos.pos}

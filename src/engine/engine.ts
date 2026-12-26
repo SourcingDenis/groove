@@ -7,7 +7,7 @@ import { barrier } from './barrier';
 import { buildDevice, type BuiltDevice } from './devices';
 import { lfoPoints, reachOf } from '../lfo';
 import { chainSignature, chainTailSeconds, delaySeconds, SEND_DELAY_TIME } from '../devices';
-import { arrangementAt, arrBars, songAt, songMoved, songNext, songStart } from '../arrangement';
+import { arrangementAt, arrBars, songAt, songMoved, songStart } from '../arrangement';
 import { previewTimes, type GenHit } from '../lab/generate';
 import { activeValues, storedValue, withAutomation } from '../automation';
 import { MasterBus, SendReverb } from './bus';
@@ -18,6 +18,7 @@ import { Scope, type ScopeRead } from './scope';
 import { getPreset, ringSeconds, type VoiceConfig } from '../presets';
 import { getSample } from './samples';
 import { pumpPoints } from '../pump';
+import { Stage } from '../live/stage';
 import { ACCENT_VEL, applyFollow, applyLaunches, duckPoints, duckSources, effectiveParams, expandHits, type Placement, queuedSceneOf, queueScene, quantizeHit, STOP, type TickMark, type TrackLaunch, type Trigger, triggerForTrack, audibleTracks, clipsOf, trackLength } from './sequencer';
 
 /** One Session column as the screen shows it. */
@@ -272,6 +273,9 @@ export class Engine {
   /** the loop and length `songPos` was worked out for */
   private songShape = '';
   private jumping = false;
+  /** what the Board holds over the song */
+  readonly stage = new Stage();
+  private lowsWereOut = false;
 
   /** The song goes on from `songFrom` at once, at the start of that bar. Only while playing. */
   jump() { if (this.running) this.jumping = true; }
@@ -444,6 +448,8 @@ export class Engine {
     this.follow = null;
     this.sceneQueued = null;
     this.fill = false;
+    this.stage.clear();
+    this.lowsWereOut = false;
     this.marks = [];
     this.skip.clear();
     this.setRepeat(null);
@@ -1464,6 +1470,7 @@ export class Engine {
     // with a lead the song moves on its bar line, or the bars would part
     if (this.jumping && (this.offline || this.lead?.bpm == null || this.g % 16 === 0)) {
       this.jumping = false;
+      this.stage.leaveSong();
       if (arrOn) {
         // counted from zero again, like a new Play: bars, the metronome and whatever follows the MIDI clock start with the bar
         this.g = 0;
@@ -1513,8 +1520,9 @@ export class Engine {
         let pos = this.songPos ?? (this.songFrom === null ? at.bar * 16 : songStart(project.arr, project.arrLoop, this.songFrom)) + (g % 16);
         if (shape !== this.songShape) pos = songMoved(project.arr, project.arrLoop, pos);
         this.songShape = shape;
+        pos = this.stage.at(project.arr, pos);
         at = songAt(project.arr, project.tracks.length, g, pos);
-        this.songPos = songNext(project.arr, project.arrLoop, pos);
+        this.songPos = this.stage.next(project.arr, project.arrLoop, pos);
       }
       bar = at.bar;
       launch = at.tracks.map((tr, i) => {
@@ -1523,6 +1531,7 @@ export class Engine {
       });
     } else {
       this.songPos = null;
+      this.stage.leaveSong();
       launch = applyLaunches(launch, g, project.quant);
       // clips with a follow action move on by themselves (a launch queued by hand wins)
       launch = applyFollow(launch, project, g);
@@ -1548,9 +1557,14 @@ export class Engine {
 
     const stepSeconds = this.stepSec();
     const floor = this.transport.context.currentTime + 0.002; // a rushed hit can't land in the past
-    const audible = audibleTracks(project);
+    const { lowsOut } = this.stage;
+    const low = (i: number) => project.tracks[i].kind === 'kick' || project.tracks[i].kind === 'bass';
+    const audible = audibleTracks(project).map((a, i) => a && !(lowsOut && low(i)));
     // a kick silenced by a solo still pulls the others down, without sounding itself
-    const ducks = duckSources(project);
+    const ducks = duckSources(project).map((d) => d && !lowsOut);
+    // a long bass note does not ring on into the break
+    if (lowsOut && !this.lowsWereOut) this.voices.forEach((v, i) => { if (project.tracks[i] && low(i)) { if (v.cut) v.cut(time); else v.releaseHeld?.(time); } });
+    this.lowsWereOut = lowsOut;
     const plays = audible.map((a, i) => a || ducks[i]);
     const posOf = launch.map((l) => (l.clip === null ? -1 : Math.max(0, heard - l.started)));
     this.marks.push({ time, scenes: launch.map((l) => l.clip), pos: posOf, g });
