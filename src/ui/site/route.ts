@@ -1,5 +1,5 @@
 /** Hash routes of the site: the feature map (home), one page per feature, and the app itself. */
-export type Route = { name: 'home' } | { name: 'how'; section?: HowSection } | { name: 'feature'; id: string } | { name: 'help'; id?: string } | { name: 'devices' } | { name: 'app' };
+export type Route = { name: 'home' } | { name: 'how'; section?: HowSection } | { name: 'feature'; id: string } | { name: 'help'; id?: string } | { name: 'devices' } | { name: 'beats'; slug?: string } | { name: 'app' };
 
 /** parts of the how-it-works page that can be linked to; each is the id of an element there */
 export const HOW_SECTIONS = ['first-beat', 'keys'] as const;
@@ -12,6 +12,20 @@ export const START_HASH = '#/app/new';
 export const BEAT_HASH = '#/app/beat/';
 /** the same with the sound made there too: `<sound>/<beat>` (lab/firstsound.ts) */
 export const SOUND_HASH = '#/app/sound/';
+/** the same with a beat of the library: its slug follows */
+export const TAKE_HASH = '#/app/b/';
+/**
+ * The library of beats is made of real pages, so that every beat has a cover of its own in a link preview (beats-plugin.ts).
+ * Addresses are relative to the site's root, which those pages name in their <base>. `#/b/<slug>` is the same page at the
+ * root: where an offline visit ends up (pwa/sw-template.js).
+ */
+export const BEATS_HREF = 'b/';
+export const beatHref = (slug: string) => `${BEATS_HREF}${slug}/`;
+/** Which page of the library the address is; null: none. */
+export function beatsPath(path: string): Route | null {
+  const m = /\/b\/(?:([a-z0-9-]+)\/)?(?:index\.html)?$/.exec(path);
+  return m ? (m[1] ? { name: 'beats', slug: m[1] } : { name: 'beats' }) : null;
+}
 export const HOW_HASH = '#/how';
 export const howHash = (section: HowSection) => `${HOW_HASH}/${section}`;
 export const featureHash = (id: string) => `#/f/${id}`;
@@ -29,7 +43,7 @@ export function parseRoute(hash: string, standalone = false, known?: readonly st
   if (hash.startsWith('#beat=')) return { name: 'app' };
   if (hash === '' || hash === '#') return standalone ? { name: 'app' } : { name: 'home' };
   const h = hash.replace(/^#\/?/, '');
-  if (h === 'app' || hash === START_HASH || hash.startsWith(BEAT_HASH) || hash.startsWith(SOUND_HASH)) return { name: 'app' };
+  if (h === 'app' || hash === START_HASH || hash.startsWith(BEAT_HASH) || hash.startsWith(SOUND_HASH) || hash.startsWith(TAKE_HASH)) return { name: 'app' };
   if (h === 'how' || h.startsWith('how/')) {
     const section = HOW_SECTIONS.find((s) => h === `how/${s}`);
     return section ? { name: 'how', section } : { name: 'how' };
@@ -38,6 +52,8 @@ export function parseRoute(hash: string, standalone = false, known?: readonly st
     const id = h.slice('help/'.length);
     return id && (!articles || articles.includes(id)) ? { name: 'help', id } : { name: 'help' };
   }
+  const b = /^b(?:\/([a-z0-9-]+)?)?$/.exec(h);
+  if (b) return b[1] ? { name: 'beats', slug: b[1] } : { name: 'beats' };
   if (hash === DEVICES_HASH) return { name: 'devices' };
   const m = /^f\/([a-z0-9-]+)$/.exec(h);
   if (m && (!known || known.includes(m[1]))) return { name: 'feature', id: m[1] };

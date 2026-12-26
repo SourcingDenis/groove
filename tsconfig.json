@@ -12,6 +12,6 @@
     "allowImportingTsExtensions": true,
     "types": ["vite/client", "node", "google.accounts", "google.picker"]
   },
-  "include": ["src", "tests", "vite.config.ts", "sw-plugin.ts"],
+  "include": ["src", "tests", "vite.config.ts", "sw-plugin.ts", "beats-plugin.ts"],
   "exclude": ["src/pwa/sw-template.js"]
 }

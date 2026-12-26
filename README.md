@@ -22,6 +22,16 @@ The site opens on a **landing page** (`src/ui/site/`), not the app. The features
 
 **Devices for Ableton Live** (`#/devices`, linked in the footer): a showcase of five Max for Live devices, nothing to download yet. Texts are in `src/ui/site/devices.ts`, a picture per device in `src/ui/site/devices/<id>.webp`.
 
+## Library of beats
+
+**48 beats to play and change**, four in each of twelve genres (`#/b`, published as `/b/`, linked in the site's header and footer). Each has a page of its own at `/b/<slug>/`: the cover, Play, every step of every instrument, what makes the genre, and **Open in Groove**, which makes a project of it without a sign-in (`#/app/b/<slug>`). It sounds there as on the page: `src/ui/site/beatplayer.ts` plays the app's own drums and struck or plucked notes from computed buffers, so Tone.js stays unloaded and only those sounds can be used in a beat.
+
+- **A beat is a few lines of text** in `src/beats/catalogue.ts`; the format is in `beat.ts`. `project.ts` turns one into a project. A slug that was published never changes: people have the link.
+- **The cover is the pattern** (`cover.ts`): a stripe per drum, a block per hit, mirrored at the bottom, in the genre's colours. The page draws it; link previews need a PNG, so after adding or changing a beat run `node scripts/make-covers.mjs` (needs Playwright) and commit `public/b/`. A test fails if a cover is out of date.
+- **Real pages, because crawlers read no hash**: `beats-plugin.ts` writes `b/<slug>/index.html` for each beat at build time, with its own title, description, preview image and the steps in words, plus `sitemap.xml` and `robots.txt`. These pages have a `<base>` pointing at the site's root, so a link such as `#/how` leaves for the root. They are not in the offline cache: without a network the service worker sends a visit to `#/b/<slug>`, the same page at the root.
+
+Beats made by users are not published here: GitHub Pages serves only what was built, so a cover for every shared link would need a server.
+
 ## From nothing to a finished beat
 
 **+ New beat** (the projects screen, the project menu, and **Build a beat step by step** on a phone's first run) opens the **guide** (`src/ui/Guide.svelte`, rules in `src/lab/guide.ts`, tested), the same on a phone and a computer: **① Style → ② Beat → ③ Bass → ④ Chords → ⑤ Lead → ⑥ Bells → ⑦ Song**.

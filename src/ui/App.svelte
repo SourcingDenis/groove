@@ -1,8 +1,10 @@
 <script lang="ts">
   import { help } from './help/state.svelte';
-  import { APP_HASH, BEAT_HASH, SOUND_HASH, START_HASH } from './site/route';
+  import { APP_HASH, BEAT_HASH, SOUND_HASH, START_HASH, TAKE_HASH } from './site/route';
   import { decodeGrid } from '../lab/firstgrid';
   import { firstBeatProject } from '../lab/firstbeat';
+  import { beatBy } from '../beats/catalogue';
+  import { beatProject } from '../beats/project';
   import { decodeSound } from '../lab/firstsound';
   import Toast from './Toast.svelte';
   import { notify, notifyUndo, revalidateToast, showToast } from './toast.svelte';
@@ -601,19 +603,20 @@
   });
 
   /** the address carries what was made on the start page */
-  const madeThere = () => location.hash.startsWith(BEAT_HASH) || location.hash.startsWith(SOUND_HASH);
-  /** `#/app/beat/<beat>`, `#/app/sound/<sound>/<beat>`: it becomes a project, once, and is on screen. */
+  const madeThere = () => location.hash.startsWith(TAKE_HASH) || location.hash.startsWith(BEAT_HASH) || location.hash.startsWith(SOUND_HASH);
+  /** `#/app/beat/<beat>`, `#/app/sound/<sound>/<beat>`, `#/app/b/<slug>` (a beat of the library): it becomes a project, once, and is on screen. */
   async function openFirstBeat(firstRun = false) {
+    const ours = location.hash.startsWith(TAKE_HASH) ? beatBy(location.hash.slice(TAKE_HASH.length)) : undefined;
     const withSound = location.hash.startsWith(SOUND_HASH);
     const parts = location.hash.slice((withSound ? SOUND_HASH : BEAT_HASH).length).split('/');
     const sound = withSound ? decodeSound(parts.shift()!) : undefined;
     const grid = decodeGrid(parts.join('/'));
     history.replaceState(null, '', location.pathname + location.search + APP_HASH);
-    if (!grid || sound === null) { welcome = null; sharedError = true; return; }
-    const beat = firstBeatProject(grid, sound);
+    if (!ours && (!grid || sound === null)) { welcome = null; sharedError = true; return; }
+    const beat = ours ? beatProject(ours) : firstBeatProject(grid!, sound ?? undefined);
     const empty = firstRun ? library.current : null;
     try {
-      const label = tl('First beat');
+      const label = ours?.name ?? tl('First beat');
       const taken = (await library.list()).map((m) => m.name);
       let name = label;
       for (let n = 2; taken.includes(name); n++) name = `${label} ${n}`;
