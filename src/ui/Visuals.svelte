@@ -8,7 +8,11 @@
   import type { Store } from '../store/store';
   import { Board } from '../visual/board/board';
   import { placeIn, sectionsOf } from '../visual/board/data';
-  import BoardControls from './BoardControls.svelte';
+  import { buildUp, changePart, changeScene, denserRow, sparserRow, type Change, type No } from '../live/change';
+  import { mulberry32 } from '../lab/generate';
+  import BoardControls, { type Command } from './BoardControls.svelte';
+  import Toast from './Toast.svelte';
+  import { notify, notifyUndo } from './toast.svelte';
   import { Lumen } from '../visual/lumen';
   import { PALETTES, SCENES, type SceneId } from '../visual/shaders';
   import { DEFAULT_MAP, type SignalTracker } from '../visual/signal';
@@ -31,13 +35,14 @@
   const KEY = 'groove.visual';
   type AnyScene = SceneId | 'board';
   const ALL: { id: AnyScene; label: string }[] = [{ id: 'board', label: 'Board' }, ...SCENES];
-  interface Look { scene: AnyScene; palette: number; intensity: number }
+  interface Look { scene: AnyScene; palette: number; intensity: number; /** the Board's layout, 0 = the usual */ seed: number; camera: boolean }
+  const FIRST: Look = { scene: 'board', palette: 0, intensity: 1, seed: 0, camera: true };
   function load(): Look {
     try {
       const v = JSON.parse(localStorage.getItem(KEY) ?? '{}');
-      if (ALL.some((s) => s.id === v.scene) && Number.isFinite(v.palette) && Number.isFinite(v.intensity)) return v;
+      if (ALL.some((s) => s.id === v.scene) && Number.isFinite(v.palette) && Number.isFinite(v.intensity)) return { ...FIRST, ...v };
     } catch { /* storage blocked or bad JSON */ }
-    return { scene: 'board', palette: 0, intensity: 1 };
+    return FIRST;
   }
   let look = $state<Look>(load());
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(look)); } catch { /* ignore */ } };
@@ -82,6 +87,8 @@
       intensity: () => look.intensity,
       words: () => ({ bar: tl('Bar').toUpperCase(), next: '→', silence: tl('Silence') }),
       foot: (v) => [`${v.project.bpm} BPM`, v.playing ? `${Math.floor(v.pos.g / 16) + 1}.${Math.floor(v.pos.step / 4) + 1}` : ''],
+      seed: () => look.seed,
+      camera: () => look.camera,
       still: reduced,
     });
     onHits((t, v) => b.hit(t, v));
@@ -106,6 +113,21 @@
     engine.stage.hold = engine.stage.hold || !s ? null : { start: s.start, bars: s.bars };
     asked++;
   }
+  /** Rewrites the part that plays, and no other. */
+  function command(c: Command) {
+    const s = sections.items[at];
+    if (!s) return;
+    const p = store.get();
+    const rng = mulberry32(Math.floor(Math.random() * 2 ** 31));
+    const op: Parameters<typeof changePart>[2] = c === 'denser' ? (row, n, kind) => denserRow(row, n, kind, rng) : sparserRow;
+    const next: Change | No = c === 'build' ? buildUp(p, at, tl('Build-up')) : sections.song ? changePart(p, at, op, s.name) : changeScene(p, s.scene, op);
+    if (next === 'scene') { notify(tl('All 16 scenes are taken: clear one, and this part can have clips of its own.')); return; }
+    if (next === 'same') { notify(c === 'denser' ? tl('Nothing more fits into this part.') : c === 'sparser' ? tl('Nothing more can go from this part.') : tl('This part already builds up.')); return; }
+    if (!store.applyChange(next, c !== 'denser')) return;
+    notifyUndo(c === 'denser' ? tl('{name}: denser', { name: s.name }) : c === 'sparser' ? tl('{name}: sparser', { name: s.name }) : tl('{name}: builds up at the end', { name: s.name }), store);
+  }
+  function another() { look.seed = 1 + Math.floor(Math.random() * 999_999); save(); }
+
   // nobody presses any more: the song goes on by itself, as the button that would let it go is no longer on screen
   const letGo = () => engine.stage.clear();
   $effect(() => { if (!board) letGo(); });
@@ -163,8 +185,10 @@
     {#if !playing && !board}<p class="idle">{tl('Press play: the picture follows the sound.')}</p>{/if}
     {#if board && stageW}
       <BoardControls {engine} {sections} now={at} {playing} width={stageW} height={stageH} {shown} {held}
-        onHeld={(any) => (pressing = any)} onGo={go} onHoldPart={holdPart} {onToggle} />
+        onHeld={(any) => (pressing = any)} onGo={go} onHoldPart={holdPart} {onToggle} onCommand={command} />
+      <button class="fs dice" class:gone={!shown} onclick={another} aria-label={tl('Another layout')}><Icon name="dice" size={18} /></button>
     {/if}
+    {#if full}<Toast />{/if}
     <button class="fs" class:gone={!shown} onclick={() => void toggleFull()} aria-label={full ? tl('Exit full screen') : tl('Full screen')}><Icon name={full ? 'close' : 'fullscreen'} size={18} /></button>
   </div>
 
@@ -179,6 +203,12 @@
       {#each PALETTES as p, i}
         <button class:sel={look.palette === i} aria-pressed={look.palette === i} onclick={() => { look.palette = i; save(); }}>{tl(p)}</button>
       {/each}
+    </div>
+    {:else}
+    <div class="chips" role="group" aria-label={tl('Layout')}>
+      <button class:sel={!look.seed} aria-pressed={!look.seed} onclick={() => { look.seed = 0; save(); }}>{tl('Usual layout')}</button>
+      <button class:sel={!!look.seed} onclick={another}>{tl('Another layout')}</button>
+      {#if !reduced}<button class:sel={look.camera} aria-pressed={look.camera} onclick={() => { look.camera = !look.camera; save(); }}>{tl('Moving camera')}</button>{/if}
     </div>
     {/if}
     <Slider label={tl('Intensity')} value={look.intensity} reset={1} min={0} max={1.5} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => { look.intensity = v; save(); }} />
@@ -199,6 +229,10 @@
   .idle { position: absolute; left: 0; right: 0; bottom: 12px; margin: 0; text-align: center; font-size: var(--fs-body); color: #fff; opacity: .7; pointer-events: none; }
   .gone { opacity: 0; pointer-events: none; }
   .fs { transition: opacity .3s; position: absolute; top: 8px; right: 8px; background: rgba(0, 0, 0, .45); border-color: rgba(255, 255, 255, .25); color: #fff; }
+  .dice { right: 56px; }
+  /* the page's own message is behind the full screen */
+  .stage.full :global(.toasts) { position: absolute; top: 60px; bottom: auto; }
+  @media (max-height: 500px) { .stage.full :global(.toasts) { top: 8px; justify-content: flex-start; } }
   .panel { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chips button { flex: 1; }

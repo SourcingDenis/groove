@@ -1,12 +1,18 @@
+<script lang="ts" module>
+  export type Command = 'denser' | 'sparser' | 'build';
+</script>
+
 <script lang="ts">
   import { onDestroy } from 'svelte';
+  import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import type { Engine } from '../engine/engine';
   import type { Sections } from '../visual/board/data';
   import { cells, cellTop, layout } from '../visual/board/layout';
 
   /**
-   * What is played on the Board: the parts themselves, and a row of buttons under them. Nothing here writes into the project.
+   * What is played on the Board: the parts themselves, and a row of buttons under them. Only the three commands write into the
+   * project; where the row has no room for them they take the place of the others.
    * The parts are buttons of their own over the drawing, so they work with a keyboard and a screen reader too.
    */
   interface Props {
@@ -24,12 +30,23 @@
     onGo: (i: number) => void;
     onHoldPart: () => void;
     onToggle: () => void;
+    onCommand: (c: Command) => void;
   }
-  let { engine, sections, now, playing, width, height, shown, held, onHeld, onGo, onHoldPart, onToggle }: Props = $props();
+  let { engine, sections, now, playing, width, height, shown, held, onHeld, onGo, onHoldPart, onToggle, onCommand }: Props = $props();
 
   const song = $derived(layout(width, height, 0).song);
   const top = $derived(cellTop(song));
   const list = $derived(cells(sections.items.map((x) => x.bars), song.w, now));
+
+  const COMMANDS: { id: Command; label: string }[] = [
+    { id: 'denser', label: 'Denser' },
+    { id: 'sparser', label: 'Sparser' },
+    { id: 'build', label: 'Build-up' },
+  ];
+  // Session has no next part to build up to
+  const commands = $derived(COMMANDS.filter((c) => c.id !== 'build' || sections.song));
+  const roomy = $derived(song.w >= 900);
+  let writing = $state(false);
 
   type Act = 'fill' | 'dark' | 'break';
   const ACTS: { id: Act; label: string }[] = [
@@ -80,8 +97,9 @@
       onclick={() => onGo(c.i)}
     ></button>
   {/each}
-  <div class="row" style:left={`${song.x}px`} style:width={`${song.w}px`}>
+  <div class="row" class:tight={song.w < 420} style:left={`${song.x}px`} style:width={`${song.w}px`}>
     <button class="act play" onclick={onToggle} aria-label={playing ? tl('Stop') : tl('Play')}>{playing ? '■' : '▶'}</button>
+    {#if roomy || !writing}
     {#if sections.song}
       <button class="act" class:on={held} disabled={!playing} aria-pressed={held} onclick={onHoldPart}>{tl('Hold the part')}</button>
     {/if}
@@ -93,6 +111,15 @@
         oncontextmenu={(e) => e.preventDefault()}
       >{tl(a.label)}</button>
     {/each}
+    {/if}
+    {#if roomy || writing}
+      {#each commands as c}
+        <button class="act write" class:apart={roomy && c.id === 'denser'} disabled={now < 0} onclick={() => onCommand(c.id)}>{tl(c.label)}</button>
+      {/each}
+    {/if}
+    {#if !roomy}
+      <button class="act more" aria-pressed={writing} aria-label={tl('Change the part')} onclick={() => { letGo(); writing = !writing; }}><Icon name={writing ? 'left' : 'pencil'} size={18} /></button>
+    {/if}
   </div>
 </div>
 
@@ -106,7 +133,12 @@
   .part { position: absolute; padding: 0; min-height: 0; }
   .part:hover { background: rgba(255, 255, 255, .08); border-color: #9b9897; }
   .row { position: absolute; bottom: 6px; display: flex; gap: 4px; background: #050505; }
-  .act { flex: 1 1 auto; min-height: 44px; padding: 0 6px; border-color: #5c5a59; background: #050505; font: 600 13px/1.1 var(--mono); text-transform: uppercase; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .act { flex: 1 1 auto; min-height: 44px; padding: 0 6px; border-color: #5c5a59; background: #050505; font: 600 13px/1.1 'Groove Mono', var(--mono); text-transform: uppercase; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .row .act { min-width: 44px; }
+  .tight .act { font-size: 11px; padding: 0 2px; }
+  .write { touch-action: manipulation; }
+  .apart { margin-left: 16px; }
+  .more { flex: 0 0 44px; touch-action: manipulation; }
   .play { flex: 0 0 52px; touch-action: manipulation; }
   .act:hover:not(:disabled) { border-color: #f3f0ee; }
   .act.on { background: #ff2b1c; border-color: #ff2b1c; color: #000; }

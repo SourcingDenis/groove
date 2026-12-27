@@ -61,7 +61,7 @@ export const play = {
       p('Whoever changes the tempo changes it for all. If Groove is a little early or late, correct it with [[Shift Groove, ms]].'),
       h('Visuals'),
       p('[[Open visuals]] draws a picture that follows the sound. Choose the scene and the intensity, and switch to [[Full screen]] for a projector or for recording a video.'),
-      p('[[Board]] draws the track itself: the rings are your tracks, one turn is a bar, and red is only what sounds now. You can play the song from it. The buttons go away after two seconds without a movement, so the audience sees only the picture; the first touch brings them back.'),
+      p('[[Board]] draws the track itself: the rings are your tracks, one turn is a bar, and red is only what sounds now. In the tunnel the same notes come towards you; the wave, the relief, the globe and the knot are drawn from the sound itself. The shapes take turns, and between two changes the camera goes in to one of them ([[Moving camera]] turns that off). [[Another layout]] shares the screen in a new way. You can play the song from it. The buttons go away after two seconds without a movement, so the audience sees only the picture; the first touch brings them back.'),
       table(
         ['A part of the song', 'Press it to go there on the next bar. Press it again to change your mind. In Session these are the scenes.'],
         ['[[Hold the part]]', 'The part goes round until you press again.'],
@@ -69,7 +69,13 @@ export const play = {
         ['[[Darker]]', 'While held, the highs are closed.'],
         ['[[Break]]', 'While held, kick and bass are silent.'],
       ),
-      p('None of this changes the project.'),
+      p('None of this changes the project. Three more buttons do, and only in the part that plays now; each is one step of Undo. On a phone they are behind the pencil.'),
+      table(
+        ['[[Denser]]', 'More notes: ghost notes for the snare, more hits for the hats, repeated notes in the melody. The kick stays as it is.'],
+        ['[[Sparser]]', 'The weakest notes go. The beat stays.'],
+        ['[[Build-up]]', 'The end of the part leads to the next one: a snare roll, more reverb, and no kick or bass just before the change. Only in a song.'],
+      ),
+      p('If the same clip plays in other parts, they keep the old one: the part gets a copy in an empty scene.'),
       fix(
         ['Keys and pads sound late', 'Bluetooth headphones add 0.15 to 0.3 seconds, and no app can take that away. Use a cable or the speakers. [[Settings]] show the delay of your output. Recording allows for it, so notes played to the beat land on the beat.'],
         ['The computer keys do not play', 'The cursor is in a text field, or a window is open over the page. Click on an empty place.'],

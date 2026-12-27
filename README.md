@@ -294,12 +294,18 @@ in `src/visual/shaders.ts` (Kaleido, Bloom) with four palettes and an intensity 
 Without WebGL it falls back to a plain Canvas2D version, it pauses when the tab is hidden, lowers its own
 resolution when frames get slow, and keeps envelopes on a bounded slope (≤ 3 flashes/s, soft) for photosensitive viewers.
 
-**Board** (`src/visual/board/`, the scene that opens first; Canvas 2D, no assets) draws the track itself in black, grey and red, and red is only
-what sounds now. Three shapes take turns in the large place, when the part changes or every eight bars: **rings** (a ring per track, a turn per bar, a
-stroke per note, so a track with a length of its own drifts against the others), the **wave** of the master and the **relief** of its spectrum. The
-song stands under them with the energy of every bar, or the scenes in Session. `data.ts` works out what is drawn and `layout.ts` where (both pure,
-tested in `tests/board.test.ts`), `shapes.ts` draws, `board.ts` runs the frames.
+**Board** (`src/visual/board/`, the scene that opens first; Canvas 2D) draws the track itself in black, grey and red, and red is only
+what sounds now. Six shapes take turns in the large place, when the part changes or every eight bars. Two are drawn from the notes: **rings** (a ring per
+track, a turn per bar, a stroke per note, so a track with a length of its own drifts against the others) and the **tunnel** (the same notes on the walls,
+heard as they pass the frame). Four come from the master: the **wave**, the **relief** of its spectrum, the **globe** (the same rows once round, lows
+at the bottom) and the **knot** (every point is the sound now, a little ago and a little before that). The song stands under them with the energy of
+every bar, or the scenes in Session. `data.ts` works out what is drawn, `layout.ts` where (every seed is a layout of its own: **Another layout**) and
+`camera.ts` how close (it goes in to a shape between two changes and is back before the next; the song never moves, as it is pressed), all pure and
+tested in `tests/board.test.ts`; `shapes.ts` draws, `board.ts` runs the frames. The type is JetBrains Mono (SIL OFL 1.1, `font/OFL.txt`). With reduced
+motion there is no camera, no tunnel, and the shapes stay where they are.
 It is played too (`src/ui/BoardControls.svelte`): a tap on a part goes there on the next bar, **Hold the part** loops it, and FILL, Darker and Break
 (no kick, no bass) work while held. All this lives in the engine's `stage` (`src/live/stage.ts`) for as long as the music plays: the project, its loop
 and the undo history are not touched. The buttons fade after 2 s, and the touch that brings them back presses nothing. Where a browser gives an
 element no full screen (iPhone), the picture is laid over the page.
+**Denser**, **Sparser** and **Build-up** do write into the project, one undo step each and only in the part that plays (`src/live/change.ts`, tested in
+`tests/change.test.ts`): a clip that other parts play too is copied into an empty scene first. On a phone they are behind the pencil.

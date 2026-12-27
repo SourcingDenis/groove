@@ -4,7 +4,7 @@ import { cells, cellTop, type Rect } from './layout';
 
 /** The drawing itself. Greys are what is there; red is only what sounds now, and only ever a thin or small thing. */
 export const INK = { back: '#050505', line: '#2b2a2a', dim: '#5c5a59', grey: '#9b9897', white: '#f3f0ee', red: '#ff2b1c', ember: '#5e130d' };
-const MONO = "ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace";
+const MONO = "'Groove Mono', ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace";
 const TAU = Math.PI * 2;
 type C = CanvasRenderingContext2D;
 
@@ -222,6 +222,201 @@ export function drawRelief(c: C, r: Rect, rows: Float32Array[], slide: number, d
     c.strokeStyle = front ? INK.red : INK.white;
     c.globalAlpha = front ? 1 : 0.08 + 0.62 * near ** 1.5;
     c.lineWidth = front ? 1.8 : 1;
+    c.stroke();
+  }
+  c.globalAlpha = 1;
+}
+
+export interface TunnelView {
+  rings: Ring[];
+  phase: number;
+  playing: boolean;
+  heard: RingsView['heard'];
+  flash: RingsView['flash'];
+}
+/** steps from the horizon to the present */
+const FAR = 16 - TRAIL;
+/** The point `u` (0..1, clockwise from the top left) of the edge of a square from -1 to 1. */
+export function wall(u: number): [number, number] {
+  const s = (((u % 1) + 1) % 1) * 4, k = (s % 1) * 2 - 1;
+  return s < 1 ? [k, -1] : s < 2 ? [1, k] : s < 3 ? [-k, 1] : [-1, -k];
+}
+/** The way along the wall from `a` to `b`, with the corners between them. */
+const along = (a: number, b: number) => [a, ...[0.25, 0.5, 0.75].filter((q) => q > a && q < b), b].map(wall);
+/** The same notes as on the rings, on the walls of a corridor: they come from far off and are heard as they pass the frame. */
+export function drawTunnel(c: C, r: Rect, v: TunnelView) {
+  const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+  const size = (d: number) => 0.4 * Math.exp(-0.15 * d);
+  const line = (pts: [number, number][], d: number, first: boolean) => pts.forEach(([x, y], i) => {
+    const px = cx + x * r.w * size(d), py = cy + y * r.h * size(d);
+    if (i || !first) c.lineTo(px, py); else c.moveTo(px, py);
+  });
+  const near = (d: number) => Math.min(1, Math.max(0, 1 - d / FAR));
+  c.save();
+  c.beginPath(); c.rect(r.x, r.y, r.w, r.h); c.clip();
+  const n = Math.max(1, v.rings.length);
+  // the lanes, one for a track
+  c.strokeStyle = INK.line;
+  c.lineWidth = 1;
+  c.beginPath();
+  for (let i = 0; i < n; i++) { const p = wall(i / n); line([p], FAR, true); line([p], -7, false); }
+  c.stroke();
+  // the beats of the bar come along with the notes
+  const phase = v.phase % 4;
+  for (let d = FAR - (phase % 4); d > -6; d -= 4) {
+    const bar = Math.abs(((v.phase + d) % 16 + 16.5) % 16 - 0.5) < 0.01;
+    c.globalAlpha = 0.25 + 0.6 * near(d);
+    c.strokeStyle = bar ? INK.grey : INK.dim;
+    c.lineWidth = bar ? 1.5 : 1;
+    c.beginPath(); line(along(0, 1), d, true); c.stroke();
+  }
+  const plate = (u0: number, u1: number, d0: number, d1: number) => {
+    c.beginPath();
+    line(along(u0, u1), d0, true);
+    line(along(u0, u1).reverse(), d1, false);
+    c.closePath();
+  };
+  v.rings.forEach((ring, i) => {
+    const lane = (note: Note) => {
+      // a track of one note fills its lane; others stand in it as high as they are
+      const w = 0.84 / n, k = 0.55;
+      const u = i / n + 0.08 / n + w * (1 - k) * note.high;
+      return [u, u + w * k] as const;
+    };
+    ring.slots.forEach((note, k) => {
+      const d = ((k - v.phase + TRAIL + 32) % 16) - TRAIL;
+      const h = v.heard(i, k);
+      const hot = !!h && h.heat > 0.02;
+      if (note && !(hot && d < 0.5)) {
+        const [u0, u1] = lane(note);
+        const end = Math.min(FAR, d + Math.max(0.6, note.len - 0.3));
+        if (end > d) {
+          plate(u0, u1, d, end);
+          c.globalAlpha = (ring.on ? 0.25 + 0.75 * note.vel : 0.15) * (d < 0 ? 0.25 : 0.4 + 0.6 * near(d)) * Math.min(1, (FAR - d) * 1.5);
+          c.fillStyle = '#2a2828';
+          c.fill();
+          c.strokeStyle = INK.grey;
+          c.lineWidth = 1;
+          c.stroke();
+        }
+      }
+      const sung = h?.note ?? note;
+      if (hot && sung) {
+        // red while it sounds: thin edges, and inside no more than an ember
+        const [u0, u1] = lane(sung);
+        const from = Math.max(-6, -h!.steps);
+        plate(u0, u1, from, Math.max(from + 0.6, Math.min(FAR, sung.len - 0.3 - h!.steps)));
+        c.globalAlpha = h!.heat;
+        c.fillStyle = INK.ember;
+        c.fill();
+        c.strokeStyle = INK.red;
+        c.lineWidth = 2;
+        c.stroke();
+      }
+    });
+  });
+  // the frame is the present; the piece of it a track has lights up with its hit
+  c.globalAlpha = 1;
+  c.strokeStyle = v.playing ? INK.white : INK.dim;
+  c.lineWidth = 1.5;
+  c.beginPath(); line(along(0, 1), 0, true); c.stroke();
+  v.rings.forEach((_, i) => {
+    const flash = v.flash(i);
+    if (flash < 0.02) return;
+    c.globalAlpha = flash;
+    c.strokeStyle = INK.red;
+    c.lineWidth = 4;
+    c.beginPath(); line(along(i / n, (i + 1) / n), 0, true); c.stroke();
+  });
+  c.restore();
+}
+
+/** Turned by `turn` round the upright axis and leaned towards the viewer; z > 0 is in front. */
+function turned(x: number, y: number, z: number, turn: number, lean: number): [number, number, number] {
+  const a = x * Math.cos(turn) + z * Math.sin(turn), b = z * Math.cos(turn) - x * Math.sin(turn);
+  return [a, y * Math.cos(lean) - b * Math.sin(lean), y * Math.sin(lean) + b * Math.cos(lean)];
+}
+
+const ROUND = 48;
+/** The rows of the relief once round a globe: lows at the bottom, highs at the top, the newest line in front, the oldest meets it again. */
+export function drawGlobe(c: C, r: Rect, rows: Float32Array[], slide: number, playing: boolean) {
+  const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+  const R = Math.min(r.w, r.h) * 0.36;
+  const n = rows.length;
+  const step = COLUMNS / ROUND;
+  const strokes = rows.map((row, k) => {
+    // the newest stays where it is; behind it the others make room
+    const lon = k === 0 ? 0 : ((k + slide) / (n + 1)) * TAU;
+    const pts = Array.from({ length: ROUND + 1 }, (_, i) => {
+      const lat = (i / ROUND - 0.5) * Math.PI;
+      const at = Math.min(COLUMNS - 1, i * step);
+      const amp = Math.max(row[at], row[Math.min(COLUMNS - 1, at + 1)]) ** 1.6;
+      const out = 1 + amp * 0.5 * Math.cos(lat) ** 0.5;
+      return turned(Math.sin(lon) * Math.cos(lat) * out, -Math.sin(lat) * out, Math.cos(lon) * Math.cos(lat) * out, -0.55, 0.35);
+    });
+    return { k, pts, z: pts[ROUND / 2][2] };
+  });
+  // far lines first
+  strokes.sort((a, b) => (a.k === 0 ? 1 : b.k === 0 ? -1 : a.z - b.z));
+  for (const { k, pts, z } of strokes) {
+    const front = k === 0 && playing;
+    c.beginPath();
+    pts.forEach(([x, y], i) => { if (i) c.lineTo(cx + x * R, cy + y * R); else c.moveTo(cx + x * R, cy + y * R); });
+    c.strokeStyle = front ? INK.red : INK.white;
+    c.globalAlpha = front ? 1 : (z > 0 ? 0.3 + 0.35 * z : 0.12) * (1 - (0.6 * k) / n);
+    c.lineWidth = front ? 2 : 1;
+    c.stroke();
+  }
+  c.globalAlpha = 1;
+}
+
+const KNOT = 900;
+/** samples between two readings, and readings between the three directions: about a quarter of a turn of a 100 Hz bass */
+const SKIP = 2;
+const LAG = 60;
+/** The wave as a path: every point is the sound now, a little ago and a little before that. A pure tone is an oval, a chord a knot. */
+export function knot(wave: Float32Array, gain: number): Float32Array {
+  const need = (KNOT + 2 * LAG) * SKIP + 8;
+  const from = steady(wave, wave.length - need - 2048, 2040);
+  // the finest hiss would only make it hairy
+  const at = Float32Array.from({ length: KNOT + 2 * LAG }, (_, i) => {
+    let s = 0;
+    for (let k = 0; k < 8; k++) s += wave[from + i * SKIP + k];
+    return Math.max(-1, Math.min(1, (s / 8) * gain));
+  });
+  const out = new Float32Array(KNOT * 3);
+  let far = 0;
+  for (let i = 0; i < KNOT; i++) far = Math.max(far, Math.hypot(at[i], at[i + LAG], at[i + 2 * LAG]));
+  // inside a ball of 1, so it stays in its place however it is turned; a quiet one is smaller, but still a shape
+  const size = far > 1 ? 1 / far : far > 0 ? far ** -0.6 : 0;
+  for (let i = 0; i < KNOT; i++) for (let k = 0; k < 3; k++) out[i * 3 + k] = at[i + k * LAG] * size;
+  return out;
+}
+/** `past`: earlier knots, the newest first. */
+export function drawKnot(c: C, r: Rect, past: Float32Array[], turn: number, level: number) {
+  const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+  const R = Math.min(r.w, r.h) * 0.48;
+  // the three directions
+  c.strokeStyle = INK.line;
+  c.lineWidth = 1;
+  c.beginPath();
+  for (const [x, y, z] of [[1, 0, 0], [0, 1, 0], [0, 0, 1]]) {
+    const [a, b] = turned(x, y, z, turn, 0.45);
+    c.moveTo(cx - a * R, cy - b * R); c.lineTo(cx + a * R, cy + b * R);
+  }
+  c.stroke();
+  for (let p = past.length - 1; p >= 0; p--) {
+    const now = p === 0;
+    const w = past[p];
+    c.beginPath();
+    for (let i = 0; i < w.length; i += 3) {
+      const [x, y, z] = turned(w[i], w[i + 1], w[i + 2], turn, 0.45);
+      const k = R / (1 - z * 0.25);
+      if (i) c.lineTo(cx + x * k, cy + y * k); else c.moveTo(cx + x * k, cy + y * k);
+    }
+    c.strokeStyle = now && level > 0.03 ? INK.red : INK.grey;
+    c.globalAlpha = now ? 1 : 0.55 * (1 - p / past.length);
+    c.lineWidth = now ? Math.max(1.4, R / 260) : 1;
     c.stroke();
   }
   c.globalAlpha = 1;

@@ -4,8 +4,9 @@ import { NO_POSITION, type PlayPosition } from '../src/engine/engine';
 import { Stage } from '../src/live/stage';
 import { emptyPattern, hit, type Project } from '../src/model';
 import { placeIn, rangesOf, ringsOf, ringTracks, sectionsOf, TRAIL } from '../src/visual/board/data';
-import { between, cells, layout, MIN_CELL, SHAPES, type Rect } from '../src/visual/board/layout';
-import { COLUMNS, landscape, steady } from '../src/visual/board/shapes';
+import { look, near } from '../src/visual/board/camera';
+import { between, cells, layout, MIN_CELL, planOf, SHAPES, type Rect } from '../src/visual/board/layout';
+import { COLUMNS, knot, landscape, steady, wall } from '../src/visual/board/shapes';
 import { oneBarProject } from './fixtures';
 
 const KICK = 0;
@@ -36,25 +37,35 @@ const on = (p: Project, track: number, pos: PlayPosition, ahead?: Parameters<typ
 describe('Board: layout', () => {
   const sizes = [[1920, 1080], [2560, 1080], [1100, 520], [844, 390], [390, 844], [370, 470]] as const;
   const hits = (a: Rect, b: Rect) => a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01;
-  it('nothing overlaps or leaves the picture, whichever shape is large', () => {
-    for (const [w, h] of sizes) for (let main = 0; main < SHAPES.length; main++) {
-      const all = Object.entries(layout(w, h, main));
-      all.forEach(([name, r], i) => {
-        expect(r.w, name).toBeGreaterThan(40);
-        expect(r.h, name).toBeGreaterThan(40);
-        expect(r.x).toBeGreaterThanOrEqual(0);
-        expect(r.y).toBeGreaterThanOrEqual(0);
-        expect(r.x + r.w).toBeLessThanOrEqual(w);
-        expect(r.y + r.h).toBeLessThanOrEqual(h);
-        for (const [other, q] of all.slice(i + 1)) expect(hits(r, q), `${name} on ${other} at ${w}×${h}`).toBe(false);
-      });
+  const seeds = [0, ...Array.from({ length: 60 }, (_, i) => i * 7919 + 1)];
+  it('nothing overlaps or leaves the picture, whichever shape is large, in any layout', () => {
+    for (const [w, h] of sizes) for (const seed of seeds) for (let main = 0; main < SHAPES.length; main++) {
+      const l = layout(w, h, main, planOf(seed));
+      const all: [string, Rect][] = [...Object.entries(l.shapes), ['song', l.song], ['foot', l.foot]];
+      const bad = all.flatMap(([name, r], i) => [
+        ...(r.w > 40 && r.h > 40 && r.x >= 0 && r.y >= 0 && r.x + r.w <= w + 0.01 && r.y + r.h <= h + 0.01 ? [] : [name]),
+        ...all.slice(i + 1).flatMap(([other, q]) => (hits(r, q) ? [`${name} on ${other}`] : [])),
+      ]);
+      expect(bad, `seed ${seed} at ${w}×${h}`).toEqual([]);
+      const area = (r: Rect) => r.w * r.h;
+      expect(Object.values(l.shapes).every((r) => area(r) <= area(l.shapes[l.big]!)), `seed ${seed} at ${w}×${h}`).toBe(true);
     }
   });
-  it('the song stays where it is, the large place goes round', () => {
+  it('the song stays where it is, and every shape has its turn in the large place', () => {
+    for (const seed of seeds) {
+      const all = SHAPES.map((_, main) => layout(1920, 1080, main, planOf(seed)));
+      expect(new Set(all.map((l) => l.big)).size).toBe(SHAPES.length);
+      for (const l of all) expect(l.song).toEqual(layout(1920, 1080, 0).song);
+    }
     const [a, b] = [layout(1920, 1080, 0), layout(1920, 1080, 1)];
-    expect(b.song).toEqual(a.song);
-    expect(b.wave).toEqual(a.rings);
-    expect(between(a.rings, b.rings, 1)).toEqual(b.rings);
+    // the first of the small ones is the next large one
+    expect(b.shapes.relief).toEqual(a.shapes.rings);
+    expect(between(a.shapes.rings!, b.shapes.relief!, 1)).toEqual(b.shapes.relief);
+  });
+  it('a number is always the same layout, and another number another one', () => {
+    expect(planOf(4821)).toEqual(planOf(4821));
+    expect(new Set(seeds.map((s) => JSON.stringify(planOf(s)))).size).toBe(seeds.length);
+    expect(Object.keys(layout(1920, 1080, 3, planOf(0), 'tunnel').shapes)).not.toContain('tunnel');
   });
   it('parts fill the strip and stay wide enough for a finger; a long song shows the ones around the playhead', () => {
     const few = cells([2, 4, 2], 600, 0);
@@ -66,6 +77,42 @@ describe('Board: layout', () => {
     expect(many.every((c) => c.w >= MIN_CELL - 0.01)).toBe(true);
     expect(cells(new Array(40).fill(1), 370, 39).at(-1)!.i).toBe(39);
     expect(cells([], 370, -1)).toEqual([]);
+  });
+});
+
+describe('Board: camera', () => {
+  const l = layout(1920, 1080, 0);
+  const big = l.shapes.rings!;
+  const small = [l.shapes.relief!, l.shapes.knot!];
+  const T = 8;
+  it('never shows what is outside the stage, and keeps its proportions', () => {
+    for (let n = 0; n < 40; n++) for (let bar = 0; bar <= T; bar += 0.25) {
+      const v = look({ since: bar, into: bar, left: T - bar }, T, n, 5, l.stage, big, small);
+      expect(v.x).toBeGreaterThanOrEqual(l.stage.x - 0.01);
+      expect(v.y).toBeGreaterThanOrEqual(l.stage.y - 0.01);
+      expect(v.x + v.w).toBeLessThanOrEqual(l.stage.x + l.stage.w + 0.01);
+      expect(v.y + v.h).toBeLessThanOrEqual(l.stage.y + l.stage.h + 0.01);
+      expect(v.w / v.h).toBeCloseTo(l.stage.w / l.stage.h);
+    }
+  });
+  it('everything is seen when shapes change places and when the part ends; short parts are left alone', () => {
+    const at = (since: number, into: number, left: number) => near({ since, into, left }, T);
+    expect([at(0, 0, 8), at(1, 1, 7), at(8, 8, 8), at(5, 5, 0)]).toEqual([0, 0, 0, 0]);
+    expect(at(4, 4, 4)).toBe(1);
+    expect(at(4, Infinity, Infinity)).toBe(1);
+    for (let b = 0; b <= 2; b += 0.1) expect(at(b, b, 2 - b)).toBeLessThan(0.05);
+  });
+  it('moves slowly: no jump inside a turn, nor where a held part begins again', () => {
+    for (let n = 0; n < 20; n++) {
+      let was = l.stage;
+      for (let i = 0; i <= 8 * 60; i++) {
+        const bar = i / 60;
+        // the part is four bars long and goes round
+        const now = look({ since: bar, into: bar % 4, left: 4 - (bar % 4) }, T, n, 5, l.stage, big, small);
+        expect(Math.abs(now.x - was.x) + Math.abs(now.w - was.w)).toBeLessThan(l.stage.w * 0.05);
+        was = now;
+      }
+    }
   });
 });
 
@@ -127,6 +174,23 @@ describe('Board: sound to picture', () => {
     const l = landscape(spec, 48000);
     expect(l.length).toBe(COLUMNS);
     expect(l.indexOf(Math.max(...l))).toBeLessThan(COLUMNS / 4);
+  });
+  it('a pure tone makes an oval, silence a point', () => {
+    const tone = Float32Array.from({ length: 8192 }, (_, i) => 0.5 * Math.sin((i / 480) * Math.PI * 2));
+    const k = knot(tone, 1);
+    const [a, b] = [0, 240 * 3].map((i) => [k[i], k[i + 1], k[i + 2]]);
+    // one turn later it is at the same place
+    a.forEach((v, i) => expect(b[i]).toBeCloseTo(v, 2));
+    const soft = Math.max(...knot(tone, 0.2));
+    expect(soft).toBeGreaterThan(0.2);
+    expect(soft).toBeLessThan(Math.max(...k));
+    const loud = knot(tone, 9);
+    for (let i = 0; i < loud.length; i += 3) expect(Math.hypot(loud[i], loud[i + 1], loud[i + 2])).toBeLessThanOrEqual(1.0001);
+    expect(knot(new Float32Array(8192), 4).every((v) => v === 0)).toBe(true);
+  });
+  it('the walls of the tunnel go once round without a gap', () => {
+    expect([0, 0.25, 0.5, 0.75, 1].map(wall)).toEqual([[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]]);
+    for (let u = 0; u < 1; u += 0.01) expect(Math.hypot(wall(u)[0] - wall(u + 0.01)[0], wall(u)[1] - wall(u + 0.01)[1])).toBeLessThan(0.1);
   });
   it('the wave stands still: it starts where it goes up through zero', () => {
     const wave = Float32Array.from({ length: 4096 }, (_, i) => Math.sin((i + 37) / 40));

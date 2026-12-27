@@ -3,8 +3,10 @@ import type { ScopeRead } from '../../engine/scope';
 import type { Project } from '../../model';
 import type { VisualSignal } from '../signal';
 import { placeIn, rangesOf, ringsOf, ringTracks, sectionsOf, type Ahead, type Note, type Ring, type Sections } from './data';
-import { between, ease, layout, SHAPES, type Places } from './layout';
-import { COLUMNS, corners, drawFoot, drawRelief, drawRings, drawSong, drawWave, INK, landscape, shot } from './shapes';
+import { look } from './camera';
+import { loadFont } from './font';
+import { between, ease, layout, planOf, SHAPES, type Places, type Plan, type Rect, type ShapeId } from './layout';
+import { COLUMNS, corners, drawFoot, drawGlobe, drawKnot, drawRelief, drawRings, drawSong, drawTunnel, drawWave, INK, knot, landscape, shot } from './shapes';
 
 export interface BoardView {
   project: Project;
@@ -21,7 +23,11 @@ export interface BoardOptions {
   intensity: () => number;
   words: () => { bar: string; next: string; silence: string };
   foot: (v: BoardView) => [string, string];
-  /** reduced motion: no pulses, and the shapes stay where they are */
+  /** the number of the layout (`planOf`) */
+  seed: () => number;
+  /** goes in to a shape between two changes */
+  camera: () => boolean;
+  /** reduced motion: no pulses, no camera, nothing flies, and the shapes stay where they are */
   still: boolean;
 }
 
@@ -62,18 +68,30 @@ export class Board {
   private fired = new Map<number, ({ at: number; note: Note | null } | undefined)[]>();
   private struck = new Map<number, number>();
   private waves: Float32Array[] = [new Float32Array(512)];
+  private knots: Float32Array[] = [];
   private waveAt = 0;
   private gain = 1;
   private rows: Float32Array[] = Array.from({ length: DEPTH }, () => new Float32Array(COLUMNS));
   private rowAt = 0;
 
   private main = 0;
-  private from = 0;
+  /** what is on screen now, and what was when the last move began */
+  private shown: Places['shapes'] = {};
+  private from: Places['shapes'] = {};
+  private view: Rect | null = null;
+  private viewFrom: Rect | null = null;
   private moved = -Infinity;
+  private plan: Plan = planOf(0);
+  private seed = 0;
+  private filmed = false;
+  private turns = 0;
+  /** steps the turning shapes have turned for */
+  private spin = 0;
   private turnedAt = 0;
   private section = -2;
 
   constructor(private canvas: HTMLCanvasElement, private o: BoardOptions) {
+    loadFont();
     this.c = canvas.getContext('2d', { alpha: false })!;
     this.ro = new ResizeObserver(() => { this.resize(); if (!this.raf) return; this.draw(performance.now(), 0); });
     this.ro.observe(canvas);
@@ -153,18 +171,48 @@ export class Board {
     this.section = section;
     if (first || soon || this.o.still) return;
     this.turnedAt = this.g;
-    this.from = this.main;
-    this.main = (this.main + 1) % SHAPES.length;
-    this.moved = now;
+    this.turns++;
+    this.main++;
+    this.move(now);
+  }
+  /** Something goes elsewhere: from where everything is this moment. */
+  private move(now: number) {
+    this.from = this.shown;
+    this.viewFrom = this.view;
+    this.moved = this.o.still ? -Infinity : now;
   }
 
   private places(now: number): Places {
-    const to = layout(this.w, this.h, this.main);
+    const to = layout(this.w, this.h, this.main, this.plan, this.o.still ? 'tunnel' : undefined);
     const k = ease((now - this.moved) / 1000 / MOVE);
-    if (k >= 1) return to;
-    const a = layout(this.w, this.h, this.from);
-    for (const id of SHAPES) to[id] = between(a[id], to[id], k);
+    if (k < 1) {
+      // one that comes or goes grows out of its middle, or shrinks into it
+      const point = (r: Rect): Rect => ({ x: r.x + r.w / 2, y: r.y + r.h / 2, w: 0, h: 0 });
+      const mid: Places['shapes'] = {};
+      for (const id of SHAPES) {
+        const a = this.from[id], b = to.shapes[id];
+        if (a || b) mid[id] = between(a ?? point(b!), b ?? point(a!), k);
+      }
+      to.shapes = mid;
+    }
+    this.shown = to.shapes;
     return to;
+  }
+
+  /** The piece of the stage that fills it. */
+  private film(pl: Places, at: { i: number; bar: number }, phase: number, now: number): Rect {
+    let to = pl.stage;
+    if (this.filmed && this.g >= 0) {
+      const target = layout(this.w, this.h, this.main, this.plan).shapes;
+      const into = at.bar + (phase % 16) / 16;
+      const part = this.sections.song ? this.sections.items[at.i] : undefined;
+      to = look(
+        { since: Math.max(0, (phase - this.turnedAt) / 16), into: part ? into : Infinity, left: part ? part.bars - into : Infinity },
+        TURN, this.turns, this.seed, pl.stage, target[pl.big]!, SHAPES.flatMap((id) => (id !== pl.big && target[id] ? [target[id]!] : [])),
+      );
+    }
+    const k = ease((now - this.moved) / 1000 / MOVE);
+    return (this.view = k < 1 && this.viewFrom ? between(this.viewFrom, to, k) : to);
   }
 
   private listen(now: number, playing: boolean) {
@@ -178,6 +226,10 @@ export class Board {
       this.gain += (Math.min(4, 0.85 / Math.max(0.02, top)) - this.gain) * (top * this.gain > 1 ? 0.5 : 0.02);
       this.waves.unshift(shot(read.wave, this.gain));
       this.waves.length = Math.min(this.waves.length, GHOSTS);
+      if (this.shown.knot) {
+        this.knots.unshift(knot(read.wave, this.gain));
+        this.knots.length = Math.min(this.knots.length, GHOSTS);
+      }
     }
     if (playing && now - this.rowAt >= ROW_MS) {
       this.rowAt = now;
@@ -194,22 +246,27 @@ export class Board {
     this.listen(now, v.playing);
     const { items, song } = this.sections;
     const at = placeIn(this.sections, v.pos.g < 0 ? { ...v.pos, bar: Math.max(0, v.pos.bar), pattern: v.project.current } : v.pos);
+    const seed = this.o.seed(), film = this.o.camera() && !this.o.still;
+    if (seed !== this.seed || film !== this.filmed) {
+      // the first picture is simply there
+      if (this.view) this.move(now);
+      this.seed = seed;
+      this.filmed = film;
+      this.plan = planOf(seed);
+    }
     this.turn(at.i, now);
     const pl = this.places(now);
     const phase = this.phase(now);
+    const view = this.film(pl, at, phase, now);
     const depth = this.o.intensity();
     const kick = this.o.still ? 0 : Math.min(1, sig.kick * depth);
-
-    c.fillStyle = INK.back;
-    c.fillRect(0, 0, this.w, this.h);
-    drawRelief(c, pl.relief, this.rows, v.playing ? Math.min(1, (now - this.rowAt) / ROW_MS) : 0, DEPTH, v.playing, 0.7 + 0.3 * depth);
-    drawWave(c, pl.wave, this.waves, sig.level);
-    drawRings(c, pl.rings, {
+    if (v.playing && !this.o.still) this.spin += (dt * 1000) / this.stepMs();
+    const slide = v.playing ? Math.min(1, (now - this.rowAt) / ROW_MS) : 0;
+    const notes = {
       rings: this.rings,
-      names: this.tracks.map((t) => v.project.tracks[t].name),
       phase: phase % 16,
       playing: v.playing,
-      heard: (i, s) => {
+      heard: (i: number, s: number) => {
         const f = this.fired.get(this.tracks[i])?.[s];
         if (!f) return null;
         const steps = (now - f.at) / this.stepMs();
@@ -217,10 +274,35 @@ export class Board {
         const over = Math.max(0, steps - (f.note?.len ?? 1));
         return { note: f.note, steps, heat: (0.55 + 0.45 * Math.exp(-steps)) * Math.exp(-over * this.stepMs() / 260) };
       },
-      flash: (i) => (this.o.still ? 0 : Math.exp(-(now - (this.struck.get(this.tracks[i]) ?? -Infinity)) / 180) * Math.min(1, depth)),
-      kick,
-    });
-    SHAPES.forEach((id) => corners(c, pl[id]));
+      flash: (i: number) => (this.o.still ? 0 : Math.exp(-(now - (this.struck.get(this.tracks[i]) ?? -Infinity)) / 180) * Math.min(1, depth)),
+    };
+    const draw: Record<ShapeId, (r: Rect) => void> = {
+      rings: (r) => drawRings(c, r, { ...notes, names: this.tracks.map((t) => v.project.tracks[t].name), kick }),
+      relief: (r) => drawRelief(c, r, this.rows, slide, DEPTH, v.playing, 0.7 + 0.3 * depth),
+      knot: (r) => drawKnot(c, r, this.knots, (this.spin / 128) * Math.PI * 2 + 0.6, sig.level),
+      tunnel: (r) => drawTunnel(c, r, notes),
+      globe: (r) => drawGlobe(c, r, this.rows, slide, v.playing),
+      wave: (r) => drawWave(c, r, this.waves, sig.level),
+    };
+
+    c.fillStyle = INK.back;
+    c.fillRect(0, 0, this.w, this.h);
+    c.save();
+    c.beginPath();
+    c.rect(pl.stage.x, pl.stage.y, pl.stage.w, pl.stage.h);
+    c.clip();
+    const zoom = pl.stage.w / view.w;
+    c.scale(zoom, zoom);
+    c.translate(-view.x, -view.y);
+    // the large one last: it goes over the others while they change places
+    for (const id of [...SHAPES.filter((x) => x !== pl.big), pl.big]) {
+      const r = pl.shapes[id];
+      if (!r || r.w < 16 || r.h < 16) continue;
+      if (r.x > view.x + view.w || r.x + r.w < view.x || r.y > view.y + view.h || r.y + r.h < view.y) continue;
+      draw[id](r);
+      corners(c, r);
+    }
+    c.restore();
 
     const { jump, hold } = v.ahead;
     const find = (start: number) => items.findIndex((x) => x.start === start);
