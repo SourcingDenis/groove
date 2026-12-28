@@ -73,7 +73,7 @@
   {#if pages > 1}
     <div class="pager" role="tablist" aria-label={tl('Tracks')}>
       {#each Array.from({ length: pages }) as _, i}
-        <button role="tab" class:sel={i === shown} aria-selected={i === shown} onclick={() => (page = i)}>{i * PER_PAGE + 1}–{Math.min(project.tracks.length, i * PER_PAGE + PER_PAGE)}</button>
+        <button role="tab" class:sel={i === shown} aria-selected={i === shown} onclick={() => (page = i)}>{i * PER_PAGE + 1 < Math.min(project.tracks.length, i * PER_PAGE + PER_PAGE) ? `${i * PER_PAGE + 1}–${Math.min(project.tracks.length, i * PER_PAGE + PER_PAGE)}` : i * PER_PAGE + 1}</button>
       {/each}
     </div>
   {/if}
@@ -131,7 +131,7 @@
 
 <style>
   .page { display: flex; flex-direction: column; gap: 6px; }
-  .pager { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; }
+  .pager { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; }
   .board { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)) minmax(0, 1fr); gap: 2px; border-radius: var(--r-panel); overflow: hidden; }
   /* on a computer the master is wider: its release is written out in full */
   .dense .board { grid-template-columns: repeat(var(--n), minmax(0, 1fr)) minmax(116px, 1.3fr); }

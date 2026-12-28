@@ -162,6 +162,16 @@
     return () => cancelAnimationFrame(id);
   });
 
+  // the open stage stays in sight where the row of them scrolls
+  $effect(() => {
+    void stage;
+    void tick().then(() => {
+      const cur = document.querySelector<HTMLElement>('.guide nav .cur');
+      const row = cur?.closest('ol');
+      if (cur && row) row.scrollLeft += cur.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - cur.offsetWidth) / 2;
+    });
+  });
+
   // --- moving between stages ---
   let titleEl: HTMLHeadingElement | undefined = $state();
   async function go(s: Stage) {
@@ -579,12 +589,14 @@
   footer { flex: 0 0 auto; border-top: 1px solid var(--divider); background: var(--surface-1); }
   .foot { flex-direction: row; align-items: center; gap: var(--s-1); padding-block: var(--s-2); }
   .plain { display: inline-flex; align-items: center; gap: 4px; padding: 0 var(--s-2); background: transparent; color: var(--text-2); white-space: nowrap; }
-  .go { margin-left: auto; min-height: 48px; padding: 0 var(--s-4); font-weight: 700; white-space: nowrap; color: var(--on-text); background: var(--on); }
+  .go { margin-left: auto; min-width: 0; min-height: 48px; padding: 0 var(--s-4); font-weight: 700; white-space: nowrap; color: var(--on-text); background: var(--on); }
 
   @media (max-width: 599px) {
     .col { padding: var(--s-3); }
     nav button { padding: 0 4px; min-width: 38px; justify-content: center; }
     nav button:not(.cur) .nm, .plain .t { display: none; }
+    /* a long word at the open stage: the row scrolls */
+    ol { overflow-x: auto; scrollbar-width: none; }
     h1 { font-size: var(--fs-display); }
     .lead p { font-size: var(--fs-body); }
     .styles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -605,8 +617,17 @@
     header { padding: var(--s-1); gap: 0; }
     ol { gap: 0; }
     nav button { padding: 0 2px; min-width: 34px; }
-    /* a long word at the open stage: the row scrolls */
-    ol { overflow-x: auto; scrollbar-width: none; }
+    /* «Take · Next: Chords» is longer than the row in some languages: it takes a second line */
+    .plain { flex: 0 0 auto; padding: 0 var(--s-1); font-size: var(--fs-label); }
+    .go { white-space: normal; line-height: 1.2; font-size: var(--fs-label); }
+  }
+  /* a phone on its side: the parts get thinner, so the buttons under them are in sight */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .col { padding-block: var(--s-2); gap: var(--s-2); }
+    h1 { font-size: var(--fs-title); }
+    .lead p { display: none; }
+    .lane { height: 18px; }
+    .lane.now { height: 48px; }
   }
   @media (prefers-reduced-motion: no-preference) { .lane { transition: height .18s ease-out; } }
 </style>
