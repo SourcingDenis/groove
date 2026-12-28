@@ -34,6 +34,7 @@
   import { installRanges } from './range';
   import QuantizeSlider from './QuantizeSlider.svelte';
   import PianoRoll from './PianoRoll.svelte';
+  import RackPage from './rack/RackPage.svelte';
   import SessionView from './SessionView.svelte';
   import ArrangementView from './ArrangementView.svelte';
   import SoundPage from './SoundPage.svelte';
@@ -49,7 +50,7 @@
   import Guide from './Guide.svelte';
   import { genFromStyle } from './simple/gen.svelte';
   import { guideProject } from '../lab/guide';
-  import GenerateSheet from './GenerateSheet.svelte';
+  import GenerateSheet, { GEN_KINDS } from './GenerateSheet.svelte';
   import ProjectSheet from './ProjectSheet.svelte';
   import ProjectsHome from './ProjectsHome.svelte';
   import AccountPanel from './AccountPanel.svelte';
@@ -723,6 +724,8 @@
   }
 
   const desktop = $derived(isDesktop());
+  // the rack has no place on a smaller screen: the window was narrowed, or the layout switched
+  $effect(() => { if (!desktop && section === 'rack') section = 'create'; });
 
   // Song: play the arrangement instead of the clips (needs blocks on the timeline)
   function toggleSong() {
@@ -937,6 +940,18 @@
       }} />
 {/snippet}
 
+{#snippet rackPane()}
+    <RackPage {project} {store} {engine} {pos} {playing} {queued} onHits={(fn) => (boardHit = fn)} onToggle={() => void toggle()} onPlayFrom={(b) => void playFrom(b)} onMix={() => (section = 'mix')}
+      onEdit={(t, s) => { section = 'create'; editClip(t, s); }}
+      onAdd={(t) => {
+        pickTrack(t);
+        if (GEN_KINDS.includes(project.tracks[t].kind)) { genFor = t; return; }
+        section = 'create';
+        store.createClip(t, project.current);
+        editClip(t, project.current);
+      }} />
+{/snippet}
+
 {#snippet mixerPane()}
     <MixerPage {project} {store} {engine} {playing} />
 {/snippet}
@@ -1010,7 +1025,7 @@
 {:else if home}
   <ProjectsHome {library} version={libVersion} onOpen={showProject} onGuide={() => openGuide(true)} onSettings={() => (sheet = 'settings')} onAccount={() => (sheet = 'account')} />
 {:else if desktop}
-  <DesktopShell view={section} onView={(v) => { section = v; visuals = false; }} {topBar} {ideasPane} {createPane} {stepsPane} {soundPane} {arrangePane} {mixerPane} {performPane} />
+  <DesktopShell view={section} onView={(v) => { section = v; visuals = false; }} {topBar} {ideasPane} {createPane} {stepsPane} {soundPane} {rackPane} {arrangePane} {mixerPane} {performPane} />
 {:else if phone}
   <div class="shell phone">
     <SimpleShell

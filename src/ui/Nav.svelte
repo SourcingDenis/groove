@@ -1,20 +1,22 @@
 <script lang="ts">
   import Icon, { type IconName } from './Icon.svelte';
   import { tl } from '../i18n.svelte';
-  export type ViewId = 'ideas' | 'create' | 'arrange' | 'mix' | 'perform';
+  export type ViewId = 'ideas' | 'create' | 'rack' | 'arrange' | 'mix' | 'perform';
   const VIEWS: { id: ViewId; label: string; icon: IconName }[] = [
     { id: 'ideas', label: 'Ideas', icon: 'nav-ideas' },
     { id: 'create', label: 'Create', icon: 'nav-create' },
+    { id: 'rack', label: 'Rack', icon: 'nav-rack' },
     { id: 'arrange', label: 'Arrange', icon: 'nav-arrange' },
     { id: 'mix', label: 'Mix', icon: 'nav-mix' },
     { id: 'perform', label: 'Perform', icon: 'nav-perform' },
   ];
-  /** `fixed`: pinned to the screen (bottom bar below 600 px, side rail from 600 px); otherwise a plain side rail inside a grid cell */
-  let { view, onView, fixed = true }: { view: ViewId; onView: (v: ViewId) => void; fixed?: boolean } = $props();
+  /** `rack`: a wide screen, where the devices of the rack have room.
+   *  `fixed`: pinned to the screen (bottom bar below 600 px, side rail from 600 px); otherwise a plain side rail inside a grid cell */
+  let { view, onView, fixed = true, rack = false }: { view: ViewId; onView: (v: ViewId) => void; fixed?: boolean; rack?: boolean } = $props();
 </script>
 
 <nav class="nav" class:fixed data-tour="tabs" aria-label={tl('Views')}>
-  {#each VIEWS as v}
+  {#each VIEWS.filter((v) => rack || v.id !== 'rack') as v}
     <button class:sel={v.id === view} aria-current={v.id === view ? 'page' : undefined} onclick={() => onView(v.id)}>
       <span class="ico" aria-hidden="true"><Icon name={v.icon} size={26} /></span>
       <span class="lbl">{tl(v.label)}</span>

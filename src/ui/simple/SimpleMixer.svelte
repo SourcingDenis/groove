@@ -37,7 +37,7 @@
   }
   function setVol(c: Column, db: number) {
     if (balance?.id !== c.id) hold(c);
-    atLevel(balance!.of, db, FADER_MIN).forEach((v, i) => { if (project.tracks[c.tracks[i]].vol !== v) store.setMix(c.tracks[i], 'vol', v); });
+    store.setVols(atLevel(balance!.of, db, FADER_MIN).map((vol, i) => ({ track: c.tracks[i], vol })));
   }
   function mute(c: Column) {
     const to = !columnMuted(project, c);

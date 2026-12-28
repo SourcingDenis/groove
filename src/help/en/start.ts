@@ -40,13 +40,14 @@ export const start = {
 
   screens: {
     title: 'Where everything is',
-    summary: 'The five views on a computer and a tablet, the three screens of a phone, and the top bar.',
+    summary: 'The views on a computer and a tablet, the three screens of a phone, and the top bar.',
     keywords: 'interface map layout navigation tabs menu desktop tablet mobile shortcuts keyboard keys hotkeys',
     blocks: [
-      h('Computer and tablet: five views'),
+      h('Computer and tablet: the views'),
       table(
         ['[[Ideas]]', 'A notebook for sound: record, spark a random line, keep a loop. See [Ideas](ideas).'],
         ['[[Create]]', 'The clip grid, the editor of the selected clip and the sound of its track. Most of the work happens here.'],
+        ['[[Rack]]', 'Only on a computer: every part as a device, wired together, with its steps and a Play of its own. See [The rack](rack).'],
         ['[[Arrange]]', 'The timeline: scenes become a song. See [Arrangement](arrangement).'],
         ['[[Mix]]', 'Levels, panning, sends, sidechain and the master. See [Mixer](mixer).'],
         ['[[Perform]]', 'Pads, keyboard, XY pad, FILL and mute scenes. See [Play live](perform).'],
