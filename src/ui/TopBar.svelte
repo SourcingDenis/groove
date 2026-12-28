@@ -49,8 +49,9 @@
     onShareLink: () => void;
     onRender: () => void;
     onStems: () => void;
+    onRelease: () => void;
     onLive: () => void;
-    onDaw: (daw: import('../export/daw').DawId) => void;
+    onDaw: (daw: import('../export/daw').AnyDaw) => void;
     onVisuals: () => void;
     onUndo: () => void;
     onRedo: () => void;
@@ -95,7 +96,7 @@
     {#if sketch.until !== null}
       <button class="sketch" onclick={p.onEndSketch} aria-label={tl('Sketching: {time} left. End now', { time: sketchClock() })} title={tl('End the sketch now')}>✎ {sketchClock()}</button>
     {/if}
-    <ExportMenu busy={p.busy} recSet={p.recSet} renderHint={p.renderHint} stemsHint={p.stemsHint} onShareLink={p.onShareLink} onRender={p.onRender} onStems={p.onStems} onLive={p.onLive} onDaw={p.onDaw} />
+    <ExportMenu busy={p.busy} recSet={p.recSet} renderHint={p.renderHint} stemsHint={p.stemsHint} onShareLink={p.onShareLink} onRender={p.onRender} onStems={p.onStems} onRelease={p.onRelease} onLive={p.onLive} onDaw={p.onDaw} />
     <button class:on={p.visuals} aria-pressed={p.visuals} onclick={p.onVisuals} title={tl('Visuals')}><Icon name="spark" size={18} /><span class="word">&nbsp;{tl('Visuals')}</span></button>
     <button data-tour="settings" onclick={p.onSettings} aria-haspopup="dialog" aria-label={tl('Settings')} title={tl('Settings')}><Icon name="settings" size={18} /></button>
   </div>

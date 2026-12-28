@@ -1,9 +1,9 @@
 import { defaultProject, migrate, type Project } from '../model';
 import { fileName, fromFile, toFile } from '../projects';
-import { newId, registerSample } from '../engine/samples';
+import { getSample, newId, registerSample } from '../engine/samples';
 import {
   autosave, createProject, deleteProject, FIRST_NAME, listProjects, loadSample, openCurrent, openProject,
-  readProject, renameProject, restoreProject, saveSample, swapProject, type ProjectMeta,
+  changeVersions, deleteVersions, readProject, readVersions, renameProject, restoreProject, saveSample, swapProject, type ProjectMeta,
 } from './persist';
 import type { Store } from './store';
 
@@ -146,17 +146,20 @@ export class Library {
   /** What `remove` needs to be undone. */
   async snapshot(id: string) {
     if (id === this.current?.id) await this.saver?.flush();
-    return readProject(id);
+    const rec = await readProject(id);
+    return rec && { rec, versions: await readVersions(id) };
   }
 
-  async restore(rec: NonNullable<Awaited<ReturnType<Library['snapshot']>>>) {
+  async restore({ rec, versions }: NonNullable<Awaited<ReturnType<Library['snapshot']>>>) {
     await restoreProject(rec);
+    if (versions.list.length) await changeVersions(rec.id, () => versions).catch(() => {});
     this.changed();
   }
 
   async remove(id: string) {
     if (id === this.current?.id) await this.saver?.flush();
     await deleteProject(id);
+    await deleteVersions(id);
     if (id !== this.current?.id) { this.changed(); return; }
     this.current = null;
     const next = (await listProjects())[0];
@@ -180,14 +183,30 @@ export class Library {
 
   /** Imports a `.groove` file as a new project; samples get new ids so they never overwrite this browser's. Throws on a bad file. */
   async importFile(text: string): Promise<void> {
+    const { name, project } = await this.readFile(text);
+    await this.create(name, project);
+  }
+
+  /**
+   * A `.groove` file's beat with its samples kept in this browser, not made a project yet. A sample that `beside` holds
+   * too keeps its id there, so the two beats can be compared. Throws on a bad file.
+   */
+  async readFile(text: string, beside?: Project): Promise<{ name: string; project: Project }> {
     const { name, project, samples } = fromFile(text);
     const ids: Record<string, string> = {};
+    const here = new Map<string, Blob>();
+    for (const t of beside?.tracks ?? []) {
+      const b = t.sample && !here.has(t.sample) ? await loadSample(t.sample) : null;
+      if (b) here.set(t.sample!, b);
+    }
     for (const [old, blob] of Object.entries(samples)) {
+      const known = await sameBlob(blob, here);
+      if (known) { ids[old] = known; continue; }
       ids[old] = newId();
       await saveSample(ids[old], blob);
     }
     for (const t of project.tracks) if (t.sample) t.sample = ids[t.sample] ?? null;
-    await this.create(name, project);
+    return { name, project };
   }
 
   private async show(p: Project) {
@@ -197,12 +216,25 @@ export class Library {
     await this.loadSamples(p);
   }
 
-  private async loadSamples(p: Project) {
+  /** Decodes the samples of `p` that are not decoded yet: an older version may use others than the open beat. */
+  async loadSamples(p: Project) {
     for (const t of p.tracks) {
-      if (!t.sample) continue;
+      if (!t.sample || getSample(t.sample)) continue;
       const blob = await loadSample(t.sample);
       if (blob) await registerSample(t.sample, blob).catch(() => {});
     }
     this.onSamples?.();
   }
+}
+
+/** The id of the blob in `all` with the same bytes. */
+async function sameBlob(blob: Blob, all: Map<string, Blob>): Promise<string | null> {
+  let bytes: Uint8Array | undefined;
+  for (const [id, b] of all) {
+    if (b.size !== blob.size) continue;
+    bytes ??= new Uint8Array(await blob.arrayBuffer());
+    const other = new Uint8Array(await b.arrayBuffer());
+    if (bytes.every((x, i) => x === other[i])) return id;
+  }
+  return null;
 }

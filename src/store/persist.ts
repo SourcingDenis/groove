@@ -2,6 +2,7 @@ import { openDB } from 'idb';
 import { migrate, type Key, type Project } from '../model';
 import type { UserPreset } from '../presets';
 import type { Idea } from '../ideas';
+import { emptyLog, type VersionLog } from '../versions';
 import type { SyncState } from './sync';
 
 const KEY = 'project';
@@ -144,6 +145,36 @@ export async function deleteProject(id: string): Promise<void> {
     const d = await db();
     await d.delete('projects', id);
     if ((await d.get('kv', CURRENT)) === id) await d.delete('kv', CURRENT);
+  } catch {
+    /* ignore */
+  }
+}
+
+// --- versions (versions.ts): one entry per project. In `kv`, because a store of their own would need a new database version,
+// and that cannot open while another tab still holds the old one ---
+
+const versionsKey = (id: string) => `versions:${id}`;
+
+export async function readVersions(id: string): Promise<VersionLog> {
+  try {
+    return ((await (await db()).get('kv', versionsKey(id))) as VersionLog | undefined) ?? emptyLog();
+  } catch {
+    return emptyLog();
+  }
+}
+
+/** Changes the log as it is stored now, in one transaction, so that two tabs add to it and do not write over each other. Throws when storage is blocked. */
+export async function changeVersions(id: string, fn: (log: VersionLog) => VersionLog): Promise<VersionLog> {
+  const tx = (await db()).transaction('kv', 'readwrite');
+  const next = fn(((await tx.store.get(versionsKey(id))) as VersionLog | undefined) ?? emptyLog());
+  await tx.store.put(next, versionsKey(id));
+  await tx.done;
+  return next;
+}
+
+export async function deleteVersions(id: string): Promise<void> {
+  try {
+    await (await db()).delete('kv', versionsKey(id));
   } catch {
     /* ignore */
   }

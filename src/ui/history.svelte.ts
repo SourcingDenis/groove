@@ -4,6 +4,7 @@ import { tl } from '../i18n.svelte';
 import { pitchClassName, SCALES } from '../notes';
 import type { Project } from '../model';
 import type { Store } from '../store/store';
+import type { Difference } from '../versions';
 import { notify } from './toast.svelte';
 
 const WORDS: Record<ChangeKind, () => string> = {
@@ -29,6 +30,30 @@ export function sayWhat(c: Change, after: Project): string {
     : c.kind === 'key' ? `${pitchClassName(after.key.root)} ${tl(SCALES[after.key.scale].label)}`
     : names.length > 3 ? tl('{n} tracks', { n: names.length }) : names.join(', ');
   return more ? `${WORDS[c.kind]()}: ${more}` : WORDS[c.kind]();
+}
+
+/** What a difference between two versions is about: "Notes: Bass, A", "Sound: Lead". */
+export function sayPart(d: Difference): string {
+  const track = tl(d.track);
+  switch (d.part.kind) {
+    case 'clip': return `${tl('Notes')}: ${track} · ${d.scene}`;
+    case 'track': return tl('Track {name}', { name: track });
+    case 'scene': return tl('Scene {name}', { name: d.scene });
+    case 'name': return `${tl('Track name and color')}: ${track}`;
+    case 'sound': case 'effects': case 'mix': return `${WORDS[d.part.kind]()}: ${track}`;
+    default: return WORDS[d.part.kind]();
+  }
+}
+/** What the difference is, from the first version to the second. Empty: no short way to say it. */
+export function sayValues(d: Difference): string {
+  if (d.only) return d.only === 'a' ? tl('only in yours') : tl('only in the other one');
+  if (d.notes) {
+    const { added, removed, changed, moved } = d.notes;
+    const out = [added && tl('added: {n}', { n: added }), removed && tl('removed: {n}', { n: removed }), moved && tl('moved: {n}', { n: moved }), changed && tl('played otherwise: {n}', { n: changed })].filter(Boolean);
+    return out.length ? out.join(', ') : tl('length, automation or what follows');
+  }
+  const some = d.values.slice(0, 4).map((v) => `${v.label.toLowerCase() === d.part.kind ? '' : `${tl(v.label)} `}${tl(v.from)} → ${tl(v.to)}`);
+  return [...some, ...(d.values.length > some.length ? ['…'] : [])].join(', ');
 }
 
 /** The change that is not heard while Undo is held; null when it is not held. */

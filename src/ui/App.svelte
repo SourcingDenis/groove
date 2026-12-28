@@ -43,6 +43,9 @@
   import type { ViewId } from './Nav.svelte';
   import TopBar from './TopBar.svelte';
   import HistorySheet from './HistorySheet.svelte';
+  import ReleaseSheet from './ReleaseSheet.svelte';
+  import { keep } from '../versions';
+  import { changeVersions } from '../store/persist';
   import { comparing, hearBefore, hearNow } from './history.svelte';
   import ShrunkNote from './ShrunkNote.svelte';
   import SimpleShell from './simple/SimpleShell.svelte';
@@ -215,7 +218,7 @@
     visuals = !(visuals && section === 'perform');
     section = 'perform';
   }
-  let sheet = $state<'project' | 'settings' | 'account' | 'history' | null>(null);
+  let sheet = $state<'project' | 'settings' | 'account' | 'history' | 'release' | null>(null);
   // the generator, opened from Steps or Clips on a track
   let genFor = $state<number | null>(null);
   // Generate makes new clips; a clip that has notes gets Develop, under the steps or the roll
@@ -320,7 +323,7 @@
   }
   function onKey(e: KeyboardEvent) {
     const el = e.target as HTMLElement | null;
-    if (home || guide || editing || touring || help.open !== null || sheet === 'project' || sheet === 'account' || sheet === 'history') return; // the step editor, the tour and these sheets have their own keys
+    if (home || guide || editing || touring || help.open !== null || sheet === 'project' || sheet === 'account' || sheet === 'history' || sheet === 'release') return; // the step editor, the tour and these sheets have their own keys
     const a = keyAction(e);
     if (!a) return;
     // the settings, the generator or a list has the focus: letters are not notes there, but play and undo always work
@@ -502,13 +505,22 @@
       busy = false;
     }
   }
-  async function exportToDaw(daw: import('../export/daw').DawId) {
+  async function exportToDaw(daw: import('../export/daw').AnyDaw) {
     busy = true;
     failure = '';
     notice = tl('Rendering…');
     try {
-      const { exportDaw, DAW_NAMES } = await import('../export/daw');
       const base = fileBase();
+      if (daw === 'dawproject') {
+        const { exportDawproject } = await import('../export/dawproject');
+        const data = await exportDawproject(project, base, (done, total) => {
+          notice = tl('Rendering stems: {done} of {total}', { done: Math.min(done + 1, total), total });
+        });
+        download(new Blob([data as BlobPart], { type: 'application/octet-stream' }), `${base}.dawproject`);
+        notice = tl('Done: {name}. Open it in Bitwig Studio, Studio Pro or Cubase 14 and later.', { name: `${base}.dawproject` });
+        return;
+      }
+      const { exportDaw, DAW_NAMES } = await import('../export/daw');
       const data = await exportDaw(project, base, daw, i18n.lang, (done, total) => {
         notice = tl('Rendering stems: {done} of {total}', { done: Math.min(done + 1, total), total });
       });
@@ -569,6 +581,12 @@
     if (r.status === 'toobig') failure = tl('This beat is too big for a link: use Export file instead.');
     else if (r.status === 'failed') failure = tl('Could not share the link.');
     else if (r.status === 'copied') notice = tl('Link copied');
+    // what was sent is what an answer will be joined against
+    const id = library.current?.id;
+    if (id && (r.status === 'shared' || r.status === 'copied')) {
+      const sent = store.get();
+      await changeVersions(id, (l) => keep(l, { id: newId(), name: tl('Sent as a link'), at: Date.now(), project: sent })).catch(() => {});
+    }
     if (r.samples.length && (r.status === 'shared' || r.status === 'copied')) {
       notice = `${notice} ${tl('Samples stay on this device: {names}.', { names: r.samples.join(', ') })}`.trim();
     }
@@ -620,7 +638,7 @@
   onMount(() => installRanges(document));
   // projects follow the account; sync never swaps the open one under someone's hands
   let libraryReady = $state(false);
-  library.mayReplace = (gone) => !engine.isPlaying && !rec && !busy && !guide && !editing && !welcome && genFor === null && sheet !== 'history' && (home || !gone);
+  library.mayReplace = (gone) => !engine.isPlaying && !rec && !busy && !guide && !editing && !welcome && genFor === null && sheet !== 'history' && sheet !== 'release' && (home || !gone);
   library.onReplaced = () => { if (!home) notify(tl('Updated from another device')); };
   $effect(() => {
     if (libraryReady && account.email) return untrack(() => startCloud(library, store));
@@ -1034,6 +1052,7 @@
     onShareLink={() => void shareBeatLink()}
     onRender={() => void renderSong()}
     onStems={() => void renderStemsZip()}
+    onRelease={() => (sheet = 'release')}
     onLive={() => void exportToLive()}
     onDaw={(d) => void exportToDaw(d)}
     {visuals}
@@ -1104,6 +1123,7 @@
       onRecSet={() => void toggleSet()}
       onRender={() => void makeAudio()}
       onStems={() => void renderStemsZip()}
+      onRelease={() => (sheet = 'release')}
       onLive={() => void exportToLive()}
       onDaw={(d) => void exportToDaw(d)}
       onShareLink={() => void shareBeatLink()}
@@ -1169,7 +1189,9 @@
 {:else if sheet === 'settings'}
   <SettingsSheet {project} {engine} {midi} {midiVersion} {link} {linkVersion} {liveOut} onTour={() => { if (home) showProject(); startTour('full'); }} onClose={() => (sheet = null)} />
 {:else if sheet === 'history'}
-  <HistorySheet {project} {store} {engine} {playing} onToggle={toggle} onClose={() => (sheet = null)} />
+  <HistorySheet {project} {store} {engine} {library} {playing} onToggle={toggle} onClose={() => (sheet = null)} />
+{:else if sheet === 'release'}
+  <ReleaseSheet {project} name={fileBase()} onBusy={(b) => (busy = b)} onClose={() => (sheet = null)} />
 {:else if sheet === 'account'}
   <Sheet title={tl('Account')} onClose={() => (sheet = null)}><AccountPanel /></Sheet>
 {/if}

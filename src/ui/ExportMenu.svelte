@@ -2,7 +2,7 @@
   import Icon from './Icon.svelte';
   import Popover from './Popover.svelte';
   import DawPicker from './DawPicker.svelte';
-  import type { DawId } from '../export/daw';
+  import type { AnyDaw } from '../export/daw';
   import { tl } from '../i18n.svelte';
 
   /** What leaves Groove: a link, the song as sound, a package for a DAW. */
@@ -14,8 +14,9 @@
     onShareLink: () => void;
     onRender: () => void;
     onStems: () => void;
+    onRelease: () => void;
     onLive: () => void;
-    onDaw: (daw: DawId) => void;
+    onDaw: (daw: AnyDaw) => void;
   }
   let p: Props = $props();
 </script>
@@ -34,6 +35,10 @@
     <button class="item" role="menuitem" disabled={p.busy || p.recSet} onclick={() => { close(); p.onStems(); }}>
       <b>{tl('Export stems (ZIP)')}</b>
       <small>{p.stemsHint}</small>
+    </button>
+    <button class="item" role="menuitem" disabled={p.busy || p.recSet} onclick={() => { close(); p.onRelease(); }}>
+      <b>{tl('Release package')}</b>
+      <small>{tl('Every version of the finished track at once, checked for errors.')}</small>
     </button>
     <DawPicker disabled={p.busy || p.recSet} onPick={(d) => { close(); if (d === 'live') p.onLive(); else p.onDaw(d); }} />
   {/snippet}

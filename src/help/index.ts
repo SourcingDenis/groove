@@ -57,7 +57,9 @@ export const ARTICLES = [
   { id: 'perform', group: 'play', where: ['Pads'], phone: ['Pads'], next: ['clips', 'arrangement', 'controller'] },
   { id: 'controller', group: 'play', where: ['Settings', 'Ableton Link'], phone: ['⋯', 'Settings', 'Ableton Live'], next: ['to-live', 'perform', 'clips'] },
   { id: 'to-live', group: 'play', where: ['Settings', 'Ableton Link'], phone: [], next: ['controller', 'perform', 'projects'] },
-  { id: 'projects', group: 'play', where: ['Projects'], phone: ['⋯', 'Share and export'], next: ['first-beat', 'ideas', 'arrangement'] },
+  { id: 'versions', group: 'play', where: ['History', 'Versions'], phone: ['⋯', 'History', 'Versions'], next: ['projects', 'develop', 'release'] },
+  { id: 'release', group: 'play', where: ['Export', 'Release package'], phone: ['⋯', 'Share and export', 'Release package'], next: ['mixer', 'arrangement', 'projects'] },
+  { id: 'projects', group: 'play', where: ['Projects'], phone: ['⋯', 'Share and export'], next: ['versions', 'release', 'arrangement'] },
 ] as const satisfies readonly ArticleMeta[];
 
 export type ArticleId = (typeof ARTICLES)[number]['id'];
@@ -92,5 +94,5 @@ export const FEATURE_ARTICLES: Record<string, ArticleId[]> = {
   arrange: ['arrangement'],
   mix: ['mixer', 'effects'],
   perform: ['perform'],
-  keep: ['projects', 'ideas'],
+  keep: ['projects', 'versions', 'release', 'ideas'],
 };
