@@ -33,6 +33,11 @@
   </div>
   {#if signInFirst()}<div class="signin"><SignInCta note /></div>{/if}
   {#if location.origin === NEW_SITE}<div class="move"><MoveIn /></div>{/if}
+  <div class="daws">
+    <p>{tl('Goes on into Ableton Live, FL Studio, Cubase, Logic Pro and Pro Tools.')}</p>
+    <ul>{#each ['Ableton Live', 'FL Studio', 'Cubase', 'Logic Pro', 'Pro Tools'] as daw, i (daw)}<li style:--c="var(--track-{i})">{daw}</li>{/each}</ul>
+    <small>{tl('Names are trademarks of their owners. Groove is not affiliated with them.')}</small>
+  </div>
   <div class="in">
     <nav class="start" aria-labelledby="ft-start">
       <h2 id="ft-start">{tl('Get started')}</h2>
@@ -100,6 +105,11 @@
   @keyframes run { to { --run: 400deg; } }
   @keyframes glow { from { opacity: .4; } to { opacity: .85; } }
   @media (prefers-reduced-motion: reduce) { .first, .first::before { animation: none; } }
+  .daws { max-width: 1200px; margin: 0 auto; padding: 40px var(--pad) 0; text-align: center; }
+  .daws p { margin: 0 0 var(--s-3); font: 600 var(--fs-title) var(--font); }
+  .daws ul { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-3); margin-bottom: var(--s-3); }
+  .daws li { padding: 10px 18px; font: 700 var(--fs-title) var(--font); border: 1px solid var(--divider); border-bottom: 3px solid var(--c); border-radius: 10px; }
+  .daws small { font-size: var(--fs-label); color: var(--text-2); }
   h2 { margin: 0 0 var(--s-3); font: 700 var(--fs-title) var(--font); }
   h3 { margin: 0 0 var(--s-1); font: 600 var(--fs-label) var(--font); color: var(--now); }
   ul { list-style: none; margin: 0; padding: 0; }

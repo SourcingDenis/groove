@@ -9,7 +9,7 @@
   import Toast from './Toast.svelte';
   import { notify, notifyUndo, revalidateToast, showToast } from './toast.svelte';
   import Icon from './Icon.svelte';
-  import { barsText, tl } from '../i18n.svelte';
+  import { i18n, barsText, tl } from '../i18n.svelte';
   import { onMount, tick, untrack } from 'svelte';
   import { holdsNotes } from '../engine/sequencer';
   import { genTracks } from '../lab/build';
@@ -495,6 +495,27 @@
       const name = `${fileBase()}-ableton.zip`;
       download(new Blob([data as BlobPart], { type: 'application/zip' }), name);
       notice = tl('Done: {name}. Unzip it, then open the .als file in Live.', { name });
+    } catch (e) {
+      failure = e instanceof Error ? e.message : tl('Could not render');
+      notice = '';
+    } finally {
+      busy = false;
+    }
+  }
+  async function exportToDaw(daw: import('../export/daw').DawId) {
+    busy = true;
+    failure = '';
+    notice = tl('Rendering…');
+    try {
+      const { exportDaw, DAW_NAMES } = await import('../export/daw');
+      const base = fileBase();
+      const data = await exportDaw(project, base, daw, i18n.lang, (done, total) => {
+        notice = tl('Rendering stems: {done} of {total}', { done: Math.min(done + 1, total), total });
+      });
+      if (!data) { notice = tl('No tracks to export: every audible track is empty.'); return; }
+      const name = `${base}-${daw}.zip`;
+      download(new Blob([data as BlobPart], { type: 'application/zip' }), name);
+      notice = tl('Done: {name}. Unzip it and follow README.txt to open it in {daw}.', { name, daw: DAW_NAMES[daw] });
     } catch (e) {
       failure = e instanceof Error ? e.message : tl('Could not render');
       notice = '';
@@ -1014,6 +1035,7 @@
     onRender={() => void renderSong()}
     onStems={() => void renderStemsZip()}
     onLive={() => void exportToLive()}
+    onDaw={(d) => void exportToDaw(d)}
     {visuals}
     onVisuals={showVisuals}
     onEndSketch={() => endSketch(store, false)}
@@ -1083,6 +1105,7 @@
       onRender={() => void makeAudio()}
       onStems={() => void renderStemsZip()}
       onLive={() => void exportToLive()}
+      onDaw={(d) => void exportToDaw(d)}
       onShareLink={() => void shareBeatLink()}
       onShareAudio={() => void shareAudio()}
       onSaveAudio={saveAudio}
