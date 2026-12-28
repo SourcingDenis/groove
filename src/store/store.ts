@@ -1341,6 +1341,18 @@ export class Store {
     });
   }
 
+  /** A ready-made track (`trackIdeas`): the timeline and its sections replaced, in one undo step; the timeline plays. */
+  arrIdea(arr: ArrBlock[], marks: Mark[]): boolean {
+    if (this.project.arr.length && this.sketching()) return false;
+    this.edit((p) => {
+      p.arr = arr.map((b) => ({ ...b }));
+      p.marks = cleanMarks(marks);
+      p.arrLoop = null;
+      p.mode = 'arrangement';
+    });
+    return true;
+  }
+
   arrClear() {
     if (this.sketching()) return;
     this.edit((p) => { p.arr = []; p.mode = 'session'; p.arrLoop = null; });

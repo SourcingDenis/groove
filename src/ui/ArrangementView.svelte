@@ -2,6 +2,8 @@
   import { notifyUndo } from './toast.svelte';
   import Help from './Help.svelte';
   import Icon from './Icon.svelte';
+  import { untrack } from 'svelte';
+  import { trackIdeas, type TrackIdea } from '../trackideas';
   import { doublePress } from './range';
   import { isDesktop } from './layout.svelte';
   import { densityFor } from './layout';
@@ -125,6 +127,22 @@
     if (erase) return;
     if (dragged) { dragged = false; return; }
     tapCell(track, bar);
+  }
+
+  // --- ready-made tracks: whole forms from the clips there already are, open while the timeline is empty ---
+  let showIdeas = $state(untrack(() => !project.arr.length));
+  let ideaSeed = $state(0);
+  const ideas = $derived(showIdeas ? trackIdeas(project, ideaSeed) : []);
+  const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
+  function useIdea(idea: TrackIdea) {
+    // the section names are written in the interface language
+    if (!store.arrIdea(idea.arr, idea.marks.map((m) => ({ ...m, label: tl(m.label) })))) return;
+    sel = null;
+    erase = false;
+    note = '';
+    notifyUndo(tl('{name}: the timeline is laid out', { name: tl(idea.name) }), store);
+    onSongFrom(null);
+    onPlayFrom(0);
   }
 
   // --- arranging by subtraction: start full (or from a form) and take things away ---
@@ -270,6 +288,34 @@
   </div>
   {#if recArr}<p class="hint rec-hint">{playing ? tl('Recording: clips you launch in Clips are written here bar by bar, from bar 1.') : tl('Press Play and launch clips in Clips: they are written here bar by bar, from bar 1.')}</p>{/if}
 
+  <div class="ideas">
+    <div class="ideas-head">
+      <button class="ideas-toggle" aria-expanded={showIdeas} onclick={() => (showIdeas = !showIdeas)}>{tl('Ready-made tracks')}</button>
+      {#if ideas.length}<button onclick={() => ideaSeed++}>{tl('Other variants')}</button>{/if}
+    </div>
+    {#if showIdeas}
+      {#if ideas.length}
+        <ul class="cards">
+          {#each ideas as idea (idea.id)}
+            <li>
+              <button class="card" onclick={() => useIdea(idea)} aria-label={tl('Use {name} and play it', { name: tl(idea.name) })}>
+                <span class="card-name"><Icon name="play" /> {tl(idea.name)}</span>
+                <span class="dim">{clock(idea.seconds)} · {tl('{n} bars', { n: idea.bars })}</span>
+                <svg viewBox="0 0 {idea.bars} {project.tracks.length}" preserveAspectRatio="none" aria-hidden="true">
+                  {#each idea.arr as b (`${b.track}:${b.start}`)}
+                    <rect x={b.start} y={b.track + 0.1} width={b.bars - 0.25} height="0.8" style:fill="var(--clip-{project.tracks[b.track].color})" />
+                  {/each}
+                </svg>
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <p class="hint">{tl('Put notes in a clip first: the tracks are made from your clips.')}</p>
+      {/if}
+    {/if}
+  </div>
+
   <div class="brush" role="group" aria-label={tl('Scene to place')}>
     <button aria-label={tl('Previous scene')} disabled={brush <= 0} onclick={() => (brush = Math.max(0, brush - 1))}><Icon name="left" /></button>
     <span class="scene">{scene(brush)}</span>
@@ -279,7 +325,7 @@
 
   <div class="shape" role="group" aria-label={tl('Shape the song')} data-tour="arr-shape">
     <select aria-label={tl('Length')} bind:value={size}>
-      {#each [16, 32, 64] as n (n)}<option value={n}>{tl('{n} bars', { n })}</option>{/each}
+      {#each [16, 32, 64, 128] as n (n)}<option value={n}>{tl('{n} bars', { n })}</option>{/each}
     </select>
     <button onclick={fill} title={tl('Every clip plays through the whole length: then take things away')}>{tl('Fill everything')}</button>
     <button onclick={layer} title={tl('Tracks come in one by one, then leave in reverse')}>{tl('Layering')}</button>
@@ -387,6 +433,14 @@
   .bar, .brush { display: flex; gap: 6px; align-items: center; }
   .bar button, .brush button, .btns button { padding: 0 10px; }
   .mode { flex: 1; }
+  .ideas { display: flex; flex-direction: column; gap: 6px; }
+  .ideas-head { display: flex; gap: 6px; flex-wrap: wrap; }
+  .ideas-head button { padding: 0 10px; }
+  .ideas-toggle { margin-right: auto; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .card { display: flex; flex-direction: column; align-items: stretch; gap: 4px; width: 100%; height: auto; padding: 8px; text-align: left; }
+  .card-name { font-size: var(--fs-body); }
+  .card svg { width: 100%; height: 56px; }
   .dim { color: var(--text-2); font-size: var(--fs-label); }
   .scene { flex: 1 1 auto; max-width: 16em; min-width: 0; text-align: center; font-size: var(--fs-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .add { white-space: nowrap; margin-left: auto; }

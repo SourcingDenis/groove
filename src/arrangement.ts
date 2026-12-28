@@ -1,8 +1,8 @@
 import { emptyStep, type ArrBlock, type ArrLoop, type Mark, type Pattern, type Project, type Step, type TrackKind } from './model';
 
-/** Arrangement bars are 16 steps; the timeline is at most this long. */
+/** Arrangement bars are 16 steps; the timeline is at most this long: over two minutes at any tempo up to 300. */
 export const BAR_STEPS = 16;
-export const MAX_BARS = 64;
+export const MAX_BARS = 160;
 
 export const blockEnd = (b: ArrBlock) => b.start + b.bars;
 

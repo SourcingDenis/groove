@@ -48,6 +48,8 @@ export const song = {
       ),
       h('Sketch: a timer against perfectionism'),
       p('[[Sketch]] in the top bar runs for 10, 20 or 45 minutes. In that time nothing can be deleted. You go only forward, and judge when the time is up.'),
+      h('A whole track at once'),
+      p('[[Ready-made tracks]] above the timeline offers several forms made from the clips you have, each at least two minutes long: instruments come in and drop out, and a track with a second clip plays it later on. Tap one to lay it out and hear it; [[Other variants]] rolls new ones. It replaces what was on the timeline, and Undo brings that back.'),
       h('Example: 48 bars from two scenes'),
       p('Scene 1 is the full loop, scene 2 the quiet one, and there is the build from [Automation](automation).'),
       table(
@@ -62,7 +64,7 @@ export const song = {
       fix(
         ['▶ plays clips and not my song', 'Switch on [[Arrangement: on]].'],
         ['The song starts from the middle', 'A bar number is chosen as the start. Tap the first one.'],
-        ['There is no room at the end', 'The timeline is 64 bars long. At 124 BPM that is about two minutes. For longer versions record a live set in [Play live](perform).'],
+        ['There is no room at the end', 'The timeline is 160 bars long. At 124 BPM that is about five minutes. For longer versions record a live set in [Play live](perform).'],
         ['Follow actions do not work', 'In the arrangement the timeline decides. They belong to the clip grid.'],
       ),
     ],

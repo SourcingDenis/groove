@@ -30,8 +30,8 @@ describe('blocks', () => {
 
   it('clamps into the timeline', () => {
     expect(placeBlock([], b(0, 0, -3, 2))[0].start).toBe(0);
-    const far = placeBlock([], b(0, 0, 63, 10))[0];
-    expect(far.start + far.bars).toBe(64);
+    const far = placeBlock([], b(0, 0, MAX_BARS - 1, 10))[0];
+    expect(far.start + far.bars).toBe(MAX_BARS);
   });
 
   it('moves, resizes and removes', () => {
@@ -153,7 +153,7 @@ describe('Store: arrangement', () => {
   it('a song from rows stops at the end of the timeline and leaves the play mode alone', () => {
     const s = new Store(plainProject());
     s.setLength(64); // scene 0 is four bars long
-    expect(s.arrFromScenes(Array(20).fill(0))).toBe(MAX_BARS / 4);
+    expect(s.arrFromScenes(Array(MAX_BARS).fill(0))).toBe(MAX_BARS / 4);
     expect(arrBars(s.get().arr)).toBe(MAX_BARS);
     expect(s.get().mode).toBe('session');
   });
@@ -196,7 +196,7 @@ describe('arrangement 2.0', () => {
 
   it('validLoop and loopBetween', () => {
     expect(validLoop(null)).toBeNull();
-    expect(validLoop({ start: 70, bars: 4 })).toEqual({ start: 63, bars: 1 });
+    expect(validLoop({ start: MAX_BARS + 6, bars: 4 })).toEqual({ start: MAX_BARS - 1, bars: 1 });
     expect(loopBetween(5, 2)).toEqual({ start: 2, bars: 4 });
   });
 
@@ -211,7 +211,7 @@ describe('arrangement 2.0', () => {
     // bar 5: the track was stopped, nothing written; bar 6: scene 1 again
     arr = recordBar(arr, 0, 1, 6);
     expect(arr).toEqual([b(0, 1, 0, 3), b(0, 2, 3, 2), b(0, 1, 6, 1)]);
-    expect(recordBar(arr, 0, 1, 64)).toBe(arr);
+    expect(recordBar(arr, 0, 1, MAX_BARS)).toBe(arr);
   });
 
   it('recording over an older block of another scene overwrites it bar by bar', () => {

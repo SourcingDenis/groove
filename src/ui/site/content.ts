@@ -130,7 +130,7 @@ export function features(): Feature[] {
       stage: 'shape',
       title: tl('Arrangement'),
       short: tl('Turn a jam into a song'),
-      lead: tl('Lay scenes out on a timeline of up to 64 bars and play the whole thing from bar one. Or just jam: Record launches writes what you play in the clip grid onto the timeline.'),
+      lead: tl('Lay scenes out on a timeline of up to 160 bars and play the whole thing from bar one. Or just jam: Record launches writes what you play in the clip grid onto the timeline.'),
       items: [
         { t: tl('Blocks'), d: tl('Place a scene’s clip on any bar; drag to move it, drag its edge to stretch it, duplicate or delete.') },
         { t: tl('Record launches'), d: tl('While you launch clips, every bar is written to the timeline — one take, one undo.') },
@@ -221,7 +221,7 @@ export function story(): Chapter[] {
     },
     {
       kicker: tl('Song'), title: tl('Lay the scenes out and it is a song'), links: ['arrange'],
-      text: tl('Put scenes on a timeline of up to 64 bars, or record your launches straight onto it. Mark sections, cut what is not needed, add an ending.'),
+      text: tl('Put scenes on a timeline of up to 160 bars, or record your launches straight onto it. Mark sections, cut what is not needed, add an ending.'),
     },
     {
       kicker: tl('Mix'), title: tl('Make room for the kick'), links: ['mix'],
@@ -261,7 +261,7 @@ export function concepts(): Concept[] {
     {
       n: '4', where: tl('Arrange'),
       title: tl('Scenes become a song'),
-      text: tl('Launch scenes live, or place their clips on the timeline (up to 64 bars) and play the song back. Record your moves as automation, then export a WAV, or one file per track.'),
+      text: tl('Launch scenes live, or place their clips on the timeline (up to 160 bars) and play the song back. Record your moves as automation, then export a WAV, or one file per track.'),
     },
   ];
 }
