@@ -7,13 +7,25 @@ on:
   push:
     paths:
       - 'bridge/**'
+      # the script for Live goes inside the program
+      - 'live/Groove/**'
       - '.github/workflows/bridge.yml'
       # the controller page, and what of Groove it is built from
       - 'src/pad/**'
       - 'vite.pad.config.ts'
       - 'package-lock.json'
       - 'src/i18n.svelte.ts'
+      - 'src/lang/uk.ts'
       - 'src/notes.ts'
+      - 'src/model.ts'
+      - 'src/devices.ts'
+      - 'src/arrangement.ts'
+      - 'src/engine/sequencer.ts'
+      - 'src/lfo.ts'
+      - 'src/pianoroll.ts'
+      - 'src/pump.ts'
+      - 'src/simple.ts'
+      - 'src/slices.ts'
       - 'src/live/link.ts'
       - 'src/live/pads.ts'
       - 'src/ui/app.css'
@@ -23,6 +35,7 @@ on:
       - 'src/ui/Icon.svelte'
       - 'src/ui/XYPad.svelte'
       - 'src/ui/simple/Knob.svelte'
+      - 'src/ui/surface/ClipGrid.svelte'
       - 'src/ui/surface/Keys.svelte'
       - 'src/ui/surface/PadGrid.svelte'
   workflow_dispatch:

@@ -6,6 +6,7 @@
  */
 import { LinkClock } from '../live/link';
 import type { Msg } from './hands';
+import { readNow, readSet, type LiveView } from './liveset';
 
 export type Status = 'connecting' | 'on' | 'lost' | 'refused';
 export interface Session { bpm: number; peers: number; playing: boolean }
@@ -34,6 +35,8 @@ export const WAKE_MS = 1200;
 export class Conn {
   status: Status = 'connecting';
   session: Session | null = null;
+  /** null until Live's script is on; a new object with every change */
+  live: LiveView | null = null;
   readonly clock = new LinkClock();
   onChange: () => void = () => {};
 
@@ -121,6 +124,11 @@ export class Conn {
       ws.onopen = ws.onmessage = ws.onclose = null;
       ws.close();
     }
+    // what Live said may be out of date by the time the line is back: the program tells it all again
+    if (this.live) {
+      this.live = null;
+      this.onChange();
+    }
     if (this.status !== 'refused') this.set('lost');
   }
 
@@ -137,14 +145,21 @@ export class Conn {
   }
 
   private receive(text: string) {
-    let m: { t?: string; c?: number; at?: number; beat?: number; bpm?: number; peers?: number; playing?: boolean };
+    let m: { t?: string; c?: number; at?: number; beat?: number; bpm?: number; peers?: number; playing?: boolean; on?: boolean } & Record<string, unknown>;
     try {
       m = JSON.parse(text);
     } catch {
       return;
     }
     this.heard = this.d.now();
-    if (m.t === 'pong' && typeof m.c === 'number' && typeof m.at === 'number') this.clock.pong(m.c, this.heard, m.at);
+    if (m.t === 'live') {
+      // a new script may number its tracks afresh: nothing of the old one stays
+      this.live = m.on ? { set: null, now: null } : null;
+      this.onChange();
+    } else if ((m.t === 'set' || m.t === 'now') && this.live) {
+      this.live = m.t === 'set' ? { ...this.live, set: readSet(m) } : { ...this.live, now: readNow(m) };
+      this.onChange();
+    } else if (m.t === 'pong' && typeof m.c === 'number' && typeof m.at === 'number') this.clock.pong(m.c, this.heard, m.at);
     else if (m.t === 'state' && typeof m.bpm === 'number' && typeof m.at === 'number' && typeof m.beat === 'number') {
       this.clock.state(m.at, m.beat, m.bpm);
       const s = this.session;

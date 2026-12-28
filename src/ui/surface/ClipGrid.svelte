@@ -6,6 +6,8 @@
     color: string;
     /** one of many side by side (the drums, each by itself): narrower */
     slim?: boolean;
+    /** muted or out of the solo: its clips are faint */
+    dim?: boolean;
   }
   /** A row: a part of the song. */
   export interface GridScene { label: string; used: boolean; live: boolean; queued: boolean; /** ▶ starts from here */ current: boolean }
@@ -40,6 +42,12 @@
     /** a clip's own name and colour, where clips have them */
     title?: (c: number, s: number) => string;
     tint?: (c: number, s: number) => string | undefined;
+    /** what reads on that colour while it plays */
+    ink?: (c: number, s: number) => string | undefined;
+    /** a ■ under each column, as Live has: whether it plays, or a stop waits for its bar */
+    stops?: (c: number) => 'playing' | 'pending' | undefined;
+    stopLabel?: (c: number) => string;
+    onStop?: (c: number) => void;
     /** the clip whose actions are on screen */
     chosen: (c: number, s: number) => boolean;
     /** the row where a column's "+" stands */
@@ -58,8 +66,8 @@
     /** px at the bottom that something floats over */
     foot?: number;
   }
-  let { cols, rows, head, headLabel, cellLabel, scene, has, live, queued, progress, thumb, title, tint, chosen, free = () => -1, playing, stopping,
-    onTap, onHold, onHead, onScene, onStopAll, onAdd, at, foot = 0 }: Props = $props();
+  let { cols, rows, head, headLabel, cellLabel, scene, has, live, queued, progress, thumb, title, tint, ink, stops, stopLabel, onStop, chosen,
+    free = () => -1, playing, stopping, onTap, onHold, onHead, onScene, onStopAll, onAdd, at, foot = 0 }: Props = $props();
 
   const scenes = $derived(Array.from({ length: rows }, (_, i) => i));
 
@@ -105,7 +113,7 @@
 </script>
 
 <div class="grid" data-tour="simple-grid" bind:this={el} onscroll={() => { if (at && el) { at.x = el.scrollLeft; at.y = el.scrollTop; } }}
-  style:--n={cols.length} style:--foot={`${foot}px`} class:many={cols.length > 4}>
+  style:--n={cols.length} style:--foot={`${foot}px`} class:many={cols.length > 4} class:noadd={!onAdd}>
   <div class="cols">
     <!-- the rail: every row is a part of the song; its key plays the whole row, ■ stops every clip -->
     <div class="rail">
@@ -117,10 +125,11 @@
           <span class="num">{s + 1}</span><Icon name="play" size={12} />
         </button>
       {/each}
+      {#if stops}<span class="corner-foot" aria-hidden="true"></span>{/if}
     </div>
 
     {#each cols as c, ci (c.id)}
-      <div class="col" class:slim={c.slim} style:--c={c.color}>
+      <div class="col" class:slim={c.slim} class:dim={c.dim} style:--c={c.color}>
         <button class="head" data-tour={ci === 0 ? 'simple-head' : undefined} onclick={() => onHead(ci)} aria-label={headLabel(ci)}>
           {@render head(ci)}
           <span class="nm">{c.name}</span>
@@ -135,6 +144,7 @@
             class:chosen={chosen(ci, s)}
             data-cell="{ci}:{s}"
             style:--c={tint?.(ci, s)}
+            style:--on-track={ink?.(ci, s)}
             aria-label={cellLabel(ci, s)}
             onpointerdown={(e) => down(e, ci, s)}
             onpointermove={move}
@@ -157,6 +167,12 @@
             {/if}
           </button>
         {/each}
+        {#if stops}
+          {@const now = stops(ci)}
+          <button class="halt" class:playing={now === 'playing'} class:pending={now === 'pending'} onclick={() => onStop?.(ci)} aria-label={stopLabel?.(ci)}>
+            <Icon name="stop" size={14} />
+          </button>
+        {/if}
       </div>
     {/each}
 
@@ -169,13 +185,14 @@
 <style>
   .grid {
     flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; background: var(--surface-0);
-    --head: 48px; --row: 72px; --rail: 44px; --add: 44px;
+    --head: 48px; --row: 72px; --rail: 44px; --add: 44px; --halt: 44px;
     /* up to four instruments fill the screen exactly; with more, the next one peeks in, so it is clear the grid goes on */
-    --col: max(68px, min(128px, (100vw - var(--rail) - var(--add)) / var(--n)));
+    --col: max(68px, min(128px, (var(--w, 100vw) - var(--rail) - var(--add)) / var(--n)));
   }
-  .grid.many { --col: max(68px, min(128px, (100vw - var(--rail)) / 4.45)); }
+  .grid.noadd { --add: 0px; }
+  .grid.many { --col: max(68px, min(128px, (var(--w, 100vw) - var(--rail)) / 4.45)); }
   /* sideways: shorter rows, so four of them fit a phone's 300 px */
-  @media (orientation: landscape) and (max-height: 500px) { .grid { --row: 62px; --bar: 84px; --col: max(84px, min(128px, (100vw - var(--rail) - var(--add) - var(--bar)) / var(--n))); } }
+  @media (orientation: landscape) and (max-height: 500px) { .grid { --row: 62px; --col: max(84px, min(128px, (var(--w, 100vw) - var(--rail) - var(--add) - var(--side, 84px)) / var(--n))); } }
   .cols { display: flex; width: max-content; min-width: 100%; padding-bottom: var(--foot); }
 
   .rail { position: sticky; left: 0; z-index: 4; flex: 0 0 var(--rail); display: flex; flex-direction: column; background: var(--surface-0); }
@@ -194,6 +211,12 @@
   .scene.queued { color: var(--now); animation: blink .5s steps(2, jump-none) infinite; }
 
   .col { flex: 0 0 var(--col); min-width: 0; display: flex; flex-direction: column; }
+  .col.dim .cell, .col.dim .head { opacity: .45; }
+  /* Live's clip stop row: stays at the bottom while the scenes scroll */
+  .halt, .corner-foot { position: sticky; bottom: var(--foot, 0px); z-index: 2; flex: 0 0 var(--halt); min-height: 0; padding: 0; border: 0; border-radius: 0; background: var(--surface-0); display: grid; place-items: center; }
+  .halt { color: var(--text-3); }
+  .halt.playing { color: var(--text-1); }
+  .halt.pending { color: var(--now); animation: blink .5s steps(2, jump-none) infinite; }
   /* the six drums of a kit fit a phone side by side: a hit needs less room than a melody */
   .col.slim { flex-basis: clamp(50px, calc((100vw - var(--rail)) / 6), 80px); }
   .head {
@@ -217,7 +240,7 @@
   .cell.chosen::after { box-shadow: inset 0 0 0 2px var(--text-1); }
   .cell.queued::after { box-shadow: inset 0 0 0 4px var(--now); animation: blink .5s steps(2, jump-none) infinite; }
   @keyframes blink { 50% { opacity: .25; } }
-  @media (prefers-reduced-motion: reduce) { .cell.queued::after, .scene.queued, .corner.pending { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .cell.queued::after, .scene.queued, .corner.pending, .halt.pending { animation: none; } }
   .thumb { position: absolute; inset: 12px 8px 14px; width: calc(100% - 16px); height: calc(100% - 26px); }
   .thumb rect { fill: var(--c); }
   .live .thumb rect { fill: var(--on-track); opacity: .72; }

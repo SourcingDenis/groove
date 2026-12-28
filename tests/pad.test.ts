@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { Conn, HANG_MS, PING_MS, RETRY_MS, SILENT_MS, WAKE_MS, type Deps, type Socket } from '../src/pad/conn';
 import { DRUM_NOTES, Hands, liveName, midiValue, type Msg } from '../src/pad/hands';
+import { clipKey, hex, ink, readNow, readSet } from '../src/pad/liveset';
+// what the script in Live really writes: live/tests/test_groove.py holds the two sides together
+import fromScript from './fixtures/live-script.json';
 import { cleanSetup } from '../src/pad/setup';
 
 /** A phone's line to a computer that does what the test says. */
@@ -60,6 +63,27 @@ describe('the line to Groove Link', () => {
     expect(changes).toBe(1);
     await l.pass(PING_MS + 200);
     expect(l.last().sent.filter((m) => m.t === 'ping').length).toBeGreaterThan(1);
+  });
+
+  it('follows Live once its script is on, and forgets it with the script or the line', () => {
+    const l = line();
+    l.conn.tick();
+    l.last().open();
+    l.last().say(fromScript[0]);
+    expect(l.conn.live).toBeNull();
+    l.last().say({ t: 'live', on: true });
+    l.last().say(fromScript[0]);
+    const before = l.conn.live;
+    l.last().say(fromScript[1]);
+    expect(l.conn.live?.set?.tracks.length).toBe(5);
+    expect(l.conn.live?.now?.bpm).toBe(124);
+    // a new object with every change, so the page sees it
+    expect(l.conn.live).not.toBe(before);
+    l.last().say({ t: 'live', on: false });
+    expect(l.conn.live).toBeNull();
+    l.last().say({ t: 'live', on: true });
+    l.last().fail();
+    expect(l.conn.live).toBeNull();
   });
 
   it('keeps no note for later: what is played while it is down is lost', () => {
@@ -162,11 +186,36 @@ describe('what the fingers hold', () => {
   });
 });
 
+describe('what Live says', () => {
+  const set = readSet(fromScript[0]);
+  const now = readNow(fromScript[1]);
+  it('reads the set and what plays', () => {
+    expect(set.tracks.map((t) => [t.name, t.kind, t.armable])).toEqual([
+      ['Drums', 'midi', true], ['Bass', 'midi', true], ['Chords', 'midi', true], ['Vocals', 'audio', true], ['FX', 'group', false],
+    ]);
+    expect(set.scenes.length).toBe(8);
+    expect(set.clips.get(clipKey(1, 4))?.name).toBe('Reese');
+    expect(now.tracks[0]).toMatchObject({ playing: 1, fired: -1, mute: false, solo: false, arm: false });
+    expect(now).toMatchObject({ g: set.g, playing: true, beat: 1, sel: 0 });
+    expect(now.device?.knobs.length).toBe(8);
+    expect(now.volumeText).not.toBe('');
+  });
+  it('takes a broken message for an empty one', () => {
+    expect(readSet({ tracks: 'no', clips: [null, 7] }).tracks).toEqual([]);
+    expect(readNow({ tr: [null], dev: 'x' })).toMatchObject({ tracks: [{ playing: -1, fired: -1, volume: 0 }], beat: -1, sel: -1 });
+  });
+  it('paints clips in Live’s colours, with words that read on them', () => {
+    expect([hex(0xf66c03), hex(0x0000ff), hex(0)]).toEqual(['#f66c03', '#0000ff', '#000000']);
+    expect([ink(0xffff00), ink(0xf66c03), ink(0x000080), ink(0x3c3c3c)]).toEqual(['#000000', '#000000', '#ffffff', '#ffffff']);
+  });
+});
+
 describe('what the phone remembers', () => {
   it('takes what is sound and drops the rest', () => {
     expect(cleanSetup(null).octave).toBe(3);
     const s = cleanSetup({ tab: 'knobs', root: 14, scale: 'major', octave: 2, knobs: [1, 200, 'x', 4], xy: { x: 2, y: 0 } });
     expect(s).toMatchObject({ tab: 'knobs', root: 0, scale: 'major', octave: 2, knobs: [1, 0, 0, 4, 0, 0, 0, 0], xy: null });
     expect(cleanSetup({ scale: 'toString' }).scale).toBe('minor');
+    expect(cleanSetup({ tab: 'clips' }).tab).toBe('clips');
   });
 });

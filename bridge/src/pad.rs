@@ -1,9 +1,11 @@
 //! The controller: a page for a phone on the same network. The phone gets the page from here; what is played on it goes to
-//! Live through the MIDI port, and tempo, start and stop go to the Link session. The messages are described in README.md.
+//! Live through the MIDI port, tempo, start and stop go to the Link session, and Live's clips come from the script in Live
+//! (`live.rs`). The messages are described in README.md.
 //!
 //! Anybody on the network can reach this port. So playing needs the secret that is part of the address the computer's page
 //! shows, and that page, which holds the secret, is shown to this computer only.
 
+use crate::live::{self, Live, Seen};
 use crate::midi::Midi;
 use crate::{tempo_of, Bridge, Seat, Snapshot, EVERY, POLL};
 use serde_json::{json, Value};
@@ -33,11 +35,14 @@ pub struct Pad {
     /// the computer's name on the network, `something.local`
     host: Option<String>,
     phones: AtomicUsize,
+    live: Arc<Live>,
+    /// Live's User Library, where its script goes
+    library: Option<PathBuf>,
 }
 
 impl Pad {
-    pub fn new(bridge: Arc<Bridge>, midi: Midi, key: String, port: u16) -> Self {
-        Pad { bridge, midi, key, port, host: local_name(), phones: AtomicUsize::new(0) }
+    pub fn new(bridge: Arc<Bridge>, midi: Midi, key: String, port: u16, live: Arc<Live>, library: Option<PathBuf>) -> Self {
+        Pad { bridge, midi, key, port, host: local_name(), phones: AtomicUsize::new(0), live, library }
     }
 
     fn address(&self, host: &str) -> String {
@@ -61,8 +66,14 @@ impl Pad {
         // the program is on Link only while a phone or Groove is: before that there is nothing to tell
         let joined = *self.bridge.pages() > 0;
         let link = joined.then(|| self.bridge.state()).map(|s| json!({ "bpm": s.bpm, "peers": s.peers, "playing": s.playing }));
+        let library = self.library.as_deref();
         json!({
             "midi": self.midi.how.name(),
+            "live": {
+                "on": self.live.is_on(),
+                "script": library.map_or("nolibrary", live::script_state),
+                "folder": library.map(|l| live::script_folder(l).display().to_string()),
+            },
             "phones": self.phones.load(Ordering::Relaxed),
             "name": way(self.host.clone()),
             "ip": way(lan_ip().map(|ip| ip.to_string())),
@@ -199,6 +210,7 @@ enum Route {
     Page,
     Alive,
     Status,
+    Install,
     Socket,
     Forbidden,
     NotFound,
@@ -206,18 +218,28 @@ enum Route {
 
 /// Who gets what. `from_here`: the request comes from this computer.
 fn route(head: &Head, from_here: bool, key: &str, port: u16) -> Route {
+    let keyed = head.param("k") == Some(key);
+    let host = head.header("host").unwrap_or("");
+    // this computer, asked by its own name: not a site that points its name at it
+    let at_home = from_here && ["localhost", "127.0.0.1", "[::1]"].iter().any(|h| host == format!("{h}:{port}"));
+    if head.method == "POST" {
+        // pressed on our own page: another site's request carries its own Origin
+        let pressed = head.header("origin") == Some(format!("http://{host}").as_str());
+        return match head.path.as_str() {
+            "/install" if at_home && pressed => Route::Install,
+            "/install" => Route::Forbidden,
+            _ => Route::NotFound,
+        };
+    }
     if head.method != "GET" {
         return Route::NotFound;
     }
-    let keyed = head.param("k") == Some(key);
-    let host = head.header("host").unwrap_or("");
     match head.path.as_str() {
         // the page holds no secret: without one in its address it can't play
         "/" | "/pad" => Route::Page,
         "/alive" if keyed => Route::Alive,
         "/alive" => Route::Forbidden,
-        // the name is checked too: a site that points its own name at this computer must not read the secret
-        "/status" if from_here && ["localhost", "127.0.0.1", "[::1]"].iter().any(|h| host == format!("{h}:{port}")) => Route::Status,
+        "/status" if at_home => Route::Status,
         "/status" => Route::Forbidden,
         "/ws" => {
             let upgrade = head.header("upgrade").is_some_and(|u| u.eq_ignore_ascii_case("websocket"));
@@ -340,6 +362,7 @@ fn play(pad: &Pad, ws: &mut WebSocket<Rewind>) -> Result<(), Error> {
     let mut hands = Hands::new(&pad.midi);
     let mut heard = Instant::now();
     let mut last: Option<(Snapshot, Instant)> = None;
+    let mut seen = Seen::default();
     loop {
         let text = match ws.read() {
             Ok(Message::Text(t)) => Some(t),
@@ -357,6 +380,7 @@ fn play(pad: &Pad, ws: &mut WebSocket<Rewind>) -> Result<(), Error> {
                         hands.play(message);
                     }
                 }
+                Some("live") => pad.live.ask(&v),
                 Some(cmd @ ("start" | "stop" | "tempo")) => {
                     match cmd {
                         "start" => pad.bridge.start(now, true),
@@ -383,6 +407,18 @@ fn play(pad: &Pad, ws: &mut WebSocket<Rewind>) -> Result<(), Error> {
             ws.send(s.message(0))?;
             last = Some((s, Instant::now()));
         }
+        let news = pad.live.news(&mut seen);
+        if !news.is_empty() {
+            // alone on Link, the program takes Live's tempo: a Live that turns Link on later then keeps its own
+            if let Some(bpm) = pad.live.tempo() {
+                if pad.bridge.link.num_peers() == 0 && (pad.bridge.state().bpm - bpm).abs() > 0.01 {
+                    pad.bridge.tempo(bpm);
+                }
+            }
+            for text in news {
+                ws.send(Message::Text(text))?;
+            }
+        }
     }
 }
 
@@ -397,6 +433,10 @@ fn handle(pad: &Pad, mut stream: TcpStream) -> std::io::Result<()> {
         Route::Page => reply(&mut stream, "200 OK", "text/html; charset=utf-8", PAGE.as_bytes()),
         Route::Alive => reply(&mut stream, "204 No Content", text, b""),
         Route::Status => reply(&mut stream, "200 OK", "application/json", pad.status().as_bytes()),
+        Route::Install => match pad.library.as_deref().ok_or_else(|| "This computer has no home folder".to_string()).and_then(live::install) {
+            Ok(()) => reply(&mut stream, "200 OK", "application/json", b"{}"),
+            Err(e) => reply(&mut stream, "409 Conflict", "application/json", json!({ "error": e }).to_string().as_bytes()),
+        },
         Route::Forbidden => reply(&mut stream, "403 Forbidden", text, b"Scan the code on the computer."),
         Route::NotFound => reply(&mut stream, "404 Not Found", text, b"Nothing here."),
         Route::Socket => {
@@ -444,6 +484,19 @@ mod tests {
         // a site that points its own name at 127.0.0.1
         let rebound = head("GET /status HTTP/1.1\r\nHost: evil.example:17421");
         assert_eq!(route(&rebound, true, KEY, 17421), Route::Forbidden);
+    }
+
+    #[test]
+    fn only_the_computers_own_page_installs_the_script() {
+        let press = |host: &str, origin: &str| head(&format!("POST /install HTTP/1.1\r\nHost: {host}\r\nOrigin: {origin}"));
+        let own = press("localhost:17421", "http://localhost:17421");
+        assert_eq!(route(&own, true, KEY, 17421), Route::Install);
+        assert_eq!(route(&own, false, KEY, 17421), Route::Forbidden);
+        // another site's page on this computer, and one that points its name here
+        assert_eq!(route(&press("localhost:17421", "https://evil.example"), true, KEY, 17421), Route::Forbidden);
+        assert_eq!(route(&press("evil.example:17421", "http://evil.example:17421"), true, KEY, 17421), Route::Forbidden);
+        assert_eq!(route(&head("POST /install HTTP/1.1\r\nHost: localhost:17421"), true, KEY, 17421), Route::Forbidden);
+        assert_eq!(route(&head("PUT /install HTTP/1.1\r\nHost: localhost:17421"), true, KEY, 17421), Route::NotFound);
     }
 
     #[test]
@@ -518,7 +571,7 @@ mod tests {
         let port = listener.local_addr().unwrap().port();
         let link = rusty_link::AblLink::new(120.0);
         let bridge = Arc::new(Bridge { link, pages: Mutex::new(0), allowed: Vec::new() });
-        let pad = Arc::new(Pad::new(bridge, midi, KEY.into(), port));
+        let pad = Arc::new(Pad::new(bridge, midi, KEY.into(), port, Arc::default(), None));
         let served = pad.clone();
         std::thread::spawn(move || serve(served, listener));
 

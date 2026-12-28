@@ -2,10 +2,11 @@
 //! - A browser cannot speak Ableton Link (UDP multicast): the program joins the Link session of the local network and talks to
 //!   Groove over a WebSocket on this computer only.
 //! - On a Mac it is also a controller for Live: it serves a page to a phone on the same network and passes what is played on it
-//!   to a MIDI port of its own (`pad.rs`, `midi.rs`).
+//!   to a MIDI port of its own (`pad.rs`, `midi.rs`), and shows Live's clips with the help of a script in Live (`live.rs`).
 //!
 //! The messages are described in README.md.
 
+mod live;
 mod midi;
 mod pad;
 
@@ -14,6 +15,7 @@ use rusty_link::{AblLink, SessionState};
 use serde_json::{json, Value};
 use std::io::ErrorKind;
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use tungstenite::handshake::server::{ErrorResponse, Request, Response};
@@ -246,7 +248,9 @@ The controller for Live on a phone (a Mac):
   --iac           send into the IAC bus of macOS, for a Live that does not list the “Groove” port
   --print-midi    print the notes instead of sending them, to try the page anywhere
   --no-pad        no controller
-  --no-open       do not open the page with the code";
+  --no-open       do not open the page with the code
+  --user-library DIR
+                  Live's User Library, if it is not in Music/Ableton (for the script that shows Live's clips)";
 
 /// Where the controller's notes go.
 #[derive(Debug, PartialEq, Eq)]
@@ -264,12 +268,13 @@ struct Options {
     /// None: no controller
     output: Option<Output>,
     open: bool,
+    library: Option<PathBuf>,
 }
 
 fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
     // only a Mac gets a port Live can see
     let output = cfg!(target_os = "macos").then_some(Output::Port);
-    let mut o = Options { port: PORT, allowed: Vec::new(), pad_port: pad::PORT, output, open: true };
+    let mut o = Options { port: PORT, allowed: Vec::new(), pad_port: pad::PORT, output, open: true, library: live::user_library() };
     let number = |v: Option<String>, name: &str| v.and_then(|p| p.parse().ok()).ok_or(format!("{name} needs a number"));
     while let Some(a) = args.next() {
         match a.as_str() {
@@ -280,6 +285,7 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
             "--print-midi" => o.output = Some(Output::Print),
             "--no-pad" => o.output = None,
             "--no-open" => o.open = false,
+            "--user-library" => o.library = Some(args.next().ok_or("--user-library needs a folder")?.into()),
             _ => return Err(USAGE.into()),
         }
     }
@@ -287,7 +293,7 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
 }
 
 /// The controller beside the Link bridge. Its failing leaves Link working.
-fn controller(bridge: Arc<Bridge>, output: Output, port: u16, open: bool) -> Result<(), String> {
+fn controller(bridge: Arc<Bridge>, output: Output, port: u16, open: bool, library: Option<PathBuf>) -> Result<(), String> {
     let midi = match output {
         Output::Port => midi::port("Groove")?,
         Output::Iac => midi::iac()?,
@@ -295,7 +301,16 @@ fn controller(bridge: Arc<Bridge>, output: Output, port: u16, open: bool) -> Res
     };
     let listener = pad::listen(port).map_err(|e| format!("port {port} is not free ({e})"))?;
     let key = pad::secret(pad::key_file().as_deref())?;
-    let pad = Arc::new(pad::Pad::new(bridge, midi, key, port));
+    // Live's clips come from a script inside Live; without its port the rest of the controller still plays
+    let clips = Arc::new(live::Live::default());
+    match live::listen(live::PORT) {
+        Ok(listener) => {
+            let clips = clips.clone();
+            std::thread::spawn(move || live::serve(clips, listener));
+        }
+        Err(e) => println!("No clips from Live: port {} is not free ({e})", live::PORT),
+    }
+    let pad = Arc::new(pad::Pad::new(bridge, midi, key, port, clips, library));
     println!("Controller for Live on a phone: scan the code at http://localhost:{port}/ or open {}", pad.url());
     std::thread::spawn(move || pad::serve(pad, listener));
     if open && cfg!(target_os = "macos") {
@@ -305,7 +320,7 @@ fn controller(bridge: Arc<Bridge>, output: Output, port: u16, open: bool) -> Res
 }
 
 fn run() -> Result<(), String> {
-    let Options { port, allowed, pad_port, output, open } = options(std::env::args().skip(1))?;
+    let Options { port, allowed, pad_port, output, open, library } = options(std::env::args().skip(1))?;
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port))
         .map_err(|e| format!("Port {port} is not free ({e}). Is Groove Link already running?"))?;
     let link = AblLink::new(120.0);
@@ -313,7 +328,7 @@ fn run() -> Result<(), String> {
     let bridge = Arc::new(Bridge { link, pages: Mutex::new(0), allowed });
     println!("Groove Link is running. In Groove: Settings > Ableton Link > Connect. Close this window to stop.");
     if let Some(output) = output {
-        if let Err(e) = controller(bridge.clone(), output, pad_port, open) {
+        if let Err(e) = controller(bridge.clone(), output, pad_port, open, library) {
             println!("No controller for Live: {e}");
         }
     }
@@ -359,6 +374,7 @@ mod tests {
         assert_eq!(parse(&["--print-midi"]).unwrap().output, Some(Output::Print));
         assert_eq!(parse(&["--iac", "--no-open"]).unwrap().output, Some(Output::Iac));
         assert_eq!(parse(&["--no-pad"]).unwrap().output, None);
+        assert_eq!(parse(&["--user-library", "/x"]).unwrap().library, Some("/x".into()));
         assert_eq!(parse(&[]).unwrap().output.is_some(), cfg!(target_os = "macos"));
         assert!(parse(&["--pad-port"]).is_err());
         assert!(parse(&["--nonsense"]).is_err());

@@ -82,8 +82,8 @@ export const play = {
 
   controller: {
     title: 'Your iPhone as a controller for Ableton Live',
-    summary: 'Pads, keys, knobs, an XY pad and scene buttons on the phone play Ableton Live on your Mac, through the small Groove Link program.',
-    keywords: 'ableton live controller iphone midi pads drum rack keys knobs xy scenes launch map qr code wifi mac groove link port remote',
+    summary: 'Live’s clips, pads, keys, knobs, an XY pad and scene buttons on the phone play Ableton Live on your Mac, through the small Groove Link program.',
+    keywords: 'ableton live controller iphone midi pads drum rack keys knobs xy scenes launch map qr code wifi mac groove link port remote clips session script control surface mixer volume mute solo arm macros',
     blocks: [
       p('On a Mac, Groove Link does more than Link: it serves a controller page to your iPhone and makes a MIDI port, “Groove”, that Live lists like a hardware controller. The phone needs nothing installed.'),
       h('Set it up'),
@@ -94,6 +94,20 @@ export const play = {
         'On a Drum Rack track choose MIDI From: Groove, channel 10, and arm it. For a synth choose channel 1.',
       ),
       tip('Add the page to the Home Screen (Share → Add to Home Screen): next time it opens like an app, as long as Groove Link is running.'),
+      h('Live’s clips on the phone'),
+      p('A small script inside Live sends it to the phone: the [[Clips]] tab shows your tracks and scenes with their names and colours, and plays them. It needs no Max for Live.'),
+      steps(
+        'On the Mac, on Groove Link’s page, press [[Install in Live]].',
+        'Restart Live.',
+        'In Live open Settings → Link, Tempo & MIDI and choose Groove as a Control Surface. Leave its Input and Output at None.',
+      ),
+      table(
+        ['A clip', 'Tap: it starts as in Live, on the next bar. An empty slot stops its track, or records if the track is armed.'],
+        ['▶ at the left', 'Starts the whole scene.'],
+        ['■ under a track', 'Stops that track. The ■ at the top stops them all.'],
+        ['A track’s name, or holding a clip', 'Mute, solo, arm and volume, and eight knobs of the device chosen on that track: a rack’s macros, or its first parameters.'],
+      ),
+      p('With the script, ▶ and the tempo at the top of the phone are Live’s own. The phone shows the first 32 tracks and 64 scenes.'),
       h('What each screen sends'),
       table(
         ['[[Pads]]', 'Sixteen pads from C1 to D#2, the notes of a Drum Rack, on channel 10. Higher up on a pad is louder.'],
@@ -108,11 +122,12 @@ export const play = {
         'Press Cmd+M again.',
       ),
       h('Tempo, start and stop'),
-      p('The ▶ and the tempo at the top of the phone go through Ableton Link: in Live turn on Link and, to start and stop together, Start Stop Sync.'),
+      p('Without the clips script, ▶ and the tempo at the top of the phone go through Ableton Link: in Live turn on Link and, to start and stop together, Start Stop Sync.'),
       tip('With Link, whoever is there first sets the tempo. Turn it on in Live before the phone connects, or Live takes 120 BPM from the phone.'),
       fix(
         ['The phone can’t open the page', 'Check that both are on the same Wi-Fi, or turn on Personal Hotspot on the iPhone and plug it into the Mac with a cable. On the Mac’s page open [[The phone can’t open it?]] for a code with the network number. If macOS asks, let Groove Link receive connections.'],
         ['Live does not list “Groove”', 'Turn on the IAC Driver in Audio MIDI Setup and start Groove Link from Terminal with --iac. In Live use the input “IAC Driver” instead.'],
+        ['No “Groove” among Control Surfaces', 'Restart Live after installing. If you moved your User Library, start Groove Link from Terminal with --user-library and its folder, and install again.'],
         ['The iPhone’s screen goes off', 'Touch the page once after opening it. If it still goes off, set a longer Auto-Lock in the iPhone’s Settings while you play.'],
         ['“This link is old”', 'The phone has an address from before. Scan the code on the Mac again.'],
       ),

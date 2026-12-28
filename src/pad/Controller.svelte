@@ -10,11 +10,13 @@
   import PadGrid from '../ui/surface/PadGrid.svelte';
   import XYPad from '../ui/XYPad.svelte';
   import { keepAwake } from './awake';
+  import LiveClips from './LiveClips.svelte';
   import { Conn } from './conn';
   import { CHANNEL, DRUM_NOTES, Hands, KNOB_CC, liveName, midiValue, SCENE_NOTES, XY_CC, type Msg } from './hands';
+  import type { LiveAsk } from './liveset';
   import { loadSetup, OCTAVES, saveSetup, type Tab } from './setup';
 
-  /** A phone as a controller for Live: drum pads, a keyboard in a key, knobs, an XY pad and scene buttons. */
+  /** A phone as a controller for Live: its clips, drum pads, a keyboard in a key, knobs, an XY pad and scene buttons. */
 
   const secret = encodeURIComponent(new URLSearchParams(location.search).get('k') ?? '');
   const conn = new Conn({
@@ -46,8 +48,14 @@
 
   let status = $state(conn.status);
   let session = $state(conn.session);
-  conn.onChange = () => { status = conn.status; session = conn.session; };
+  let live = $state.raw(conn.live);
+  conn.onChange = () => { status = conn.status; session = conn.session; live = conn.live; };
   const on = $derived(status === 'on');
+  // with Live's script, ▶ and the tempo are Live's own; without it they go through Link
+  const own = $derived(live?.now ?? null);
+  const tempo = $derived(own ? own.bpm : session?.bpm);
+  const playing = $derived(own ? own.playing : (session?.playing ?? false));
+  const ask = (a: LiveAsk) => conn.send({ t: 'live', ...a });
   /** the beat of the bar that sounds now, -1 when nothing plays */
   let beat = $state(-1);
 
@@ -57,7 +65,7 @@
     let raf = 0;
     const frame = () => {
       raf = requestAnimationFrame(frame);
-      beat = session?.playing && conn.clock.ready ? ((Math.floor(conn.clock.beatAt(performance.now())) % 4) + 4) % 4 : -1;
+      beat = own ? own.beat : session?.playing && conn.clock.ready ? ((Math.floor(conn.clock.beatAt(performance.now())) % 4) + 4) % 4 : -1;
     };
     raf = requestAnimationFrame(frame);
     return () => { clearInterval(ticking); cancelAnimationFrame(raf); hands.releaseAll(); conn.close(); };
@@ -89,10 +97,17 @@
   $effect(() => saveSetup($state.snapshot(setup)));
 
   function nudge(d: number) {
-    if (session) transport({ t: 'tempo', bpm: Math.min(999, Math.max(20, Math.round(session.bpm) + d)) });
+    if (tempo === undefined) return;
+    const bpm = Math.min(999, Math.max(20, Math.round(tempo) + d));
+    if (own) ask({ do: 'tempo', bpm });
+    else transport({ t: 'tempo', bpm });
+  }
+  function toggle() {
+    if (own) ask({ do: 'play', on: !own.playing });
+    else transport({ t: session?.playing ? 'stop' : 'start' });
   }
 
-  const TABS: { id: Tab; label: string }[] = [{ id: 'pads', label: 'Pads' }, { id: 'keys', label: 'Keys' }, { id: 'knobs', label: 'Knobs' }];
+  const TABS: { id: Tab; label: string }[] = [{ id: 'clips', label: 'Clips' }, { id: 'pads', label: 'Pads' }, { id: 'keys', label: 'Keys' }, { id: 'knobs', label: 'Knobs' }];
 
   // a phone on its side
   let width = $state(0);
@@ -130,13 +145,13 @@
   <header>
     <p class="line" role="status"><i class="dot" class:on></i><span>{on ? tl('Connected') : status === 'refused' ? tl('Old link') : tl('Looking…')}</span></p>
     <div class="tempo">
-      <button class="ic" aria-label={tl('Slower')} disabled={!on || !session} onclick={() => nudge(-1)}>−</button>
-      <span class="num bpm" aria-label={tl('Tempo')}>{session ? Math.round(session.bpm) : '–'}</span>
-      <button class="ic" aria-label={tl('Faster')} disabled={!on || !session} onclick={() => nudge(1)}>+</button>
+      <button class="ic" aria-label={tl('Slower')} disabled={!on || tempo === undefined} onclick={() => nudge(-1)}>−</button>
+      <span class="num bpm" aria-label={tl('Tempo')}>{tempo === undefined ? '–' : Math.round(tempo)}</span>
+      <button class="ic" aria-label={tl('Faster')} disabled={!on || tempo === undefined} onclick={() => nudge(1)}>+</button>
     </div>
     <div class="beats" aria-hidden="true">{#each [0, 1, 2, 3] as b}<i class:now={beat === b}></i>{/each}</div>
-    <button class="ic go" class:on={session?.playing} disabled={!on} aria-label={session?.playing ? tl('Stop') : tl('Play')}
-      onclick={() => transport({ t: session?.playing ? 'stop' : 'start' })}><Icon name={session?.playing ? 'stop' : 'play'} size={20} /></button>
+    <button class="ic go" class:on={playing} disabled={!on} aria-label={playing ? tl('Stop') : tl('Play')}
+      onclick={toggle}><Icon name={playing ? 'stop' : 'play'} size={20} /></button>
   </header>
 
   <div class="seg tabs" role="tablist" aria-label={tl('What to play')}>
@@ -145,7 +160,9 @@
 
   <div class="stage">
     {#if told}<p class="toast" role="status">{tl('For ▶ and tempo turn on Link in Live.')}</p>{/if}
-    {#if setup.tab === 'pads'}
+    {#if setup.tab === 'clips'}
+      <LiveClips {live} {ask} />
+    {:else if setup.tab === 'pads'}
       <PadGrid {pads} cols={wide ? 8 : 4} label={tl('Drum pads')}
         onDown={(finger, i, vel) => hands.down(finger, CHANNEL.drums, DRUM_NOTES[i], vel)} onUp={(finger) => hands.up(finger)}
         onHit={(i) => hit(CHANNEL.drums, DRUM_NOTES[i])} />

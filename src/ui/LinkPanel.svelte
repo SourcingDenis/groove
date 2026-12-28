@@ -22,7 +22,7 @@
 <div class="card">
   {#if !computer}
     <h3>{tl('Ableton Live')}<Help article="controller" /></h3>
-    <p>{tl('This phone can be a controller for Ableton Live: pads, keys, knobs and scenes. On the Mac, download Groove Link and open it, then scan the code it shows with this phone’s camera.')}</p>
+    <p>{tl('This phone can be a controller for Ableton Live: its clips, pads, keys and knobs. On the Mac, download Groove Link and open it, then scan the code it shows with this phone’s camera.')}</p>
     <a href={LINK_DOWNLOAD} target="_blank" rel="noopener">{tl('Download Groove Link')}</a>
   {:else}
   <h3>{tl('Ableton Link')}<Help article="perform" /></h3>

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /** What the controller sends to Live, and what it is holding down. */
 import { pitchClassName } from '../notes';
+import type { LiveAsk } from './liveset';
 
 export type Msg =
   | { t: 'note'; ch: number; n: number; v: number }
@@ -8,7 +9,8 @@ export type Msg =
   | { t: 'start' }
   | { t: 'stop' }
   | { t: 'tempo'; bpm: number }
-  | { t: 'ping'; c: number };
+  | { t: 'ping'; c: number }
+  | ({ t: 'live' } & LiveAsk);
 
 /** MIDI channels, counted from 0: Live shows them as 1, 10 and 16. */
 export const CHANNEL = { keys: 0, drums: 9, control: 15 } as const;

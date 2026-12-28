@@ -4,7 +4,7 @@ import type { ScaleId } from '../model';
 import { SCALES } from '../notes';
 import { KNOB_CC } from './hands';
 
-export type Tab = 'pads' | 'keys' | 'knobs';
+export type Tab = 'clips' | 'pads' | 'keys' | 'knobs';
 export interface Setup {
   tab: Tab;
   root: number;
@@ -27,7 +27,7 @@ export function cleanSetup(raw: unknown): Setup {
   const s = fresh();
   if (!raw || typeof raw !== 'object') return s;
   const v = raw as Partial<Setup>;
-  if (v.tab === 'pads' || v.tab === 'keys' || v.tab === 'knobs') s.tab = v.tab;
+  if (v.tab === 'clips' || v.tab === 'pads' || v.tab === 'keys' || v.tab === 'knobs') s.tab = v.tab;
   s.root = whole(v.root, 0, 11, s.root);
   if (typeof v.scale === 'string' && Object.prototype.hasOwnProperty.call(SCALES, v.scale)) s.scale = v.scale;
   s.octave = whole(v.octave, OCTAVES.min, OCTAVES.max, s.octave);
