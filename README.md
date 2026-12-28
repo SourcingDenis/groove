@@ -289,11 +289,18 @@ MIDI note out, automation lanes on the arrangement, sharing sampler audio.
 
 Wide screens with a mouse (≥1024 px, `hover: hover`, `pointer: fine`) get a separate desktop shell
 (`src/ui/desktop/DesktopShell.svelte`) instead of the phone layout: a top bar with the transport, a left rail
-(Session / Mixer / Live / More), the clip grid in the main area, a resizable editor dock below it
+(Ideas / Create / Rack / Arrange / Mix / Perform), the clip grid in the main area, a resizable editor dock below it
 (step grid or piano roll plus automation, the dock height is remembered), and a right inspector with the
 sound panels (presets, Evolve, Voice, devices, sampler). Clicking a clip launches it and shows it in the dock;
 right-click opens the clip menu. The phone layout is untouched; both share one store and engine, and the
 panes are the same components. Override the choice in Settings → Advanced → Layout (Auto / Desktop / Mobile).
+
+**Rack** (in the rail of the desktop shell only; `src/ui/rack/`) shows the parts of the beat as devices wired together: a clock on top, the drums as one
+machine, a device per bass, chord, lead, bell and sampler track that holds a clip, and the mixer below. What a device is and shows is worked out in
+`src/rack.ts` (pure, tested in `tests/rack.test.ts`). Every display is one bar of 16 steps in the same place, so the playheads of the rack stand in one line and a
+polymetric part is seen leaving it. Each device starts, stops and switches its own clips through the same launches as the clip grid; the clock launches
+scenes and, when there is an arrangement, plays the song from any part. The wires are the real routing (clock, the kick's side chain where a track is ducked, sound to
+the mixer), and a light runs along one on every hit (`engine.onHit`; not with reduced motion). A track without a clip waits as a button that opens the generator.
 
 A phone always gets the phone's interface (`isHandheld` in `src/ui/layout.ts`): the setting is hidden there and an old choice is
 ignored. It is known by its screen, so a browser with "Desktop site" on does not fool it; the page is still drawn tiny then, and

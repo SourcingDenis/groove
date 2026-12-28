@@ -49,6 +49,30 @@ export const clips = {
     ],
   },
 
+  rack: {
+    title: 'The rack',
+    summary: 'The parts of the beat as devices wired together: what plays now, and a button to start each of them.',
+    keywords: 'rack devices hardware wires cables playhead bar launch drum machine bass lead chords modular studio',
+    blocks: [
+      p('Every part you wrote is a device: the drums are one machine, the bass, chords, lead, bells and sampler have one each. A part without notes waits in the row under them. The rack is there on a computer only.'),
+      h('What it shows'),
+      list(
+        'Every display is one bar of 16 steps, and the light column is the step you hear. The columns stand in one line; a clip with a length of its own drifts away from it.',
+        'The small screen counts the bars of the clip and names the note or the chord that sounds.',
+        'Wires on the right carry the sound to the mixer: a light runs along one on every hit. On the left are the clock and, if the kick ducks something, the side chain.',
+      ),
+      h('Starting and stopping'),
+      steps(
+        'The round button of a device starts its clip, or stops it.',
+        'The numbers are its clips, a number per scene. Press one to switch to it.',
+        'The numbers of the top device launch whole scenes. If there is an arrangement, its parts stand under the lights: press one to play the song from there.',
+        'Everything waits for the moment set by [[Launch]] and blinks until then; the small screen counts the beats.',
+      ),
+      h('Changing the sound'),
+      p('Pick a preset or a kit under the name, and turn the knobs by dragging up or down. A double click puts a knob back. M silences a device, S leaves it alone, and a click on the name of a drum silences that drum. The pencil opens the clip in the editor.'),
+    ],
+  },
+
   steps: {
     title: 'Steps and the step editor',
     summary: 'The grid for drums, and everything one step can do: chance, ratchet, slide, cycles, its own sound.',

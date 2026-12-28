@@ -11,11 +11,12 @@
     createPane: Snippet;
     stepsPane: Snippet;
     soundPane: Snippet;
+    rackPane: Snippet;
     arrangePane: Snippet;
     mixerPane: Snippet;
     performPane: Snippet;
   }
-  let { view, onView, topBar, ideasPane, createPane, stepsPane, soundPane, arrangePane, mixerPane, performPane }: Props = $props();
+  let { view, onView, topBar, ideasPane, createPane, stepsPane, soundPane, rackPane, arrangePane, mixerPane, performPane }: Props = $props();
   const create = $derived(view === 'create');
 
   // dock height: dragged with the mouse or the arrow keys, remembered between visits
@@ -55,12 +56,13 @@
 <div class="desk" class:full={!create} style:--dock={`${Math.round(dock * 100)}%`}>
   <div class="top">{@render topBar()}</div>
 
-  <Nav {view} {onView} fixed={false} />
+  <Nav {view} {onView} fixed={false} rack />
 
   <div class="center" bind:this={root}>
     <section class="main" class:perform={view === 'perform'} aria-label={tl('Main view')}>
       {#if view === 'ideas'}{@render ideasPane()}
       {:else if view === 'create'}{@render createPane()}
+      {:else if view === 'rack'}{@render rackPane()}
       {:else if view === 'arrange'}{@render arrangePane()}
       {:else if view === 'mix'}{@render mixerPane()}
       {:else}{@render performPane()}{/if}
