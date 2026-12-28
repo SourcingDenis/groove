@@ -10,6 +10,8 @@
   import { holdsNotes, newClipScene } from '../engine/sequencer';
   import { loopOf, repeatHits } from '../lab/build';
   import { CLASSICS, COMPOSERS, keyOf, settle, trackFor, type Classic, type Setting } from '../lab/classics';
+  import { film, MOODS_FILM } from '../lab/film';
+  import { newSeed } from '../lab/generate';
   import { MUSE_KINDS, type MuseKind } from '../lab/muse';
   import { classics } from './classics.svelte';
   import { plantMuse } from './muse.svelte';
@@ -22,8 +24,10 @@
   const KIND_LABEL: Record<MuseKind, string> = { lead: 'Melody', bass: 'Bass', chord: 'Chords', bell: 'Bell' };
   const GROUPS = [{ id: 'all', label: 'All' }, ...COMPOSERS.map((c) => ({ id: c, label: c === 'Other' ? 'Others' : c }))] as { id: typeof classics.group; label: string }[];
 
+  /** a film mood's phrase on screen */
+  const take = (m: (typeof MOODS_FILM)[number]): Classic => film(m, classics.takes[m.id].seeds[classics.takes[m.id].at]);
   const root = $derived(classics.ours ? project.key.root : null);
-  const shown = $derived(CLASSICS.filter((c) => classics.group === 'all' || c.group === classics.group)
+  const shown = $derived((classics.film ? MOODS_FILM.map(take) : CLASSICS.filter((c) => classics.group === 'all' || c.group === classics.group))
     .map((c) => ({ c, s: settle(c, root, classics.kind ?? c.kind) })));
 
   // --- hearing it: with the project's own sounds, over the drums of the open scene ---
@@ -61,8 +65,15 @@
   const toggle = (c: Classic) => (heard?.id === c.id ? stop() : void play(c));
   /** a switch above the list is heard at once in what plays */
   function again() {
-    const c = heard && CLASSICS.find((x) => x.id === heard!.id);
+    const c = heard && shown.find((x) => x.c.id === heard!.id)?.c;
     if (c) void play(c);
+  }
+  /** another phrase in the same mood, or back to one before it; it is heard at once */
+  function another(id: string, by: 1 | -1) {
+    const t = classics.takes[id];
+    if (by > 0 && t.at === t.seeds.length - 1) t.seeds.push(newSeed());
+    t.at = Math.max(0, t.at + by);
+    void play(take(MOODS_FILM.find((m) => m.id === id)!));
   }
   onMount(() => () => stop());
 
@@ -92,11 +103,15 @@
 </script>
 
 <div class="set">
+  {#if classics.film}
+    <p class="sub">{tl('No quotes from soundtracks: the devices of the genre, and a new phrase on every roll. It is yours to use.')}</p>
+  {:else}
   <div class="seg wrap" role="group" aria-label={tl('Composer')}>
     {#each GROUPS as g (g.id)}
       <button class:sel={classics.group === g.id} aria-pressed={classics.group === g.id} onclick={() => (classics.group = g.id)}>{tl(g.label)}</button>
     {/each}
   </div>
+  {/if}
   <div class="seg wrap" role="group" aria-label={tl('Play it with')}>
     <button class:sel={!classics.kind} aria-pressed={!classics.kind} onclick={() => { classics.kind = null; again(); }}>{tl('What suits it')}</button>
     {#each MUSE_KINDS as k (k)}
@@ -123,7 +138,13 @@
       </div>
       <Score events={s.events} bars={s.bars} fifths={s.fifths} now={on ? now : -1} label={tl('The notes of “{name}”', { name: tl(c.title) })} />
       <p class="sub">{tl(c.about)}</p>
-      <div class="row acts">
+      {#if classics.film}
+        <div class="row acts">
+          <button onclick={() => another(c.id, 1)}><Icon name="dice" /> {tl('Another variation')}</button>
+          {#if classics.takes[c.id].at}<button onclick={() => another(c.id, -1)}><Icon name="undo" /> {tl('The one before')}</button>{/if}
+        </div>
+      {/if}
+      <div class="row acts" class:last={classics.film}>
         <button class="primary" onclick={() => intoClip(c, s)}>{tl('Into a new clip')}</button>
         <button onclick={() => intoMuse(c, s)}>{tl('Grow it in Muse')}</button>
       </div>
@@ -147,5 +168,6 @@
   .meta strong { font-size: var(--fs-title); }
   .sub { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
   .acts { margin-top: auto; gap: 4px; }
+  .acts.last { margin-top: 0; }
   .acts button { flex: 1 1 auto; padding: 0 12px; }
 </style>

@@ -66,7 +66,7 @@ export const ideas = {
   classics: {
     title: 'El Clásico: Bach and Beethoven in a beat',
     summary: 'Motifs from classical music with their notes: listen, take one into a clip, make it your own.',
-    keywords: 'classical bach beethoven mozart vivaldi score sheet music notes motif melody riff public domain',
+    keywords: 'classical bach beethoven mozart vivaldi score sheet music notes motif melody riff public domain film movie cinema soundtrack spy western horror',
     blocks: [
       p('Every card is a short motif of one to four bars, written out as a score. Play it and the note that sounds lights up.'),
       steps(
@@ -79,6 +79,8 @@ export const ideas = {
         ['[[In the key of the project]]', 'The motif is moved to the key of your track, and the score with it. Switched off, it is as the composer wrote it. Major stays major and minor stays minor.'],
         ['[[Over your drums]]', 'You hear the motif over the drums of the open scene. Switched off, it plays alone.'],
       ),
+      h('Cinema: in the manner of a film'),
+      p('Film themes are under copyright, so [[Cinema]] quotes none of them. It takes what a whole genre has in common, the semitones of a spy film or the open fifths of a western, and writes a phrase of its own. [[Another variation]] writes the next one, [[The one before]] goes back.'),
       h('Make it yours'),
       list(
         '[[Grow it in Muse]] opens the motif as the first phrase: nearby, turned around or far out variations grow from it.',

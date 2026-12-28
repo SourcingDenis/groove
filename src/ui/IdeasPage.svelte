@@ -187,7 +187,8 @@
     speech.open = true;
     window.scrollTo(0, 0);
   }
-  function openClassics() {
+  function openClassics(film: boolean) {
+    classics.film = film;
     stopPlay();
     error = notice = '';
     classics.open = true;
@@ -399,8 +400,8 @@
   <section class="ideas" data-tour="ideas">
     <header>
       <button class="back" onclick={() => { classics.open = false; window.scrollTo(0, 0); }}><Icon name="arrow-left" /> {tl('Ideas')}</button>
-      <h2>{tl('El Clásico')}</h2>
-      <Help article="classics" text={tl('Motifs of Bach, Beethoven and others: see the notes, hear them with your sound, take them into the beat.')} />
+      <h2>{classics.film ? tl('Cinema') : tl('El Clásico')}</h2>
+      <Help article="classics" text={classics.film ? tl('Spy, western, horror and more: phrases written on the spot in the manner of film music.') : tl('Motifs of Bach, Beethoven and others: see the notes, hear them with your sound, take them into the beat.')} />
     </header>
     <ClassicsPage {project} {store} {engine} onShowClips={() => onShowClips()} {onMuse} />
   </section>
@@ -425,10 +426,16 @@
     <span class="s">{tl('Type a phrase: a robot, a woman or a man says it in your beat.')}</span>
   </button>
 
-  <button class="say" onclick={openClassics} disabled={!!busy || recording}>
+  <button class="say" onclick={() => openClassics(false)} disabled={!!busy || recording}>
     <Icon name="notes" size={22} />
     <span class="t">{tl('El Clásico')}</span>
     <span class="s">{tl('Bach, Beethoven and company: ready motifs for your beat.')}</span>
+  </button>
+
+  <button class="say" onclick={() => openClassics(true)} disabled={!!busy || recording}>
+    <Icon name="film" size={22} />
+    <span class="t">{tl('Cinema')}</span>
+    <span class="s">{tl('A spy, a duel, a chase: new phrases in the manner of film music.')}</span>
   </button>
 
   <div class="capture">
