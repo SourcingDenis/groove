@@ -11,12 +11,14 @@
   import KindIcon from './KindIcon.svelte';
   import { colLabel } from './names';
   import { autoMix, mixing } from '../mixHelp.svelte';
+  import Balance from '../Balance.svelte';
   import { trackColor } from '../color';
 
   interface Props { project: Project; store: Store; engine: Engine; cols: Column[]; onMore: () => void }
   let { project, store, engine, cols, onMore }: Props = $props();
 
   let pumping = $state(false);
+  let checking = $state(false);
 
   // meters
   let levels = $state<number[]>([]);
@@ -117,9 +119,11 @@
   </div>
   <div class="extra">
     <button class="more auto" disabled={mixing.busy} aria-busy={mixing.busy} onclick={() => autoMix(store)}>{mixing.busy ? tl('Listening…') : tl('Balance the mix')}</button>
+    <button class="more" onclick={() => (checking = true)}>{tl('What is missing')} ›</button>
     <button class="more" onclick={() => (pumping = true)}>{tl('Sidechain')} ›</button>
     <button class="more" onclick={onMore}>{tl('Pan, sends, sidechain, master, analyser')} ›</button>
   </div>
+  {#if checking}<Sheet title={tl('What is missing')} onClose={() => (checking = false)}><Balance {project} {store} /></Sheet>{/if}
   {#if pumping}<Sheet title={tl('Sidechain')} onClose={() => (pumping = false)}><PumpPanel {project} {store} {engine} /></Sheet>{/if}
 </div>
 

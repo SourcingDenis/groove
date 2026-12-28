@@ -848,6 +848,13 @@
     view = melodic(track) ? 'roll' : 'grid';
   }
 
+  /** from the mix's picture of what is missing: that track in that scene, with the generator open */
+  function fillPart(track: number, scene: number) {
+    section = 'create';
+    editClip(track, scene);
+    genFor = track;
+  }
+
   async function saveUser(name: string, config?: VoiceConfig) {
     const t = project.tracks[soundTrack];
     const cfg = config ?? t.patch;
@@ -1085,7 +1092,7 @@
 {/snippet}
 
 {#snippet mixerPane()}
-    <MixerPage {project} {store} {engine} {playing} selTrack={gridTrack} onTrack={desktop ? pickTrack : undefined} />
+    <MixerPage {project} {store} {engine} {playing} selTrack={gridTrack} onTrack={desktop ? pickTrack : undefined} onFill={desktop ? fillPart : undefined} />
 {/snippet}
 
 {#snippet performPane()}
