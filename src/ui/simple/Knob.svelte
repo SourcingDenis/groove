@@ -98,6 +98,6 @@
   svg { width: 100%; height: 100%; fill: none; stroke-linecap: round; }
   .t { stroke: var(--surface-3); stroke-width: 6; }
   .f { stroke: var(--k); stroke-width: 6; }
-  .bubble { position: fixed; z-index: 30; transform: translate(-50%, -100%); padding: 4px 12px; border-radius: 999px; background: var(--on); color: var(--on-text); font-size: var(--fs-value); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
-  .val { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: var(--fs-caption); color: var(--text-2); font-variant-numeric: tabular-nums; pointer-events: none; }
+  .bubble { position: fixed; z-index: 30; transform: translate(-50%, -100%); padding: 4px 12px; border-radius: 999px; background: var(--on); color: var(--on-text); font-family: var(--mono); font-size: var(--fs-body); font-weight: 500; letter-spacing: -.02em; white-space: nowrap; pointer-events: none; }
+  .val { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: var(--fs-caption); letter-spacing: -.02em; color: var(--text-2); pointer-events: none; }
 </style>

@@ -125,9 +125,17 @@ describe('the choice', () => {
     writeFolded(st, false);
     expect(readFolded(st)).toBe(false);
   });
+  it('starts the way the screen asks for, until someone chooses', () => {
+    const box = new Map<string, string>();
+    const st = { getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => void box.set(k, v) };
+    expect(readFolded(st, true)).toBe(true);
+    writeFolded(st, false);
+    expect(readFolded(st, true)).toBe(false);
+  });
   it('survives blocked storage', () => {
     const bad = { getItem: () => { throw new Error('x'); }, setItem: () => { throw new Error('x'); } };
     expect(readFolded(bad)).toBe(false);
+    expect(readFolded(bad, true)).toBe(true);
     expect(readFolded(null)).toBe(false);
     expect(() => writeFolded(bad, true)).not.toThrow();
   });

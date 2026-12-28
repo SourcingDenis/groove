@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isHandheld, isPhoneScreen, LAYOUT_KEY, PHONE_MAX_HEIGHT, PHONE_MAX_WIDTH, PHONE_QUERY, readPref, useDesktop } from '../src/ui/layout';
+import { isHandheld, isPhoneScreen, LAYOUT_KEY, PHONE_MAX_HEIGHT, PHONE_MAX_WIDTH, PHONE_QUERY, readPref, SPLIT_QUERY, useDesktop } from '../src/ui/layout';
 
 describe('layout choice', () => {
   it('follows the screen on auto', () => {
@@ -55,5 +55,17 @@ describe('what counts as a phone', () => {
   it('is the same rule as the media query', () => {
     expect(PHONE_QUERY).toContain(`(max-width: ${PHONE_MAX_WIDTH}px)`);
     expect(PHONE_QUERY).toContain(`(max-height: ${PHONE_MAX_HEIGHT}px) and (pointer: coarse)`);
+  });
+});
+
+describe('two panes', () => {
+  // the media query, read as a browser would read it: any of its comma-separated parts, all of each part's conditions
+  const fits = (w: number, h: number) =>
+    SPLIT_QUERY.split(',').some((part) => [...part.matchAll(/\((min-width|min-height): (\d+)px\)/g)].every(([, name, px]) => (name === 'min-width' ? w : h) >= +px));
+  it('are for a tablet, either way up', () => {
+    for (const [w, h] of [[768, 1024], [820, 1180], [1024, 768], [1180, 820], [800, 1280], [1280, 800], [744, 1133]]) expect(fits(w, h), `${w}×${h}`).toBe(true);
+  });
+  it('are not for a phone, nor for a window with no room for two', () => {
+    for (const [w, h] of [[390, 844], [844, 390], [932, 430], [800, 700], [600, 800], [1100, 420]]) expect(fits(w, h), `${w}×${h}`).toBe(false);
   });
 });

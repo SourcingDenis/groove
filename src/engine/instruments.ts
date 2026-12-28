@@ -1080,10 +1080,12 @@ function rich(c: SynthCfg): Voice {
     };
     pitch.onended = () => {
       if (offline) return;
+      // a note can ring on after its voice was freed (the graph was rebuilt): what fed it is apart already, and saying so again throws
+      const unplug = (f: () => void) => { try { f(); } catch { /* not connected any more */ } };
       gate.disconnect();
-      lp.forEach((f) => drift?.g.disconnect(f.detune));
-      if (vib) vibrato?.g.disconnect(vib);
-      undo.forEach((f) => f());
+      lp.forEach((f) => unplug(() => drift?.g.disconnect(f.detune)));
+      if (vib) unplug(() => vibrato?.g.disconnect(vib));
+      undo.forEach(unplug);
     };
     last = { midi, time };
     sounding = sounding.filter((n) => n.end > time);

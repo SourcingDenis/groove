@@ -23,7 +23,7 @@ export interface Moment {
 }
 
 /** Equal by value; parts shared between two versions are not looked into. */
-function same(a: unknown, b: unknown): boolean {
+export function same(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
   if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return false;
   if (Array.isArray(a)) return Array.isArray(b) && a.length === b.length && a.every((x, i) => same(x, b[i]));
@@ -35,9 +35,9 @@ function same(a: unknown, b: unknown): boolean {
 }
 
 const pick = (t: Track, keys: (keyof Track)[]) => keys.map((k) => t[k]);
-const SOUND: (keyof Track)[] = ['preset', 'patch', 'params', 'arp', 'sample', 'slices', 'cuts', 'root', 'loop'];
-const EFFECTS: (keyof Track)[] = ['devices', 'lfos'];
-const MIX: (keyof Track)[] = ['vol', 'pan', 'sendA', 'sendB', 'duck'];
+export const SOUND: (keyof Track)[] = ['preset', 'patch', 'params', 'arp', 'sample', 'slices', 'cuts', 'root', 'loop'];
+export const EFFECTS: (keyof Track)[] = ['devices', 'lfos'];
+export const MIX: (keyof Track)[] = ['vol', 'pan', 'sendA', 'sendB', 'duck'];
 const kinds = (p: Project) => p.tracks.map((t) => t.kind);
 const rowSame = (a: Pattern, b: Pattern, t: number) => a.has[t] === b.has[t] && a.trackLen[t] === b.trackLen[t] && same(a.steps[t], b.steps[t]);
 

@@ -9,7 +9,7 @@
   import Toast from './Toast.svelte';
   import { notify, notifyUndo, revalidateToast, showToast } from './toast.svelte';
   import Icon from './Icon.svelte';
-  import { barsText, tl } from '../i18n.svelte';
+  import { i18n, barsText, tl } from '../i18n.svelte';
   import { onMount, tick, untrack } from 'svelte';
   import { holdsNotes } from '../engine/sequencer';
   import { genTracks } from '../lab/build';
@@ -26,11 +26,11 @@
   import type { UserPreset } from '../presets';
   import LivePage from './LivePage.svelte';
   import IdeasPage from './IdeasPage.svelte';
+  import MusePage from './MusePage.svelte';
   import MixerPage from './MixerPage.svelte';
-  import PatternPads from './PatternPads.svelte';
   import AutomationLane from './AutomationLane.svelte';
   import DevelopTools from './DevelopTools.svelte';
-  import SketchTimer from './SketchTimer.svelte';
+  import { endSketch } from './sketch.svelte';
   import { installRanges } from './range';
   import QuantizeSlider from './QuantizeSlider.svelte';
   import PianoRoll from './PianoRoll.svelte';
@@ -40,9 +40,12 @@
   import SoundPage from './SoundPage.svelte';
   import StepEditor from './StepEditor.svelte';
   import StepGrid from './StepGrid.svelte';
-  import Nav, { type ViewId } from './Nav.svelte';
+  import type { ViewId } from './Nav.svelte';
   import TopBar from './TopBar.svelte';
   import HistorySheet from './HistorySheet.svelte';
+  import ReleaseSheet from './ReleaseSheet.svelte';
+  import { keep } from '../versions';
+  import { changeVersions } from '../store/persist';
   import { comparing, hearBefore, hearNow } from './history.svelte';
   import ShrunkNote from './ShrunkNote.svelte';
   import SimpleShell from './simple/SimpleShell.svelte';
@@ -58,12 +61,11 @@
   import { account, resumeAccount } from '../connect/account.svelte';
   import { startCloud } from '../connect/cloud.svelte';
   import SettingsSheet from './SettingsSheet.svelte';
-  import Visualizer from './Visualizer.svelte';
   import type { VoiceConfig } from '../presets';
   import { applyUpdate, install, isIos, keepAwake, onPwa } from '../pwa/pwa';
   import Tour from './Tour.svelte';
   import Visuals from './Visuals.svelte';
-  import { SignalTracker } from '../visual/signal';
+  import { publishStage, type GrooveStage } from '../visual/sources';
   import DesktopShell from './desktop/DesktopShell.svelte';
   import { isDesktop, layout } from './layout.svelte';
   import { dismissHint, hintSeen, markTourSeen, PHONE_TOUR, tourSeenVersion, tourSteps, tourToOffer, type TourMode, type TourStep } from '../tour';
@@ -73,6 +75,7 @@
   import { keyAction, noteTarget, notesFor } from '../live/input';
   import { byKeyboard, installFocusWatch, keyScope } from './keys';
   import { Link } from '../live/link';
+  import { LiveOut } from '../live/out';
   import { Midi } from '../live/midi';
   import { arrBars, loopBetween, validLoop } from '../arrangement';
   import { blobToWav, renderProject, renderSeconds, renderStems } from '../export/render';
@@ -87,9 +90,23 @@
   store.onBlocked = () => notify(tl('Sketching: nothing gets deleted until the timer ends.'), 3000);
   const engine = new Engine(store);
   const performer = new Performer(engine, store);
-  const tracker = new SignalTracker();
-  let boardHit: ((track: number, vel: number) => void) | null = null;
-  engine.onHit = (t, v) => { tracker.hit(t, v, store.get().tracks[t]?.kind === 'kick'); boardHit?.(t, v); };
+  // what the visuals draw from: here, and in the window on a second screen (ui/Show.svelte)
+  const hitListeners = new Set<(track: number, vel: number, kick: boolean) => void>();
+  engine.onHit = (t, v) => {
+    const kick = store.get().tracks[t]?.kind === 'kick';
+    for (const fn of hitListeners) try { fn(t, v, kick); } catch { /* a window that has gone */ }
+  };
+  const visualStage: GrooveStage = {
+    bins: () => engine.bins(),
+    level: () => engine.master().level,
+    scope: () => engine.scope(),
+    view: () => ({ project: store.get(), pos, playing, ahead: { jump: engine.stage.jump, hold: engine.stage.hold }, queued: playing ? engine.queuedPattern : null }),
+    onHit: (fn) => { hitListeners.add(fn); return () => void hitListeners.delete(fn); },
+  };
+  publishStage(visualStage);
+  // the rack lights up on every hit for as long as it is on screen
+  let rackStop: (() => void) | null = null;
+  const rackHits = (fn: ((track: number, vel: number) => void) | null) => { rackStop?.(); rackStop = fn ? visualStage.onHit(fn) : null; };
   store.paramHook = (t, p, v) => performer.move(t, p, v);
   store.takeKey = () => performer.takeKey();
   const library = new Library(store);
@@ -118,7 +135,6 @@
   function showProject() {
     home = false;
     section = 'create';
-    pane = 'clips';
     visuals = false;
     window.scrollTo(0, 0);
     void engine.warmUp().catch(() => {});
@@ -185,8 +201,8 @@
     if (wasHome || r.done) showProject();
     if (!r.done) return;
     // the song is what was made last: show it
-    if (phoneUi) void tick().then(() => shell?.showSong());
-    else section = 'arrange';
+    if (desktop) section = 'arrange';
+    else void tick().then(() => shell?.showSong());
   }
 
   let project = $state(store.get());
@@ -196,10 +212,13 @@
   let canUndo = $state(false);
   let canRedo = $state(false);
   let section = $state<ViewId>('ideas');
-  // on a narrow screen Create shows one of its parts at a time
-  let pane = $state<'clips' | 'steps' | 'sound'>('clips');
   let visuals = $state(false);
-  let sheet = $state<'project' | 'settings' | 'account' | 'history' | null>(null);
+  // the top bar's button: the visuals take the place of the pads, and give it back
+  function showVisuals() {
+    visuals = !(visuals && section === 'perform');
+    section = 'perform';
+  }
+  let sheet = $state<'project' | 'settings' | 'account' | 'history' | 'release' | null>(null);
   // the generator, opened from Steps or Clips on a track
   let genFor = $state<number | null>(null);
   // Generate makes new clips; a clip that has notes gets Develop, under the steps or the roll
@@ -207,7 +226,7 @@
   const written = (t: number) => genTracks(project, t).some((x) => holdsNotes(project.patterns[project.current], x));
   function develop(t: number) {
     genFor = null;
-    if (phoneUi) { shell?.develop(t); return; }
+    if (!desktop) { shell?.develop(t); return; }
     // the drums are generated together: develop one that has notes
     const mine = genTracks(project, t);
     const track = holdsNotes(project.patterns[project.current], t) ? t : (mine.find((x) => holdsNotes(project.patterns[project.current], x)) ?? t);
@@ -244,27 +263,27 @@
   let updateReady = $state(false);
   // welcome tour: offered once, replayable from Settings; it opens views as it goes and puts the view back
   let touring = $state(false);
-  let tourFrom = { section: 'create' as ViewId, pane: 'clips' as 'clips' | 'steps' | 'sound' };
+  let tourFrom: ViewId = 'create';
   let tourList = $state<TourStep[]>([]);
   function startTour(mode: TourMode = 'full') {
-    tourFrom = { section, pane };
+    tourFrom = section;
     let storage: Storage | null = null;
     try { storage = localStorage; } catch { /* storage blocked */ }
-    // the phone's simple interface has a short tour of its own
-    tourList = phone ? (mode === 'full' ? PHONE_TOUR : []) : tourSteps(mode, tourSeenVersion(storage));
+    // the phone's and the tablet's simple interface has a short tour of its own
+    tourList = desktop ? tourSteps(mode, tourSeenVersion(storage)) : mode === 'full' ? PHONE_TOUR : [];
     touring = tourList.length > 0;
   }
   function showTourStep(s: TourStep) {
     sheet = null;
     visuals = false;
+    // the simple interface's steps all point at the clip screen
+    if (!desktop) shell?.home();
     section = s.tab;
-    if (s.pane) pane = s.pane;
   }
   function endTour() {
     touring = false;
     try { markTourSeen(localStorage); } catch { /* storage blocked */ }
-    section = tourFrom.section;
-    pane = tourFrom.pane;
+    section = tourFrom;
     window.scrollTo(0, 0);
   }
   // the tour points into a project, so it waits for one to be on screen
@@ -304,7 +323,7 @@
   }
   function onKey(e: KeyboardEvent) {
     const el = e.target as HTMLElement | null;
-    if (home || guide || editing || touring || help.open !== null || sheet === 'project' || sheet === 'account' || sheet === 'history') return; // the step editor, the tour and these sheets have their own keys
+    if (home || guide || editing || touring || help.open !== null || sheet === 'project' || sheet === 'account' || sheet === 'history' || sheet === 'release') return; // the step editor, the tour and these sheets have their own keys
     const a = keyAction(e);
     if (!a) return;
     // the settings, the generator or a list has the focus: letters are not notes there, but play and undo always work
@@ -343,7 +362,13 @@
   const link = new Link({ store, engine });
   let linkVersion = $state(0);
   midi.onChange = () => { midiVersion++; if (midi.sync === 'follow') link.disable(); };
-  link.onChange = () => { linkVersion++; if (link.on && midi.sync === 'follow') midi.setSync('internal'); };
+  const liveOut = new LiveOut({ engine, store, link });
+  link.onChange = () => { linkVersion++; liveOut.sync(); if (link.on && midi.sync === 'follow') midi.setSync('internal'); };
+  liveOut.onChange = () => linkVersion++;
+  liveOut.onSilent = () => notify(tl('Groove’s synths and drums now sound in Live.'), 4000);
+  // through the IAC bus what Groove sends comes straight back in
+  midi.echo = (name) => name === 'Groove' || (liveOut.active && link.midi === 'iac' && /\bIAC\b/i.test(name));
+  liveOut.sync();
 
   function setRec(on: boolean) {
     rec = on;
@@ -480,6 +505,36 @@
       busy = false;
     }
   }
+  async function exportToDaw(daw: import('../export/daw').AnyDaw) {
+    busy = true;
+    failure = '';
+    notice = tl('Rendering…');
+    try {
+      const base = fileBase();
+      if (daw === 'dawproject') {
+        const { exportDawproject } = await import('../export/dawproject');
+        const data = await exportDawproject(project, base, (done, total) => {
+          notice = tl('Rendering stems: {done} of {total}', { done: Math.min(done + 1, total), total });
+        });
+        download(new Blob([data as BlobPart], { type: 'application/octet-stream' }), `${base}.dawproject`);
+        notice = tl('Done: {name}. Open it in Bitwig Studio, Studio Pro or Cubase 14 and later.', { name: `${base}.dawproject` });
+        return;
+      }
+      const { exportDaw, DAW_NAMES } = await import('../export/daw');
+      const data = await exportDaw(project, base, daw, i18n.lang, (done, total) => {
+        notice = tl('Rendering stems: {done} of {total}', { done: Math.min(done + 1, total), total });
+      });
+      if (!data) { notice = tl('No tracks to export: every audible track is empty.'); return; }
+      const name = `${base}-${daw}.zip`;
+      download(new Blob([data as BlobPart], { type: 'application/zip' }), name);
+      notice = tl('Done: {name}. Unzip it and follow README.txt to open it in {daw}.', { name, daw: DAW_NAMES[daw] });
+    } catch (e) {
+      failure = e instanceof Error ? e.message : tl('Could not render');
+      notice = '';
+    } finally {
+      busy = false;
+    }
+  }
   // --- the phone's Share page: a link, or audio that is made first and sent with a second tap ---
   let rendered = $state<{ blob: Blob; name: string } | null>(null);
   // audio belongs to the project it was made from
@@ -526,6 +581,12 @@
     if (r.status === 'toobig') failure = tl('This beat is too big for a link: use Export file instead.');
     else if (r.status === 'failed') failure = tl('Could not share the link.');
     else if (r.status === 'copied') notice = tl('Link copied');
+    // what was sent is what an answer will be joined against
+    const id = library.current?.id;
+    if (id && (r.status === 'shared' || r.status === 'copied')) {
+      const sent = store.get();
+      await changeVersions(id, (l) => keep(l, { id: newId(), name: tl('Sent as a link'), at: Date.now(), project: sent })).catch(() => {});
+    }
     if (r.samples.length && (r.status === 'shared' || r.status === 'copied')) {
       notice = `${notice} ${tl('Samples stay on this device: {names}.', { names: r.samples.join(', ') })}`.trim();
     }
@@ -548,7 +609,7 @@
   function toggleLoop() {
     if (loopOn) { store.arrSetLoop(null); return; }
     const bars = arrBars(project.arr);
-    if (!bars) { notice = tl('Add blocks in Arrange first, then loop them.'); return; }
+    if (!bars) { notice = tl('Add blocks in Song first, then loop them.'); return; }
     store.arrSetLoop(loopBetween(0, Math.min(4, bars) - 1));
   }
   const projectName = $derived.by(() => { void libVersion; return library.current?.name ?? 'Groove'; });
@@ -571,11 +632,13 @@
     // stopping ends the take, so the next ● REC starts one
     if (rec && !playing) setRec(false);
   };
-  $effect(() => keepAwake(playing));
+  // the screen stays on while music plays, or is being listened to for the visuals
+  let listening = $state(false);
+  $effect(() => keepAwake(playing || listening));
   onMount(() => installRanges(document));
   // projects follow the account; sync never swaps the open one under someone's hands
   let libraryReady = $state(false);
-  library.mayReplace = (gone) => !engine.isPlaying && !rec && !busy && !guide && !editing && !welcome && genFor === null && sheet !== 'history' && (home || !gone);
+  library.mayReplace = (gone) => !engine.isPlaying && !rec && !busy && !guide && !editing && !welcome && genFor === null && sheet !== 'history' && sheet !== 'release' && (home || !gone);
   library.onReplaced = () => { if (!home) notify(tl('Updated from another device')); };
   $effect(() => {
     if (libraryReady && account.email) return untrack(() => startCloud(library, store));
@@ -694,7 +757,6 @@
     gridTrack = track;
     soundTrack = track;
     view = melodic(track) ? 'roll' : 'grid';
-    if (!desktop) { section = 'create'; pane = 'steps'; }
   }
 
   async function saveUser(name: string, config?: VoiceConfig) {
@@ -731,24 +793,16 @@
   function toggleSong() {
     if (project.mode === 'arrangement') { store.setMode('session'); return; }
     if (!project.arr.length) {
-      if (!phone) {
-        section = 'arrange';
-        notice = tl('Lay scenes out on the timeline first, then play them as a song.');
-        return;
-      }
-      // the phone's ▶ on an empty song: the filled rows of the grid become the song
+      // ▶ on an empty song: the filled rows of the grid become the song
       if (store.arrFromScenes(usedScenes(project))) notifyUndo(tl('Song made from the rows'), store);
       else { notice = tl('Fill a row of the grid first, then play the rows as a song.'); return; }
     }
     store.setMode('arrangement');
     if (!engine.isPlaying) void engine.play('current').then(() => (playing = true));
   }
-  // below 600 px the steps pane leaves out the visualizer so the grid starts higher
   // a phone, in either orientation (src/ui/layout.ts): turning it must not swap the whole interface
   const phone = $derived(layout.phone);
-  /** the simple interface is what is showing (the desktop layout can be forced in a narrow window of a computer) */
-  const phoneUi = $derived(phone && !desktop);
-  // the phone's screen stack lives inside the shell: ask it to go home (an idea was just put into the project)
+  // the simple interface's screen stack lives inside the shell: ask it to go home (an idea was just put into the project)
   let shell = $state<ReturnType<typeof SimpleShell> | undefined>();
 
   // --- the phone's first run: "What shall we start with?" (src/welcome.ts) ---
@@ -814,7 +868,7 @@
 <svelte:window onhashchange={() => { if (!libraryReady) return; if (toStart()) openGuide(true); else if (madeThere()) void openFirstBeat(); }} onkeydowncapture={onKey} onkeyupcapture={onKeyUp} onblur={() => performer.upAll()} />
 
 {#snippet clipsPane()}
-    <SessionView {project} {store} {engine} {pos} {playing} onEdit={editClip} onGenerate={desktop ? undefined : (t) => (genFor = t)} onDevelop={develop} onSelect={desktop ? editClip : undefined} selTrack={gridTrack} />
+    <SessionView {project} {store} {engine} {pos} {playing} onEdit={editClip} onSelect={editClip} selTrack={gridTrack} />
 {/snippet}
 
 {#snippet arrangePane()}
@@ -840,26 +894,6 @@
 {/snippet}
 
 {#snippet stepsPane()}
-    {#if !rollOn && !desktop}
-    <Visualizer bins={() => engine.bins()} height={56} />
-    <PatternPads
-      patterns={project.patterns}
-      current={project.current}
-      {playingPattern}
-      {queued}
-      onPick={pickPattern}
-      onCopy={() => store.copyPattern()}
-      onPaste={() => store.pastePattern()}
-      onClear={() => { store.clearPattern(); notifyUndo(tl('Pattern cleared'), store); }}
-    />
-    {/if}
-    {#if !desktop}
-    <button class="gen" data-tour="gen-steps" onclick={() => (written(gridTrack) ? develop(gridTrack) : (genFor = gridTrack))}>
-      <span><Icon name="spark" /> {written(gridTrack) ? tl('Develop') : tl('Generate')}</span>
-      <small>{project.tracks[gridTrack]?.name} · {written(gridTrack) ? tl('Transform, variations, split') : tl('bass, melody, chords, drums')}</small>
-    </button>
-    <QuantizeSlider {project} {store} scene={project.current} tracks={[gridTrack]} />
-    {/if}
     {#if rollOn}
       <PianoRoll
         {project}
@@ -869,8 +903,8 @@
         pos={playing && pos.tracks[gridTrack]?.clip === project.current ? pos.tracks[gridTrack].pos : -1}
         onSel={(t) => { gridTrack = t; if (!melodic(t)) view = 'grid'; }}
         onGrid={() => (view = 'grid')}
-        lead={desktop ? clipLead : undefined}
-        tail={desktop ? clipTail : undefined}
+        lead={clipLead}
+        tail={clipTail}
       />
     {:else}
     <StepGrid
@@ -882,7 +916,7 @@
       trackLen={project.patterns[project.current].trackLen}
       pos={project.tracks.map((_, t) => (playing && pos.tracks[t]?.clip === project.current ? pos.tracks[t].pos : -1))}
       sel={gridTrack}
-      onSel={(t) => (desktop ? pickTrack(t) : (gridTrack = t))}
+      onSel={pickTrack}
       onLength={(n) => store.setLength(n)}
       onCleared={() => notifyUndo(tl('Page cleared'), store)}
       onTrackLen={(t, n) => store.setTrackLen(t, n)}
@@ -890,10 +924,10 @@
       onEdit={(t, s) => (editing = { track: t, step: s })}
       onMute={(t) => store.toggleMute(t)}
       onSolo={(t) => store.toggleSolo(t)}
-      onRoll={(t) => { if (melodic(t)) { if (desktop) pickTrack(t); gridTrack = t; view = 'roll'; } }}
+      onRoll={(t) => { if (melodic(t)) { pickTrack(t); gridTrack = t; view = 'roll'; } }}
       onRow={(t, op) => store.editRow(t, op)}
-      lead={desktop ? clipLead : undefined}
-      tail={desktop ? clipTail : undefined}
+      lead={clipLead}
+      tail={clipTail}
     />
     {/if}
     <DevelopTools {project} {store} track={gridTrack} bind:open={devOpen} />
@@ -928,20 +962,28 @@
 {#snippet ideasPane()}
     <IdeasPage {project} {store} {engine} {library} {pos} {playing} onToggle={toggle} onLoaded={() => sampleVersion++}
       onSong={() => {
-        if (phone) shell?.showSong(); else { section = 'arrange'; visuals = false; }
+        if (desktop) { section = 'arrange'; visuals = false; } else shell?.showSong();
         window.scrollTo(0, 0);
         void playFrom(0);
       }}
       onShowClips={(message) => {
-        // the phone has no tabs: go back to its clip grid, and say what happened since the Ideas page is left behind
-        if (phone) { shell?.home(); if (message) notify(message, 6000); }
-        else { section = 'create'; pane = 'clips'; visuals = false; }
+        // the simple interface goes back to its clip grid, and says what happened since the Ideas page is left behind
+        if (desktop) { section = 'create'; visuals = false; }
+        else { shell?.home(); if (message) notify(message, 6000); }
         window.scrollTo(0, 0);
       }} />
 {/snippet}
 
+{#snippet musePane()}
+    <MusePage {project} {store} {engine} onShowClips={() => {
+      if (!desktop) shell?.home();
+      else { section = 'create'; visuals = false; }
+      window.scrollTo(0, 0);
+    }} />
+{/snippet}
+
 {#snippet rackPane()}
-    <RackPage {project} {store} {engine} {pos} {playing} {queued} onHits={(fn) => (boardHit = fn)} onToggle={() => void toggle()} onPlayFrom={(b) => void playFrom(b)} onMix={() => (section = 'mix')}
+    <RackPage {project} {store} {engine} {pos} {playing} {queued} onHits={rackHits} onToggle={() => void toggle()} onPlayFrom={(b) => void playFrom(b)} onMix={() => (section = 'mix')}
       onEdit={(t, s) => { section = 'create'; editClip(t, s); }}
       onAdd={(t) => {
         pickTrack(t);
@@ -958,22 +1000,27 @@
 
 {#snippet performPane()}
     {#if visuals}
-      <button class="back" onclick={() => (visuals = false)}><Icon name="arrow-left" /> {tl('Back to Perform')}</button>
-      <Visuals {engine} {store} {tracker} {project} {pos} {playing} onHits={(fn) => (boardHit = fn)} onPlayFrom={(b) => void playFrom(b)} onToggle={() => void toggle()} />
+      <button class="back" onclick={() => (visuals = false)}><Icon name="arrow-left" /> {tl('Back to Pads')}</button>
+      {@render visualsScreen(true)}
     {:else}
-      {#if !phoneUi}<button class="back" onclick={() => (visuals = true)}><Icon name="spark" /> {tl('Open visuals')}</button>{/if}
       <LivePage {project} {store} {engine} {playingPattern} {queued} onPick={pickPattern} pos={pos.pos}
-        {performer} {rec} onRec={() => void toggleRec()} {canCapture} onCapture={phone ? undefined : capture} {playTarget} onPlayTarget={pickPlayTarget} {playOctave} onPlayOctave={(o) => (playOctave = o)}
-        {quant} onQuant={(v) => { quant = v; performer.quantize(v); }}
-        phone={phoneUi} onVisuals={() => (visuals = true)} />
+        {performer} {rec} onRec={() => void toggleRec()} {canCapture} onCapture={capture} {playTarget} onPlayTarget={pickPlayTarget} {playOctave} onPlayOctave={(o) => (playOctave = o)}
+        {quant} onQuant={(v) => { quant = v; performer.quantize(v); }} />
     {/if}
 {/snippet}
 
+{#snippet visualsScreen(secondScreen: boolean)}
+    <Visuals {engine} {store} stage={visualStage} {link} linkState={linkVersion} {project} {pos} {playing} {secondScreen}
+      onPlayFrom={(b) => void playFrom(b)} onToggle={() => void toggle()} onListening={(on) => (listening = on)} />
+{/snippet}
+
+<!-- the phone opens the visuals as a screen of its own, from the pads -->
+{#snippet visualsPane()}
+    {@render visualsScreen(false)}
+{/snippet}
+
 {#snippet topBar()}
-  {#snippet sketch()}<SketchTimer {store} />{/snippet}
   <TopBar
-    extra={sketch}
-    docked={false}
     {projectName}
     {playing}
     g={counter}
@@ -1002,9 +1049,15 @@
     {canCapture}
     onCapture={capture}
     onRecSet={() => void toggleSet()}
+    onShareLink={() => void shareBeatLink()}
     onRender={() => void renderSong()}
     onStems={() => void renderStemsZip()}
+    onRelease={() => (sheet = 'release')}
     onLive={() => void exportToLive()}
+    onDaw={(d) => void exportToDaw(d)}
+    {visuals}
+    onVisuals={showVisuals}
+    onEndSketch={() => endSketch(store, false)}
     onUndo={() => store.undo()}
     onRedo={() => store.redo()}
     onHold={() => hearBefore(store, engine)}
@@ -1025,11 +1078,13 @@
 {:else if home}
   <ProjectsHome {library} version={libVersion} onOpen={showProject} onGuide={() => openGuide(true)} onSettings={() => (sheet = 'settings')} onAccount={() => (sheet = 'account')} />
 {:else if desktop}
-  <DesktopShell view={section} onView={(v) => { section = v; visuals = false; }} {topBar} {ideasPane} {createPane} {stepsPane} {soundPane} {rackPane} {arrangePane} {mixerPane} {performPane} />
-{:else if phone}
-  <div class="shell phone">
+  <DesktopShell view={section} onView={(v) => { section = v; visuals = false; }} {topBar} {ideasPane} {musePane} {createPane} {stepsPane} {soundPane} {rackPane} {arrangePane} {mixerPane} {performPane} />
+{:else}
+  <!-- phones and tablets: the same screens, two of them side by side where there is room -->
+  <div class="shell">
     <SimpleShell
       bind:this={shell}
+      split={layout.split}
       {project}
       {store}
       {engine}
@@ -1068,46 +1123,28 @@
       onRecSet={() => void toggleSet()}
       onRender={() => void makeAudio()}
       onStems={() => void renderStemsZip()}
+      onRelease={() => (sheet = 'release')}
       onLive={() => void exportToLive()}
+      onDaw={(d) => void exportToDaw(d)}
       onShareLink={() => void shareBeatLink()}
       onShareAudio={() => void shareAudio()}
       onSaveAudio={saveAudio}
       onSong={toggleSong}
       onStep={(track, step) => (editing = { track, step })}
       onSoundTrack={(t) => (soundTrack = t)}
+      {playTarget}
+      onPlayTarget={pickPlayTarget}
+      {playOctave}
+      onPlayOctave={(o) => (playOctave = o)}
+      {quant}
+      onQuant={(v) => { quant = v; performer.quantize(v); }}
       ideas={ideasPane}
+      muse={musePane}
       mixer={mixerPane}
       arrange={arrangePane}
-      live={performPane}
       sound={soundPane}
+      visuals={visualsPane}
     />
-  </div>
-{:else}
-  <div class="shell">
-    <Nav view={section} onView={(v) => { section = v; visuals = false; }} />
-    <main>
-      {@render topBar()}
-      {#if section === 'create'}
-        <div class="seg2" role="group" aria-label={tl('Create sections')}>
-          {#each [['clips', 'Clips'], ['steps', 'Steps'], ['sound', 'Sound']] as [id, label]}
-            <button class:sel={pane === id} aria-pressed={pane === id} onclick={() => (pane = id as typeof pane)}>{tl(label)}</button>
-          {/each}
-        </div>
-      {/if}
-      {#if section === 'ideas'}
-        {@render ideasPane()}
-      {:else if section === 'create'}
-        {#if pane === 'clips'}{@render clipsPane()}
-        {:else if pane === 'steps'}{@render stepsPane()}
-        {:else}{@render soundPane()}{/if}
-      {:else if section === 'arrange'}
-        {@render arrangePane()}
-      {:else if section === 'mix'}
-        {@render mixerPane()}
-      {:else}
-        {@render performPane()}
-      {/if}
-    </main>
   </div>
 {/if}
 
@@ -1148,11 +1185,13 @@
 {/if}
 
 {#if sheet === 'project'}
-  <ProjectSheet {project} {library} {libVersion} onNew={() => openGuide(true)} onGuide={() => openGuide(false)} onAll={showProjects} onClose={() => (sheet = null)} />
+  <ProjectSheet {project} {library} {libVersion} store={desktop ? store : undefined} onNew={() => openGuide(true)} onGuide={() => openGuide(false)} onAll={showProjects} onClose={() => (sheet = null)} />
 {:else if sheet === 'settings'}
-  <SettingsSheet {project} {engine} {midi} {midiVersion} {link} {linkVersion} onTour={() => { if (home) showProject(); startTour('full'); }} onClose={() => (sheet = null)} />
+  <SettingsSheet {project} {engine} {midi} {midiVersion} {link} {linkVersion} {liveOut} onTour={() => { if (home) showProject(); startTour('full'); }} onClose={() => (sheet = null)} />
 {:else if sheet === 'history'}
-  <HistorySheet {project} {store} {engine} {playing} onToggle={toggle} onClose={() => (sheet = null)} />
+  <HistorySheet {project} {store} {engine} {library} {playing} onToggle={toggle} onClose={() => (sheet = null)} />
+{:else if sheet === 'release'}
+  <ReleaseSheet {project} name={fileBase()} onBusy={(b) => (busy = b)} onClose={() => (sheet = null)} />
 {:else if sheet === 'account'}
   <Sheet title={tl('Account')} onClose={() => (sheet = null)}><AccountPanel /></Sheet>
 {/if}
@@ -1195,8 +1234,6 @@
   .update span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .update button { flex: none; }
   .veil { position: fixed; inset: 0; z-index: 40; background: var(--surface-0); }
-  .seg2 { display: flex; gap: 2px; }
-  .seg2 button { flex: 1; }
   .back { align-self: flex-start; }
   .ce-track { font-weight: 600; max-width: 12em; }
   .ce-seg { display: flex; gap: 2px; }
@@ -1206,28 +1243,12 @@
   .ce-quant:empty { display: none; }
   .ce-quant:empty + .ce-gen { margin-left: auto; }
   .ce-gen { padding: 0 10px; font-weight: 600; white-space: nowrap; }
-  .gen { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 0 14px; }
-  .gen span { font-weight: 600; white-space: nowrap; }
-  .gen small { color: var(--text-2); font-size: var(--fs-label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .shell { min-height: 100dvh; }
-  main {
-    max-width: 960px;
-    margin: 0 auto;
-    padding: 4px 4px calc(64px + env(safe-area-inset-bottom));
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .phone ~ .update, :global(.guide) ~ .update { bottom: calc(84px + env(safe-area-inset-bottom)); }
-  @media (min-width: 600px) {
-    .shell { --rail: 84px; padding-left: var(--rail); }
-    main { padding-bottom: 8px; }
-    .update { bottom: 12px; }
-    /* a phone turned sideways is this wide too, but it has no rail of the tablet's to leave room for */
-    .shell.phone { padding-left: 0; }
-  }
-  /* sideways the phone's footer is a column at the side, so nothing sits along the bottom edge */
+  /* above the bar of the simple interface, and of the guide */
+  @media (min-width: 600px) { .update { bottom: 12px; } }
+  .shell ~ .update, :global(.guide) ~ .update { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  /* sideways the phone's bar is a column at the side, so nothing sits along the bottom edge */
   @media (orientation: landscape) and (max-height: 500px) {
-    .phone ~ .update { bottom: calc(12px + env(safe-area-inset-bottom)); }
+    .shell ~ .update { bottom: calc(12px + env(safe-area-inset-bottom)); right: calc(92px + env(safe-area-inset-right)); }
   }
 </style>

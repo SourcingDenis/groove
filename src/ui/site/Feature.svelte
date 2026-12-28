@@ -59,9 +59,9 @@
     <div>
       <h2>{tl('Where to find it')}</h2>
       <dl class="paths">
-        <dt>{tl('Computer and tablet')}</dt>
+        <dt>{tl('Computer')}</dt>
         <dd class="path">{#each f.where as w, i}{#if i}<span class="sep" aria-hidden="true">›</span>{/if}<span class="chip">{w}</span>{/each}</dd>
-        <dt>{tl('Phone')}</dt>
+        <dt>{tl('Phone and tablet')}</dt>
         <dd class="path">{#each f.phone as w, i}{#if i}<span class="sep" aria-hidden="true">›</span>{/if}<span class="chip">{w}</span>{/each}</dd>
       </dl>
     </div>

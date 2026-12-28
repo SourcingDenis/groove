@@ -84,10 +84,17 @@ export async function renderClipLoop(project: Project, track: number, scene: num
   return { wav: audioBufferToWav(out), bars: Math.max(1, Math.round(steps / BAR_STEPS)) };
 }
 
-async function renderBuffer(p: Project, loopsIn?: number): Promise<AudioBuffer> {
+/** The mix with only these tracks in it. A silenced kick goes on ducking the others, so the parts fit the whole. */
+export function renderOnly(project: Project, tracks: number[], opts: { sampleRate?: number; tail?: number } = {}): Promise<AudioBuffer> {
+  const p = plain(project);
+  p.tracks.forEach((t, i) => { t.solo = tracks.includes(i); });
+  return renderBuffer(p, undefined, opts);
+}
+
+async function renderBuffer(p: Project, loopsIn?: number, { sampleRate = 44100, tail = TAIL_SECONDS } = {}): Promise<AudioBuffer> {
   p.mode = p.arr.length > 0 ? 'arrangement' : 'session';
   const loops = loopsIn ?? LOOPS_WITHOUT_ARR;
-  const duration = renderSeconds(p, loops) + TAIL_SECONDS;
+  const duration = renderSeconds(p, loops) + tail;
 
   const buf = await Tone.Offline(async () => {
     const engine = new Engine(new Store(p), true);
@@ -95,7 +102,7 @@ async function renderBuffer(p: Project, loopsIn?: number): Promise<AudioBuffer> 
     engine.startAt(0);
     // the music ends where the arrangement ends; the tail is only what is still ringing
     Tone.getTransport().stop(renderSeconds(p, loops));
-  }, duration, 2, 44100);
+  }, duration, 2, sampleRate);
 
   return buf.get() as AudioBuffer;
 }

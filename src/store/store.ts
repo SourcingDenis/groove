@@ -16,7 +16,7 @@ import { findParam, movePoint, removePoint, setPoint, snapT } from '../automatio
 import { canAddDevice, clampParams, defaultDevice, moveDevice, newDeviceId } from '../devices';
 import type { Pump } from '../pump';
 import { canAddLfo, cleanLfo, defaultLfo } from '../lfo';
-import { contrasts, kickBass, linearDrums, mutate, splitLine, transform, type SplitMode, type TransformOp } from '../variation';
+import { contrasts, kickBass, linearDrums, mutate, splitLine, transform, type SplitMode, type TransformOp, scatterSlices } from '../variation';
 import { mulberry32 } from '../lab/generate';
 import { type ArpMode, type ArrBlock, type ArrLoop, type Mark, type DeviceKind, type Follow, isMelodic, isPoly, type Key, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, hit, LENGTHS, type Lfo, type Project, type SoundParams, type Step, type StepLocks, type Track } from '../model';
 
@@ -889,6 +889,19 @@ export class Store {
     });
   }
 
+  /** 16ths scattered over the slices of an audio track, in place of what the clip holds; one undo step. */
+  scatterClip(track: number, scene: number, seed: number) {
+    const t = this.project.tracks[track];
+    if (t?.kind !== 'sampler' || t.slices < 2 || !this.project.patterns[scene]) return;
+    this.edit((p) => {
+      const pt = p.patterns[scene];
+      const n = pt.has[track] ? (pt.trackLen[track] ?? pt.length) : pt.length;
+      pt.steps[track] = fitRow(scatterSlices(p.tracks[track].slices, n, mulberry32(seed)), pt.length);
+      pt.trackLen[track] = Math.min(n, pt.length);
+      pt.has[track] = true;
+    });
+  }
+
   /**
    * Variations of a clip written into the next empty scenes of its column: each as different from the clip
    * and from the others as possible. 'clones' are written from the clip, 'chain' from the one before. Returns the scenes written (may be
@@ -1352,6 +1365,18 @@ export class Store {
       p.arrLoop = null;
       p.mode = 'arrangement';
     });
+  }
+
+  /** A ready-made track (`trackIdeas`): the timeline and its sections replaced, in one undo step; the timeline plays. */
+  arrIdea(arr: ArrBlock[], marks: Mark[]): boolean {
+    if (this.project.arr.length && this.sketching()) return false;
+    this.edit((p) => {
+      p.arr = arr.map((b) => ({ ...b }));
+      p.marks = cleanMarks(marks);
+      p.arrLoop = null;
+      p.mode = 'arrangement';
+    });
+    return true;
   }
 
   arrClear() {

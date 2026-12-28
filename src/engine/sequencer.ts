@@ -86,6 +86,17 @@ export function duckSources(project: Project): boolean[] {
   return project.tracks.map((t, i) => t.kind === 'kick' && (audible[i] || !t.muted));
 }
 
+/** Dice for one step of one track that fall the same way every time. */
+export function seededDice(track: number, step: number): () => number {
+  let x = (Math.imul(track + 2, 0x9e3779b1) ^ Math.imul(step + 1, 0x85ebca6b)) >>> 0;
+  return () => {
+    x = (x + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(x ^ (x >>> 15), x | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 /** Loop length of one track inside its pattern. */
 export const trackLength = (pattern: Project['patterns'][number], track: number) => Math.max(1, Math.min(pattern.trackLen?.[track] ?? pattern.length, pattern.length));
 

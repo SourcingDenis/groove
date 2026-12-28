@@ -9,7 +9,7 @@ export const generate = {
       p('Generate writes a part for the selected track: drums, bass, chords, melody or bells. It works by musical rules, on your device, without a network. Think of it as a session player: it knows the key, hears the other parts, and is not offended when you say “again”.'),
       h('Your first part'),
       steps(
-        'In [[Create]] select an empty slot on a bass, lead, chord, bell or drum track.',
+        'In [[Clips]] select an empty slot on a bass, lead, chord, bell or drum track.',
         'Press [[Generate]].',
         'Pick a mood. Leave the shape on [[Auto]] for now.',
         'Press [[Generate]]. The part loops over what the scene already has, in the sound of the track.',
@@ -28,6 +28,8 @@ export const generate = {
       h('Who chooses the take'),
       p('One press does not make one part. Groove writes **120** and a critic keeps the best: does the bass meet the kick, do long melody notes sit on the chord, is there room for the others. The line “Picked for…” says why this one won.'),
       p('The critic learns from you without any buttons. A part that you keep teaches it what you like; one that you replace or delete teaches it the opposite. This stays in your browser.'),
+      h('Jam: keep the good bars'),
+      p('On a computer, a take longer than one bar has [[Keep bars]] under it. Mark the bars you like and press [[Roll the other bars]]: the kept ones stay, the rest are written anew over the same beat. Repeat until the whole line is good.'),
       h('In what order to build'),
       list(
         '**From the rhythm:** drums → bass → chords → melody → bells. Right for anything you dance to.',
@@ -132,7 +134,7 @@ export const generate = {
     summary: 'A whole scene in one press, locks for the lines you like, and one beat from zero to two sections.',
     keywords: 'whole song scene all parts lock keep roll all example walkthrough recipe',
     blocks: [
-      p('[[Generate all: bass + melody + chords]] writes the parts together from one chord progression: the bass plays its roots, the melody leans on its notes. The result holds together better than parts rolled one at a time in different moods.'),
+      p('[[Generate all: bass + melody + chords]] writes the parts together from one chord progression: the bass plays its roots, the melody leans on its notes. The result holds together better than parts rolled one at a time in different moods. The critic picks each of them in turn: the beat, a bass for its kick, chords under the bass, a lead above the chords.'),
       h('Locks'),
       steps(
         'Press [[Generate all: bass + melody + chords]]. Tick [[Include drums in Generate all]] if you want a beat too, and choose its [[Rhythm]].',
@@ -169,7 +171,7 @@ export const generate = {
       p('On a phone the generator lives under the roll. A take is drawn as **dashed notes** over the grid and plays at once. It is not in the clip until you tap [[Use]].'),
       h('Part by part'),
       steps(
-        'Open an empty clip and tap [[Generate]] in the bottom bar.',
+        'Open an empty clip and tap [[Generate]] in the bar at the bottom.',
         'Tap 🎲 for another take. ‹ and › go back and forth through them, ✕ throws the take away.',
         'Tap the line with the mood to open mood, shape and density.',
         'Tap [[Use]]. The part goes on looping.',

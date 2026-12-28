@@ -8,6 +8,7 @@
     onView: (v: ViewId) => void;
     topBar: Snippet;
     ideasPane: Snippet;
+    musePane: Snippet;
     createPane: Snippet;
     stepsPane: Snippet;
     soundPane: Snippet;
@@ -16,7 +17,7 @@
     mixerPane: Snippet;
     performPane: Snippet;
   }
-  let { view, onView, topBar, ideasPane, createPane, stepsPane, soundPane, rackPane, arrangePane, mixerPane, performPane }: Props = $props();
+  let { view, onView, topBar, ideasPane, musePane, createPane, stepsPane, soundPane, rackPane, arrangePane, mixerPane, performPane }: Props = $props();
   const create = $derived(view === 'create');
 
   // dock height: dragged with the mouse or the arrow keys, remembered between visits
@@ -59,8 +60,9 @@
   <Nav {view} {onView} fixed={false} rack />
 
   <div class="center" bind:this={root}>
-    <section class="main" class:perform={view === 'perform'} aria-label={tl('Main view')}>
+    <section class="main" aria-label={tl('Main view')}>
       {#if view === 'ideas'}{@render ideasPane()}
+      {:else if view === 'muse'}{@render musePane()}
       {:else if view === 'create'}{@render createPane()}
       {:else if view === 'rack'}{@render rackPane()}
       {:else if view === 'arrange'}{@render arrangePane()}
@@ -139,15 +141,6 @@
   .main :global(.quant) { flex: 0 0 auto; }
   .main :global(.stop) { min-height: 30px; }
   .main :global(.seg2 button), .main :global(.quant select), .main :global(.stopall) { min-height: 34px; }
-  /* Perform: visuals and scenes across the top; play, motion, mute scenes and FILL stacked on the left beside the XY pad; mute/solo across the bottom */
-  .main.perform :global(.page) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; align-items: start; }
-  .main.perform :global(.page > :nth-child(-n + 2)), .main.perform :global(.page > :nth-child(8)) { grid-column: 1 / -1; }
-  .main.perform :global(.page > :nth-child(3)), .main.perform :global(.page > :nth-child(5)), .main.perform :global(.page > :nth-child(6)), .main.perform :global(.page > :nth-child(7)) { grid-column: 1; }
-  .main.perform :global(.page > :nth-child(4)) { grid-column: 2; grid-row: 3 / span 4; align-self: stretch; }
-  .main.perform :global(.page > :nth-child(4) .pad) { flex: 1; aspect-ratio: auto; max-height: none; min-height: 240px; }
-  .main.perform :global(.mutes) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .main.perform :global(.mute) { grid-template-columns: 1fr 36px; }
-  .main.perform :global(.mute .big) { min-height: 40px; }
   .main :global(.stage) { height: auto; }
   .main > :global(*), .dock-body > :global(*), .inspector > :global(*) { flex-shrink: 0; }
 </style>

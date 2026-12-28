@@ -4,97 +4,107 @@
   import { onDestroy, onMount } from 'svelte';
   import { tl } from '../i18n.svelte';
   import type { Engine, PlayPosition } from '../engine/engine';
+  import { micSays } from '../engine/mic';
+  import type { Link } from '../live/link';
   import type { Project } from '../model';
-  import type { Store } from '../store/store';
-  import { Board } from '../visual/board/board';
   import { placeIn, sectionsOf } from '../visual/board/data';
   import { buildUp, changePart, changeScene, denserRow, sparserRow, type Change, type No } from '../live/change';
   import { mulberry32 } from '../lab/generate';
-  import BoardControls, { type Command } from './BoardControls.svelte';
+  import type { Store } from '../store/store';
   import Toast from './Toast.svelte';
   import { notify, notifyUndo } from './toast.svelte';
-  import { Lumen } from '../visual/lumen';
-  import { PALETTES, SCENES, type SceneId } from '../visual/shaders';
-  import { DEFAULT_MAP, type SignalTracker } from '../visual/signal';
+  import { sessionOr, TapClock } from '../visual/clock';
+  import { BANDS, canShare, inputs, openComputer, openInput, SHARE_SAYS, ShareError, type Listening } from '../visual/input';
+  import { PALETTES } from '../visual/shaders';
+  import { ALL_SCENES, grooveSound, loadLook, LOOK_KEY, outsideSound, type GrooveStage, type Look } from '../visual/sources';
+  import BoardControls, { type Command } from './BoardControls.svelte';
   import Slider from './Slider.svelte';
+  import VisualCanvas from './VisualCanvas.svelte';
 
   interface Props {
     engine: Engine;
     store: Store;
-    tracker: SignalTracker;
+    stage: GrooveStage;
+    link: Link;
+    /** changes when Link does */
+    linkState: number;
     project: Project;
     pos: PlayPosition;
     playing: boolean;
-    /** the Board wants to know every hit while it is on screen */
-    onHits: (fn: ((track: number, vel: number) => void) | null) => void;
     onPlayFrom: (bar: number) => void;
     onToggle: () => void;
+    /** sound from outside is being listened to: the screen should stay on */
+    onListening: (on: boolean) => void;
+    /** a computer can put the picture in a window of its own */
+    secondScreen?: boolean;
   }
-  let { engine, store, tracker, project, pos, playing, onHits, onPlayFrom, onToggle }: Props = $props();
+  let { engine, store, stage, link, linkState, project, pos, playing, onPlayFrom, onToggle, onListening, secondScreen = false }: Props = $props();
 
-  const KEY = 'groove.visual';
-  type AnyScene = SceneId | 'board';
-  const ALL: { id: AnyScene; label: string }[] = [{ id: 'board', label: 'Board' }, ...SCENES];
-  interface Look { scene: AnyScene; palette: number; intensity: number; /** the Board's layout, 0 = the usual */ seed: number; camera: boolean }
-  const FIRST: Look = { scene: 'board', palette: 0, intensity: 1, seed: 0, camera: true };
-  function load(): Look {
-    try {
-      const v = JSON.parse(localStorage.getItem(KEY) ?? '{}');
-      if (ALL.some((s) => s.id === v.scene) && Number.isFinite(v.palette) && Number.isFinite(v.intensity)) return { ...FIRST, ...v };
-    } catch { /* storage blocked or bad JSON */ }
-    return FIRST;
-  }
-  let look = $state<Look>(load());
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(look)); } catch { /* ignore */ } };
+  let look = $state<Look>(loadLook());
+  const save = () => { try { localStorage.setItem(LOOK_KEY, JSON.stringify(look)); } catch { /* ignore */ } };
 
-  let stage: HTMLElement | undefined = $state();
+  let stageEl: HTMLElement | undefined = $state();
   let mode = $state<'webgl' | '2d'>('2d');
   let full = $state(false);
-  let scale = $state(1);
   const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let lastFrame = 0;
+  let scale = $state(1);
   const board = $derived(look.scene === 'board');
 
-  function lumen(canvas: HTMLCanvasElement) {
-    const l = new Lumen(canvas, {
-      signal: () => {
-        const now = performance.now();
-        const dt = lastFrame ? (now - lastFrame) / 1000 : 1 / 60;
-        lastFrame = now;
-        const sig = tracker.update(dt, engine.bins(), engine.master().level);
-        scale = l.scale;
-        return sig;
-      },
-      map: () => DEFAULT_MAP,
-      scene: () => (look.scene === 'board' ? 'kaleido' : look.scene),
-      palette: () => look.palette,
-      // reduced motion keeps the colours and the shape but takes the pulsing out
-      intensity: () => (reduced ? 0.15 : look.intensity),
-      bpm: () => project.bpm,
+  // --- where the sound comes from ---
+  let outside = $state.raw<Listening | null>(null);
+  let problem = $state('');
+  let opening = $state(false);
+  let devices = $state<{ id: string; label: string }[]>([]);
+  let gone = false;
+  const tapped = new TapClock(performance.now());
+  let taps = $state(0);
+  const words = () => ({ bar: tl('Bar').toUpperCase(), next: '→', silence: tl('Silence') });
+  const groove = $derived(grooveSound(stage, words));
+  const sound = $derived.by(() => {
+    const src = outside;
+    if (!src) return groove;
+    return outsideSound(src, {
+      beats: sessionOr(link, tapped),
+      title: () => (src.kind === 'computer' ? tl(src.label) : src.label),
+      words: () => ({ bar: tl('Bar').toUpperCase(), from: link.bpm !== null ? 'Ableton Link' : tl('Tap'), names: BANDS.map((b) => tl(b.name)) }),
     });
-    mode = l.mode;
-    l.start();
-    return { destroy: () => l.destroy() };
-  }
+  });
+  const linked = $derived.by(() => { void linkState; void project.bpm; return link.bpm !== null; });
+  const tempo = $derived.by(() => { void linkState; void project.bpm; void taps; return Math.round(link.bpm ?? tapped.bpm); });
 
-  // --- the Board ---
-  const ahead = () => ({ jump: engine.stage.jump, hold: engine.stage.hold });
-  function drawBoard(canvas: HTMLCanvasElement) {
-    const b = new Board(canvas, {
-      view: () => ({ project: store.get(), pos, playing, ahead: ahead(), queued: playing ? engine.queuedPattern : null }),
-      signal: (dt) => { scale = b.scale; return tracker.update(dt, engine.bins(), engine.master().level); },
-      scope: () => engine.scope(),
-      intensity: () => look.intensity,
-      words: () => ({ bar: tl('Bar').toUpperCase(), next: '→', silence: tl('Silence') }),
-      foot: (v) => [`${v.project.bpm} BPM`, v.playing ? `${Math.floor(v.pos.g / 16) + 1}.${Math.floor(v.pos.step / 4) + 1}` : ''],
-      seed: () => look.seed,
-      camera: () => look.camera,
-      still: reduced,
-    });
-    onHits((t, v) => b.hit(t, v));
-    b.start();
-    return { destroy: () => { onHits(null); b.destroy(); } };
+  async function listenTo(open: () => Promise<Listening>) {
+    if (opening) return;
+    opening = true;
+    problem = '';
+    try {
+      const next = await open();
+      if (gone) { next.close(); return; }
+      outside?.close();
+      outside = next;
+      next.onEnded = () => { if (outside === next) useGroove(); };
+      onListening(true);
+      if (next.kind === 'input') devices = await inputs();
+    } catch (e) {
+      problem = tl(e instanceof ShareError ? SHARE_SAYS[e.problem] : micSays(e));
+    } finally {
+      opening = false;
+    }
   }
+  function useGroove() {
+    problem = '';
+    if (!outside) return;
+    outside.close();
+    outside = null;
+    onListening(false);
+  }
+  const tap = () => { tapped.tap(performance.now()); taps++; };
+  onDestroy(() => {
+    gone = true;
+    if (outside) { outside.close(); onListening(false); }
+  });
+  /** a window with the picture alone, which keeps following this one */
+  const openShow = () => void window.open(`${location.pathname}${location.search}#/show`, 'groove-show', 'popup,width=1280,height=720');
+
   const sections = $derived(sectionsOf(project, tl('Silence')));
   const at = $derived(placeIn(sections, pos.g < 0 ? { ...pos, bar: Math.max(0, pos.bar), pattern: project.current } : pos).i);
   // the engine lets go of a part by itself (Stop, another song): looked up again on every step
@@ -130,7 +140,7 @@
 
   // nobody presses any more: the song goes on by itself, as the button that would let it go is no longer on screen
   const letGo = () => engine.stage.clear();
-  $effect(() => { if (!board) letGo(); });
+  $effect(() => { if (!board || outside) letGo(); });
   onDestroy(letGo);
 
   // the buttons and the pointer go away when nobody moves: what is left is for the audience
@@ -147,17 +157,17 @@
   function touched() { blind = !shown; wake(); }
   function unseen(e: MouseEvent) { if (blind) { blind = false; e.stopPropagation(); e.preventDefault(); } }
   function sleep() {
-    if (pressing || stage?.querySelector(':focus-visible')) { timer = setTimeout(sleep, 2000); return; }
+    if (pressing || stageEl?.querySelector(':focus-visible')) { timer = setTimeout(sleep, 2000); return; }
     awake = false;
   }
   onDestroy(() => clearTimeout(timer));
-  const shown = $derived(awake || !playing);
+  const shown = $derived(awake || (!playing && !outside));
   let stageW = $state(0);
   let stageH = $state(0);
 
   onMount(() => {
     wake();
-    const fs = () => (full = document.fullscreenElement === stage);
+    const fs = () => (full = document.fullscreenElement === stageEl);
     document.addEventListener('fullscreenchange', fs);
     return () => document.removeEventListener('fullscreenchange', fs);
   });
@@ -167,8 +177,8 @@
     if (document.fullscreenElement) { void document.exitFullscreen(); return; }
     if (full) { full = false; return; }
     try {
-      if (!stage?.requestFullscreen) throw new Error('none');
-      await stage.requestFullscreen();
+      if (!stageEl?.requestFullscreen) throw new Error('none');
+      await stageEl.requestFullscreen();
     } catch { full = true; }
   }
 </script>
@@ -177,24 +187,45 @@
 
 <section class="visuals" data-tour="visuals">
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="stage" class:full class:board class:asleep={!shown} bind:this={stage} bind:clientWidth={stageW} bind:clientHeight={stageH}
+  <div class="stage" class:full class:board class:asleep={!shown} bind:this={stageEl} bind:clientWidth={stageW} bind:clientHeight={stageH}
     onpointermove={wake} onpointerdowncapture={touched} onclickcapture={unseen} onkeydown={wake} onfocusin={wake}>
-    <!-- a canvas keeps the kind of drawing it began with, so the Board has one of its own -->
-    {#if board}<canvas use:drawBoard data-scene="board" aria-hidden="true"></canvas>
-    {:else}<canvas use:lumen data-scene={look.scene} aria-hidden="true"></canvas>{/if}
-    {#if !playing && !board}<p class="idle">{tl('Press play: the picture follows the sound.')}</p>{/if}
-    {#if board && stageW}
+    <VisualCanvas {sound} {look} onMode={(m) => (mode = m)} onScale={(x) => (scale = x)} />
+    {#if !playing && !board && !outside}<p class="idle">{tl('Press play: the picture follows the sound.')}</p>{/if}
+    {#if board && !outside && stageW}
       <BoardControls {engine} {sections} now={at} {playing} width={stageW} height={stageH} {shown} {held}
         onHeld={(any) => (pressing = any)} onGo={go} onHoldPart={holdPart} {onToggle} onCommand={command} />
       <button class="fs dice" class:gone={!shown} onclick={another} aria-label={tl('Another layout')}><Icon name="dice" size={18} /></button>
     {/if}
     {#if full}<Toast />{/if}
+    {#if outside && !linked}<button class="tap over" class:gone={!shown} onpointerdown={tap} onclick={(e) => { if (e.detail === 0) tap(); }}>{tl('Tap')}</button>{/if}
     <button class="fs" class:gone={!shown} onclick={() => void toggleFull()} aria-label={full ? tl('Exit full screen') : tl('Full screen')}><Icon name={full ? 'close' : 'fullscreen'} size={18} /></button>
   </div>
 
   <div class="panel">
+    <div class="chips" role="group" aria-label={tl('Sound source')}>
+      <button class:sel={!outside} aria-pressed={!outside} onclick={useGroove}>Groove</button>
+      {#if canShare()}<button class:sel={outside?.kind === 'computer'} aria-pressed={outside?.kind === 'computer'} disabled={opening} onclick={() => void listenTo(openComputer)}>{tl('Computer sound')}</button>{/if}
+      <button class:sel={outside?.kind === 'input'} aria-pressed={outside?.kind === 'input'} disabled={opening} onclick={() => { if (outside?.kind !== 'input') void listenTo(() => openInput()); }}>{tl('Audio input')}</button>
+    </div>
+    {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+    {#if outside}
+      <div class="from">
+        {#if outside.kind === 'input' && devices.length > 1}
+          <select aria-label={tl('Input')} value={outside.deviceId} onchange={(e) => { const id = e.currentTarget.value; void listenTo(() => openInput(id)); }}>
+            {#each devices as d (d.id)}<option value={d.id}>{d.label}</option>{/each}
+          </select>
+        {/if}
+        {#if linked}
+          <span class="hint">{tl('Tempo and bars from Ableton Link: {bpm} BPM.', { bpm: tempo })}</span>
+        {:else}
+          <button class="tap" onpointerdown={tap} onclick={(e) => { if (e.detail === 0) tap(); }}>{tl('Tap')}</button>
+          <span class="hint">{tl('{bpm} BPM. Tap the beat, the first tap on the 1 of a bar.', { bpm: tempo })}</span>
+        {/if}
+      </div>
+      <p class="hint">{tl('The sound stays in this browser: it is only drawn, never sent or recorded.')}</p>
+    {/if}
     <div class="chips" role="group" aria-label={tl('Scene')}>
-      {#each ALL as s}
+      {#each ALL_SCENES as s}
         <button class:sel={look.scene === s.id} aria-pressed={look.scene === s.id} onclick={() => { look.scene = s.id; save(); }}>{tl(s.label)}</button>
       {/each}
     </div>
@@ -212,7 +243,8 @@
     </div>
     {/if}
     <Slider label={tl('Intensity')} value={look.intensity} reset={1} min={0} max={1.5} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => { look.intensity = v; save(); }} />
-    <p class="hint">{board ? tl('It draws your track: a note lights up in its track’s colour. Press a part to go to it on the next bar.') : mode === 'webgl' ? tl('Rendering with WebGL') : tl('Simple mode (no WebGL on this device)')}{scale < 1 ? ` · ${tl('resolution lowered to keep it smooth')}` : ''}</p>
+    <p class="hint">{board && outside ? tl('A ring for each part of the sound, lows inside; the strip below is how loud the last 32 bars were.') : board ? tl('It draws your track: a note lights up in its track’s colour. Press a part to go to it on the next bar.') : mode === 'webgl' ? tl('Rendering with WebGL') : tl('Simple mode (no WebGL on this device)')}{scale < 1 ? ` · ${tl('resolution lowered to keep it smooth')}` : ''}</p>
+    {#if secondScreen}<button class="second" onclick={openShow}><Icon name="fullscreen" size={16} /> {tl('Second screen')}</button>{/if}
     <Help text={tl('Flashes are kept slow and soft on purpose. Pausing the tab pauses the picture.')} />
   </div>
 </section>
@@ -221,11 +253,12 @@
   /* not .page: the desktop lays that one out as the grid of Perform */
   .visuals { display: flex; flex-direction: column; gap: 6px; min-height: 0; flex: 1; }
   .stage { position: relative; height: clamp(260px, 56vh, 640px); flex: 1 1 auto; min-height: 240px; background: #040408; border-radius: var(--r-panel); overflow: hidden; }
+  /* upright on a phone the picture comes first: the rest is under it, a swipe away */
+  @media (max-width: 700px) and (orientation: portrait) { .stage { flex-shrink: 0; height: clamp(320px, 58dvh, 520px); } }
   /* laid over the page on an iPhone: clear of the notch and the home bar, black behind them */
   .stage.full { position: fixed; inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); z-index: 70; border: 0; border-radius: 0; height: auto; box-shadow: 0 0 0 120px #050505; }
   .stage.board { background: #060607; }
   .stage.asleep.full { cursor: none; }
-  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .idle { position: absolute; left: 0; right: 0; bottom: 12px; margin: 0; text-align: center; font-size: var(--fs-body); color: #fff; opacity: .7; pointer-events: none; }
   .gone { opacity: 0; pointer-events: none; }
   .fs { transition: opacity .3s; position: absolute; top: 8px; right: 8px; background: rgba(0, 0, 0, .45); color: #fff; }
@@ -236,4 +269,11 @@
   .panel { background: var(--surface-1); border-radius: var(--r-panel); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
   .chips { flex-wrap: wrap; gap: 6px; }
   .chips button { flex: 1; }
+  .from { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+  .from select { flex: 1; min-width: 160px; }
+  .from .hint { flex: 1; min-width: 180px; margin: 0; }
+  .tap { min-width: 96px; touch-action: manipulation; }
+  .tap.over { position: absolute; right: 8px; bottom: 8px; min-height: 56px; background: rgba(0, 0, 0, .55); color: #fff; transition: opacity .3s; }
+  .problem { margin: 0; padding: var(--s-2) var(--s-3); border-left: 3px solid var(--danger); font-size: var(--fs-body); }
+  .second { align-self: start; }
 </style>

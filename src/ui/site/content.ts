@@ -48,10 +48,10 @@ export function features(): Feature[] {
         { t: tl('Generate all'), d: tl('Chords, bass, melody and drums in one go, from one progression. 🔒 keeps a line while 🎲 re-rolls the others around it.') },
         { t: tl('Part by part, on a phone'), d: tl('The take is drawn on the roll as dashed notes. Beat, bass, chords, lead, bells, in order: each part fits the ones already in the scene.') },
         { t: tl('Similar and Melody first'), d: tl('On a phone, ≈ Similar changes a note or two and keeps the rest. Melody first turns the order round: chords and bass are found under your tune.') },
-        { t: tl('Start from a style'), d: tl('Techno, Dub techno, Acid, Hard techno, Industrial, Breaks, Minimal, House, Hip-hop, Lo-fi, Trap or Dark ambient: a new project with a seeded beat in the genre’s tempo and key.') },
+        { t: tl('Start from a style'), d: tl('Techno, Dub techno, Acid, Hard techno, Industrial, Breaks, Minimal, Electro, House, Hip-hop, Lo-fi, Trap or Dark ambient: a new project with a seeded beat in the genre’s tempo and key.') },
       ],
-      where: [tl('Create'), tl('Sound'), tl('Generate')],
-      phone: [tl('A clip'), tl('✦ Generate')],
+      where: [tl('Clips'), tl('Generate')],
+      phone: [tl('Clips'), tl('Notes'), tl('Generate')],
       steps: [tl('Choose a melodic or drum track'), tl('Pick a mood, a shape and 1 to 8 bars'), tl('Press Generate, listen, then Use')],
     },
     {
@@ -66,7 +66,7 @@ export function features(): Feature[] {
         { t: tl('Hum → drums'), d: tl('The rhythm of a hummed tune becomes a beat: low notes kick, middle snare, high hat.') },
         { t: tl('Vocal FX'), d: tl('Vocoder, robot, pitch, drive, filter, chorus, echo and reverb on a recorded take, then into the sampler.') },
       ],
-      where: [tl('Create'), tl('Sound'), tl('Voice')],
+      where: [tl('Clips'), tl('Sound'), tl('Voice')],
       phone: [tl('Instrument icon'), tl('Knobs'), tl('Effects, Evolve, sampler'), tl('Voice')],
       steps: [tl('Put on headphones so the click stays out of the microphone'), tl('Choose Beatbox or Hum and the length'), tl('Record after the count-in, then Put in scene')],
     },
@@ -82,7 +82,7 @@ export function features(): Feature[] {
         { t: tl('Follow actions'), d: tl('After a few bars a track can move on by itself — to the next, a random or another clip — with a chance you set.') },
         { t: tl('Up to 64 tracks'), d: tl('Kick, closed and open hat, snare, clap and tom on channels of their own, bass, lead, chord pad, FM bell and sampler, renamed and reordered as you like.') },
       ],
-      where: [tl('Create'), tl('Clips')],
+      where: [tl('Clips')],
       phone: [tl('Clips (the first screen)')],
       steps: [tl('Tap an empty slot to make a clip'), tl('Press Play, then tap clips to launch them'), tl('Tap a scene button to switch the whole row')],
     },
@@ -101,8 +101,8 @@ export function features(): Feature[] {
         { t: tl('Develop'), d: tl('Invert, play backwards, twice as slow or fast; four or eight variations as different as they can be; kick and bass as one line, one drum at a time, a melody split between two instruments.') },
         { t: tl('Freeze to audio'), d: tl('Render a clip onto a sampler track and mute the original: commit and move on.') },
       ],
-      where: [tl('Create'), tl('Steps')],
-      phone: [tl('Clips'), tl('Tap a clip twice')],
+      where: [tl('Clips'), tl('Step')],
+      phone: [tl('Clips'), tl('Notes')],
       steps: [tl('Tap steps to switch them on, drag to paint'), tl('Hold a step to open its editor'), tl('On a melodic track switch Steps → Roll for long notes')],
     },
     {
@@ -121,7 +121,7 @@ export function features(): Feature[] {
         { t: tl('Effect chain'), d: tl('EQ, compressor, filter, saturator, delay, reverb and chorus: reorder them, bypass without clicks, hear them in exports.') },
         { t: tl('Evolve'), d: tl('Eight variations to audition; ♥ the good ones and Breed the next generation from them.') },
       ],
-      where: [tl('Create'), tl('Sound')],
+      where: [tl('Clips'), tl('Sound')],
       phone: [tl('Instrument icon'), tl('Presets'), tl('Knobs')],
       steps: [tl('Select a track'), tl('Pick a preset, then shape it with the sliders'), tl('Add a device or open Evolve')],
     },
@@ -130,7 +130,7 @@ export function features(): Feature[] {
       stage: 'shape',
       title: tl('Arrangement'),
       short: tl('Turn a jam into a song'),
-      lead: tl('Lay scenes out on a timeline of up to 64 bars and play the whole thing from bar one. Or just jam: Record launches writes what you play in the clip grid onto the timeline.'),
+      lead: tl('Lay scenes out on a timeline of up to 160 bars and play the whole thing from bar one. Or just jam: Record launches writes what you play in the clip grid onto the timeline.'),
       items: [
         { t: tl('Blocks'), d: tl('Place a scene’s clip on any bar; drag to move it, drag its edge to stretch it, duplicate or delete.') },
         { t: tl('Record launches'), d: tl('While you launch clips, every bar is written to the timeline — one take, one undo.') },
@@ -139,8 +139,8 @@ export function features(): Feature[] {
         { t: tl('Arrange by taking away'), d: tl('Fill everything puts every clip on every bar at once; then Erase cuts what is not needed. Or start from a layering form, and mark sections from a form: build and drop, verse and chorus, rise, peak and resolve.') },
         { t: tl('Endings and one-offs'), d: tl('Loop the last bar, strip the tracks away one by one, or stop on one hit; make a bar change once, drop the drums for a bar or leave it silent.') },
       ],
-      where: [tl('Arrange')],
-      phone: ['⋯', tl('Song')],
+      where: [tl('Song')],
+      phone: [tl('Song')],
       steps: [tl('Pick a scene with ◀ ▶'), tl('Tap an empty bar to place it, or + Add to end'), tl('Turn Arrangement on and press Play')],
     },
     {
@@ -157,7 +157,7 @@ export function features(): Feature[] {
         { t: tl('Master'), d: tl('Output meter, compressor gain reduction, swing, and a metronome that never ends up in a recording.') },
       ],
       where: [tl('Mix')],
-      phone: [tl('Mixer button in the bottom bar')],
+      phone: [tl('Mix')],
       steps: [tl('Play a scene'), tl('Pull the faders until kick and bass sit right'), tl('Send pads to the reverb, sidechain the bass')],
     },
     {
@@ -171,11 +171,12 @@ export function features(): Feature[] {
         { t: tl('Capture'), d: tl('Played something good with nothing recording? Capture turns the last phrase into a clip.') },
         { t: tl('XY pad, FILL and repeat'), d: tl('Filter, delay throw and reverb wash under one finger; hold FILL, or repeat in 1/4, 1/8 and 1/16.') },
         { t: tl('Motion'), d: tl('Tilt the phone to move the effect, knock on it to hit a drum, shake it to mutate the sound.') },
-        { t: tl('Visuals'), d: tl('A full-screen scene that moves with the music: the kick zooms, the bass warps, the highs flicker.') },
+        { t: tl('Visuals'), d: tl('Pictures that move with the music: Groove’s, or anything the computer or an audio input plays. A clean window for the projector.') },
         { t: tl('MIDI'), d: tl('Play notes from a controller, learn knobs, send or follow a tempo clock.') },
+        { t: tl('Into Ableton Live'), d: tl('On a Mac, Groove Link plays Groove’s notes straight into Live, a channel per track, and turns your iPhone into a controller for it.') },
       ],
-      where: [tl('Perform')],
-      phone: ['⋯', tl('Play live')],
+      where: [tl('Pads')],
+      phone: [tl('Pads')],
       steps: [tl('Press Record notes: one bar is counted in'), tl('Play pads or keys: the notes land on the grid'), tl('Hold the XY pad for a build-up')],
     },
     {
@@ -191,9 +192,9 @@ export function features(): Feature[] {
         { t: tl('Share as a link'), d: tl('A whole beat fits in about a kilobyte of link; whoever opens it gets it as a new project.') },
         { t: tl('Projects, offline'), d: tl('Any number of beats, saved as you go; a .groove file for backups; installable, no network needed.') },
       ],
-      where: [tl('Record menu'), tl('Project menu')],
+      where: [tl('Export'), tl('Project menu')],
       phone: ['⋯', tl('Share and export')],
-      steps: [tl('Open the Record menu'), tl('Render a WAV or export stems'), tl('Or tap the project name → Share this beat')],
+      steps: [tl('Press Export in the top bar'), tl('Render a WAV or export stems'), tl('Or send the whole beat as a link')],
     },
   ];
 }
@@ -221,7 +222,7 @@ export function story(): Chapter[] {
     },
     {
       kicker: tl('Song'), title: tl('Lay the scenes out and it is a song'), links: ['arrange'],
-      text: tl('Put scenes on a timeline of up to 64 bars, or record your launches straight onto it. Mark sections, cut what is not needed, add an ending.'),
+      text: tl('Put scenes on a timeline of up to 160 bars, or record your launches straight onto it. Mark sections, cut what is not needed, add an ending.'),
     },
     {
       kicker: tl('Mix'), title: tl('Make room for the kick'), links: ['mix'],
@@ -244,9 +245,9 @@ export interface Concept { n: string; title: string; text: string; where: string
 export function concepts(): Concept[] {
   return [
     {
-      n: '1', where: tl('Create'),
+      n: '1', where: tl('Clips'),
       title: tl('A clip is a loop on one track'),
-      text: tl('The grid in Create has a column per track and a row per scene. Each cell is a clip: a short pattern for that track. Tap one and it starts on the next bar line, in time with everything already playing. A scene button launches a whole row.'),
+      text: tl('The grid has a column per track and a row per scene. Each cell is a clip: a short pattern for that track. Tap one and it starts on the next bar line, in time with everything already playing. A scene button launches a whole row.'),
     },
     {
       n: '2', where: tl('Steps'),
@@ -259,9 +260,9 @@ export function concepts(): Concept[] {
       text: tl('Each track has a preset (kit, bass, pad, bell…), the macros Tune, Length and Brightness, and up to six effects: EQ, compressor, filter, saturator, dub delay, reverb, chorus. Let the kick duck the bass and chords for the pump of a club mix.'),
     },
     {
-      n: '4', where: tl('Arrange'),
+      n: '4', where: tl('Song'),
       title: tl('Scenes become a song'),
-      text: tl('Launch scenes live, or place their clips on the timeline (up to 64 bars) and play the song back. Record your moves as automation, then export a WAV, or one file per track.'),
+      text: tl('Launch scenes live, or place their clips on the timeline (up to 160 bars) and play the song back. Record your moves as automation, then export a WAV, or one file per track.'),
     },
   ];
 }
@@ -270,11 +271,11 @@ export function concepts(): Concept[] {
 export function firstBeat(): string[] {
   return [
     tl('Open Groove and pick a style: a new project opens with a beat in it. Press ▶ (or Space).'),
-    tl('In Create, tap clips to launch them, and tap an empty slot to make a new clip.'),
-    tl('The steps of the clip are under the grid (on a tablet, in Steps). Tap cells to move the kick, snare and hats; hold a step for velocity, chance and ratchet.'),
+    tl('In Clips, click a clip to launch it, and click an empty slot to make a new one.'),
+    tl('The steps of the clip are under the grid. Click cells to move the kick, snare and hats; hold a step for velocity, chance and ratchet.'),
     tl('On an empty clip press Generate: pick a mood, listen, and press Use to write bass, chords or a melody that fit.'),
-    tl('Open Perform, press Record notes and play the pads or the keyboard on top; what you play is written into the clip.'),
-    tl('Lay the scenes out in Arrange, then render a WAV from the Record menu, or share the beat as a link from the project menu.'),
+    tl('Open Pads, press Record notes and play the pads or the keyboard on top; what you play is written into the clip.'),
+    tl('Lay the scenes out in Song, then render a WAV from the Record menu, or share the beat as a link from the project menu.'),
   ];
 }
 
@@ -282,11 +283,11 @@ export function firstBeat(): string[] {
 export function firstBeatPhone(): string[] {
   return [
     tl('Open Groove on your phone and tap a style: its beat starts playing.'),
-    tl('Tap a coloured clip to launch it; tap it again to open its notes.'),
-    tl('Tap the grid to add or remove notes; on Beat each row is a drum.'),
+    tl('Tap a coloured clip to launch it. The strip under the grid opens its notes and sound.'),
+    tl('Tap the grid to add or remove notes; on Drums each row is a drum.'),
     tl('Tap ✦ Generate to write a bass line or a melody in a mood.'),
     tl('Tap the instrument icon at the top of a column to change the sound or turn its knobs.'),
-    tl('Tap ▶ by a row number to play the whole row. With two rows filled, open ⋯ → Song → Make a song from the rows.'),
+    tl('Tap a row number to play the whole row. With two rows filled, tap Song at the bottom, then Make a song from the rows.'),
     tl('Open ⋯ → Share and export to send a link, or to make audio and share it.'),
   ];
 }
