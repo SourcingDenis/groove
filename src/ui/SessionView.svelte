@@ -4,8 +4,6 @@
   import { byKeyboard, keysFree, usesArrows } from './keys';
   import { copyDrag, feel, forClips } from './feel.svelte';
   import Icon, { type IconName } from './Icon.svelte';
-  import { GEN_KINDS } from './GenerateSheet.svelte';
-  import { holdsNotes } from '../engine/sequencer';
   import { tl } from '../i18n.svelte';
   import { onMount, tick } from 'svelte';
   import type { Engine, PlayPosition } from '../engine/engine';
@@ -26,15 +24,11 @@
     playing: boolean;
     /** open the clip in the step editor */
     onEdit: (track: number, scene: number) => void;
-    /** wide screens: a clip you touch is also the one the editor shows */
+    /** a clip you touch is also the one the editor shows */
     onSelect?: (track: number, scene: number) => void;
     selTrack?: number;
-    /** open the generator on a track; the scene to write to is already selected */
-    onGenerate?: (track: number) => void;
-    /** the clip menu on a clip that has notes offers this instead of Generate */
-    onDevelop?: (track: number) => void;
   }
-  let { project, store, engine, pos, playing, onEdit, onSelect, selTrack = -1, onGenerate, onDevelop }: Props = $props();
+  let { project, store, engine, pos, playing, onEdit, onSelect, selTrack = -1 }: Props = $props();
 
   /** the mouse and keys of Ableton Live: a click selects, the triangle launches */
   const live = $derived(feel.live && !!onSelect);
@@ -258,7 +252,7 @@
   }
   function tap(c: Column, s: number) {
     if (hasClip(project, c, s)) {
-      for (const t of c.tracks) engine.launchClip(t, s);
+      engine.launchClips(c.tracks, s);
       onSelect?.(lead(c, s), s);
     } else {
       store.createClips(c.tracks, s);
@@ -317,9 +311,6 @@
         {#each QUANTS as q}<option value={q}>{tl(QUANT_LABEL[q])}</option>{/each}
       </select>
     </label>
-    {#if onGenerate}
-      <button class="gen" data-tour="gen-clips" onclick={() => onGenerate(selTrack >= 0 ? selTrack : 0)}><Icon name="spark" /> {tl('Generate')}</button>
-    {/if}
     {#if canFold(project)}
       <button class="fold" onclick={fold}>{kitView.folded ? tl('Unfold drums') : tl('Fold drums')}</button>
     {/if}
@@ -382,7 +373,7 @@
           class:stopping={isStopping(c)}
           disabled={!playing || c.tracks.every((t) => ts(t)?.clip == null)}
           aria-label={tl('Stop {name}', { name: nameOf(c) })}
-          onclick={() => { for (const t of c.tracks) engine.stopTrack(t); }}
+          onclick={() => engine.stopTracks(c.tracks)}
         ><Icon name="stop" /></button>
       </div>
     {/each}
@@ -434,7 +425,7 @@
   </div>
   <p class="hint dim">{live
     ? tl('Click a clip to select it, its triangle to launch it. Double-click an empty slot for a new clip, drag a clip to move it.')
-    : tl('Tap a clip to launch it on the beat. Hold for the menu. “+” creates a clip.')}</p>
+    : tl('Click a clip to launch it on the beat; hold or right-click it for the menu. Click an empty slot to make a clip.')}</p>
 </section>
 
 {#if menu && menuCol}
@@ -455,9 +446,6 @@
         <button class="danger" onclick={menuDelete}>{tl('Delete')}</button>
       {:else}
         <button onclick={() => { store.createClips(c.tracks, m.scene); menuEdit(); }}>{tl('Create')}</button>
-      {/if}
-      {#if onGenerate && GEN_KINDS.includes(project.tracks[m.track].kind)}
-        <button class="gen" onclick={() => { menu = null; store.selectPattern(m.scene); (onDevelop && c.tracks.some((t) => holdsNotes(project.patterns[m.scene], t)) ? onDevelop : onGenerate)(m.track); }}><Icon name="spark" /> {onDevelop && holdsNotes(project.patterns[m.scene], m.track) ? tl('Develop') : tl('Generate')}</button>
       {/if}
     </div>
     {#if has && c.tracks.length === 1}
@@ -503,7 +491,7 @@
   .quant { display: flex; align-items: center; gap: 8px; flex: 1; color: var(--text-2); }
   .quant select { flex: 1; }
   .stopall { min-width: 76px; }
-  .fold, .gen { white-space: nowrap; }
+  .fold { white-space: nowrap; }
   .pager { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; }
 
   .grid { display: grid; grid-template-columns: max(calc(var(--ctl) + 4px), 40px) repeat(var(--n), minmax(0, 1fr)); gap: 3px; background: var(--surface-1); border-radius: var(--r-panel); padding: 4px; }
@@ -542,7 +530,11 @@
   .follow { display: flex; flex-direction: column; gap: 6px; }
   .follow .lbl, .follow .lbl2 { color: var(--text-2); }
   .follow .opts { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-  .plus { font-size: var(--fs-display); color: var(--text-2); }
+  /* an empty slot stays out of the way until the pointer or the keyboard is on it: the clips are what there is to see */
+  .slot:not(.has) { background: transparent; }
+  .plus { font-size: var(--fs-display); color: var(--text-2); opacity: 0; }
+  .slot:not(.has):hover, .slot:not(.has):focus-visible { background: var(--key); }
+  .slot:hover .plus, .slot:focus-visible .plus { opacity: 1; }
   .prog { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--on-track); opacity: .6; pointer-events: none; }
   .hint { margin: 2px 4px 0; }
   .dim { color: var(--text-2); }

@@ -44,8 +44,8 @@
     <div class="quick" id="first-beat" use:reveal>
       <h3>{tl('Your first beat in five minutes')}</h3>
       <div class="seg" role="group" aria-label={tl('Device')}>
-        <button class:sel={!onPhone} aria-pressed={!onPhone} onclick={() => (onPhone = false)}>{tl('Computer and tablet')}</button>
-        <button class:sel={onPhone} aria-pressed={onPhone} onclick={() => (onPhone = true)}>{tl('Phone')}</button>
+        <button class:sel={!onPhone} aria-pressed={!onPhone} onclick={() => (onPhone = false)}>{tl('Computer')}</button>
+        <button class:sel={onPhone} aria-pressed={onPhone} onclick={() => (onPhone = true)}>{tl('Phone and tablet')}</button>
       </div>
       {#key onPhone}
       <ol>
@@ -61,7 +61,7 @@
           <div><dt><kbd>{k}</kbd></dt><dd>{d}</dd></div>
         {/each}
       </dl>
-      <p class="note">{tl('On a phone: ▶ / ■ and undo sit in the bottom bar; tempo, recording and the song are under ⋯.')}</p>
+      <p class="note">{tl('On a phone or tablet ▶ is in the middle of the bottom bar, recording is on Pads, and tempo and key are under ⋯.')}</p>
     </div>
   </div>
 </section>

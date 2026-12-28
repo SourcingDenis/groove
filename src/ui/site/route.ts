@@ -1,11 +1,13 @@
 /** Hash routes of the site: the feature map (home), one page per feature, and the app itself. */
-export type Route = { name: 'home' } | { name: 'how'; section?: HowSection } | { name: 'feature'; id: string } | { name: 'help'; id?: string } | { name: 'devices' } | { name: 'beats'; slug?: string } | { name: 'app' };
+export type Route = { name: 'home' } | { name: 'how'; section?: HowSection } | { name: 'feature'; id: string } | { name: 'help'; id?: string } | { name: 'devices' } | { name: 'beats'; slug?: string } | { name: 'app' } | { name: 'show' };
 
 /** parts of the how-it-works page that can be linked to; each is the id of an element there */
 export const HOW_SECTIONS = ['first-beat', 'keys'] as const;
 export type HowSection = (typeof HOW_SECTIONS)[number];
 
 export const APP_HASH = '#/app';
+/** the visuals alone in a window, for a projector or OBS (ui/Show.svelte) */
+export const SHOW_HASH = '#/show';
 /** the app, with the step-by-step guide to a new beat open: every part of the track from the style to the song */
 export const START_HASH = '#/app/new';
 /** the app, with the beat from the start page's pads as a new project; its code (lab/firstgrid.ts) follows */
@@ -36,7 +38,8 @@ export const helpHash = (id?: string | null) => (id ? `${HELP_HASH}/${id}` : HEL
 
 /**
  * `#/app`, `#/app/new` (App.svelte opens the guide for it), `#/app/beat/<code>` and `#/app/sound/<code>` (what was made on the start page) and beat links (`#beat=…`) open the app; `#/how` the how-it-works page (`#/how/keys` a part of it); `#/f/<id>` a feature page; `#/help`
- * the knowledge base and `#/help/<id>` an article of it (an unknown one opens its contents); `#/devices` the Max for Live devices; anything else the map.
+ * the knowledge base and `#/help/<id>` an article of it (an unknown one opens its contents); `#/devices` the Max for Live devices; `#/show` the visuals
+ * alone; anything else the map.
  * An installed app (standalone) with no hash goes straight to the app: the map is for the web.
  */
 export function parseRoute(hash: string, standalone = false, known?: readonly string[], articles?: readonly string[]): Route {
@@ -55,6 +58,7 @@ export function parseRoute(hash: string, standalone = false, known?: readonly st
   const b = /^b(?:\/([a-z0-9-]+)?)?$/.exec(h);
   if (b) return b[1] ? { name: 'beats', slug: b[1] } : { name: 'beats' };
   if (hash === DEVICES_HASH) return { name: 'devices' };
+  if (hash === SHOW_HASH) return { name: 'show' };
   const m = /^f\/([a-z0-9-]+)$/.exec(h);
   if (m && (!known || known.includes(m[1]))) return { name: 'feature', id: m[1] };
   return { name: 'home' };

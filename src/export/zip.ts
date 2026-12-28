@@ -21,6 +21,10 @@ export function crc32(data: Uint8Array): number {
 
 export interface ZipEntry { name: string; data: Uint8Array }
 
+/** A file handed over to the browser, which may keep it on disk: many long WAVs do not fit in memory together. */
+export interface PackedEntry { name: string; blob: Blob; size: number; crc: number }
+export const pack = ({ name, data }: ZipEntry): PackedEntry => ({ name, blob: new Blob([data as BlobPart]), size: data.length, crc: crc32(data) });
+
 /** DOS date/time of `d`, as ZIP headers want it. */
 function dosTime(d: Date): [number, number] {
   const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
@@ -28,16 +32,16 @@ function dosTime(d: Date): [number, number] {
   return [time, date];
 }
 
-export function zip(entries: ZipEntry[], now = new Date()): Uint8Array {
+/** The archive in pieces: a header before each file, `null` where the file itself goes, the directory at the end. */
+function layout(entries: { name: string; size: number; crc: number }[], now: Date): (Uint8Array | null)[] {
   const enc = new TextEncoder();
   const [time, date] = dosTime(now);
-  const parts: Uint8Array[] = [];
+  const parts: (Uint8Array | null)[] = [];
   const central: Uint8Array[] = [];
   let offset = 0;
 
   for (const e of entries) {
     const name = enc.encode(e.name);
-    const crc = crc32(e.data);
     const local = new Uint8Array(30 + name.length);
     const lv = new DataView(local.buffer);
     lv.setUint32(0, 0x04034b50, true);
@@ -46,9 +50,9 @@ export function zip(entries: ZipEntry[], now = new Date()): Uint8Array {
     lv.setUint16(8, 0, true); // stored
     lv.setUint16(10, time, true);
     lv.setUint16(12, date, true);
-    lv.setUint32(14, crc, true);
-    lv.setUint32(18, e.data.length, true);
-    lv.setUint32(22, e.data.length, true);
+    lv.setUint32(14, e.crc, true);
+    lv.setUint32(18, e.size, true);
+    lv.setUint32(22, e.size, true);
     lv.setUint16(26, name.length, true);
     lv.setUint16(28, 0, true);
     local.set(name, 30);
@@ -62,16 +66,16 @@ export function zip(entries: ZipEntry[], now = new Date()): Uint8Array {
     cv.setUint16(10, 0, true);
     cv.setUint16(12, time, true);
     cv.setUint16(14, date, true);
-    cv.setUint32(16, crc, true);
-    cv.setUint32(20, e.data.length, true);
-    cv.setUint32(24, e.data.length, true);
+    cv.setUint32(16, e.crc, true);
+    cv.setUint32(20, e.size, true);
+    cv.setUint32(24, e.size, true);
     cv.setUint16(28, name.length, true);
     cv.setUint32(42, offset, true);
     cd.set(name, 46);
 
-    parts.push(local, e.data);
+    parts.push(local, null);
     central.push(cd);
-    offset += local.length + e.data.length;
+    offset += local.length + e.size;
   }
 
   const cdSize = central.reduce((n, c) => n + c.length, 0);
@@ -83,9 +87,19 @@ export function zip(entries: ZipEntry[], now = new Date()): Uint8Array {
   ev.setUint32(12, cdSize, true);
   ev.setUint32(16, offset, true);
 
-  const all = [...parts, ...central, end];
+  return [...parts, ...central, end];
+}
+
+export function zip(entries: ZipEntry[], now = new Date()): Uint8Array {
+  let k = 0;
+  const all = layout(entries.map(({ name, data }) => ({ name, size: data.length, crc: crc32(data) })), now).map((x) => x ?? entries[k++].data);
   const out = new Uint8Array(all.reduce((n, a) => n + a.length, 0));
   let p = 0;
   for (const a of all) { out.set(a, p); p += a.length; }
   return out;
+}
+
+export function zipBlob(entries: PackedEntry[], now = new Date()): Blob {
+  let k = 0;
+  return new Blob(layout(entries, now).map((x) => (x ?? entries[k++].blob) as BlobPart), { type: 'application/zip' });
 }

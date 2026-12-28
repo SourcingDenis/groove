@@ -32,14 +32,15 @@ export const SAMPLE_DIR = 'Samples/Imported';
 
 const BAR = BAR_STEPS / 4; // beats
 /** seconds of ringing out kept after a block that has nothing behind it */
-const TAIL = 2;
+export const TAIL = 2;
 
 /** `--clip-N` colours (see app.css) as the nearest of Live's 70 */
 const COLORS = [8, 29, 18, 39, 30, 7, 33, 40];
 const SCALE: Record<ScaleId, string> = { chromatic: 'Major', major: 'Major', minor: 'Minor', dorian: 'Dorian', phrygian: 'Phrygian', pentaMinor: 'Minor', blues: 'Minor' };
 const FOLLOW: Record<Follow['action'], number> = { stop: 1, prev: 3, next: 4, first: 5, random: 7, other: 8 };
 
-const esc = (s: string) => s.replace(/[\x00-\x1f\ufffe\uffff]/g, ' ').replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '')
+/** Text for XML: what it cannot hold is taken out. */
+export const esc = (s: string) => s.replace(/[\x00-\x1f\ufffe\uffff]/g, ' ').replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 /** A number Live reads back as the same number: no exponents, no 0.30000000000000004. */
 export const num = (x: number) => x.toFixed(9).replace(/\.?0+$/, '').replace(/^-0$/, '0');

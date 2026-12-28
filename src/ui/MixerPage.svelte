@@ -133,6 +133,8 @@
   .page { display: flex; flex-direction: column; gap: 6px; }
   .pager { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; }
   .board { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)) minmax(0, 1fr); gap: 2px; border-radius: var(--r-panel); overflow: hidden; }
+  /* on a computer the master is wider: its release is written out in full */
+  .dense .board { grid-template-columns: repeat(var(--n), minmax(0, 1fr)) minmax(116px, 1.3fr); }
   .strip { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 4px 2px; background: var(--surface-1); }
   .master { background: var(--surface-2); --key: var(--surface-3); --c: var(--text-2); }
   .name { font-size: var(--fs-label); font-weight: 600; line-height: 20px; height: 20px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--c); }

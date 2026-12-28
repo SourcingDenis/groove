@@ -315,7 +315,7 @@
   .fx button { flex: none; min-height: max(32px, var(--ctl)); padding: 0 var(--s-3); }
   .pitch { flex: none; display: flex; align-items: center; gap: 4px; }
   .pitch button { width: max(36px, var(--ctl)); min-height: max(32px, var(--ctl)); padding: 0; display: grid; place-items: center; }
-  output { min-width: 34px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+  output { min-width: 34px; text-align: center; }
 
   .pads { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-2); }
   .pad { display: flex; min-width: 0; border: 2px solid color-mix(in srgb, var(--hue) 45%, var(--surface-1)); border-radius: 12px; overflow: hidden; background: var(--surface-1); }

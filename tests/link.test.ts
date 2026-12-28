@@ -59,6 +59,31 @@ describe('Link', () => {
   beforeEach(() => void vi.useFakeTimers());
   afterEach(() => void vi.useRealTimers());
 
+  it('knows whether Groove Link can play notes into Live, and sends them on its clock', () => {
+    const t = setup();
+    t.link.play(0, 36, 100, 1000, 125);
+    t.connect();
+    t.state();
+    expect(t.link.midi).toBeNull();
+    let changes = 0;
+    t.link.onChange = () => changes++;
+    t.say({ t: 'state', at: performance.now() * 1000, bpm: 120, peers: 1, playing: false, beat: 0, ack: 0, midi: 'port' });
+    expect([t.link.midi, changes]).toEqual(['port', 1]);
+    const ms = performance.now() + 100;
+    t.link.play(9, 36, 100, ms, 125);
+    t.link.play(0, 60, 90, ms, null);
+    t.link.release(0, 60, ms);
+    t.link.quiet();
+    const [kick, held, off, quiet] = t.commands().slice(-4);
+    expect(kick).toMatchObject({ t: 'note', ch: 9, n: 36, v: 100, len: 125000 });
+    expect(kick.at / 1000).toBeCloseTo(ms, 0);
+    expect(held).not.toHaveProperty('len');
+    expect(off).toMatchObject({ t: 'off', ch: 0, n: 60 });
+    expect(quiet).toEqual({ t: 'quiet' });
+    t.link.disable();
+    expect(t.link.midi).toBeNull();
+  });
+
   it('takes the session tempo on joining, exact for the engine and whole for the project', () => {
     const t = setup();
     expect(t.link.bpm).toBeNull();

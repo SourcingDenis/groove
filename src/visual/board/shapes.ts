@@ -230,6 +230,204 @@ export function drawRelief(c: C, r: Rect, rows: Float32Array[], slide: number, d
   c.globalAlpha = 1;
 }
 
+export interface TunnelView {
+  rings: Ring[];
+  /** the track's colour, for every lane */
+  colors: string[];
+  phase: number;
+  playing: boolean;
+  heard: RingsView['heard'];
+  flash: RingsView['flash'];
+}
+/** steps from the horizon to the present */
+const FAR = 16 - TRAIL;
+/** The point `u` (0..1, clockwise from the top left) of the edge of a square from -1 to 1. */
+export function wall(u: number): [number, number] {
+  const s = (((u % 1) + 1) % 1) * 4, k = (s % 1) * 2 - 1;
+  return s < 1 ? [k, -1] : s < 2 ? [1, k] : s < 3 ? [-k, 1] : [-1, -k];
+}
+/** The way along the wall from `a` to `b`, with the corners between them. */
+const along = (a: number, b: number) => [a, ...[0.25, 0.5, 0.75].filter((q) => q > a && q < b), b].map(wall);
+/** The same notes as on the rings, on the walls of a corridor: they come from far off and are heard as they pass the frame. */
+export function drawTunnel(c: C, r: Rect, v: TunnelView) {
+  const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+  const size = (d: number) => 0.4 * Math.exp(-0.15 * d);
+  const line = (pts: [number, number][], d: number, first: boolean) => pts.forEach(([x, y], i) => {
+    const px = cx + x * r.w * size(d), py = cy + y * r.h * size(d);
+    if (i || !first) c.lineTo(px, py); else c.moveTo(px, py);
+  });
+  const near = (d: number) => Math.min(1, Math.max(0, 1 - d / FAR));
+  c.save();
+  c.beginPath(); c.rect(r.x, r.y, r.w, r.h); c.clip();
+  const n = Math.max(1, v.rings.length);
+  // the lanes, one for a track
+  c.strokeStyle = INK.line;
+  c.lineWidth = 1;
+  c.beginPath();
+  for (let i = 0; i < n; i++) { const p = wall(i / n); line([p], FAR, true); line([p], -7, false); }
+  c.stroke();
+  // the beats of the bar come along with the notes
+  const phase = v.phase % 4;
+  for (let d = FAR - (phase % 4); d > -6; d -= 4) {
+    const bar = Math.abs(((v.phase + d) % 16 + 16.5) % 16 - 0.5) < 0.01;
+    c.globalAlpha = 0.25 + 0.6 * near(d);
+    c.strokeStyle = bar ? INK.grey : INK.dim;
+    c.lineWidth = bar ? 1.5 : 1;
+    c.beginPath(); line(along(0, 1), d, true); c.stroke();
+  }
+  const plate = (u0: number, u1: number, d0: number, d1: number) => {
+    c.beginPath();
+    line(along(u0, u1), d0, true);
+    line(along(u0, u1).reverse(), d1, false);
+    c.closePath();
+  };
+  v.rings.forEach((ring, i) => {
+    const lane = (note: Note) => {
+      // a track of one note fills its lane; others stand in it as high as they are
+      const w = 0.84 / n, k = 0.55;
+      const u = i / n + 0.08 / n + w * (1 - k) * note.high;
+      return [u, u + w * k] as const;
+    };
+    ring.slots.forEach((note, k) => {
+      const d = ((k - v.phase + TRAIL + 32) % 16) - TRAIL;
+      const h = v.heard(i, k);
+      const hot = !!h && h.heat > 0.02;
+      if (note && !(hot && d < 0.5)) {
+        const [u0, u1] = lane(note);
+        const end = Math.min(FAR, d + Math.max(0.6, note.len - 0.3));
+        if (end > d) {
+          plate(u0, u1, d, end);
+          c.globalAlpha = (ring.on ? 0.25 + 0.75 * note.vel : 0.15) * (d < 0 ? 0.25 : 0.4 + 0.6 * near(d)) * Math.min(1, (FAR - d) * 1.5);
+          c.fillStyle = INK.part;
+          c.fill();
+          c.strokeStyle = v.colors[i];
+          c.lineWidth = 1;
+          c.stroke();
+        }
+      }
+      const sung = h?.note ?? note;
+      if (hot && sung) {
+        // its colour in full while it sounds: thin edges, and inside no more than a tint
+        const [u0, u1] = lane(sung);
+        const from = Math.max(-6, -h!.steps);
+        plate(u0, u1, from, Math.max(from + 0.6, Math.min(FAR, sung.len - 0.3 - h!.steps)));
+        c.globalAlpha = h!.heat * 0.25;
+        c.fillStyle = v.colors[i];
+        c.fill();
+        c.globalAlpha = h!.heat;
+        c.strokeStyle = v.colors[i];
+        c.lineWidth = 2;
+        c.stroke();
+      }
+    });
+  });
+  // the frame is the present; the piece of it a track has lights up with its hit
+  c.globalAlpha = 1;
+  c.strokeStyle = v.playing ? INK.white : INK.dim;
+  c.lineWidth = 1.5;
+  c.beginPath(); line(along(0, 1), 0, true); c.stroke();
+  v.rings.forEach((_, i) => {
+    const flash = v.flash(i);
+    if (flash < 0.02) return;
+    c.globalAlpha = flash;
+    c.strokeStyle = v.colors[i];
+    c.lineWidth = 4;
+    c.beginPath(); line(along(i / n, (i + 1) / n), 0, true); c.stroke();
+  });
+  c.restore();
+}
+
+/** Turned by `turn` round the upright axis and leaned towards the viewer; z > 0 is in front. */
+function turned(x: number, y: number, z: number, turn: number, lean: number): [number, number, number] {
+  const a = x * Math.cos(turn) + z * Math.sin(turn), b = z * Math.cos(turn) - x * Math.sin(turn);
+  return [a, y * Math.cos(lean) - b * Math.sin(lean), y * Math.sin(lean) + b * Math.cos(lean)];
+}
+
+const ROUND = 48;
+/** The rows of the relief once round a globe: lows at the bottom, highs at the top, the newest line in front, the oldest meets it again. */
+export function drawGlobe(c: C, r: Rect, rows: Float32Array[], slide: number, playing: boolean) {
+  const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+  const R = Math.min(r.w, r.h) * 0.36;
+  const n = rows.length;
+  const step = COLUMNS / ROUND;
+  const strokes = rows.map((row, k) => {
+    // the newest stays where it is; behind it the others make room
+    const lon = k === 0 ? 0 : ((k + slide) / (n + 1)) * TAU;
+    const pts = Array.from({ length: ROUND + 1 }, (_, i) => {
+      const lat = (i / ROUND - 0.5) * Math.PI;
+      const at = Math.min(COLUMNS - 1, i * step);
+      const amp = Math.max(row[at], row[Math.min(COLUMNS - 1, at + 1)]) ** 1.6;
+      const out = 1 + amp * 0.5 * Math.cos(lat) ** 0.5;
+      return turned(Math.sin(lon) * Math.cos(lat) * out, -Math.sin(lat) * out, Math.cos(lon) * Math.cos(lat) * out, -0.55, 0.35);
+    });
+    return { k, pts, z: pts[ROUND / 2][2] };
+  });
+  // far lines first
+  strokes.sort((a, b) => (a.k === 0 ? 1 : b.k === 0 ? -1 : a.z - b.z));
+  for (const { k, pts, z } of strokes) {
+    const front = k === 0 && playing;
+    c.beginPath();
+    pts.forEach(([x, y], i) => { if (i) c.lineTo(cx + x * R, cy + y * R); else c.moveTo(cx + x * R, cy + y * R); });
+    c.strokeStyle = front ? INK.now : INK.white;
+    c.globalAlpha = front ? 1 : (z > 0 ? 0.3 + 0.35 * z : 0.12) * (1 - (0.6 * k) / n);
+    c.lineWidth = front ? 2 : 1;
+    c.stroke();
+  }
+  c.globalAlpha = 1;
+}
+
+const KNOT = 900;
+/** samples between two readings, and readings between the three directions: about a quarter of a turn of a 100 Hz bass */
+const SKIP = 2;
+const LAG = 60;
+/** The wave as a path: every point is the sound now, a little ago and a little before that. A pure tone is an oval, a chord a knot. */
+export function knot(wave: Float32Array, gain: number): Float32Array {
+  const need = (KNOT + 2 * LAG) * SKIP + 8;
+  const from = steady(wave, wave.length - need - 2048, 2040);
+  // the finest hiss would only make it hairy
+  const at = Float32Array.from({ length: KNOT + 2 * LAG }, (_, i) => {
+    let s = 0;
+    for (let k = 0; k < 8; k++) s += wave[from + i * SKIP + k];
+    return Math.max(-1, Math.min(1, (s / 8) * gain));
+  });
+  const out = new Float32Array(KNOT * 3);
+  let far = 0;
+  for (let i = 0; i < KNOT; i++) far = Math.max(far, Math.hypot(at[i], at[i + LAG], at[i + 2 * LAG]));
+  // inside a ball of 1, so it stays in its place however it is turned; a quiet one is smaller, but still a shape
+  const size = far > 1 ? 1 / far : far > 0 ? far ** -0.6 : 0;
+  for (let i = 0; i < KNOT; i++) for (let k = 0; k < 3; k++) out[i * 3 + k] = at[i + k * LAG] * size;
+  return out;
+}
+/** `past`: earlier knots, the newest first. */
+export function drawKnot(c: C, r: Rect, past: Float32Array[], turn: number, level: number) {
+  const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+  const R = Math.min(r.w, r.h) * 0.48;
+  // the three directions
+  c.strokeStyle = INK.line;
+  c.lineWidth = 1;
+  c.beginPath();
+  for (const [x, y, z] of [[1, 0, 0], [0, 1, 0], [0, 0, 1]]) {
+    const [a, b] = turned(x, y, z, turn, 0.45);
+    c.moveTo(cx - a * R, cy - b * R); c.lineTo(cx + a * R, cy + b * R);
+  }
+  c.stroke();
+  for (let p = past.length - 1; p >= 0; p--) {
+    const now = p === 0;
+    const w = past[p];
+    c.beginPath();
+    for (let i = 0; i < w.length; i += 3) {
+      const [x, y, z] = turned(w[i], w[i + 1], w[i + 2], turn, 0.45);
+      const k = R / (1 - z * 0.25);
+      if (i) c.lineTo(cx + x * k, cy + y * k); else c.moveTo(cx + x * k, cy + y * k);
+    }
+    c.strokeStyle = now && level > 0.03 ? INK.white : INK.grey;
+    c.globalAlpha = now ? 1 : 0.55 * (1 - p / past.length);
+    c.lineWidth = now ? Math.max(1.4, R / 260) : 1;
+    c.stroke();
+  }
+  c.globalAlpha = 1;
+}
+
 export interface SongView {
   sections: Sections;
   /** the section that plays (-1 = none), the bar in it and the step in the bar with its fraction */
@@ -314,6 +512,61 @@ export function drawSong(c: C, r: Rect, v: SongView) {
       c.fillRect(px - 1, top - 2, 2, h + 4);
     }
   }
+}
+
+export interface EnergyView {
+  title: string;
+  /** right of the title, and under it */
+  count: string;
+  sub: string;
+  /** how loud each bar was, 0..1, the newest last; `of` of them fit */
+  bars: number[];
+  of: number;
+  /** how far into the newest bar, 0..1 */
+  into: number;
+}
+/** The last bars of sound from outside: where the song strip stands, with the newest at the right. */
+export function drawEnergy(c: C, r: Rect, v: EnergyView) {
+  const top = cellTop(r);
+  const head = top - r.y;
+  const right = Math.min(r.w * 0.42, 420);
+  c.textBaseline = 'alphabetic';
+  c.textAlign = 'left';
+  c.fillStyle = INK.white;
+  fit(c, v.title, head * 0.86, r.w - right - 16, 600);
+  c.fillText(v.title, r.x, top - head * 0.2);
+  c.textAlign = 'right';
+  c.fillStyle = INK.now;
+  fit(c, v.count, Math.min(20, head * 0.33), right, 600, DIGITS);
+  c.fillText(v.count, r.x + r.w, r.y + head * 0.38);
+  c.fillStyle = INK.grey;
+  fit(c, v.sub, Math.min(16, head * 0.27), right, 500);
+  c.fillText(v.sub, r.x + r.w, r.y + head * 0.76);
+
+  const h = r.y + r.h - top;
+  const w = r.w / v.of;
+  // what is within 21 dB of the loudest of them is seen (the level runs over 60 dB)
+  const loud = Math.max(0.35, ...v.bars);
+  const first = v.of - v.bars.length;
+  v.bars.forEach((b, i) => {
+    const last = i === v.bars.length - 1;
+    const e = Math.min(1, Math.max(0.04, (b - (loud - 0.35)) / 0.35));
+    const x = r.x + (first + i) * w;
+    const y = top + h - 2 - e * (h - 6);
+    c.fillStyle = last ? INK.ember : INK.part;
+    c.fillRect(x, y, Math.max(1, w - 3), top + h - y);
+    c.strokeStyle = last ? INK.white : INK.dim;
+    c.lineWidth = 1;
+    c.strokeRect(x + 0.5, y + 0.5, Math.max(1, w - 4), top + h - y - 1);
+  });
+  // a mark every four bars, where the phrases begin
+  c.strokeStyle = INK.line;
+  c.beginPath();
+  for (let k = 0; k <= v.of; k += 4) { const x = r.x + k * w - 1.5; c.moveTo(x, top + h - 8); c.lineTo(x, top + h); }
+  c.stroke();
+  const px = r.x + (v.of - 1) * w + (w - 3) * v.into;
+  c.fillStyle = INK.now;
+  c.fillRect(px - 1, top - 2, 2, h + 4);
 }
 
 export function drawFoot(c: C, r: Rect, left: string, right: string) {

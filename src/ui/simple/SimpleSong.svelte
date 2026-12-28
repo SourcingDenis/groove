@@ -59,7 +59,7 @@
 
   // --- edits: one undo step each ---
   function why(e: PartError): string {
-    if (e === 'full') return tl('No room: a song is at most 64 bars.');
+    if (e === 'full') return tl('No room: a song is at most 160 bars.');
     if (e === 'last') return tl('A song cannot end in silence. Remove the whole part instead.');
     if (e === 'empty') return tl('There is no clip here yet.');
     return '';
@@ -276,7 +276,7 @@
         </div>
         {#each list as x, i (i)}
           {@const name = nameOf(x)}
-          <div class="part" class:sel={sel === i} class:carried={carry?.i === i} class:aside={!!carry && carry.i !== i} data-part={i}
+          <div class="part" class:now={isNow(x)} class:sel={sel === i} class:carried={carry?.i === i} class:aside={!!carry && carry.i !== i} data-part={i}
             style:transform={shift(i) ? `translateY(${shift(i)}px)` : undefined}>
             {#if pull?.i === i}<span class="gone" class:ready={pull.dx < -PULL} aria-hidden="true"><Icon name="close" /> {tl('Remove')}</span>{/if}
             <!-- the gestures are shortcuts: the row's tools and the menus do the same for the keyboard -->
@@ -409,7 +409,9 @@
   .prog { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--now); }
   .cell { position: relative; flex: 0 0 var(--cell); width: var(--cell); min-width: 0; height: 100%; background: var(--surface-1); overflow: hidden; }
   .row .cell { border-left: 1px solid var(--surface-0); }
-  .cell.on { background: color-mix(in srgb, var(--c) 72%, var(--surface-1)); }
+  .cell.on { background: color-mix(in srgb, var(--c) 62%, var(--surface-1)); }
+  /* the part that plays is in its full colours */
+  .part.now .cell.on { background: var(--c); }
   .off { display: inline-block; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--border); }
   .cell.void .off { border: 0; background: var(--divider); width: 8px; height: 2px; border-radius: 0; }
   .thumb { position: absolute; inset: 16% 8%; width: 84%; height: 68%; }

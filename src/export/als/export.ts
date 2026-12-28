@@ -19,13 +19,8 @@ function sample(file: string, data: Uint8Array, beats: number): LiveSample {
   return { file, size: data.length, crc: sampleCrc(data), frames: view.getUint32(40, true) / view.getUint16(32, true), rate: view.getUint32(24, true), beats };
 }
 
-/**
- * The project as an Ableton Live project folder in a ZIP: the set and, for every audible track, its sound —
- * the arrangement as one file per track and every clip as a loop.
- */
-export async function exportLive(source: Project, name: string, onProgress?: (done: number, total: number) => void): Promise<Uint8Array> {
-  const p: Project = JSON.parse(JSON.stringify(source));
-  const folder = `${name} Project`;
+/** The sound of every audible track as files in `dir`: the arrangement as one file per track and every clip as a loop. */
+export async function renderSound(p: Project, dir: string, onProgress?: (done: number, total: number) => void): Promise<{ audio: LiveAudio; files: ZipEntry[] }> {
   const audible = audibleTracks(p);
   const files: ZipEntry[] = [];
   const audio: LiveAudio = { song: new Map(), loops: new Map() };
@@ -33,7 +28,7 @@ export async function exportLive(source: Project, name: string, onProgress?: (do
   const jobs: (() => Promise<void>)[] = [];
   const add = async (file: string, wav: Blob, beats: number) => {
     const data = new Uint8Array(await wav.arrayBuffer());
-    files.push({ name: `${folder}/${SAMPLE_DIR}/${file}`, data });
+    files.push({ name: `${dir}/${file}`, data });
     return sample(file, data, beats);
   };
   const scenes = sceneCount(p);
@@ -58,6 +53,14 @@ export async function exportLive(source: Project, name: string, onProgress?: (do
     await job();
   }
   onProgress?.(jobs.length, jobs.length);
+  return { audio, files };
+}
+
+/** The project as an Ableton Live project folder in a ZIP: the set and the sound of its tracks. */
+export async function exportLive(source: Project, name: string, onProgress?: (done: number, total: number) => void): Promise<Uint8Array> {
+  const p: Project = JSON.parse(JSON.stringify(source));
+  const folder = `${name} Project`;
+  const { audio, files } = await renderSound(p, `${folder}/${SAMPLE_DIR}`, onProgress);
 
   // the empty "Ableton Project Info" folder is what makes a folder a Live project
   return zip([

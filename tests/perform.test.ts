@@ -40,6 +40,15 @@ describe('heldSteps', () => {
   });
 });
 
+describe('Performer: what goes on to Live', () => {
+  it('is what is played here, not what came from a controller', () => {
+    const { engine, performer } = setup();
+    performer.down('midi:1:40', 3, [40]);
+    performer.down('pointer:1', 3, [40]);
+    expect(engine.noteOn.mock.calls.map((c: unknown[]) => c[3])).toEqual([false, true]);
+  });
+});
+
 describe('Performer: held notes', () => {
   it('records a note for as long as its key is held', () => {
     const { engine, performer, step } = setup();

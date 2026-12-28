@@ -1,6 +1,6 @@
 import { emptyStep, type Key, type Step } from '../model';
 import { mutate } from '../variation';
-import { buildPart, hitsOf, type PartOptions, type Role, type SceneContext } from './build';
+import { bassRoots, buildPart, hitsOf, sceneHarmony, type PartOptions, type Role, type SceneContext } from './build';
 import { likeness, partFeatures, scorePart, type Part, type PartTaste, type RankedPart } from './critic';
 import { mulberry32, type DrumHits, type GenHit, type MoodId } from './generate';
 
@@ -131,6 +131,42 @@ export function rerollPiece(a: AroundOptions & { piece: Piece }): RankedPart[] {
     return spliceParts(a.source, fresh, a.piece);
   });
   return ranked(a, takes);
+}
+
+/** Bars as runs of steps: neighbours joined, so a note may ring from one kept bar into the next. */
+export function barRuns(bars: number[]): Piece[] {
+  const out: Piece[] = [];
+  for (const b of [...new Set(bars)].sort((x, y) => x - y)) {
+    const last = out[out.length - 1];
+    if (last && last[1] === b * 16) last[1] += 16;
+    else out.push([b * 16, (b + 1) * 16]);
+  }
+  return out;
+}
+
+/**
+ * A line with no chords around it takes its progression from the seed, so takes would not agree bar to bar:
+ * the chords heard in the source are held for all of them.
+ */
+function holdHarmony(role: Role, source: Part, o: PartOptions, ctx: SceneContext): SceneContext {
+  if (role === 'beat' || role === 'chords' || ctx.chords || ctx.melody || isDrums(source) || (role !== 'bass' && ctx.bassRoots)) return ctx;
+  const own = role === 'bass' ? { from: [], bassRoots: bassRoots(rowOf(source, o.bars * 16), o.bars) } : { from: [], melody: source };
+  const h = sceneHarmony(o, own);
+  return h ? { ...ctx, chords: h.map((c) => c.pcs.map((n) => 48 + (n % 12))) } : ctx;
+}
+
+/**
+ * A jam over the beat: new takes with the kept bars of the source put back, the best by the critic first.
+ * Keep what you like of each and roll the rest, until the line is made of good bars only.
+ */
+export function rollKept(a: AroundOptions & { kept: number[] }): RankedPart[] {
+  const ctx = holdHarmony(a.role, a.source, a.o, a.ctx);
+  const runs = barRuns(a.kept);
+  const takes = Array.from({ length: a.count ?? 80 }, (_, i) => {
+    const fresh = buildPart(a.role, { ...a.o, seed: (a.o.seed + i * 7919) % 1_000_000 }, ctx);
+    return runs.reduce((part, run) => spliceParts(part, a.source, run), fresh);
+  });
+  return ranked({ ...a, ctx }, takes);
 }
 
 /** A piece from a drag on the ruler: whole beats, inside the clip, at least one beat. */

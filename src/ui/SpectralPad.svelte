@@ -83,5 +83,5 @@
   small { position: absolute; font-size: var(--fs-label); color: var(--text-2); pointer-events: none; }
   .lo { left: 6px; bottom: 4px; }
   .hi { left: 6px; top: 4px; }
-  output { position: absolute; right: 6px; bottom: 4px; font-size: var(--fs-label); color: var(--text-2); font-variant-numeric: tabular-nums; pointer-events: none; }
+  output { position: absolute; right: 6px; bottom: 4px; color: var(--text-2); pointer-events: none; }
 </style>

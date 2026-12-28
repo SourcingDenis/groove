@@ -27,8 +27,8 @@
   const SCENES: Scene[] = [Idea, Clips, Notes, Sound, Song, Mix, Live, Keep] as Scene[];
   const FRONT: Scene[] = [Sound, Song, Mix, Live] as Scene[];
   const VIEWS: { label: string; icon: IconName }[] = [
-    { label: 'Ideas', icon: 'nav-ideas' }, { label: 'Create', icon: 'nav-create' }, { label: 'Arrange', icon: 'nav-arrange' },
-    { label: 'Mix', icon: 'nav-mix' }, { label: 'Perform', icon: 'nav-perform' },
+    { label: 'Ideas', icon: 'nav-ideas' }, { label: 'Clips', icon: 'nav-create' }, { label: 'Song', icon: 'nav-arrange' },
+    { label: 'Mix', icon: 'nav-mix' }, { label: 'Pads', icon: 'pads' },
   ];
   // the view each chapter happens in; files leave from the top bar, whatever the view
   const VIEW = [0, 1, 1, 1, 2, 3, 4, 4];
