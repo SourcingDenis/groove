@@ -337,31 +337,26 @@
 </div>
 
 <style>
-  .guide-link { min-height: var(--ctl); color: var(--accent); border-color: var(--accent); }
   .acid-box { border-top: 1px solid var(--border); padding-top: 6px; }
-  .acid-box summary { min-height: var(--ctl); display: flex; align-items: center; cursor: pointer; color: var(--text-1); }
   .gen { display: flex; flex-direction: column; gap: 8px; padding: 6px 0; }
   .taken { margin: 0; font-size: var(--fs-body); }
   .note { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
   .note { color: var(--on); }
-  .seg { display: flex; gap: 4px; flex-wrap: wrap; }
-  .seg button { flex: 1; min-width: 0; min-height: var(--ctl); }
-  .seg .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
+  .seg { flex-wrap: wrap; }
   .rhythms button { flex: 1 1 auto; }
-  .inc select { flex: 1; min-width: 0; min-height: var(--ctl); }
+  .inc select { flex: 1; min-width: 0; }
   .moods button { flex: 1 1 30%; }
-  .go { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .go { background: var(--on); color: var(--on-text); }
   .seed { display: flex; gap: 8px; align-items: center; font-size: var(--fs-body); color: var(--text-2); }
-  .seed input { width: 110px; min-height: var(--ctl); font: inherit; color: var(--text-1); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); padding: 0 10px; }
-  .cand { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--border); border-radius: var(--r-ctl); background: var(--surface-2); }
+  .seed input { width: 110px; padding: 0 10px; }
+  .cand { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: var(--r-ctl); background: var(--surface-2); --key: var(--surface-3); }
   .lane { display: flex; align-items: center; gap: 8px; }
   .who { width: 56px; flex: none; font-size: var(--fs-label); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .strip { flex: 1; display: grid; gap: 1px; height: 18px; }
-  .strip span { background: var(--surface-1, var(--border)); border-radius: 1px; }
-  .strip span.beat { background: var(--border); }
-  .strip span.on { background: var(--accent); }
+  .strip span { background: var(--well); border-radius: 1px; }
+  .strip span.beat { background: var(--surface-3); }
+  .strip span.on { background: var(--c, var(--text-1)); }
   .inc { display: flex; gap: 8px; align-items: center; font-size: var(--fs-body); color: var(--text-2); min-height: var(--ctl); }
   .hist { display: flex; gap: 4px; flex-wrap: wrap; }
-  .hist button { min-height: var(--ctl); padding: 0 10px; font-size: var(--fs-label); }
-  .hist .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
+  .hist button { padding: 0 10px; font-size: var(--fs-label); }
 </style>

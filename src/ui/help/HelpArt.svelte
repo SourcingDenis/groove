@@ -72,24 +72,24 @@
 </figure>
 
 <style>
-  .art { margin: 0; padding: var(--s-4); background: var(--surface-1); border: 1px solid var(--divider); border-radius: 8px; }
+  .art { margin: 0; padding: var(--s-4); background: var(--surface-1); border-radius: 8px; }
   .moving { max-width: 460px; }
   svg { display: block; width: 100%; height: auto; }
-  figcaption { margin-top: var(--s-2); font-size: 14px; color: var(--text-2); }
+  figcaption { margin-top: var(--s-2); font-size: var(--fs-body); color: var(--text-2); }
   .waves { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: var(--s-4); }
-  .waves span { display: block; margin-top: 4px; font-size: 14px; text-align: center; }
-  .line { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; }
+  .waves span { display: block; margin-top: 4px; font-size: var(--fs-body); text-align: center; }
+  .line { fill: none; stroke: var(--text-1); stroke-width: 2.5; stroke-linejoin: round; }
   .mid { stroke: var(--divider); stroke-dasharray: 3 3; }
   .white { fill: #f4f4f4; stroke: var(--divider); } .black { fill: #222; stroke: var(--divider); }
   .lane { fill: var(--surface-2); }
   .grid { stroke: var(--divider); } .grid.beat { stroke: var(--text-3); }
-  .note { fill: var(--track-0); } .edge { fill: var(--accent); } .vel { fill: var(--track-0); opacity: .7; }
-  .pass { fill: var(--surface-2); stroke: var(--divider); } .pass.on { fill: var(--accent); stroke: var(--accent); }
-  text { font: 700 16px var(--mono); fill: var(--text-2); } text.lit { fill: var(--on-accent); }
-  .cap { font-size: 13px; }
+  .note { fill: var(--track-0); } .edge { fill: var(--text-1); } .vel { fill: var(--track-0); opacity: .7; }
+  .pass { fill: var(--surface-2); stroke: var(--divider); } .pass.on { fill: var(--on); stroke: var(--on); }
+  text { font: 700 16px var(--mono); fill: var(--text-2); } text.lit { fill: var(--on-text); }
+  .cap { font-size: var(--fs-label); }
   .span { stroke: var(--text-3); stroke-width: 1.5; }
   .chain { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; padding: 0; list-style: none; font: 600 14px var(--mono); }
-  .chain li { position: relative; padding: 8px 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; }
-  .chain li + li::before { content: '→'; position: absolute; left: -17px; color: var(--accent); }
+  .chain li { position: relative; padding: 8px 12px; background: var(--surface-2); border-radius: 6px; }
+  .chain li + li::before { content: '→'; position: absolute; left: -17px; color: var(--text-2); }
   .chain .end { background: none; border-style: dashed; }
 </style>

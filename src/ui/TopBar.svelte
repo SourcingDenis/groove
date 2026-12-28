@@ -155,48 +155,45 @@
 </header>
 
 <style>
-  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; position: sticky; top: 0; z-index: 8; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 6px; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; position: sticky; top: 0; z-index: 8; background: var(--surface-1); border-radius: var(--r-panel); padding: 6px; }
   .left, .mid, .right { display: flex; align-items: center; gap: 4px; min-width: 0; }
   .left { flex: 0 1 auto; }
   .mid { flex: 1 1 auto; flex-wrap: wrap; justify-content: center; }
   .right { flex: 0 0 auto; margin-left: auto; }
-  .brand { text-decoration: none; cursor: pointer; border-radius: 8px; display: inline-flex; align-items: center; gap: 8px; font-weight: 800; font-size: var(--fs-value); letter-spacing: .04em; color: var(--accent); padding: 0 4px; }
+  .brand { text-decoration: none; cursor: pointer; border-radius: 8px; display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: var(--fs-value); color: var(--text-1); padding: 0 4px; }
   .brand :global(.logo) { border-radius: 6px; }
-  .brand:hover { filter: brightness(1.15); }
-  .brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .brand:hover { filter: var(--hover); }
   .proj { max-width: 180px; display: inline-flex; gap: 6px; align-items: center; }
   .pn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-  .play { width: 56px; font-size: var(--fs-display); }
-  .play.on { background: var(--on); color: var(--on-text); }
-  .count { min-width: 3.4em; text-align: center; font-size: var(--fs-value); font-variant-numeric: tabular-nums; }
-  .tg.on { background: var(--on); color: var(--on-text); border-color: var(--on); }
+  .play { width: 56px; }
+  .count, .bpm-num, .live { font-family: var(--mono); font-weight: 500; letter-spacing: -.02em; }
+  .count { min-width: 3.6em; text-align: center; font-size: var(--fs-title); }
+  .count.in { color: var(--danger); font-weight: 700; }
   .bpm { display: flex; align-items: center; gap: 2px; }
-  .bpm-num { min-width: 3.2em; font-size: var(--fs-value); font-variant-numeric: tabular-nums; background: transparent; border-color: transparent; }
-  .bpm-in { width: 4.6em; min-height: var(--ctl); font: inherit; font-size: var(--fs-value); text-align: center; color: var(--text-1); background: var(--surface-2); border: 1px solid var(--accent); border-radius: var(--r-ctl); user-select: text; -webkit-user-select: text; }
+  .bpm-num { min-width: 3.4em; font-size: var(--fs-title); background: transparent; }
+  .bpm-in { width: 5em; font-size: var(--fs-title); text-align: center; user-select: text; -webkit-user-select: text; }
   .swing { display: flex; align-items: center; gap: 6px; font-size: var(--fs-label); color: var(--text-2); }
-  .swing input { width: 84px; min-height: var(--ctl); margin: 0; accent-color: var(--accent); }
+  .swing input { width: 84px; }
   .key { display: flex; gap: 2px; }
-  .key select { min-height: var(--ctl); max-width: 120px; }
-  .count.in { color: var(--record); font-weight: 700; }
-  .live { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; color: var(--record); font-weight: 600; }
+  .key select { max-width: 120px; }
+  .live { display: inline-flex; align-items: center; gap: 6px; color: var(--danger); }
   .live i { width: 10px; height: 10px; border-radius: 50%; background: var(--record); animation: blink 1s steps(2, jump-none) infinite; }
   @media (prefers-reduced-motion: reduce) { .live i { animation: none; } }
   @keyframes blink { 50% { opacity: .25; } }
   .more { display: none; font-size: var(--fs-value); }
   .brk { display: none; }
-  .more.on { background: var(--surface-3); }
   /* phone: transport lives in the dock; one row of project, counter, undo and ⋯, the rest folds out below */
   @media (max-width: 599px) {
-    .bar { gap: 6px; padding: 6px; position: static; border: 0; background: transparent; }
+    .bar { gap: 6px; padding: 6px; position: static; background: transparent; }
     .left, .mid, .right { display: contents; }
     .brand { font-size: var(--fs-title); padding: 0 2px; order: 0; }
     .bt { display: none; }
     /* a 26 px mark is too small a target for a thumb */
     .brand { min-width: 44px; min-height: 44px; justify-content: center; }
     .proj { order: 0; flex: 1 1 0; max-width: none; justify-content: space-between; border-radius: 999px; padding: 0 14px; background: var(--surface-1); }
-    .count { order: 0; min-width: 2.6em; font-family: var(--mono); font-size: var(--fs-body); color: var(--text-2); }
-    .right > button:not(.x) { order: 0; border-radius: 50%; background: var(--surface-1); }
-    .live { order: 0; font-family: var(--mono); }
+    .count { order: 0; min-width: 2.6em; font-size: var(--fs-body); color: var(--text-2); }
+    .right > button:not(.x) { order: 0; border-radius: 50%; }
+    .live { order: 0; }
     .more { display: inline-block; }
     .bar:not(.open) .x { display: none; }
     .open .brk { display: block; order: 1; flex: 0 0 100%; height: 0; }

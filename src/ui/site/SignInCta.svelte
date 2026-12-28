@@ -10,14 +10,14 @@
   import { inApp } from './inapp';
   import { APP_HASH } from './route';
 
-  /** `note`: with a line on what signing in is good for. `small`: for the header */
-  let { note = false, small = false }: { note?: boolean; small?: boolean } = $props();
+  /** `note`: with a line on what signing in is good for. `small`: for the header. `quiet`: another button is the main one on this screen */
+  let { note = false, small = false, quiet = false }: { note?: boolean; small?: boolean; quiet?: boolean } = $props();
 </script>
 
 {#if signInFirst()}
   <span class="signin">
     {#if inApp}
-    <a class="btn primary" class:big={!small} href={APP_HASH}>{tl(small ? 'Sign in' : 'Sign in by email')}</a>
+    <a class="btn" class:primary={!quiet} class:big={!small} href={APP_HASH}>{tl(small ? 'Sign in' : 'Sign in by email')}</a>
     {:else}
     <!-- colours and mark by Google's rules for this button -->
     <a class="btn google" class:big={!small} class:small href={APP_HASH}>
@@ -35,7 +35,7 @@
     {#if note}<span class="note">{tl('Free. Your beats on every device you sign in on.')}</span>{/if}
   </span>
 {:else}
-  <a class="btn primary" class:big={!small} href={APP_HASH}>{tl('Open Groove')}{small ? '' : ' →'}</a>
+  <a class="btn" class:primary={!quiet} class:big={!small} href={APP_HASH}>{tl('Open Groove')}{small ? '' : ' →'}</a>
 {/if}
 
 <style>
@@ -45,7 +45,7 @@
   .signin .btn.google:hover { background: #f2f2f2; border-color: #747775; }
   .short { display: none; }
   @media (max-width: 519px) { .small .long { display: none; } .small .short { display: inline; } }
-  .mail { min-height: 32px; padding: 0 var(--s-3); font-size: 14px; color: var(--text-1); background: none; border: 0; text-decoration: underline; text-underline-offset: 4px; }
-  .mail:hover { color: var(--accent); }
-  .note { font-size: 14px; color: var(--text-2); text-align: center; }
+  .mail { min-height: 32px; padding: 0 var(--s-3); font-size: var(--fs-body); color: var(--text-1); background: none; border: 0; text-decoration: underline; text-underline-offset: 4px; }
+  .mail:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .note { font-size: var(--fs-body); color: var(--text-2); text-align: center; }
 </style>

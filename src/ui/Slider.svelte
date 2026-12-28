@@ -30,6 +30,5 @@
     output { grid-area: val; min-width: 0; }
     input { grid-area: range; }
   }
-  output { font-size: var(--fs-body); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  input { width: 100%; height: var(--ctl); margin: 0; accent-color: var(--accent); touch-action: pan-y; }
+  output { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 </style>

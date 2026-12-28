@@ -194,28 +194,23 @@
 
 <style>
   .sheet::backdrop { background: var(--scrim); }
-  .sheet {
-    position: fixed; inset: auto 0 0; width: 100%; color: var(--text-1);
-    max-width: 960px; margin: 0 auto; max-height: 85dvh; overflow: auto; padding: 0;
-    background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel) var(--r-panel) 0 0;
-  }
+  .sheet { position: fixed; inset: auto 0 0; width: 100%; color: var(--text-1); max-width: 960px; margin: 0 auto; max-height: 85dvh; overflow: auto; padding: 0; background: var(--surface-1); border-radius: var(--r-panel) var(--r-panel) 0 0; }
   /* the padding is inside, so a tap on the sheet's own edge is not taken for one on the backdrop */
   .in { padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px; }
   .top { display: flex; align-items: center; gap: 6px; }
   .top strong { flex: 1; font-size: var(--fs-body); }
   .oct { display: flex; align-items: center; gap: 8px; }
   .oct span { font-size: var(--fs-body); }
-  .notes { margin-left: auto; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .notes { margin-left: auto; color: var(--c, var(--text-1)); font-variant-numeric: tabular-nums; }
   .keys { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
-  .key { min-width: 0; padding: 0; min-height: var(--ctl); }
+  .key { min-width: 0; padding: 0; }
   .key.black { background: var(--key-black); }
   .key:disabled { opacity: .3; }
-  .key.tonic:not(.sel) { border-color: var(--accent); }
-  .sel, .key.black.sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
+  .key.tonic:not(.sel) { box-shadow: inset 0 -3px 0 var(--text-1); }
   .chords { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
   .chords .lbl { flex: 1 0 100%; font-size: var(--fs-body); color: var(--text-2); }
-  .chords button { flex: 1; min-width: var(--ctl); padding: 0 6px; }
-  .chords .triad { border-color: var(--accent); }
+  .chords button { flex: 1; padding: 0 6px; }
+  .chords .triad { box-shadow: inset 0 -3px 0 var(--text-1); }
   @media (min-width: 480px) { .chords .lbl { flex: 1 0 auto; } }
   .rat { display: flex; align-items: center; gap: 6px; min-height: var(--ctl); }
   .rat .lbl { flex: 1; font-size: var(--fs-body); color: var(--text-2); }
@@ -223,10 +218,9 @@
   .flags { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 4px; }
   .cond { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
   .cond .lbl { flex: 1 0 100%; font-size: var(--fs-body); color: var(--text-2); }
-  .cond button { flex: 1; min-width: 0; padding: 0 4px; font-size: var(--fs-body); }
+  .cond button { flex: 1; min-width: 0; padding: 0 4px; }
   .locks { border-top: 1px solid var(--border); padding-top: 4px; }
-  .locks summary { min-height: var(--ctl); display: flex; align-items: center; font-size: var(--fs-body); cursor: pointer; }
   .lock { display: grid; grid-template-columns: 1fr var(--ctl); gap: 4px; align-items: center; }
   .lock:not(.set) :global(output) { color: var(--text-2); }
-  .lock.set :global(.name) { color: var(--accent); }
+  .lock.set :global(.name) { color: var(--text-1); font-weight: 600; }
 </style>

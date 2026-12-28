@@ -55,7 +55,7 @@
       }
       ctx.lineTo(w, h);
       ctx.closePath();
-      ctx.fillStyle = css.getPropertyValue(verdict === 'boom' ? '--meter-clip' : '--accent');
+      ctx.fillStyle = css.getPropertyValue(verdict === 'boom' ? '--danger' : '--text-1');
       ctx.globalAlpha = 0.75;
       ctx.fill();
       ctx.globalAlpha = 1;
@@ -87,13 +87,13 @@
 </div>
 
 <style>
-  .mixhelp { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; }
+  .mixhelp { background: var(--surface-1); border-radius: var(--r-panel); padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; }
   .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .go { background: var(--selected); color: var(--on-selected); border-color: var(--selected); min-height: var(--ctl); }
+  .go { background: var(--on); color: var(--on-text); }
   canvas { flex: 1 1 140px; min-width: 120px; height: 56px; background: var(--canvas); border-radius: var(--r-ctl); }
   .num { display: flex; flex-direction: column; align-items: center; min-width: 48px; }
   .num b { font-variant-numeric: tabular-nums; }
   .num small { color: var(--text-2); font-size: var(--fs-label); }
   p { margin: 0; font-size: var(--fs-label); color: var(--text-2); min-height: 1.3em; }
-  .bad { color: var(--meter-clip); }
+  .bad { color: var(--danger); }
 </style>

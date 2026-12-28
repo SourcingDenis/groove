@@ -7,8 +7,8 @@
 export const FINE = 0.1;
 const DOUBLE_MS = 350;
 const DOUBLE_PX = 12;
-/** the browser draws the handle about this wide, inside the slider's box */
-const THUMB = 16;
+/** the width of the cap, inside the slider's box: ::-webkit-slider-thumb in app.css */
+const THUMB = 8;
 
 /** A pointer travel of `d` along a control `size` long, as a change of a value ranging over `span`. */
 export const travel = (d: number, size: number, span: number, fine: boolean) => (d / Math.max(1, size)) * span * (fine ? FINE : 1);

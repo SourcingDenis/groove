@@ -124,14 +124,14 @@
 <style>
   .story { position: relative; }
   .story.calm { padding-top: 32px; }
-  h2 { margin: 0; font: 700 clamp(22px, 3vw, 32px)/1.15 var(--mono); letter-spacing: -0.02em; text-wrap: balance; }
+  h2 { margin: 0; font: 700 clamp(22px, 3vw, 32px)/1.15 var(--font); letter-spacing: -0.02em; text-wrap: balance; }
   ol { list-style: none; margin: 0; padding: 0; }
-  .n { margin: 0 0 var(--s-2); font: 600 12px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
-  h3 { margin: 0; font: 700 clamp(22px, 2.5vw, 32px)/1.14 var(--mono); letter-spacing: -0.02em; text-wrap: balance; }
-  .t { margin: var(--s-3) 0 0; font-size: 16px; line-height: 1.55; color: var(--text-2); }
+  .n { margin: 0 0 var(--s-2); font: 600 var(--fs-caption) var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--now); }
+  h3 { margin: 0; font: 700 clamp(22px, 2.5vw, 32px)/1.14 var(--font); letter-spacing: -0.02em; text-wrap: balance; }
+  .t { margin: var(--s-3) 0 0; font-size: var(--fs-title); line-height: 1.55; color: var(--text-2); }
   .links { display: flex; flex-wrap: wrap; gap: 0 var(--s-6); margin: var(--s-3) 0 0; }
-  .links a { padding: 6px 0; font: 600 14px var(--mono); color: var(--text-1); text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 5px; }
-  .links a:hover { color: var(--accent); }
+  .links a { padding: 6px 0; font: 600 var(--fs-body) var(--font); color: var(--text-1); text-decoration: underline; text-decoration-color: var(--now); text-underline-offset: 5px; }
+  .links a:hover { text-decoration: underline; text-underline-offset: 4px; }
 
   /* the pinned screen, and below it enough track to catch any fling before it runs past the story */
   /* --bar: the room the site's glass bar takes at the bottom */
@@ -142,9 +142,9 @@
   .steps { flex: none; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 6px; }
   .steps button { display: grid; gap: var(--s-2); align-content: center; min-width: 0; min-height: 28px; padding: 0; text-align: left; background: none; border: 0; border-radius: 0; color: var(--text-2); }
   .steps i { display: block; height: 5px; border-radius: 2px; overflow: hidden; background: var(--surface-3); }
-  .steps b { display: block; height: 100%; background: var(--accent); transform-origin: 0 50%; }
-  .steps span { display: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 13px var(--mono); transition: color .2s ease; }
-  .steps small { font-size: 11px; opacity: .7; }
+  .steps b { display: block; height: 100%; background: var(--now); transform-origin: 0 50%; }
+  .steps span { display: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 var(--fs-label) var(--font); transition: color .2s ease; }
+  .steps small { font-size: var(--fs-caption); opacity: .7; }
   .steps .cur, .steps button:hover { color: var(--text-1); }
   .steps button:hover i { background: var(--text-3); }
 
@@ -161,9 +161,9 @@
   .texts .cur { opacity: 1; transform: none; pointer-events: auto; transition: opacity .35s ease-out .16s, transform .45s cubic-bezier(.2, .7, .3, 1) .16s; }
 
   /* its place is kept while the scene plays, so nothing moves when it comes */
-  .next { flex: none; align-self: center; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 40px; padding: 0 var(--s-4); font: 600 13px var(--mono); color: var(--text-1); background: none; border: 0; opacity: .5; transition: opacity .15s ease; }
+  .next { flex: none; align-self: center; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 40px; padding: 0 var(--s-4); font: 600 var(--fs-label) var(--font); color: var(--text-1); background: none; border: 0; opacity: .5; transition: opacity .15s ease; }
   .next.on { opacity: 1; transition: opacity .4s ease; }
-  .next svg { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+  .next svg { fill: none; stroke: var(--now); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
   .next.on svg { animation: nudge 1.4s ease-in-out infinite; }
   @keyframes nudge { 0%, 100% { transform: translateY(-2px); } 50% { transform: translateY(3px); } }
 
@@ -172,8 +172,8 @@
 
   @media (max-width: 899px) and (max-height: 720px) {
     .pin { gap: var(--s-2); }
-    h3 { font-size: 20px; }
-    .t { margin-top: var(--s-2); font-size: 15px; line-height: 1.45; }
+    h3 { font-size: var(--fs-display); }
+    .t { margin-top: var(--s-2); font-size: var(--fs-title); line-height: 1.45; }
     .texts .links { display: none; }
   }
 
@@ -190,7 +190,7 @@
     .steps { gap: var(--s-3); }
     .steps button { min-height: 44px; }
     .steps span { display: block; }
-    .t { margin-top: var(--s-4); font-size: 17px; line-height: 1.6; }
+    .t { margin-top: var(--s-4); font-size: var(--fs-value); line-height: 1.6; }
     .links { margin-top: var(--s-4); }
     /* the steps already name the chapter */
     .texts .n { display: none; }
@@ -199,7 +199,7 @@
     .pin { gap: var(--s-2); padding-top: var(--s-2); }
     .next { align-self: flex-start; padding-left: 0; }
     .stage { --w: min(55vw, (100svh - 125px) * 1.5 - 60px); }
-    h3 { font-size: 19px; } .t { font-size: 13px; line-height: 1.4; margin-top: var(--s-2); } .n { margin-bottom: var(--s-1); }
+    h3 { font-size: var(--fs-value); } .t { font-size: var(--fs-label); line-height: 1.4; margin-top: var(--s-2); } .n { margin-bottom: var(--s-1); }
     .links { margin-top: var(--s-1); }
   }
 </style>

@@ -240,6 +240,21 @@ src/ui/               Svelte components
 tests/                vitest
 ```
 
+## Look
+
+One idea: the body is neutral, and **colour is sound**. Only a track has a colour. `src/ui/app.css` is the home of it: the tokens, the keys, `.seg`, `.chips`, `.panel` and the fields. A component adds its layout, not a look of its own.
+
+| State | How it looks |
+|---|---|
+| Chosen or switched on | A light fill with dark letters (`--on`): `.sel`, `.on`, and the one `.primary` of a screen |
+| The track sounds | Its full colour (`--track-0…7`, `trackColor()` in `src/ui/color.ts`) |
+| A clip is there but silent | The same colour at 30 % |
+| This step or bar, a clip that waits | Amber (`--now`); it blinks while it waits |
+| Recording, deleting | Red (`--record`, `--danger`) |
+| Mute and solo | The key is lit and the tracks nobody hears go dim |
+
+An edge belongs to fields only. Letters are **Onest**, digits and short marks are **Martian Mono**, both from npm (`src/ui/fonts.css`, Latin and Cyrillic) and under the SIL Open Font License (`public/licenses/`), so they work offline and nothing is asked from another server. Sizes come from the scale `--fs-*`, never under 12 px. `tests/tokens.test.ts` holds the contrast, how far the track colours are from each other (for colour-blind eyes too) and the scale. Drawings that stay dark in the light theme take their colours from `src/visual/palette.ts`.
+
 ## Design notes
 
 - One transport callback per 16th note reads the live project and triggers every audible track. It never touches the DOM; the playhead is updated through `Tone.Draw`.
@@ -294,8 +309,8 @@ in `src/visual/shaders.ts` (Kaleido, Bloom) with four palettes and an intensity 
 Without WebGL it falls back to a plain Canvas2D version, it pauses when the tab is hidden, lowers its own
 resolution when frames get slow, and keeps envelopes on a bounded slope (≤ 3 flashes/s, soft) for photosensitive viewers.
 
-**Board** (`src/visual/board/`, the scene that opens first; Canvas 2D, no assets) draws the track itself in black, grey and red, and red is only
-what sounds now. Three shapes take turns in the large place, when the part changes or every eight bars: **rings** (a ring per track, a turn per bar, a
+**Board** (`src/visual/board/`, the scene that opens first; Canvas 2D, no assets) draws the track itself: a ring takes its track's colour, faint where a
+note waits and full while it sounds, and amber is only this moment. Three shapes take turns in the large place, when the part changes or every eight bars: **rings** (a ring per track, a turn per bar, a
 stroke per note, so a track with a length of its own drifts against the others), the **wave** of the master and the **relief** of its spectrum. The
 song stands under them with the energy of every bar, or the scenes in Session. `data.ts` works out what is drawn and `layout.ts` where (both pure,
 tested in `tests/board.test.ts`), `shapes.ts` draws, `board.ts` runs the frames.

@@ -16,7 +16,8 @@
   import type { Project } from '../model';
   import type { Store } from '../store/store';
   import { isDrum } from '../simple';
-  import type { KitPart } from '../tracks';
+  import { kitParts, type KitPart } from '../tracks';
+  import { trackColor } from './color';
   import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import Slider from './Slider.svelte';
@@ -28,6 +29,7 @@
 
   const m = $derived(kept.m);
   const lanes = $derived(lanesOf(project));
+  const kit = $derived(kitParts(project.tracks));
   /** the place in the chain that is on screen */
   let at = $state(0);
   const bar = $derived<Bar>(m.chain[Math.min(at, m.chain.length - 1)]);
@@ -145,7 +147,7 @@
 
   <div class="chain" style:--n={Math.min(8, m.chain.length)} role="group" aria-label={tl('Bars')}>
     {#each m.chain as b, i}
-      <button class="b{b}" class:sel={i === at} aria-pressed={i === at} aria-label={tl('Bar {n}: {what}', { n: i + 1, what: tl(BAR_LABEL[b]) })} onclick={() => show(i)}>{b === 'F' ? '✶' : b}</button>
+      <button class:sel={i === at} aria-pressed={i === at} aria-label={tl('Bar {n}: {what}', { n: i + 1, what: tl(BAR_LABEL[b]) })} onclick={() => show(i)}>{b === 'F' ? '✶' : b}</button>
     {/each}
   </div>
   <div class="which" role="group" aria-label={tl('What plays in this bar')}>
@@ -157,7 +159,7 @@
   <div class="grid" role="group" aria-label={tl('Drums')}>
     {#each lanes as l (l)}
       <button class="who" class:sel={l === lane} aria-pressed={l === lane} onclick={() => (picked = l)}>{#if m.fixed[l]}<Icon name="lock" size={12} />{/if}<span>{tl(LANE_LABEL[l])}</span></button>
-      <div class="cells" class:cur={l === lane}>
+      <div class="cells" class:cur={l === lane} style:--c={trackColor(project.tracks[kit[l]!])}>
         {#each rows[l] as h, i}
           <button class:beat={i % 4 === 0} aria-pressed={!!h} aria-label={tl('{name}, step {n}', { name: tl(LANE_LABEL[l]), n: i + 1 })} onclick={() => { picked = l; change(tapStep(m, bar, l, i)); }}>
             {#if h}<i style:height={`${Math.round(25 + h.vel * 75)}%`} class:loud={h.vel > 0.6}>{#if (h.ratchet ?? 1) > 1}<b>{h.ratchet}</b>{/if}</i>{/if}
@@ -198,30 +200,26 @@
 
 <style>
   .dm { display: flex; flex-direction: column; gap: 8px; padding: 6px 0; }
-  .chips { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
-  .chips::-webkit-scrollbar { display: none; }
-  .chips button { flex: 1 0 auto; padding: 0 12px; min-height: var(--ctl); }
+  .chips button { flex: 1 0 auto; padding: 0 12px; }
   .act, .seg { display: flex; gap: 4px; }
-  .act button, .seg button { flex: 1; min-width: 0; min-height: var(--ctl); }
+  .act button, .seg button { flex: 1; min-width: 0; }
   .act .ic { flex: 0 0 var(--ctl); padding: 0; }
-  .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
-  .go { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-  .act .on { background: var(--on); color: var(--on-text); border-color: var(--on); }
+  .go { background: var(--on); color: var(--on-text); }
+  .act .on { background: var(--on); color: var(--on-text); }
   .chain { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 3px; }
-  .chain button { min-width: 0; padding: 0; min-height: var(--ctl); font-weight: 600; border-bottom: 4px solid var(--c, var(--border)); }
-  .bA { --c: var(--clip-0); } .bB { --c: var(--clip-4); } .bC { --c: var(--clip-7); } .bD { --c: var(--clip-9); } .bF { --c: var(--clip-11); }
+  .chain button { min-width: 0; padding: 0; font-weight: 600; }
   .which { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
-  .which button { min-width: 0; padding: 0 1px; min-height: var(--ctl); font-size: var(--fs-label); line-height: 1.1; }
+  .which button { min-width: 0; padding: 0 1px; font-size: var(--fs-label); line-height: 1.1; }
   .grid { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 3px 4px; }
-  .who { min-width: 0; padding: 0 1px; min-height: 40px; display: flex; align-items: center; justify-content: center; gap: 2px; font-size: 12px; letter-spacing: -.02em; line-height: 1.05; }
+  .who { min-width: 0; padding: 0 1px; min-height: 40px; display: flex; align-items: center; justify-content: center; gap: 2px; font-size: var(--fs-caption); letter-spacing: -.02em; line-height: 1.05; }
   .cells { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 1px; }
-  .cells button { position: relative; min-width: 0; min-height: 40px; padding: 0; border: 0; border-radius: 2px; background: var(--surface-2); display: flex; align-items: flex-end; }
+  .cells button { position: relative; min-width: 0; min-height: 40px; padding: 0; border: 0; border-radius: 2px; display: flex; align-items: flex-end; }
   .cells button.beat { background: var(--surface-3); }
-  .cells i { display: block; width: 100%; background: var(--accent); opacity: .5; border-radius: 2px; font-style: normal; }
+  .cells i { display: block; width: 100%; background: var(--c, var(--text-1)); opacity: .5; border-radius: 2px; font-style: normal; }
   .cells i.loud { opacity: 1; }
-  .cells b { position: absolute; inset: auto 0 2px; font-size: 10px; text-align: center; color: var(--on-accent); }
+  .cells b { position: absolute; inset: auto 0 2px; font-size: var(--fs-caption); text-align: center; color: var(--on-track); }
   .cells.cur { outline: 1px solid var(--text-2); outline-offset: 1px; border-radius: 2px; }
-  .lane { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--r-ctl); }
+  .lane { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border-radius: var(--r-ctl); }
   .inc { display: flex; gap: 8px; align-items: center; font-size: var(--fs-body); color: var(--text-2); min-height: var(--ctl); }
   .foot { position: sticky; bottom: calc(-8px - env(safe-area-inset-bottom)); background: var(--surface-0); padding: 6px 0 calc(8px + env(safe-area-inset-bottom)); z-index: 1; }
 </style>

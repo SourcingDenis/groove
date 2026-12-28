@@ -119,22 +119,17 @@
   /* the whole overlay swallows touches, so nothing underneath is hit by accident */
   .tour { position: fixed; inset: 0; z-index: 50; }
   .dim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.66); }
-  .hole { position: absolute; border-radius: 8px; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.66); outline: 2px solid var(--accent); pointer-events: none; }
-  .card {
-    position: absolute; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); max-width: 460px; margin: 0 auto;
-    max-height: 40vh; overflow-y: auto; box-sizing: border-box;
-    background: var(--surface-1); color: var(--text-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 12px;
-    display: flex; flex-direction: column; gap: 6px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
-  }
+  .hole { position: absolute; border-radius: 8px; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.66); outline: 2px solid var(--now); pointer-events: none; }
+  .card { position: absolute; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); max-width: 460px; margin: 0 auto; max-height: 40vh; overflow-y: auto; box-sizing: border-box; background: var(--surface-1); color: var(--text-1); border-radius: var(--r-panel); padding: 12px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5); }
   .card.top { bottom: auto; top: calc(8px + env(safe-area-inset-top)); }
   .card.mid { bottom: auto; top: 50%; transform: translateY(-50%); max-height: 80vh; }
   .count { font-size: var(--fs-label); color: var(--text-2); }
   h2 { margin: 0; font-size: var(--fs-value); }
   p { margin: 0; font-size: var(--fs-body); line-height: 1.4; }
   .btns { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; margin-top: 4px; }
-  .btns button { min-height: var(--ctl); min-width: 64px; }
+  .btns button { min-width: 64px; }
   /* sideways the screen is wide and short: a wider card needs fewer lines, and may use more of the height */
   @media (orientation: landscape) and (max-height: 500px) { .card { max-width: 640px; max-height: 62vh; } }
   .skip { background: transparent; color: var(--text-2); }
-  .next { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .next { background: var(--on); color: var(--on-text); }
 </style>

@@ -37,6 +37,7 @@
         smooth[i] += (target - smooth[i]) * (target > smooth[i] ? 0.5 : 0.12);
       }
       ctx.clearRect(0, 0, w, h);
+      const ink = getComputedStyle(canvas).color;
       const cols = smooth.length;
       const rows = 9;
       const cw = w / cols;
@@ -48,7 +49,7 @@
           const dist = Math.abs(k - (rows - 1) / 2);
           const on = dist <= lit;
           ctx.globalAlpha = on ? 0.35 + 0.65 * (1 - dist / (rows / 2)) : 0.12;
-          ctx.fillStyle = '#f2f2f4';
+          ctx.fillStyle = ink;
           ctx.beginPath();
           ctx.arc(c * cw + cw / 2, k * rh + rh / 2, r, 0, Math.PI * 2);
           ctx.fill();
@@ -64,5 +65,5 @@
 <canvas bind:this={canvas} style:height={`${height}px`} aria-hidden="true"></canvas>
 
 <style>
-  canvas { width: 100%; display: block; background: var(--canvas); border: 1px solid var(--border); border-radius: var(--r-panel); }
+  canvas { width: 100%; display: block; background: var(--canvas); border-radius: var(--r-panel); }
 </style>
