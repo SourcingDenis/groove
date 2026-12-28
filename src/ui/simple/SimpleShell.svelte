@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export type MorePage = 'tempo' | 'share' | 'song' | 'mixer' | 'mixer-full' | 'live' | 'ideas' | 'tracks' | 'sound';
+  export type MorePage = 'tempo' | 'share' | 'song' | 'mixer' | 'mixer-full' | 'live' | 'ideas' | 'muse' | 'tracks' | 'sound';
 </script>
 
 <script lang="ts">
@@ -94,6 +94,7 @@
     /** the track the full sound page shows */
     onSoundTrack: (track: number) => void;
     ideas: Snippet;
+    muse: Snippet;
     mixer: Snippet;
     arrange: Snippet;
     live: Snippet;
@@ -327,6 +328,7 @@
   let more = $state(false);
   const PAGES: { id: MorePage; label: string; hint: string }[] = [
     { id: 'ideas', label: 'Ideas', hint: 'Record a hum, catch a spark' },
+    { id: 'muse', label: 'Muse', hint: 'Grow one phrase into many' },
     { id: 'share', label: 'Share and export', hint: 'Link, audio, stems, recording' },
     { id: 'live', label: 'Play live', hint: 'Record notes, pads, effects, motion' },
     { id: 'tempo', label: 'Tempo and key', hint: 'BPM, swing, key, metronome' },
@@ -507,6 +509,8 @@
           {@render p.live()}
         {:else if top.page === 'ideas'}
           {@render p.ideas()}
+        {:else if top.page === 'muse'}
+          {@render p.muse()}
         {:else if top.page === 'sound'}
           {@render p.sound()}
         {:else if top.page === 'tracks'}

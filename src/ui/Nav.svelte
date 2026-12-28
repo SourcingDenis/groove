@@ -1,9 +1,10 @@
 <script lang="ts">
   import Icon, { type IconName } from './Icon.svelte';
   import { tl } from '../i18n.svelte';
-  export type ViewId = 'ideas' | 'create' | 'rack' | 'arrange' | 'mix' | 'perform';
+  export type ViewId = 'ideas' | 'muse' | 'create' | 'rack' | 'arrange' | 'mix' | 'perform';
   const VIEWS: { id: ViewId; label: string; icon: IconName }[] = [
     { id: 'ideas', label: 'Ideas', icon: 'nav-ideas' },
+    { id: 'muse', label: 'Muse', icon: 'nav-muse' },
     { id: 'create', label: 'Create', icon: 'nav-create' },
     { id: 'rack', label: 'Rack', icon: 'nav-rack' },
     { id: 'arrange', label: 'Arrange', icon: 'nav-arrange' },

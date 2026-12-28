@@ -26,6 +26,7 @@
   import type { UserPreset } from '../presets';
   import LivePage from './LivePage.svelte';
   import IdeasPage from './IdeasPage.svelte';
+  import MusePage from './MusePage.svelte';
   import MixerPage from './MixerPage.svelte';
   import PatternPads from './PatternPads.svelte';
   import AutomationLane from './AutomationLane.svelte';
@@ -940,6 +941,14 @@
       }} />
 {/snippet}
 
+{#snippet musePane()}
+    <MusePage {project} {store} {engine} onShowClips={() => {
+      if (phone) shell?.home();
+      else { section = 'create'; pane = 'clips'; visuals = false; }
+      window.scrollTo(0, 0);
+    }} />
+{/snippet}
+
 {#snippet rackPane()}
     <RackPage {project} {store} {engine} {pos} {playing} {queued} onHits={(fn) => (boardHit = fn)} onToggle={() => void toggle()} onPlayFrom={(b) => void playFrom(b)} onMix={() => (section = 'mix')}
       onEdit={(t, s) => { section = 'create'; editClip(t, s); }}
@@ -1025,7 +1034,7 @@
 {:else if home}
   <ProjectsHome {library} version={libVersion} onOpen={showProject} onGuide={() => openGuide(true)} onSettings={() => (sheet = 'settings')} onAccount={() => (sheet = 'account')} />
 {:else if desktop}
-  <DesktopShell view={section} onView={(v) => { section = v; visuals = false; }} {topBar} {ideasPane} {createPane} {stepsPane} {soundPane} {rackPane} {arrangePane} {mixerPane} {performPane} />
+  <DesktopShell view={section} onView={(v) => { section = v; visuals = false; }} {topBar} {ideasPane} {musePane} {createPane} {stepsPane} {soundPane} {rackPane} {arrangePane} {mixerPane} {performPane} />
 {:else if phone}
   <div class="shell phone">
     <SimpleShell
@@ -1076,6 +1085,7 @@
       onStep={(track, step) => (editing = { track, step })}
       onSoundTrack={(t) => (soundTrack = t)}
       ideas={ideasPane}
+      muse={musePane}
       mixer={mixerPane}
       arrange={arrangePane}
       live={performPane}
@@ -1096,6 +1106,8 @@
       {/if}
       {#if section === 'ideas'}
         {@render ideasPane()}
+      {:else if section === 'muse'}
+        {@render musePane()}
       {:else if section === 'create'}
         {#if pane === 'clips'}{@render clipsPane()}
         {:else if pane === 'steps'}{@render stepsPane()}
