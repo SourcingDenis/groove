@@ -19,9 +19,10 @@
   import { BARS, barsFor, buildPart, loopOf, repeatHits, sceneContext, tiled, type Role } from '../lab/build';
   import { humPhrase, RANGE } from '../lab/phrase';
   import { DISTANCES, grow, hitsFromRow, isMuseKind, MUSE_KINDS, traits, type Distance, type MuseKind, type Phrase } from '../lab/muse';
-  import { muse, node, type Node } from './muse.svelte';
+  import { loadMuse, muse, saveMuse, type Node } from './muse.svelte';
+  import { addPage, childrenOf, explore, findLeaf, growInto, newLeafId, nodeOf, pageOf, pathTo, type Exploration } from '../lab/explore';
   import { gen } from './simple/gen.svelte';
-  import { notify, notifyUndo } from './toast.svelte';
+  import { notify, notifyUndo, showToast } from './toast.svelte';
 
   interface Props {
     project: Project;
@@ -37,14 +38,22 @@
   const KIND_LABEL: Record<MuseKind, string> = { lead: 'Melody', bass: 'Bass', chord: 'Chords', bell: 'Bell' };
   const ROLE: Record<MuseKind, Role> = { lead: 'lead', bass: 'bass', chord: 'chords', bell: 'bells' };
 
-  const current = $derived(muse.trail[muse.trail.length - 1]);
+  const open = $derived(muse.explorations.find((x) => x.id === muse.open));
+  const current = $derived(open && nodeOf(open, open.current));
+  const path = $derived(open ? pathTo(open, open.current) : []);
+  /** grown from here before: going back does not lose them */
+  const onward = $derived(open ? childrenOf(open, open.current) : []);
+  const branches = $derived(current ? (pageOf(current, muse.distance) ?? []) : []);
+  const pages = $derived(current?.pages[muse.distance]?.length ?? 0);
+  const page = $derived(current?.at[muse.distance] ?? 0);
+  const continued = $derived([...muse.explorations].sort((a, b) => b.updated - a.updated));
   const trackFor = (kind: MuseKind) => project.tracks.findIndex((t) => t.kind === kind);
   const kinds = $derived(MUSE_KINDS.filter((k) => trackFor(k) >= 0));
   /** the track a phrase sounds on: its own while it is still of that kind, else the first of the kind */
   const trackOf = (n: Node) => (project.tracks[n.track]?.kind === n.kind ? n.track : trackFor(n.kind));
 
   // --- hearing: one loop at a time; going from one phrase to another of the same length keeps the groove running ---
-  let heard = $state<{ id: number; bars: number } | null>(null);
+  let heard = $state<{ id: string; bars: number } | null>(null);
   let worlds = $state<MuseWorlds>();
   async function play(n: Node) {
     worlds?.stop();
@@ -66,45 +75,79 @@
   const toggle = (n: Node) => (heard?.id === n.id ? stop() : void play(n));
 
   // --- growing ---
-  function regrow() {
-    const c = muse.trail[muse.trail.length - 1];
-    if (!c) { muse.branches = []; return; }
-    const from = $state.snapshot(c) as Node;
+  /** A new set of variations of the phrase on screen. */
+  function offer() {
+    if (!open || !current) return;
+    const from = $state.snapshot(current);
     const key = $state.snapshot(project.key);
-    muse.branches = grow(from, muse.distance, { key, mood: gen.mood, seed: muse.seed }).map((b) => node(b, from.track));
+    const set = grow(from, muse.distance, { key, mood: gen.mood, seed: newSeed() }).map((b) => ({ ...b, id: newLeafId(), track: from.track }));
+    addPage(current, muse.distance, set);
+    open.updated = Date.now();
   }
-  function reroll() { muse.seed = newSeed(); regrow(); }
-  function setDistance(d: Distance) { muse.distance = d; regrow(); }
+  /** what is on screen was offered before, or is offered now */
+  function show() {
+    if (current && !pageOf(current, muse.distance)) offer();
+    saveMuse();
+  }
+  function reroll() { offer(); saveMuse(); }
+  function turn(by: number) {
+    if (!current) return;
+    current.at[muse.distance] = Math.max(0, Math.min(pages - 1, page + by));
+    saveMuse();
+  }
+  function setDistance(d: Distance) { muse.distance = d; show(); }
 
   function start(p: Phrase, track: number, move: string) {
-    if (!p.hits.length) return;
-    const first = node({ ...p, move }, track);
-    muse.trail = [first];
-    regrow();
-    void play(first);
+    if (!p.hits.length || !muse.ready) return;
+    const x = explore(muse, { ...p, move, id: newLeafId(), track }, Date.now());
+    show();
+    void play(x.nodes[0]);
   }
-  /** a branch becomes the phrase the next ones grow from */
+  /** a branch becomes the phrase the next ones grow from, in the exploration it came from */
   function growFrom(n: Node) {
-    muse.trail = [...muse.trail, n];
-    muse.seed = newSeed();
-    regrow();
-    void play(n);
+    const leaf = $state.snapshot(n);
+    const found = findLeaf(muse, leaf.id);
+    if (!found) { start(leaf, leaf.track, leaf.move); return; }
+    muse.open = found.x.id;
+    found.x.current = found.node;
+    growInto(found.x, leaf, Date.now());
+    show();
+    void play(leaf);
   }
-  function backTo(i: number) {
-    muse.trail = muse.trail.slice(0, i + 1);
-    regrow();
-    void play(muse.trail[i]);
+  function goTo(id: string) {
+    if (!open) return;
+    open.current = id;
+    open.updated = Date.now();
+    show();
+    if (current) void play(current);
   }
-  function startOver() {
+  function resume(x: Exploration) {
+    muse.open = x.id;
+    x.updated = Date.now();
+    show();
+    if (current) void play(current);
+  }
+  function newPhrase() {
     stop();
-    muse.trail = [];
-    muse.branches = [];
+    muse.open = null;
+    saveMuse();
+  }
+  function forget(x: Exploration) {
+    stop();
+    const gone = $state.snapshot(x);
+    muse.explorations = muse.explorations.filter((e) => e.id !== x.id);
+    saveMuse();
+    showToast({ message: tl('Exploration deleted'), undo: () => { muse.explorations = [...muse.explorations, gone]; saveMuse(); } });
   }
 
   const isKept = (n: Node) => muse.kept.some((k) => k.id === n.id);
   function keep(n: Node) {
-    muse.kept = isKept(n) ? muse.kept.filter((k) => k.id !== n.id) : [...muse.kept, n];
+    const { id, kind, bars: length, hits, move, track } = $state.snapshot(n);
+    muse.kept = isKept(n) ? muse.kept.filter((k) => k.id !== id) : [...muse.kept, { id, kind, bars: length, hits, move, track }];
+    saveMuse();
   }
+
+  const when = (t: number) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 
   // --- the seed: 1. a clip that is there ---
   const clips = $derived(project.patterns.flatMap((pt, scene) =>
@@ -193,11 +236,11 @@
   function pathIntoScenes() {
     const track = current ? trackOf(current) : -1;
     if (track < 0) return;
-    const path = muse.trail.filter((n) => n.kind === current.kind);
+    const steps = $state.snapshot(path);
     const free = project.patterns.flatMap((pt, i) => (holdsNotes(pt, track) ? [] : [i]));
-    if (free.length < path.length) { notify(tl('Not enough empty slots: {n} are needed.', { n: path.length })); return; }
+    if (free.length < steps.length) { notify(tl('Not enough empty slots: {n} are needed.', { n: steps.length })); return; }
     stop();
-    const list = path.map((n, i) => ({ scene: free[i], bars: n.bars, writes: [{ track, hits: $state.snapshot(n.hits) }] }));
+    const list = steps.map((n, i) => ({ scene: free[i], bars: n.bars, writes: [{ track, hits: n.hits }] }));
     store.setPhrases(list);
     store.selectPattern(free[0]);
     notifyUndo(tl('The path is in {n} scenes', { n: list.length }), store);
@@ -211,7 +254,7 @@
     try {
       const t = $state.snapshot(project.tracks[track]) as Project['tracks'][number];
       const spark: Spark = {
-        what: WHAT[n.kind], seed: muse.seed, bars: n.bars, key: $state.snapshot(project.key), mood: gen.mood,
+        what: WHAT[n.kind], seed: newSeed(), bars: n.bars, key: $state.snapshot(project.key), mood: gen.mood,
         parts: [{ kind: n.kind, patch: t.patch ?? getPreset(t.kind, t.preset).config, hits: $state.snapshot(n.hits) }],
       };
       const p = sparkProject(spark, project.bpm);
@@ -233,6 +276,8 @@
   }
 
   onMount(() => {
+    // back where one stopped, with its variations
+    void loadMuse().then(() => { if (current) show(); });
     void listIdeas().then((l) => (ideas = l.sort((a, b) => b.created - a.created)));
     return () => { void stopHum(true); engine.stopPreview(); };
   });
@@ -258,7 +303,9 @@
     <p class="sub">{tl('Take one phrase and see where it can go. Listen, keep what moves you, grow it further.')}</p>
   </header>
 
-  {#if !current}
+  {#if !muse.ready}
+    <p class="sub" role="status">…</p>
+  {:else if !current}
     <div class="block">
       <span class="cap">{tl('A new phrase')}</span>
       <div class="seg wrap" role="group" aria-label={tl('Instrument')}>
@@ -282,6 +329,26 @@
       </div>
       {#if error}<p class="err" role="alert">{error}</p>{/if}
     </div>
+
+    {#if continued.length}
+      <span class="cap">{tl('Continue')}</span>
+      <ul class="grid">
+        {#each continued as x (x.id)}
+          {@const n = nodeOf(x, x.current)!}
+          <li class="card" class:playing={heard?.id === n.id}>
+            <button class="face" onclick={() => toggle(n)} aria-label={heard?.id === n.id ? tl('Stop') : tl('Play')} aria-pressed={heard?.id === n.id}>
+              <span class="name"><Icon name={heard?.id === n.id ? 'stop' : 'play'} size={14} /> {tl(KIND_LABEL[n.kind])} · {tl(n.move)}</span>
+              <MuseRoll hits={n.hits} bars={n.bars} />
+              <span class="sub">{tl('Steps: {n}', { n: x.nodes.length })} · {when(x.updated)}</span>
+            </button>
+            <div class="row">
+              <button class="grow" onclick={() => resume(x)}>{tl('Continue')}</button>
+              <button class="fav" aria-label={tl('Delete')} onclick={() => forget(x)}><Icon name="close" size={16} /></button>
+            </div>
+          </li>
+        {/each}
+      </ul>
+    {/if}
 
     {#if clips.length}
       <div class="block">
@@ -307,26 +374,33 @@
   {:else}
     <div class="block now" class:playing={heard?.id === current.id}>
       <nav class="trail" aria-label={tl('The path so far')}>
-        {#each muse.trail as n, i (n.id)}
+        {#each path as n, i (n.id)}
           {#if i}<span aria-hidden="true">›</span>{/if}
-          <button class:sel={i === muse.trail.length - 1} aria-current={i === muse.trail.length - 1 ? 'step' : undefined} onclick={() => backTo(i)}>{tl(n.move)}</button>
+          {@const forks = i < path.length - 1 && open ? childrenOf(open, n.id).length - 1 : 0}
+          <button class:sel={n.id === current.id} aria-current={n.id === current.id ? 'step' : undefined} onclick={() => goTo(n.id)}>{tl(n.move)}{#if forks > 0}&nbsp;<small>+{forks}</small>{/if}</button>
         {/each}
       </nav>
+      {#if onward.length}
+        <nav class="trail" aria-label={tl('Grown from here')}>
+          <span class="cap">{tl('Grown from here')}</span>
+          {#each onward as n (n.id)}<button onclick={() => goTo(n.id)}>{tl(n.move)} ›</button>{/each}
+        </nav>
+      {/if}
       <MuseRoll hits={current.hits} bars={current.bars} tall />
       <div class="row wrap">
         <button onclick={() => toggle(current)}><Icon name={heard?.id === current.id ? 'stop' : 'play'} /> {heard?.id === current.id ? tl('Stop') : tl('Play')}</button>
         <button class="go" onclick={() => intoClip(current)}>{tl('Into a new clip')}</button>
         <button onclick={() => void toIdeas(current)} disabled={saving}>{saving ? tl('Rendering…') : tl('To Ideas')}</button>
-        {#if muse.trail.length > 1}<button onclick={pathIntoScenes}>{tl('Path into scenes')}</button>{/if}
+        {#if path.length > 1}<button onclick={pathIntoScenes}>{tl('Path into scenes')}</button>{/if}
         <button onclick={onShowClips}>{tl('Open the clips')}</button>
-        <button onclick={startOver}>{tl('Start over')}</button>
+        <button onclick={newPhrase}>{tl('New phrase')}</button>
       </div>
-      <label class="inc"><input type="checkbox" checked={muse.together} onchange={(e) => { muse.together = e.currentTarget.checked; if (heard) { const n = [current, ...muse.branches, ...muse.kept].find((x) => x.id === heard!.id); if (n) void play(n); } }} /> {tl('Hear it with the other parts')}</label>
+      <label class="inc"><input type="checkbox" checked={muse.together} onchange={(e) => { muse.together = e.currentTarget.checked; saveMuse(); if (heard) { const n = [current, ...branches, ...muse.kept].find((x) => x.id === heard!.id); if (n) void play(n); } }} /> {tl('Hear it with the other parts')}</label>
     </div>
 
     <div class="seg" role="group" aria-label={tl('What to change')}>
-      <button class:sel={muse.tab === 'notes'} aria-pressed={muse.tab === 'notes'} onclick={() => (muse.tab = 'notes')}>{tl('The notes')}</button>
-      <button class:sel={muse.tab === 'worlds'} aria-pressed={muse.tab === 'worlds'} onclick={() => { stop(); muse.tab = 'worlds'; }}>{tl('The world around')}</button>
+      <button class:sel={muse.tab === 'notes'} aria-pressed={muse.tab === 'notes'} onclick={() => { muse.tab = 'notes'; saveMuse(); }}>{tl('The notes')}</button>
+      <button class:sel={muse.tab === 'worlds'} aria-pressed={muse.tab === 'worlds'} onclick={() => { stop(); muse.tab = 'worlds'; saveMuse(); }}>{tl('The world around')}</button>
     </div>
     {#if muse.tab === 'worlds'}
       <MuseWorlds bind:this={worlds} phrase={current} {project} {library} {playing} {onToggle} onSound={stop} onOpened={onShowClips} />
@@ -338,9 +412,16 @@
         {/each}
       </div>
       <button onclick={reroll}><Icon name="dice" /> {tl('More like this')}</button>
+      {#if pages > 1}
+        <div class="row" role="group" aria-label={tl('Earlier variations')}>
+          <button onclick={() => turn(-1)} disabled={page === 0} aria-label={tl('Previous')}>‹</button>
+          <span class="cap">{page + 1}/{pages}</span>
+          <button onclick={() => turn(1)} disabled={page === pages - 1} aria-label={tl('Next')}>›</button>
+        </div>
+      {/if}
     </div>
     <ul class="grid">
-      {#each muse.branches as n (n.id)}{@render card(n)}{/each}
+      {#each branches as n (n.id)}{@render card(n)}{/each}
     </ul>
     {/if}
   {/if}
@@ -380,6 +461,7 @@
   .rec { background: var(--record); color: var(--on-record); }
   .seg button { flex: 1 1 auto; padding: 0 10px; white-space: nowrap; }
   .trail { display: flex; align-items: center; gap: 4px; overflow-x: auto; color: var(--text-2); }
+  .trail .cap { flex: none; }
   .trail button { flex: none; padding: 0 10px; font-size: var(--fs-label); }
   .inc { display: flex; gap: 8px; align-items: center; font-size: var(--fs-body); color: var(--text-2); min-height: var(--ctl); }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--s-2); margin: 0; padding: 0; }

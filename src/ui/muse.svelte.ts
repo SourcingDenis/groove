@@ -1,23 +1,21 @@
-import type { Branch, Distance } from '../lab/muse';
+import { emptyData, restore, type Leaf, type MuseData } from '../lab/explore';
 import { newSeed } from '../lab/generate';
+import { readMuse, writeMuse } from '../store/persist';
 
-/** A phrase on the path, with the track it sounds on. */
-export type Node = Branch & { id: number; track: number };
+export type Node = Leaf;
 
-/** What the Muse page holds while you are elsewhere in the app. */
-export const muse = $state({
-  /** the path: the first seed, then every branch grown from; the last one is the phrase on screen */
-  trail: [] as Node[],
-  kept: [] as Node[],
-  branches: [] as Node[],
-  distance: 'near' as Distance,
-  seed: newSeed(),
-  /** what grows: the notes, or the world around them */
-  tab: 'notes' as 'notes' | 'worlds',
-  worldSeed: newSeed(),
-  /** hear the phrase over the other parts of the scene */
-  together: true,
-});
+/** What the Muse page holds. It is saved on this device after every change, and is there after a reload. */
+export const muse = $state<MuseData & { ready: boolean }>({ ...emptyData(newSeed()), ready: false });
 
-let counter = 0;
-export const node = (b: Branch, track: number): Node => ({ ...b, id: ++counter, track });
+let loading: Promise<void> | null = null;
+export function loadMuse(): Promise<void> {
+  loading ??= readMuse().then((raw) => { Object.assign(muse, restore(raw, muse.worldSeed), { ready: true }); });
+  return loading;
+}
+
+export function saveMuse() {
+  // before it is read, saving would write over what is there
+  if (!muse.ready) return;
+  const { ready: _, ...data } = $state.snapshot(muse);
+  void writeMuse(data);
+}

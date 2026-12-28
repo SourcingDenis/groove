@@ -179,7 +179,7 @@ const MUTATED: [MutationKind, string][] = [
   ['density', 'A note in, a note out'],
 ];
 
-const signature = (p: Phrase) => `${p.bars}|${p.hits.map((h) => `${h.step}:${h.notes.join()}:${h.len}`).join(' ')}`;
+export const signature = (p: Phrase) => `${p.bars}|${p.hits.map((h) => `${h.step}:${h.notes.join()}:${h.len}`).join(' ')}`;
 
 function candidates(p: Phrase, distance: Distance, o: GrowOptions, salt: number): Branch[] {
   const seed = (o.seed + salt * 7919) >>> 0;

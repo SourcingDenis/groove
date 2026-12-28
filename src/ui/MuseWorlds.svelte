@@ -13,7 +13,7 @@
   import { MOOD_DEFS, newSeed } from '../lab/generate';
   import { GENRES, type Genre } from '../lab/starter';
   import { foldTail, heardOnly, worldProject } from '../lab/worlds';
-  import { muse, type Node } from './muse.svelte';
+  import { muse, saveMuse, type Node } from './muse.svelte';
   import { notify } from './toast.svelte';
 
   interface Props {
@@ -93,6 +93,7 @@
     const g = GENRES.find((x) => x.id === on);
     stop();
     muse.worldSeed = newSeed();
+    saveMuse();
     if (g) void play(g);
   }
 

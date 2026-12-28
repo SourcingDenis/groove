@@ -183,6 +183,17 @@ export async function setCurrent(id: string): Promise<void> {
   if ((await d.getKey('projects', id)) !== undefined) await d.put('kv', id, CURRENT);
 }
 
+const MUSE = 'muse';
+
+/** The Muse page's explorations and kept phrases. Storage can be blocked: then they last until the page closes. */
+export async function readMuse(): Promise<unknown> {
+  try { return await (await db()).get('kv', MUSE); } catch { return undefined; }
+}
+
+export async function writeMuse(data: unknown): Promise<void> {
+  try { await (await db()).put('kv', data, MUSE); } catch { /* blocked */ }
+}
+
 const SYNC = 'sync';
 
 /** What was agreed with the server, by user. */
