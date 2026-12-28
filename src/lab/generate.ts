@@ -55,6 +55,8 @@ const Q = {
   add9: [0, 4, 7, 14], madd9: [0, 3, 7, 14], b9: [0, 4, 7, 10, 13], quartal: [0, 5, 10], quartal4: [0, 5, 10, 15],
   mb6: [0, 3, 7, 8], cluster: [0, 2, 3, 7], m11: [0, 3, 7, 10, 17], maj7s11: [0, 4, 7, 11, 18],
 } satisfies Record<string, number[]>;
+/** The chord qualities by name, for the progressions of the library. */
+export const QUALITIES = Q;
 const c = (root: number, q: number[]): Chord => ({ root, q });
 
 interface MoodDef {

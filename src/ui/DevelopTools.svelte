@@ -5,15 +5,17 @@
   import { isMelodic, type Project } from '../model';
   import type { Store } from '../store/store';
   import type { SplitMode, TransformOp } from '../variation';
+  import { DISTANCES, type Distance } from '../lab/develop';
   import { newSeed } from '../lab/generate';
+  import { writeVariations } from './variations';
   import { notify, notifyUndo } from './toast.svelte';
   import { renderClipLoop } from '../export/render';
   import { newId, registerSample } from '../engine/samples';
   import { saveSample } from '../store/persist';
 
   /**
-   * Ways to develop a clip, after "Making Music" (D. DeSantis): note transformations, variations that
-   * rewrite the clip as differently as possible (from the clip / each from the last), kick and bass as one line, linear
+   * Ways to develop a clip, after "Making Music" (D. DeSantis): note transformations, variations picked by the
+   * critic, near the clip or far from it (from the clip / each from the last), kick and bass as one line, linear
    * drumming, and a melody split between two instruments (hocket / sound-colour melody).
    */
   interface Props { project: Project; store: Store; track: number; open?: boolean; /** the phone's bar: always open, buttons only */ bare?: boolean }
@@ -37,10 +39,12 @@
   ];
 
   let mode = $state<'clones' | 'chain'>('clones');
+  let distance = $state<Distance>('develop');
+  /** the last variations written and the clip they came from: what was done in each stays on screen while that clip does */
+  let made = $state<{ track: number; from: number; list: { scene: number; moves: string[] }[] } | null>(null);
+  const shown = $derived(made && made.track === track && made.from === scene ? made.list.filter((m) => project.patterns[m.scene]?.has[track]) : []);
   function variations(count: number) {
-    const to = store.variationsBelow(track, scene, mode, count, newSeed());
-    if (!to.length) { notify(tl('No empty scenes below this clip')); return; }
-    notifyUndo(tl('Variations in scenes {a}–{b}', { a: to[0] + 1, b: to[to.length - 1] + 1 }), store);
+    made = { track, from: scene, list: writeVariations(store, track, scene, count, distance, mode) };
   }
 
   // whole-beat tools work on the first kick / bass / drum tracks that hold a clip in this scene
@@ -101,6 +105,11 @@
     </div>
     <div class="trow">
       <span class="cap">{tl('Variations')}</span>
+      <div class="seg" role="group" aria-label={tl('How far from the clip')}>
+        {#each DISTANCES as d (d.id)}
+          <button class:sel={distance === d.id} aria-pressed={distance === d.id} onclick={() => (distance = d.id)}>{tl(d.label)}</button>
+        {/each}
+      </div>
       <div class="seg" role="group" aria-label={tl('Variations')}>
         <button class:sel={mode === 'clones'} aria-pressed={mode === 'clones'} onclick={() => (mode = 'clones')}>{tl('Each from this one')}</button>
         <button class:sel={mode === 'chain'} aria-pressed={mode === 'chain'} onclick={() => (mode = 'chain')}>{tl('Each from the last')}</button>
@@ -108,7 +117,12 @@
       <button onclick={() => variations(4)}>×4</button>
       <button onclick={() => variations(8)}>×8</button>
     </div>
-    <p class="hint">{tl('Each variation is a new part from the same material: its own rhythm, density and melody, as far from the others as possible. They go into the empty scenes below. Keep the ones you like.')}</p>
+    {#if shown.length}
+      <ul class="made" aria-label={tl('What was done')}>
+        {#each shown as m (m.scene)}<li><b>{m.scene + 1}</b> {m.moves.map((x) => tl(x)).join(' + ')}</li>{/each}
+      </ul>
+    {/if}
+    <p class="hint">{tl('A critic picks the best of hundreds of tries for this scene. A detail: one small change. Develop it: the idea stays and goes somewhere. Contrast: a new part from the same notes. They go into the empty scenes below.')}</p>
     <div class="trow">
       <span class="cap">{tl('Commit')}</span>
       <button disabled={freezing} onclick={freeze}>{freezing ? tl('Rendering…') : tl('Freeze to audio')}</button>
@@ -161,4 +175,8 @@
   .bare .trow { margin: 0 0 8px; }
   .bare .trow > button { flex: 1 1 auto; }
   .seg { display: inline-flex; }
+  .seg button { flex: 1 0 auto; white-space: nowrap; }
+  .made { list-style: none; margin: 2px 4px 8px; padding: 0; color: var(--text-2); }
+  .made li { display: flex; gap: 6px; margin: 2px 0; }
+  .made b { flex: none; min-width: 1.2em; color: var(--text); }
 </style>

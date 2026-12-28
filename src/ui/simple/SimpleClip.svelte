@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { writeVariations } from '../variations';
   import { barsText, tl } from '../../i18n.svelte';
   import type { Engine, PlayPosition } from '../../engine/engine';
   import { isPoly, LENGTHS, type Project } from '../../model';
@@ -417,11 +418,10 @@
     notifyUndo(tl('Clip duplicated'), store);
     onScene(to);
   }
-  /** Four variations, as different as possible, into the empty scenes below (variation.ts). */
+  /** Four ways to take the clip further, into the empty scenes below (lab/develop.ts). */
   function vary() {
-    const to = store.variationsBelow(col.tracks[0], scene, 'clones', 4, newSeed());
     menu = null;
-    if (to.length) notifyUndo(tl('Variations in scenes {a}–{b}', { a: to[0] + 1, b: to[to.length - 1] + 1 }), store);
+    writeVariations(store, col.tracks[0], scene, 4);
   }
   /** Erase all: every note of this clip goes; the toast brings them back */
   function eraseAll() {

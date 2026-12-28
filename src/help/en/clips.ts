@@ -238,11 +238,12 @@ export const clips = {
       h('Variations'),
       steps(
         'Select a clip that has empty scenes below it.',
+        'Choose how far to go: [[A detail]], [[Develop it]] or [[Contrast]].',
         'Choose [[Each from this one]] to stay near the original, or [[Each from the last]] to drift away.',
         'Press ×4 or ×8.',
         'Start the clips one after another and delete the weak ones.',
       ),
-      p('They are as different as possible: sparse, running, off the beat, in threes. The key, the harmony and the sound stay.'),
+      p('[[Develop it]] works the way a musician does: a question gets an answer, the idea moves a step along, a leap is filled in, the drums end on a fill. A critic picks the best of hundreds of tries for this scene, and a line under the buttons says what was done in each. [[Contrast]] writes a new part from the same notes. The key and the sound stay.'),
       h('Kick, bass and drums'),
       table(
         ['[[Kick + bass as one line]]', 'No bass note starts together with a kick. [[Drop clashes]] removes such notes, [[Move clashes]] shifts them to the nearest free step. The quickest cure for a muddy low end.'],

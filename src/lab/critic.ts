@@ -1,7 +1,9 @@
 import type { Key, Project } from '../model';
 import { buildPart, type PartOptions, type Role, type SceneContext } from './build';
 import type { DrumHits, GenHit, MoodId } from './generate';
+import { beatEar, chordEar, EAR_BEAT, EAR_CHORDS, EAR_LINE, earScore, lineEar, type EarTable } from './ear';
 import { gatherBeat, plainHits } from './kit';
+import { seededPart } from './seeds';
 
 /**
  * A critic for every part of a track (beat, bass, chords, lead, bells), in the spirit of the acid critic: many
@@ -101,17 +103,28 @@ function selfSimilarity(hits: GenHit[], bars: number): number {
 
 // --------------------------------------------------------------- features
 
+/** The measures of ear.ts, named apart from the ones here. New ones go at the end of a role's list: saved tastes are read by place. */
+const heard = (k: string) => `ear.${k}`;
+const named = (f: Record<string, number>) => Object.fromEntries(Object.entries(f).map(([k, v]) => [heard(k), v]));
+
 export const FEATURES: Record<Role, readonly string[]> = {
-  beat: ['kickDensity', 'fourFloor', 'backbeat', 'hatDensity', 'kickSync', 'ghosts', 'turn', 'bassLock', 'uncertain'],
-  bass: ['density', 'rests', 'sync', 'kickLock', 'downbeat', 'tonic', 'chordFit', 'movement', 'range', 'repeat', 'slides', 'uncertain', 'melodyFit'],
-  chords: ['hitsPerBar', 'rests', 'smooth', 'rootFit', 'spread', 'low', 'leadRoom', 'changes', 'repeat', 'uncertain', 'melodyFit'],
-  lead: ['density', 'rests', 'sync', 'chordFit', 'movement', 'leaps', 'range', 'repeat', 'motif', 'ending', 'bassRoom', 'lenVar', 'uncertain', 'register'],
-  bells: ['density', 'rests', 'chordFit', 'leadClash', 'above', 'movement', 'range', 'motif', 'uncertain', 'register'],
+  beat: ['kickDensity', 'fourFloor', 'backbeat', 'hatDensity', 'kickSync', 'ghosts', 'turn', 'bassLock', 'uncertain', ...EAR_BEAT.map(heard)],
+  bass: ['density', 'rests', 'sync', 'kickLock', 'downbeat', 'tonic', 'chordFit', 'movement', 'range', 'repeat', 'slides', 'uncertain', 'melodyFit', ...EAR_LINE.map(heard)],
+  chords: ['hitsPerBar', 'rests', 'smooth', 'rootFit', 'spread', 'low', 'leadRoom', 'changes', 'repeat', 'uncertain', 'melodyFit', ...EAR_CHORDS.map(heard)],
+  lead: ['density', 'rests', 'sync', 'chordFit', 'movement', 'leaps', 'range', 'repeat', 'motif', 'ending', 'bassRoom', 'lenVar', 'uncertain', 'register', ...EAR_LINE.map(heard)],
+  bells: ['density', 'rests', 'chordFit', 'leadClash', 'above', 'movement', 'range', 'motif', 'uncertain', 'register', ...EAR_LINE.map(heard)],
 };
 export type Features = Record<string, number>;
 
 /** What a part is measured on. Features are roughly 0..1; missing context gives a neutral 0.5. */
-export function partFeatures(role: Role, part: Part, ctx: SceneContext, key: Key, bars: number): Features {
+export function partFeatures(role: Role, part: Part, ctx: SceneContext, key: Key, bars: number, table?: EarTable): Features {
+  const f = measured(role, part, ctx, key, bars);
+  if (role === 'beat') return { ...f, ...named(beatEar(isDrums(part) ? part : { kick: part, snare: [], hat: [] }, Math.max(1, bars), table)) };
+  const hits = sorted(isDrums(part) ? [] : part).filter((h) => h.notes.length);
+  return { ...f, ...named(role === 'chords' ? chordEar(hits, table) : lineEar(hits, role === 'bass', ctx, key, Math.max(1, bars), table)) };
+}
+
+function measured(role: Role, part: Part, ctx: SceneContext, key: Key, bars: number): Features {
   const N = Math.max(16, bars * 16);
   if (role === 'beat') return beatFeatures(isDrums(part) ? part : { kick: part, snare: [], hat: [] }, ctx, N);
   const hits = sorted(isDrums(part) ? [] : part).filter((h) => h.notes.length);
@@ -282,13 +295,43 @@ export const TERM_LABELS: Record<string, string> = {
   underMelody: 'under the melody',
   register: 'its own register',
   withMelody: 'consonant with the melody',
+  phrase: 'flows like a real phrase',
+  written: 'a groove that hangs together',
+  settle: 'leaps that settle',
+  peak: 'one clear high point',
+  rhyme: 'bars that rhyme',
+  touch: 'a played touch',
+  chordMove: 'chords that lead on',
+  topline: 'a top line you can sing',
 };
 
 type Terms = Record<string, [score: number, weight: number]>;
 
+/**
+ * What the ear adds to the hand-set terms. How the whole line flows weighs a little more than all of them together: they
+ * say whether a part fits the scene and the settings, the ear says whether it is a phrase at all.
+ */
+function earTerms(role: Role, f: Features): Terms {
+  const ear = earScore(role, f);
+  const e = (k: string) => f[heard(k)] ?? 0.5;
+  if (role === 'chords') return { chordMove: [e('expect'), 8], topline: [e('topline'), 5], touch: [e('touch'), 2] };
+  if (role === 'beat') return { written: [ear ?? 0.5, 40], touch: [e('touch'), 4] };
+  return {
+    phrase: [ear ?? 0.5, role === 'bells' ? 50 : 65],
+    settle: [e('settle'), 3],
+    peak: [e('peak'), role === 'bass' ? 0 : 3],
+    rhyme: [e('rhyme'), 3],
+    touch: [e('touch'), 4],
+  };
+}
+
 /** How busy a mood likes a part, as a shift of the density target. */
 const BUSY: Record<string, number> = { anxious: 0.06, hypnotic: 0.02, nostalgic: 0, melancholy: -0.05, obscure: -0.03 };
 
+/**
+ * The terms that hold a part to the rest of the scene (the kick, the chords, the lead, the register) weigh about twice
+ * the others, so a line that sings by itself does not win over one that belongs.
+ */
 function priorTerms(role: Role, f: Features, ctx: SceneContext, mood: MoodId, density: number): Terms {
   // the density the user asked for moves the target, so Sparse and Busy still win on their own terms
   const ask = (density - 0.6) * 0.25 + (BUSY[mood] ?? 0);
@@ -302,7 +345,7 @@ function priorTerms(role: Role, f: Features, ctx: SceneContext, mood: MoodId, de
         hats: [sweet(f.hatDensity, 0.15 + ask, 0.3 + ask, 0.7 + ask, 0.95 + ask), 6],
         turn: [f.turn === 0.5 ? 0.5 : sweet(f.turn, 0.02, 0.15, 0.5, 0.8), 4],
         ghosts: [sweet(f.ghosts, -0.01, 0.1, 0.4, 0.7), 4],
-        withBass: [f.bassLock, ctx.bass ? 6 : 0],
+        withBass: [f.bassLock, ctx.bass ? 12 : 0],
         groove: [sweet(f.kickSync, -0.01, 0, dark ? 0.5 : 0.35, 0.7), 4],
         doubt: [sweet(f.uncertain, -0.01, 0.05, 0.3, 0.55), 2],
       };
@@ -312,15 +355,15 @@ function priorTerms(role: Role, f: Features, ctx: SceneContext, mood: MoodId, de
         density: [sweet(f.density, t - 0.22, t - 0.1, t + 0.1, t + 0.25), 8],
         air: [sweet(f.rests, -0.01, 0.1, 0.55, 0.85), 3],
         groove: [sweet(f.sync, 0.05, 0.2, 0.6, 0.9), 4],
-        kick: [f.kickLock, ctx.kick ? 10 : 0],
+        kick: [f.kickLock, ctx.kick ? 18 : 0],
         ground: [f.downbeat, 9],
         tonic: [sweet(f.tonic, 0.1, 0.3, 0.75, 0.95), ctx.chords ? 3 : 7],
-        harmony: [f.chordFit, ctx.chords ? 10 : 0],
+        harmony: [f.chordFit, ctx.chords ? 18 : 0],
         flow: [1 - clamp((f.movement - 0.8) / 0.5, 0, 1), 4],
         span: [sweet(f.range, -0.01, 0.2, 0.6, 0.9), 3],
         variety: [hyp ? 1 - clamp((f.repeat - 0.85) / 0.15, 0, 1) : sweet(f.repeat, -0.01, 0.1, 0.65, 0.95), 4],
         slides: [sweet(f.slides, -0.01, 0.05, 0.3, 0.5), 2],
-        withMelody: [f.melodyFit, ctx.melody ? 9 : 0],
+        withMelody: [f.melodyFit, ctx.melody ? 18 : 0],
         doubt: [sweet(f.uncertain, -0.01, 0.03, 0.25, 0.5), 2],
       };
     }
@@ -343,7 +386,7 @@ function priorTerms(role: Role, f: Features, ctx: SceneContext, mood: MoodId, de
         density: [sweet(f.density, t - 0.22, t - 0.1, t + 0.1, t + 0.25), 8],
         air: [sweet(f.rests, 0.1, 0.25, 0.65, 0.9), 6],
         groove: [sweet(f.sync, 0.1, 0.25, 0.7, 0.95), 3],
-        harmony: [f.chordFit, ctx.chords || ctx.bassRoots ? 10 : 2],
+        harmony: [f.chordFit, ctx.chords || ctx.bassRoots ? 18 : 2],
         flow: [sweet(f.movement, 0.05, 0.2, 0.55, 0.9), 6],
         leaps: [1 - clamp((f.leaps - (dark ? 0.25 : 0.15)) / 0.3, 0, 1), 5],
         span: [sweet(f.range, 0.1, 0.25, 0.6, 0.9), 4],
@@ -352,7 +395,7 @@ function priorTerms(role: Role, f: Features, ctx: SceneContext, mood: MoodId, de
         ending: [f.ending, 5],
         mud: [1 - f.bassRoom, 5],
         lengths: [sweet(f.lenVar, 0.05, 0.2, 0.7, 1.01), 3],
-        register: [f.register, ctx.chords ? 6 : 0],
+        register: [f.register, ctx.chords ? 18 : 0],
         doubt: [sweet(f.uncertain, -0.01, 0.03, 0.3, 0.55), 2],
       };
     }
@@ -361,10 +404,10 @@ function priorTerms(role: Role, f: Features, ctx: SceneContext, mood: MoodId, de
       return {
         density: [sweet(f.density, t - 0.15, t - 0.07, t + 0.07, t + 0.18), 8],
         air: [sweet(f.rests, 0.25, 0.45, 0.9, 1.01), 5],
-        harmony: [f.chordFit, ctx.chords || ctx.bassRoots ? 8 : 2],
-        answer: [1 - f.leadClash, ctx.lead ? 10 : 0],
-        above: [f.above, ctx.lead ? 5 : 0],
-        register: [f.register, ctx.chords ? 4 : 0],
+        harmony: [f.chordFit, ctx.chords || ctx.bassRoots ? 15 : 2],
+        answer: [1 - f.leadClash, ctx.lead ? 20 : 0],
+        above: [f.above, ctx.lead ? 10 : 0],
+        register: [f.register, ctx.chords ? 10 : 0],
         flow: [sweet(f.movement, 0.05, 0.15, 0.6, 0.9), 3],
         span: [sweet(f.range, 0.05, 0.15, 0.55, 0.85), 3],
         motif: [sweet(f.motif, 0.05, 0.3, 1, 1.01), 4],
@@ -449,7 +492,7 @@ export interface Scored {
 export interface CriticContext { role: Role; ctx: SceneContext; key: Key; mood: MoodId; bars: number; density: number }
 
 export function scorePart(c: CriticContext, f: Features, taste?: PartTaste | null): Scored {
-  const terms = priorTerms(c.role, f, c.ctx, c.mood, c.density);
+  const terms = { ...priorTerms(c.role, f, c.ctx, c.mood, c.density), ...earTerms(c.role, f) };
   let sw = 0, w = 0;
   for (const [s, wt] of Object.values(terms)) { sw += s * wt; w += wt; }
   const prior = w ? sw / w : 0;
@@ -482,7 +525,7 @@ export function likeness(a: Part, b: Part): number {
 export interface RankedPart { seed: number; part: Part; features: Features; scored: Scored }
 
 /**
- * Make `count` takes of a part (seeds from `o.seed` on), score each in the scene and return the best `keep` that
+ * Make `count` takes of a part (seeds from `o.seed` on), and as many from the phrase library (seeds.ts), score each in the scene and return the best `keep` that
  * are not alike, best first. Deterministic: the same options give the same takes.
  */
 export function rankPart(role: Role, o: PartOptions, ctx: SceneContext, taste?: PartTaste | null, count = 120, keep = 6): RankedPart[] {
@@ -490,11 +533,14 @@ export function rankPart(role: Role, o: PartOptions, ctx: SceneContext, taste?: 
   const all: RankedPart[] = [];
   for (let i = 0; i < count; i++) {
     const seed = (o.seed + i * 7919) % 1_000_000;
-    const part = buildPart(role, { ...o, seed }, ctx);
-    const empty = isDrums(part) ? !part.kick.length && !part.snare.length && !part.hat.length : !part.length;
-    if (empty) continue;
-    const features = partFeatures(role, part, ctx, o.key, o.bars);
-    all.push({ seed, part, features, scored: scorePart(c, features, taste) });
+    const takes: (Part | null)[] = [buildPart(role, { ...o, seed }, ctx)];
+    // a shape asked for by name is the generator's; otherwise as many takes start from the phrase library
+    if (o.style === 'auto') takes.push(seededPart(role, { ...o, seed }, ctx));
+    for (const part of takes) {
+      if (!part || (isDrums(part) ? !part.kick.length && !part.snare.length && !part.hat.length : !part.length)) continue;
+      const features = partFeatures(role, part, ctx, o.key, o.bars);
+      all.push({ seed, part, features, scored: scorePart(c, features, taste) });
+    }
   }
   all.sort((a, b) => b.scored.score - a.scored.score || a.seed - b.seed);
   const out: RankedPart[] = [];

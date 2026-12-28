@@ -26,7 +26,7 @@ export const generate = {
         ['[[Hear it with the other parts]]', 'Off: you hear the part alone. Judge a bass and chords together with the rest, not alone.'],
       ),
       h('Who chooses the take'),
-      p('One press does not make one part. Groove writes **120** and a critic keeps the best: does the bass meet the kick, do long melody notes sit on the chord, is there room for the others. The line “Picked for…” says why this one won.'),
+      p('One press does not make one part. Groove writes **240**, half of them from its own library of phrases, and a critic keeps the best: does the line flow like a phrase, does the bass meet the kick, do long melody notes sit on the chord, is there room for the others. The line “Picked for…” says why this one won.'),
       p('The critic learns from you without any buttons. A part that you keep teaches it what you like; one that you replace or delete teaches it the opposite. This stays in your browser.'),
       h('Jam: keep the good bars'),
       p('On a computer, a take longer than one bar has [[Keep bars]] under it. Mark the bars you like and press [[Roll the other bars]]: the kept ones stay, the rest are written anew over the same beat. Repeat until the whole line is good.'),
