@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** A small button in the story's drawing. The font is monospaced, so its width follows from the text. */
+  /** A small button in the story's drawing. Its width follows from the text: 8 px is room enough for any letter of this size. */
   interface Props { x: number; y: number; text: string; icon?: string; tone?: 'plain' | 'accent' | 'on' | 'sel' | 'rec'; /** `x` is the right edge */ end?: boolean }
   let { x, y, text, icon = '', tone = 'plain', end = false }: Props = $props();
   const label = $derived(icon ? `${icon} ${text}` : text);
@@ -13,9 +13,9 @@
 
 <style>
   rect { fill: var(--surface-2); stroke: var(--divider); stroke-width: 1.5; }
-  text { font: 600 13px var(--mono); fill: var(--text-1); }
-  .accent rect { stroke: var(--accent); } .accent text { fill: var(--accent); }
-  .on rect { fill: var(--accent); stroke: var(--accent); } .on text { fill: var(--on-accent); }
-  .sel rect { fill: var(--selected); stroke: var(--selected); } .sel text { fill: var(--on-selected); }
+  text { font: 600 13px var(--font); fill: var(--text-1); }
+  .accent rect { stroke: var(--now); } .accent text { fill: var(--now); }
+  .on rect { fill: var(--now); stroke: var(--now); } .on text { fill: var(--on-now); }
+  .sel rect { fill: var(--on); stroke: var(--on); } .sel text { fill: var(--on-text); }
   .rec rect { stroke: var(--record); } .rec text { fill: var(--record); }
 </style>

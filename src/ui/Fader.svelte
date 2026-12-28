@@ -15,7 +15,7 @@
     height?: number | 'fill';
     onChange: (db: number) => void;
   }
-  let { label, value, level = 0, peak = -Infinity, color = 'var(--accent)', height = 200, onChange }: Props = $props();
+  let { label, value, level = 0, peak = -Infinity, color = 'var(--text-1)', height = 200, onChange }: Props = $props();
 
   let track: HTMLDivElement;
   /** where the cap is on its way, 0..1; between whole steps while moving finely */
@@ -85,18 +85,17 @@
 
 <style>
   .fader { display: flex; gap: 4px; justify-content: center; }
-  .track { position: relative; width: var(--ctl); height: 100%; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); touch-action: none; cursor: ns-resize; }
-  .track:focus-visible { outline: 2px solid var(--accent); }
+  .track { position: relative; width: var(--ctl); height: 100%; background: var(--well); border-radius: var(--r-ctl); touch-action: none; cursor: ns-resize; }
   .fill { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 0 0 max(0px, calc(var(--r-ctl) - 1px)) max(0px, calc(var(--r-ctl) - 1px)); opacity: .35; pointer-events: none; }
   .zero { position: absolute; left: 0; right: 0; height: 1px; background: var(--text-2); pointer-events: none; }
   .cap { position: absolute; left: 3px; right: 3px; height: 14px; background: var(--on); border-radius: 2px; pointer-events: none; box-shadow: 0 1px 2px rgba(0, 0, 0, .5); }
-  .meter { position: relative; width: 8px; height: 100%; background: var(--surface-2); border-radius: 2px; overflow: hidden; }
-  /* the fader's scale: 0 dB at 75 %, -12 dB at 58 % */
-  .meter i { position: absolute; inset: 0; background: linear-gradient(to top, var(--meter-ok) 0%, var(--meter-ok) 58%, var(--meter-warn) 74%, var(--meter-clip) 76%, var(--meter-clip) 100%); }
+  .meter { position: relative; width: 8px; height: 100%; background: var(--well); border-radius: 2px; overflow: hidden; }
+  /* the fader's scale: 0 dB at 75 %, -6 dB at 66 %. The track's colour, light near the top, red over 0 dB */
+  .meter i { position: absolute; inset: 0; background: linear-gradient(to top, var(--c, var(--text-2)) 0% 66%, var(--text-1) 66% 75%, var(--record) 75%); }
   .meter b { position: absolute; left: 0; right: 0; height: 2px; background: var(--text-1); }
-  .meter b.over { background: var(--meter-clip); }
+  .meter b.over { background: var(--record); }
   .fader.tall { flex: 1 1 160px; min-height: 160px; }
-  .marks { position: relative; width: 18px; font-size: 10px; line-height: 1; color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .marks { position: relative; width: 18px; font-size: var(--fs-caption); line-height: 1; color: var(--text-2); font-variant-numeric: tabular-nums; }
   .marks span { position: absolute; right: 0; transform: translateY(50%); }
   .marks span:first-child { transform: translateY(100%); }
   .marks .zero0 { color: var(--text-1); font-weight: 700; }

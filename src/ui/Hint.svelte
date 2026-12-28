@@ -28,8 +28,7 @@
   .hint-card { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; padding: 8px 10px; border-radius: 8px;
     background: var(--surface-2); color: var(--text-1); font-size: var(--fs-label); line-height: 1.35; }
   .hint-card span { flex: 1; }
-  .act { align-self: center; flex: 0 0 auto; min-height: var(--ctl); padding: 0 12px; border-radius: 999px; font-size: var(--fs-body); font-weight: 600;
-    color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+  .act { align-self: center; flex: 0 0 auto; padding: 0 12px; border-radius: 999px; font-weight: 600; color: var(--on-text); background: var(--on); }
   /* a full-size touch target that does not make the card taller: the margins give the extra size back */
-  .x { background: none; border: 0; color: inherit; cursor: pointer; min-width: var(--ctl); min-height: var(--ctl); margin: -8px -10px -8px 0; }
+  .x { background: none; color: inherit; margin: -8px -10px -8px 0; }
 </style>

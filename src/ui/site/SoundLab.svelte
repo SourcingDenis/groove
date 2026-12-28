@@ -201,7 +201,7 @@
     const css = getComputedStyle(document.documentElement);
     const v = (name: string) => css.getPropertyValue(name).trim();
     const TRACK = [0, 1, 2, 3, 4, 5].map((c) => v(`--track-${c}`));
-    const INK = v('--text-1'), BACK = v('--canvas'), ACCENT = v('--accent');
+    const INK = v('--text-1'), BACK = v('--canvas'), ACCENT = v('--now');
     if (still) demo = 1;
     const flat = plainWave('sine');
     let W = 0, H = 0, raf = 0, seen = false, was = performance.now();
@@ -423,7 +423,7 @@
   .calm .pin { position: static; height: auto; padding: 48px 0; }
 
   .steps { flex: none; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 6px; }
-  .steps button { display: grid; gap: 6px; min-width: 0; min-height: 40px; align-content: center; padding: 0; text-align: left; font: 600 12px var(--mono); color: var(--text-2); background: none; border: 0; border-radius: 0; }
+  .steps button { display: grid; gap: 6px; min-width: 0; min-height: 40px; align-content: center; padding: 0; text-align: left; font: 600 var(--fs-caption) var(--font); color: var(--text-2); background: none; border: 0; border-radius: 0; }
   .steps i { height: 5px; border-radius: 2px; background: var(--surface-3); transition: background .3s ease; }
   .steps span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .steps .cur { color: var(--text-1); }
@@ -431,52 +431,51 @@
 
   .stage { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-3); }
   .head { flex: none; display: grid; gap: var(--s-1); text-align: center; }
-  .kicker { margin: 0; font: 600 12px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
-  h2 { margin: 0; font: 700 clamp(22px, 3vw, 32px)/1.15 var(--mono); letter-spacing: -0.02em; text-wrap: balance; }
+  .kicker { margin: 0; font: 600 var(--fs-caption) var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--now); }
+  h2 { margin: 0; font: 700 clamp(22px, 3vw, 32px)/1.15 var(--font); letter-spacing: -0.02em; text-wrap: balance; }
   .texts { list-style: none; margin: 0; padding: 0; display: grid; }
   .texts li { grid-area: 1 / 1; opacity: 0; visibility: hidden; transform: translateY(16px); transition: opacity .16s ease-in, transform .16s ease-in, visibility 0s .16s; }
   .texts .past { transform: translateY(-16px); }
   .texts .cur { opacity: 1; visibility: visible; transform: none; transition: opacity .35s ease-out .16s, transform .45s cubic-bezier(.2, .7, .3, 1) .16s; }
-  h3 { margin: 0; font: 700 clamp(18px, 2.6vw, 34px)/1.15 var(--mono); letter-spacing: -0.03em; text-wrap: balance; }
-  .texts p { margin: var(--s-2) 0 0; font-size: 15px; line-height: 1.45; color: var(--text-2); }
+  h3 { margin: 0; font: 700 clamp(18px, 2.6vw, 34px)/1.15 var(--font); letter-spacing: -0.03em; text-wrap: balance; }
+  .texts p { margin: var(--s-2) 0 0; font-size: var(--fs-title); line-height: 1.45; color: var(--text-2); }
 
   .desk { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-3); }
   .light { position: absolute; inset: -16% -12%; z-index: -1; opacity: .2; pointer-events: none; background: var(--c); mask: radial-gradient(closest-side, #000, transparent); -webkit-mask: radial-gradient(closest-side, #000, transparent); transition: background .8s ease; }
   .pad { position: relative; }
   canvas { display: block; width: 100%; height: clamp(150px, 30svh, 440px); box-sizing: border-box; background: var(--canvas); border: 1px solid color-mix(in srgb, var(--c) 45%, var(--border)); border-radius: 14px; cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: border-color .5s ease; }
-  canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .pad small { position: absolute; padding: 2px 6px; border-radius: 4px; font: 600 12px var(--mono); color: var(--text-2); background: color-mix(in srgb, var(--canvas) 78%, transparent); pointer-events: none; }
-  .pad .hint { top: 10px; right: 10px; color: #000; background: var(--c); }
+  canvas:focus-visible { outline: 2px solid var(--now); outline-offset: 2px; }
+  .pad small { position: absolute; padding: 2px 6px; border-radius: 4px; font: 600 var(--fs-caption) var(--font); color: var(--text-2); background: color-mix(in srgb, var(--canvas) 78%, transparent); pointer-events: none; }
+  .pad .hint { top: 10px; right: 10px; color: var(--on-track); background: var(--c); }
   .x { right: 10px; bottom: 8px; }
   .y { left: 10px; top: 10px; }
 
   .chips { display: flex; gap: 6px; }
-  .chips button { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
-  .chips .sel { color: #000; background: var(--c); border-color: var(--c); }
+  .chips button { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-label); }
   .cta { display: flex; gap: var(--s-3); }
   .cta .btn { flex: 1 1 auto; white-space: nowrap; }
   .cta svg { flex: none; fill: currentColor; }
-  .failed { margin: 0; font-size: 14px; color: var(--danger); }
+  .failed { margin: 0; font-size: var(--fs-body); color: var(--danger); }
 
-  .next { flex: none; align-self: center; display: inline-flex; align-items: center; gap: var(--s-2); min-height: 40px; padding: 0 var(--s-4); font: 600 13px var(--mono); color: var(--text-1); background: none; border: 0; }
-  .next svg { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; animation: nudge 1.4s ease-in-out infinite; }
+  .next { flex: none; align-self: center; display: inline-flex; align-items: center; gap: var(--s-2); min-height: 40px; padding: 0 var(--s-4); font: 600 var(--fs-label) var(--font); color: var(--text-1); background: none; border: 0; }
+  .next svg { fill: none; stroke: var(--now); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; animation: nudge 1.4s ease-in-out infinite; }
   @keyframes nudge { 0%, 100% { transform: translateY(-2px); } 50% { transform: translateY(3px); } }
 
   @media (max-width: 640px) {
     .chips { flex-wrap: wrap; }
     .chips button { flex-basis: 30%; }
     .chips.one button { flex-basis: 40%; }
-    .steps button { font-size: 11px; letter-spacing: -0.03em; }
+    .steps button { font-size: var(--fs-caption); letter-spacing: -0.03em; }
     .cta { gap: var(--s-2); }
-    .desk .cta .btn.big { min-width: 0; padding: 0 var(--s-2); gap: 6px; font-size: 14px; }
+    .desk .cta .btn.big { min-width: 0; padding: 0 var(--s-2); gap: 6px; font-size: var(--fs-body); }
   }
-  @media (max-width: 899px) and (max-height: 760px) { .pin { gap: var(--s-2); } .stage, .desk { gap: var(--s-2); } h3 { font-size: 20px; } .texts p { font-size: 13px; line-height: 1.4; } .next { min-height: 32px; } canvas { height: clamp(130px, 27svh, 300px); } .chips button { min-height: 34px; } .desk .cta .btn.big { min-height: 44px; } }
+  @media (max-width: 899px) and (max-height: 760px) { .pin { gap: var(--s-2); } .stage, .desk { gap: var(--s-2); } h3 { font-size: var(--fs-display); } .texts p { font-size: var(--fs-label); line-height: 1.4; } .next { min-height: 32px; } canvas { height: clamp(130px, 27svh, 300px); } .chips button { min-height: 34px; } .desk .cta .btn.big { min-height: 44px; } }
   /* the dock lies over the foot of a very low screen; a swipe turns the page all the same */
   @media (max-width: 899px) and (max-height: 600px) and (orientation: portrait) { .next { display: none; } }
   /* little height: the title gives way to the pad */
-  @media (max-height: 700px) { .lab:not(.calm) .kicker { display: none; } h2 { font-size: 20px; } }
+  @media (max-height: 700px) { .lab:not(.calm) .kicker { display: none; } h2 { font-size: var(--fs-display); } }
   @media (max-height: 640px) { .lab:not(.calm) .head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
-  @media (max-width: 370px) { .desk .cta .btn.big { padding: 0 4px; gap: 4px; font-size: 11.5px; letter-spacing: -0.02em; } .chips button { padding: 0 2px; font-size: 12px; } }
+  @media (max-width: 370px) { .desk .cta .btn.big { padding: 0 4px; gap: 4px; font-size: var(--fs-caption); letter-spacing: -0.02em; } .chips button { padding: 0 2px; font-size: var(--fs-caption); } }
 
   /* side by side */
   @media (min-width: 900px), (orientation: landscape) and (max-height: 540px) {
@@ -485,18 +484,18 @@
   @media (min-width: 900px) and (min-height: 541px) {
     .pin { gap: var(--s-6); }
     .steps { gap: var(--s-3); }
-    .steps button { font-size: 13px; }
-    .texts p { margin-top: var(--s-4); font-size: 17px; line-height: 1.6; }
+    .steps button { font-size: var(--fs-label); }
+    .texts p { margin-top: var(--s-4); font-size: var(--fs-value); line-height: 1.6; }
     canvas { height: clamp(220px, 42svh, 460px); }
   }
   @media (orientation: landscape) and (max-height: 540px) {
     .pin { gap: var(--s-1); padding-top: var(--s-1); }
     .steps button { min-height: 28px; gap: 3px; }
     .stage, .desk { gap: 6px var(--s-4); }
-    h3 { font-size: 18px; } .texts p { font-size: 12px; margin-top: var(--s-1); }
+    h3 { font-size: var(--fs-value); } .texts p { font-size: var(--fs-caption); margin-top: var(--s-1); }
     canvas { height: max(110px, 100svh - 270px); }
-    .chips { flex-wrap: nowrap; } .chips button { flex-basis: 0; min-height: 32px; padding: 0 1px; font-size: 11px; letter-spacing: -0.03em; }
-    .desk .cta .btn.big { min-height: 40px; font-size: 13px; padding: 0 var(--s-2); }
+    .chips { flex-wrap: nowrap; } .chips button { flex-basis: 0; min-height: 32px; padding: 0 1px; font-size: var(--fs-caption); letter-spacing: -0.03em; }
+    .desk .cta .btn.big { min-height: 40px; font-size: var(--fs-label); padding: 0 var(--s-2); }
     .next { min-height: 24px; }
   }
   @media (prefers-reduced-motion: reduce) { .next svg { animation: none; } .texts li, .texts .cur { transition: none; } }

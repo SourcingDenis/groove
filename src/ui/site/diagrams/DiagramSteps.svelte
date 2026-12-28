@@ -67,19 +67,19 @@
 
 <style>
   svg { width: 100%; height: auto; display: block; }
-  .nm { font: 600 10px var(--mono); fill: var(--text-2); letter-spacing: .06em; text-transform: uppercase; }
-  .sub { font: 500 10px var(--mono); fill: var(--text-2); }
-  .ttl { font: 700 11px var(--mono); fill: var(--text-1); }
+  .nm { font: 600 10px var(--font); fill: var(--text-2); letter-spacing: .06em; text-transform: uppercase; }
+  .sub { font: 500 10px var(--font); fill: var(--text-2); }
+  .ttl { font: 700 11px var(--font); fill: var(--text-1); }
   .cell { fill: var(--surface-2); } .cell.beat { fill: color-mix(in srgb, var(--text-3) 30%, var(--surface-2)); }
   .hit { transform-box: fill-box; transform-origin: center; transition: opacity .15s ease, transform .2s cubic-bezier(.3, 1.6, .5, 1); }
   .hit.k { fill: var(--track-0); } .hit.h { fill: var(--track-2); }
   .ripple { fill: none; stroke: var(--track-0); stroke-width: 2; }
-  .head { fill: color-mix(in srgb, var(--accent) 22%, transparent); stroke: var(--accent); stroke-width: 1.5; }
+  .head { fill: color-mix(in srgb, var(--now) 22%, transparent); stroke: var(--now); stroke-width: 1.5; }
   .flash { fill: #fff; opacity: .55; }
   .finger { transition: transform .35s cubic-bezier(.3, .7, .3, 1), opacity .25s ease; }
-  .fing { fill: color-mix(in srgb, var(--accent) 40%, transparent); stroke: var(--accent); stroke-width: 2; } .fdot { fill: var(--accent); }
-  .sel { fill: none; stroke: var(--accent); stroke-width: 2; }
-  .stem { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 3 3; }
-  .card { fill: var(--surface-1); stroke: var(--accent); stroke-width: 1.5; }
-  .slot { fill: var(--surface-2); } .val { fill: var(--accent); }
+  .fing { fill: color-mix(in srgb, var(--now) 40%, transparent); stroke: var(--now); stroke-width: 2; } .fdot { fill: var(--now); }
+  .sel { fill: none; stroke: var(--now); stroke-width: 2; }
+  .stem { stroke: var(--now); stroke-width: 1.5; stroke-dasharray: 3 3; }
+  .card { fill: var(--surface-1); stroke: var(--now); stroke-width: 1.5; }
+  .slot { fill: var(--surface-2); } .val { fill: var(--now); }
 </style>

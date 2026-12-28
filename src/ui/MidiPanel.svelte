@@ -95,16 +95,15 @@
 </div>
 
 <style>
-  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 10px; display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+  .card { background: var(--surface-1); border-radius: var(--r-panel); padding: 10px; display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
   h3 { display: flex; align-items: center; gap: 4px; margin: 0; font-size: var(--fs-body); }
   h4 { margin: 4px 0 0; font-size: var(--fs-body); }
   p { margin: 0; font-size: var(--fs-body); color: var(--text-2); }
-  .seg { display: flex; gap: 4px; flex-wrap: wrap; }
-  .seg button { flex: 1; min-width: 96px; }
-  .seg .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
-  .on { background: var(--on); color: var(--on-text); border-color: var(--on); }
+  .seg { flex-wrap: wrap; }
+  .seg button { min-width: 96px; }
+  .on { background: var(--on); color: var(--on-text); }
   .out { display: flex; gap: 8px; align-items: center; font-size: var(--fs-body); }
-  select { min-height: var(--ctl); flex: 1; font: inherit; color: var(--text-1); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); }
+  select { flex: 1; }
   .learn { color: var(--on); }
   .dim { font-size: var(--fs-label); }
   .toggle { align-self: flex-start; }

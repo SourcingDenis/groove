@@ -441,7 +441,7 @@ export const UK: Record<string, string> = {
   "Darker": "Темніше",
   "Hold the part": "Тримати частину",
   "Go to {name}": "Перейти: {name}",
-  "It draws your track: what plays now is red. Press a part to go to it on the next bar.": "Малює твій трек: червоне те, що звучить зараз. Натисни частину, щоб перейти до неї з наступного такту.",
+  "It draws your track: a note lights up in its track’s colour. Press a part to go to it on the next bar.": "Малює твій трек: нота світиться кольором своєї доріжки. Натисни частину, щоб перейти до неї з наступного такту.",
   "Kaleido": "Калейдоскоп",
   "Bloom": "Цвітіння",
   "Neon": "Неон",

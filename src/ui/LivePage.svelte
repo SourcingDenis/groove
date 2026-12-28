@@ -236,11 +236,9 @@
   .motion.away { display: none; }
   .page.phone { flex: 1 0 auto; }
   .tabs { display: flex; gap: 4px; }
-  .tabs button { flex: 1 1 auto; min-width: 0; padding: 0 4px; background: var(--surface-1); border-color: transparent; color: var(--text-2); }
-  .tabs button.sel { background: var(--selected); color: var(--on-selected); }
+  .tabs button { flex: 1 1 auto; min-width: 0; padding: 0 4px; background: var(--surface-1); color: var(--text-2); }
   /* under the thumb whatever the page above does */
   .dock { position: sticky; bottom: 0; z-index: 3; margin-top: auto; }
-  .phone .panel { border-color: var(--divider); }
   /* sideways: FILL and repeats stand in a column beside the pads, and the XY pad takes the height that is left */
   @media (orientation: landscape) and (max-height: 500px) {
     .page.docked { display: grid; grid-template-columns: minmax(0, 1fr) 88px; align-content: start; }
@@ -250,26 +248,24 @@
     .docked .reps button { min-height: 48px; }
     .docked :global([role='application']) { aspect-ratio: auto; height: max(110px, calc(100dvh - 190px)); }
   }
-  .panel { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+  .panel { background: var(--surface-1); border-radius: var(--r-panel); padding: 8px; display: flex; flex-direction: column; gap: 8px; }
   .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .reps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .fill { font-weight: 700; }
   .scenes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .scenes button { min-height: 52px; font-size: var(--fs-title); touch-action: none; user-select: none; -webkit-touch-callout: none; }
-  .scenes button:not(.full) { color: var(--text-2); border-style: dashed; }
-  .scenes .on { background: var(--on); color: var(--on-text); border-color: var(--on); }
-  .scenes .queued { outline: 2px solid var(--accent); outline-offset: -2px; animation: blink .5s steps(2) infinite; }
+  .scenes button:not(.full) { color: var(--text-2); background: var(--well); }
+  .scenes .on { background: var(--on); color: var(--on-text); }
+  .scenes .queued { outline: 2px solid var(--now); outline-offset: -2px; animation: blink .5s steps(2) infinite; }
   @keyframes blink { 50% { outline-color: transparent; } }
   .reps button { min-height: 56px; touch-action: none; user-select: none; }
   .lbl { font-size: var(--fs-body); color: var(--text-2); }
   .playhead { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-  .timing, .recbtn { font-size: var(--fs-body); padding: 0 12px; }
-  .recbtn { margin-left: auto; color: var(--record); display: inline-flex; align-items: center; gap: 6px; }
-  .recbtn.on { border-color: var(--record); }
-  .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
+  .timing, .recbtn { padding: 0 12px; }
+  .recbtn { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
   .mutes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
   .mute { display: grid; grid-template-columns: 1fr var(--ctl); gap: 4px; }
   .big { min-height: 52px; }
-  .big.muted { background: var(--mute); color: var(--on-mute); border-color: var(--mute); text-decoration: line-through; }
-  .solo.active { background: var(--solo); color: var(--on-solo); border-color: var(--solo); }
+  .big.muted { background: var(--on); color: var(--on-text); text-decoration: line-through; }
+  .solo.active { background: var(--on); color: var(--on-text); }
 </style>

@@ -61,7 +61,7 @@ export const play = {
       p('Whoever changes the tempo changes it for all. If Groove is a little early or late, correct it with [[Shift Groove, ms]].'),
       h('Visuals'),
       p('[[Open visuals]] draws a picture that follows the sound. Choose the scene and the intensity, and switch to [[Full screen]] for a projector or for recording a video.'),
-      p('[[Board]] draws the track itself: the rings are your tracks, one turn is a bar, and red is only what sounds now. You can play the song from it. The buttons go away after two seconds without a movement, so the audience sees only the picture; the first touch brings them back.'),
+      p('[[Board]] draws the track itself: the rings are your tracks in their colours, one turn is a bar, a note lights up while it sounds, and amber marks this moment. You can play the song from it. The buttons go away after two seconds without a movement, so the audience sees only the picture; the first touch brings them back.'),
       table(
         ['A part of the song', 'Press it to go there on the next bar. Press it again to change your mind. In Session these are the scenes.'],
         ['[[Hold the part]]', 'The part goes round until you press again.'],

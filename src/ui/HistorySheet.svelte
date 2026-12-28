@@ -69,8 +69,7 @@
 <style>
   .lead { margin: 4px 6px; font-size: var(--fs-body); color: var(--text-2); }
   ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-  .m { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 8px 14px; text-align: left; background: var(--surface-1); border-color: transparent; }
-  .m.sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
+  .m { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 8px 14px; text-align: left; background: var(--surface-1); }
   .t { display: flex; flex-direction: column; min-width: 0; }
   .t b { font-size: var(--fs-title); font-weight: 600; overflow-wrap: anywhere; }
   .t small { font-size: var(--fs-label); color: var(--text-2); }
@@ -80,6 +79,6 @@
   .foot p { margin: 0 6px 8px; font-size: var(--fs-label); color: var(--text-2); }
   .acts { display: flex; gap: 8px; }
   .acts button { min-height: 48px; }
-  .ic { min-width: 48px; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
-  .primary { flex: 1; font-weight: 600; background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .ic { min-width: 48px; }
+  .primary { flex: 1; font-weight: 600; background: var(--on); color: var(--on-text); }
 </style>

@@ -4,7 +4,8 @@ import type { Project } from '../../model';
 import type { VisualSignal } from '../signal';
 import { placeIn, rangesOf, ringsOf, ringTracks, sectionsOf, type Ahead, type Note, type Ring, type Sections } from './data';
 import { between, ease, layout, SHAPES, type Places } from './layout';
-import { COLUMNS, corners, drawFoot, drawRelief, drawRings, drawSong, drawWave, INK, landscape, shot } from './shapes';
+import { COLUMNS, corners, DIGITS, drawFoot, drawRelief, drawRings, drawSong, drawWave, INK, landscape, shot, WORDS } from './shapes';
+import { TRACK_COLORS } from '../palette';
 
 export interface BoardView {
   project: Project;
@@ -78,6 +79,8 @@ export class Board {
     this.ro = new ResizeObserver(() => { this.resize(); if (!this.raf) return; this.draw(performance.now(), 0); });
     this.ro.observe(canvas);
     this.resize();
+    // a canvas does not ask for a font by itself: until it is here, a frame is drawn in the system's
+    for (const f of [WORDS, DIGITS]) void document.fonts?.load(`600 16px ${f}`, 'AЯ').catch(() => {});
   }
 
   private resize() {
@@ -207,6 +210,7 @@ export class Board {
     drawRings(c, pl.rings, {
       rings: this.rings,
       names: this.tracks.map((t) => v.project.tracks[t].name),
+      colors: this.tracks.map((t) => TRACK_COLORS[v.project.tracks[t].color % TRACK_COLORS.length]),
       phase: phase % 16,
       playing: v.playing,
       heard: (i, s) => {

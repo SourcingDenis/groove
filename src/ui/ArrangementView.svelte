@@ -24,7 +24,6 @@
   }
   let { project, store, engine, pos, playing, songFrom, onSongFrom, onPlayFrom }: Props = $props();
 
-  const NAME_W = 56;
   let brush = $state(0);
   let sel = $state<{ track: number; start: number } | null>(null);
   let note = $state('');
@@ -33,6 +32,8 @@
   const total = $derived(arrBars(arr));
   /** the timeline's width and one bar's width (with its 1px line), measured so the grid fills the panel */
   let scrollW = $state(0);
+  /** a name fits where there is room for one */
+  const NAME_W = $derived(scrollW > 900 ? 104 : 64);
   let cellW = $state(0);
   const fit = $derived(cellW > 0 ? Math.floor((scrollW - 2 - NAME_W) / cellW) : 0);
   /** columns shown: the arrangement plus room to add, at least a screenful */
@@ -319,7 +320,7 @@
       <span class="name mk-name">{tl('Sections')}</span>
       {#each Array.from({ length: cols }, (_, i) => i) as bar (bar)}
         {@const m = markAt(bar)}
-        <button class="mk" class:start={!!m} class:in={!m && !!sectionOf(bar)} class:sel={markBar === bar}
+        <button class="mk" class:start={!!m} class:in={!m && !!sectionOf(bar)} class:cur={markBar === bar}
           aria-label={m ? tl('Section {label} at bar {bar}', { label: m.label, bar: bar + 1 }) : tl('Name a section at bar {bar}', { bar: bar + 1 })}
           onclick={() => tapMark(bar)}>{#if m}<span>{m.label}</span>{/if}</button>
       {/each}
@@ -332,7 +333,7 @@
             class:blk={!!b}
             class:first={b && b.start === bar}
             class:last={b && blockEnd(b) - 1 === bar}
-            class:sel={b && sel && sel.track === track && sel.start === b.start}
+            class:cur={b && sel && sel.track === track && sel.start === b.start}
             class:ghost={inGhost(track, bar)}
             class:dragging={!!drag && b && drag.track === track && drag.start === b.start}
             class:grab={b && sel && sel.track === track && sel.start === b.start}
@@ -384,57 +385,54 @@
   .arr { --cell: var(--ctl); display: flex; flex-direction: column; gap: 6px; }
   .bar { flex-wrap: wrap; }
   .bar, .brush { display: flex; gap: 6px; align-items: center; }
-  .bar button, .brush button, .btns button { min-height: var(--ctl); min-width: var(--ctl); padding: 0 10px; font-size: var(--fs-body); }
+  .bar button, .brush button, .btns button { padding: 0 10px; }
   .mode { flex: 1; }
-  .mode.sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
   .dim { color: var(--text-2); font-size: var(--fs-label); }
   .scene { flex: 1 1 auto; max-width: 16em; min-width: 0; text-align: center; font-size: var(--fs-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .add { white-space: nowrap; margin-left: auto; }
-  .scroller { overflow-x: auto; overscroll-behavior-x: contain; border: 1px solid var(--border); border-radius: var(--r-panel); background: var(--surface-1); }
-  .grid { position: relative; display: grid; width: max-content; min-width: 100%; gap: 1px; background: var(--border); }
+  .scroller { overflow-x: auto; overscroll-behavior-x: contain; border-radius: var(--r-panel); background: var(--surface-1); }
+  .grid { position: relative; display: grid; width: max-content; min-width: 100%; gap: 1px; background: var(--divider); }
   /* one bar plus its grid line, measured to fill the panel with bars */
   .probe { position: absolute; visibility: hidden; width: calc(var(--cell) + 1px); height: 0; }
   .grid > * { background: var(--surface-1); }
   .corner, .name { position: sticky; left: 0; z-index: 1; }
   .name { display: flex; align-items: center; padding: 0 4px; height: var(--cell); font-size: var(--fs-label); border-left: 4px solid var(--c); overflow: hidden; white-space: nowrap; }
-  .num { display: grid; place-items: center; height: 28px; font-size: var(--fs-label); color: var(--text-2); }
+  .num { display: grid; place-items: center; height: 28px; color: var(--text-2); }
   .num { touch-action: none; cursor: col-resize; user-select: none; -webkit-user-select: none; }
-  .num.loop { background: color-mix(in srgb, var(--accent) 35%, var(--surface-1)); color: var(--text-1); }
-  .num.from { box-shadow: inset 4px 0 0 var(--accent); color: var(--text-1); font-weight: 700; }
+  .num.loop { background: color-mix(in srgb, var(--on) 26%, var(--surface-1)); color: var(--text-1); }
+  .num.from { box-shadow: inset 4px 0 0 var(--on); color: var(--text-1); font-weight: 700; }
   .fromb { white-space: nowrap; }
-  .num.now { background: var(--selected); color: var(--on-selected); }
+  .num.now { background: var(--on); color: var(--on-text); }
   .cell.grab { touch-action: none; cursor: grab; }
   .cell.grab.last { box-shadow: inset -5px 0 0 rgba(0, 0, 0, 0.35); cursor: ew-resize; }
   .cell.dragging { opacity: 0.45; }
   .cell.ghost { outline: 2px dashed var(--on); outline-offset: -2px; }
   .recarr { white-space: nowrap; }
   .shape { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-  .shape button, .shape select { min-height: var(--ctl); padding: 0 10px; font-size: var(--fs-body); }
+  .shape button { padding: 0 10px; }
   .at { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-label); color: var(--text-2); }
-  .at input { width: 4.5em; min-height: var(--ctl); }
-  .erase.on { background: var(--danger); border-color: var(--danger); color: var(--on-record, #fff); }
+  .at input { width: 4.5em; }
   .mk { height: 22px; padding: 0; border: 0; border-radius: 0; background: var(--surface-1); font-size: var(--fs-label); color: var(--text-1); position: relative; overflow: visible; text-align: left; }
-  .mk.in { background: color-mix(in srgb, var(--accent) 10%, var(--surface-1)); }
-  .mk.start { background: color-mix(in srgb, var(--accent) 30%, var(--surface-1)); box-shadow: inset 2px 0 0 var(--accent); }
+  .mk.in { background: color-mix(in srgb, var(--on) 8%, var(--surface-1)); }
+  .mk.start { background: color-mix(in srgb, var(--on) 22%, var(--surface-1)); box-shadow: inset 2px 0 0 var(--on); }
   .mk span { position: absolute; left: 4px; top: 50%; transform: translateY(-50%); white-space: nowrap; z-index: 1; pointer-events: none; font-weight: 600; }
-  .mk.sel { outline: 2px solid var(--on); outline-offset: -2px; }
+  .mk.cur { outline: 2px solid var(--on); outline-offset: -2px; }
   .mk-name { height: 22px; color: var(--text-2); border-left-color: transparent; }
   .cell.erasing { touch-action: none; cursor: crosshair; }
   .cell.wipe { background: repeating-linear-gradient(45deg, var(--danger) 0 4px, transparent 4px 8px); }
   .markf { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-  .markf input { flex: 1; min-width: 8em; min-height: var(--ctl); }
-  .markf button { min-height: var(--ctl); padding: 0 10px; }
-  .recarr.on { background: var(--record); border-color: var(--record); color: var(--on-record); }
+  .markf input { flex: 1; min-width: 8em; }
+  .markf button { padding: 0 10px; }
+  .recarr.on { background: var(--record); color: var(--on-record); }
   .rec-hint { color: var(--danger); }
   .cell { height: var(--cell); width: 100%; min-width: var(--cell); padding: 0; border: 0; border-radius: 0; background: var(--surface-1); font-size: var(--fs-label); color: var(--on-track); font-weight: 600; }
   .cell.blk { background: var(--c); }
   .cell.blk:not(.last) { margin-right: -1px; }
   .cell.now:not(.blk) { background: var(--surface-2); }
   .cell.now.blk { filter: brightness(1.25); }
-  .cell.sel { outline: 3px solid var(--on); outline-offset: -3px; z-index: 0; }
+  .cell.cur { outline: 3px solid var(--on); outline-offset: -3px; z-index: 0; }
   .panel { min-height: 140px; display: flex; flex-direction: column; gap: 6px; }
   .what { font-size: var(--fs-body); }
   .btns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
-  .hint { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
   button:disabled { opacity: 0.4; }
 </style>

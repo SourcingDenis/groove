@@ -122,16 +122,12 @@
 <style>
   .pump { display: flex; flex-direction: column; gap: 8px; }
   .shapes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
-  .shapes button, .seg button { min-width: 0; padding: 0 2px; min-height: var(--ctl); }
-  .seg { display: flex; gap: 4px; }
-  .seg button { flex: 1; }
-  .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
-  .pad { position: relative; height: 150px; border: 1px solid var(--border); border-radius: var(--r-ctl); background: var(--surface-2); overflow: hidden; touch-action: none; cursor: crosshair; }
+  .shapes button, .seg button { min-width: 0; padding: 0 2px; }
+  .pad { position: relative; height: 150px; border-radius: var(--r-ctl); background: var(--surface-2); overflow: hidden; touch-action: none; cursor: crosshair; }
   svg { display: block; width: 100%; height: 100%; }
   line { stroke: var(--border); vector-effect: non-scaling-stroke; }
-  .area { fill: var(--accent); opacity: .16; }
-  .line { fill: none; stroke: var(--accent); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+  .area { fill: var(--c, var(--text-1)); opacity: .16; }
+  .line { fill: none; stroke: var(--c, var(--text-1)); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
   .pad i { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--on); pointer-events: none; }
-  .hint { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
   .warn { color: var(--text-1); }
 </style>

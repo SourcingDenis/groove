@@ -14,6 +14,7 @@
   import type { Store } from '../store/store';
   import { STOP } from '../engine/sequencer';
   import { MANY_TRACKS, MAX_TRACKS, NEW_TRACKS, type NewTrack } from '../tracks';
+  import { trackColor } from './color';
 
   interface Props {
     project: Project;
@@ -69,7 +70,7 @@
     const len = clipLen(project, c, s);
     return ((st.pos % len) + 1) / len;
   };
-  const color = (c: { color: number }) => `var(--clip-${c.color % CLIP_COLORS})`;
+  const color = trackColor;
 
   // --- clip gestures: tap launches on release, hold opens the menu ---
   let menu = $state<{ col: string; scene: number } | null>(null);
@@ -239,7 +240,7 @@
           class:has
           class:playing={isPlaying(c, s)}
           class:queued={isQueued(c, s)}
-          class:sel={c.tracks.includes(selTrack) && project.current === s}
+          class:picked={c.tracks.includes(selTrack) && project.current === s}
           style:--c={color(c)}
           aria-label={`${nameOf(c)}, ${pt.name}: ${has ? tl('clip') : tl('empty')}`}
           onpointerdown={(e) => down(e, c, s)}
@@ -313,7 +314,7 @@
       {#each Array.from({ length: CLIP_COLORS }) as _, n}
         <button
           class="swatch"
-          class:sel={c.color === n}
+          class:cur={c.color === n}
           style:background={`var(--clip-${n})`}
           aria-label={tl('Colour {n}', { n: n + 1 })}
           aria-pressed={c.color === n}
@@ -327,80 +328,54 @@
 <style>
   .page { display: flex; flex-direction: column; gap: 6px; }
   .bar { display: flex; gap: 6px; align-items: center; }
-  .quant { display: flex; align-items: center; gap: 8px; flex: 1; font-size: var(--fs-body); color: var(--text-2); }
-  .quant select { flex: 1; min-height: var(--ctl); font-size: var(--fs-body); }
-  .stopall { min-height: var(--ctl); min-width: 76px; }
-  .fold { min-height: var(--ctl); white-space: nowrap; }
-  .gen { color: var(--accent); border-color: var(--accent); white-space: nowrap; font-weight: 600; }
+  .quant { display: flex; align-items: center; gap: 8px; flex: 1; color: var(--text-2); }
+  .quant select { flex: 1; }
+  .stopall { min-width: 76px; }
+  .fold, .gen { white-space: nowrap; }
   .pager { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; }
-  .pager button { min-height: var(--ctl); }
-  .pager .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
 
-  .grid {
-    display: grid;
-    grid-template-columns: max(calc(var(--ctl) + 4px), 40px) repeat(var(--n), minmax(0, 1fr));
-    gap: 2px;
-    background: var(--surface-1);
-    border: 1px solid var(--border);
-    border-radius: var(--r-panel);
-    padding: 2px;
-  }
-  .head { display: flex; flex-direction: column; gap: 2px; min-width: 0; border-top: 4px solid var(--c); background: var(--surface-2); }
-  .head:has(+ .scene) { border-top-right-radius: max(0px, calc(var(--r-panel) - 3px)); }
-  .name { font-size: var(--fs-label); line-height: 20px; height: 20px; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
-  .stop { min-height: var(--ctl); padding: 0; font-size: var(--fs-body); }
-  .stop.stopping { outline: 2px solid var(--accent); outline-offset: -2px; animation: blink .5s steps(2) infinite; }
+  .grid { display: grid; grid-template-columns: max(calc(var(--ctl) + 4px), 40px) repeat(var(--n), minmax(0, 1fr)); gap: 3px; background: var(--surface-1); border-radius: var(--r-panel); padding: 4px; }
+  .head { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .name { font-size: var(--fs-label); font-weight: 600; line-height: 22px; height: 22px; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; color: var(--c); }
+  .stop { padding: 0; }
+  .stop.stopping { outline: 2px solid var(--now); outline-offset: -2px; animation: blink .5s steps(2) infinite; }
   .stop:disabled { opacity: .35; }
 
-  .scene { min-height: 52px; padding: 0; display: flex; align-items: center; justify-content: center; gap: 3px; min-width: 0; }
-  .scene .tri { font-size: var(--fs-label); color: var(--text-2); }
-  .scene .num { font-size: var(--fs-body); font-weight: 600; }
-  .scene.live { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
-  .scene.live .tri { color: var(--on-selected); }
-  .scene.queued { outline: 2px solid var(--accent); outline-offset: -2px; animation: blink .5s steps(2) infinite; }
+  .scene { min-height: 52px; padding: 0; display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; }
+  .scene .tri { color: var(--text-2); }
+  .scene.live { background: var(--on); color: var(--on-text); }
+  .scene.live .tri { color: inherit; }
+  .scene.queued { outline: 2px solid var(--now); outline-offset: -2px; animation: blink .5s steps(2) infinite; }
 
-  .slot {
-    position: relative; min-width: 0; min-height: 52px; padding: 0; overflow: hidden;
-    background: var(--surface-2); border-radius: var(--r-cell);
-    touch-action: manipulation; -webkit-touch-callout: none; user-select: none;
-  }
-  .slot.has { background: color-mix(in srgb, var(--c) 45%, var(--surface-2)); border-color: transparent; color: var(--text-1); }
+  /* a clip is dim until it sounds; then it has the whole colour of its track */
+  .slot { position: relative; min-width: 0; min-height: 52px; padding: 0; overflow: hidden; border-radius: var(--r-cell); -webkit-touch-callout: none; user-select: none; }
+  .slot.has { background: color-mix(in srgb, var(--c) 30%, var(--surface-1)); }
   .slot.playing { background: var(--c); color: var(--on-track); }
-  .slot.sel { box-shadow: inset 0 0 0 2px var(--text-1); }
-  .slot.queued { outline: 2px solid var(--accent); outline-offset: -2px; animation: blink .5s steps(2) infinite; }
-  .glyph { font-size: var(--fs-body); }
-  .fol { position: absolute; right: 4px; top: 2px; font-style: normal; font-size: var(--fs-label); font-weight: 700; opacity: .8; pointer-events: none; }
+  .slot.picked { box-shadow: inset 0 0 0 2px var(--text-1); }
+  .slot.queued { outline: 2px solid var(--now); outline-offset: -2px; animation: blink .5s steps(2) infinite; }
+  .fol { position: absolute; right: 4px; top: 2px; font-style: normal; font-size: var(--fs-label); opacity: .8; pointer-events: none; }
   .follow { display: flex; flex-direction: column; gap: 6px; }
-  .follow .lbl { font-size: var(--fs-body); color: var(--text-2); }
+  .follow .lbl, .follow .lbl2 { color: var(--text-2); }
   .follow .opts { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-  .follow .opts button { min-height: var(--ctl); padding: 0 8px; font-size: var(--fs-body); }
-  .follow .opts button.sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
-  .follow .lbl2 { font-size: var(--fs-body); color: var(--text-2); }
   .plus { font-size: var(--fs-display); color: var(--text-2); }
-  .prog { position: absolute; left: 0; bottom: 0; height: 5px; background: var(--text-1); opacity: .55; pointer-events: none; }
-  .hint { margin: 2px 4px 0; font-size: var(--fs-label); }
+  .prog { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--on-track); opacity: .6; pointer-events: none; }
+  .hint { margin: 2px 4px 0; }
   .dim { color: var(--text-2); }
   @keyframes blink { 50% { outline-color: transparent; } }
   @media (prefers-reduced-motion: reduce) { .slot.queued, .scene.queued, .stop.stopping { animation: none; } }
 
   .scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 30; }
-  .sheet {
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; max-width: 480px; margin: 0 auto;
-    background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel) var(--r-panel) 0 0;
-    padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px;
-  }
-  header { display: flex; align-items: center; gap: 6px; font-size: var(--fs-body); }
-  header .close { margin-left: auto; min-width: var(--ctl); min-height: var(--ctl); }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; max-width: 480px; margin: 0 auto; background: var(--surface-1); border-radius: var(--r-panel) var(--r-panel) 0 0; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
+  header { display: flex; align-items: center; gap: 6px; }
+  header .close { margin-left: auto; }
   .actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px; }
-  .actions button { min-height: var(--ctl); }
   .colors { display: flex; flex-wrap: wrap; gap: 4px; }
-  .swatch { width: var(--ctl); height: var(--ctl); min-width: var(--ctl); padding: 0; border-radius: var(--r-ctl); border: 2px solid var(--border); }
-  .swatch.sel { border-color: var(--text-1); box-shadow: inset 0 0 0 2px var(--surface-0); }
+  .swatch { width: var(--ctl); height: var(--ctl); padding: 0; }
+  .swatch.cur { box-shadow: 0 0 0 2px var(--surface-1), 0 0 0 4px var(--text-1); }
   .mgr { margin: 4px 0 8px; font-size: var(--fs-label); }
-  .mgr summary { cursor: pointer; padding: 6px 2px; }
   .mgr ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
   .mgr li { display: flex; gap: 6px; align-items: center; border-left: 4px solid var(--c); padding-left: 6px; }
-  .mgr .nm { flex: 1; min-width: 0; min-height: var(--ctl, 36px); }
-  .mgr button { min-width: 36px; min-height: var(--ctl, 36px); }
+  .mgr .nm { flex: 1; min-width: 0; }
+  .mgr button { min-width: 36px; }
   .mgr .add { display: flex; gap: 8px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
 </style>

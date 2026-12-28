@@ -210,12 +210,11 @@
 {/if}
 
 <style>
-  input { min-width: 0; min-height: var(--ctl); font: inherit; color: var(--text-1); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); padding: 0 10px; user-select: text; -webkit-user-select: text; }
+  input { min-width: 0; padding: 0 10px; user-select: text; -webkit-user-select: text; }
   p { margin: 0; font-size: var(--fs-body); color: var(--text-2); }
-  .err { color: var(--danger); }
   .head { display: flex; gap: 6px; }
   .head .main { flex: 1; }
-  .main { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
+  .main { background: var(--on); color: var(--on-text); }
   span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
   li { display: grid; grid-template-columns: var(--ctl) 1fr auto; gap: 8px; align-items: center; font-size: var(--fs-body); }

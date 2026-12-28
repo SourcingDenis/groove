@@ -56,16 +56,12 @@
 </dialog>
 
 <style>
-  .sheet {
-    padding: 0; border: 1px solid var(--border); border-radius: var(--r-panel); background: var(--surface-0); color: var(--text-1);
-    width: min(560px, 100vw - 16px); max-height: calc(100dvh - 16px); margin: auto;
-  }
+  .sheet { padding: 0; border-radius: var(--r-panel); background: var(--surface-0); color: var(--text-1); width: min(560px, 100vw - 16px); max-height: calc(100dvh - 16px); margin: auto; }
   .sheet.wide { width: min(760px, 100vw - 16px); height: min(860px, 100dvh - 32px); }
   .sheet::backdrop { background: var(--scrim); }
   .sheet[open] { display: flex; flex-direction: column; }
   header { display: flex; align-items: center; justify-content: space-between; padding: 6px 6px 6px 14px; background: var(--surface-1); border-bottom: 1px solid var(--border); flex: 0 0 auto; }
   h2 { margin: 0; font-size: var(--fs-value); }
-  .x { min-width: var(--ctl); }
   .body { overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
 
   /* phones (the rule of src/ui/layout.ts PHONE_QUERY): a bottom sheet, with a grabber, clear of the home bar */
