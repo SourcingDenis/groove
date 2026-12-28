@@ -82,6 +82,14 @@
 </script>
 
 {#snippet tools()}
+  {#if kind === 'sampler'}
+    {@const t = project.tracks[track]}
+    <div class="trow">
+      <span class="cap">{tl('Slices')}</span>
+      <button disabled={!t.sample || t.slices < 2} onclick={() => { store.scatterClip(track, scene, newSeed()); notifyUndo(tl('Slices scattered over the clip'), store); }}>{tl('Scatter slices')}</button>
+    </div>
+    <p class="hint">{tl('Running 16ths, a different slice on each step; some play only now and then, so the loop keeps changing. Every press writes a new one over the clip.')}</p>
+  {/if}
   {#if !has}
     <p class="hint">{tl('This slot is empty: add some notes first.')}</p>
   {:else}

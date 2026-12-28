@@ -127,6 +127,23 @@ export const GENRES: Genre[] = [
       ],
     },
   },
+  {
+    // after Carl Finlow: a syncopated 808 under short bass notes, cold wide chords and a line that calls and answers
+    id: 'electro', label: 'Electro', bpm: 126, key: { root: 6, scale: 'minor' }, density: 0.6, swing: 0, mood: 'melancholy',
+    styles: { drums: 'electro', bass: 'pulse', chords: 'swell', melody: 'callresponse' },
+    sound: {
+      kit: '808x', presets: { bass: 'ebmx', lead: 'digitalx', chord: 'wavepadx', bell: 'bellx' },
+      mix: {
+        kick: { vol: -2 }, snare: { vol: -5 }, hat: { vol: -13 },
+        bass: { vol: -7, tone: 0.6, duck: 0.45 }, chord: { vol: -11, tone: 0.6, duck: 0.3 }, lead: { vol: -18, sendB: 0.2 },
+      },
+      fx: [
+        { kind: 'chord', device: 'phaser', params: { rate: 0.12, depth: 2.5, base: 350, mix: 0.35 } },
+        { kind: 'lead', device: 'delay', params: { time: 2, feedback: 0.4, damp: 3800, thin: 350, mode: 1, mix: 0.25 } },
+      ],
+      lfos: [{ kind: 'chord', target: 'tone', shape: 'sine', rate: 64, depth: 0.25 }],
+    },
+  },
   // the underground ones: each brings the sound it needs, not just a tempo
   {
     id: 'dubtechno', label: 'Dub techno', bpm: 122, key: { root: 2, scale: 'minor' }, density: 0.4, swing: 0, mood: 'hypnotic',

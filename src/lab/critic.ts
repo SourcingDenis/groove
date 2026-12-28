@@ -72,6 +72,18 @@ function bassUnderMelody(bass: GenHit[], melody: GenHit[] | undefined): number {
   return ws.reduce((a, x) => a + sound(pc(x.pc - Math.min(...soundingAt(bass, x.step).notes))) * x.w, 0) / tot;
 }
 
+/**
+ * A line in its own slot of the spectrum: 1 for notes on or above the top of the chord sounding in their bar,
+ * down to 0 for a fifth or more inside the voicing.
+ */
+function aboveChords(hits: GenHit[], chords: number[][] | undefined): number {
+  const s = hits.flatMap((h) => {
+    const notes = chords?.[Math.floor(h.step / 16) % chords.length];
+    return notes?.length ? [clamp((Math.min(...h.notes) - Math.max(...notes) + 7) / 7, 0, 1)] : [];
+  });
+  return s.length ? mean(s) : 0.5;
+}
+
 /** How much the bars of a line repeat each other: the share of onsets (with pitch class) that come back. */
 function selfSimilarity(hits: GenHit[], bars: number): number {
   const span = bars > 1 ? 16 : 8;
@@ -93,8 +105,8 @@ export const FEATURES: Record<Role, readonly string[]> = {
   beat: ['kickDensity', 'fourFloor', 'backbeat', 'hatDensity', 'kickSync', 'ghosts', 'turn', 'bassLock', 'uncertain'],
   bass: ['density', 'rests', 'sync', 'kickLock', 'downbeat', 'tonic', 'chordFit', 'movement', 'range', 'repeat', 'slides', 'uncertain', 'melodyFit'],
   chords: ['hitsPerBar', 'rests', 'smooth', 'rootFit', 'spread', 'low', 'leadRoom', 'changes', 'repeat', 'uncertain', 'melodyFit'],
-  lead: ['density', 'rests', 'sync', 'chordFit', 'movement', 'leaps', 'range', 'repeat', 'motif', 'ending', 'bassRoom', 'lenVar', 'uncertain'],
-  bells: ['density', 'rests', 'chordFit', 'leadClash', 'above', 'movement', 'range', 'motif', 'uncertain'],
+  lead: ['density', 'rests', 'sync', 'chordFit', 'movement', 'leaps', 'range', 'repeat', 'motif', 'ending', 'bassRoom', 'lenVar', 'uncertain', 'register'],
+  bells: ['density', 'rests', 'chordFit', 'leadClash', 'above', 'movement', 'range', 'motif', 'uncertain', 'register'],
 };
 export type Features = Record<string, number>;
 
@@ -175,6 +187,7 @@ export function partFeatures(role: Role, part: Part, ctx: SceneContext, key: Key
       ending,
       bassRoom: hits.length ? hits.filter((h) => Math.min(...h.notes) < 52).length / cnt : 0,
       lenVar: clamp(stdev(hits.map((h) => h.len)) / 2, 0, 1),
+      register: aboveChords(hits, ctx.chords),
     };
   }
   // bells
@@ -190,6 +203,7 @@ export function partFeatures(role: Role, part: Part, ctx: SceneContext, key: Key
     range: base.range,
     motif,
     uncertain,
+    register: aboveChords(hits, ctx.chords),
   };
 }
 
@@ -266,6 +280,7 @@ export const TERM_LABELS: Record<string, string> = {
   answer: 'answers the lead',
   above: 'above the lead',
   underMelody: 'under the melody',
+  register: 'its own register',
   withMelody: 'consonant with the melody',
 };
 
@@ -337,6 +352,7 @@ function priorTerms(role: Role, f: Features, ctx: SceneContext, mood: MoodId, de
         ending: [f.ending, 5],
         mud: [1 - f.bassRoom, 5],
         lengths: [sweet(f.lenVar, 0.05, 0.2, 0.7, 1.01), 3],
+        register: [f.register, ctx.chords ? 6 : 0],
         doubt: [sweet(f.uncertain, -0.01, 0.03, 0.3, 0.55), 2],
       };
     }
@@ -348,6 +364,7 @@ function priorTerms(role: Role, f: Features, ctx: SceneContext, mood: MoodId, de
         harmony: [f.chordFit, ctx.chords || ctx.bassRoots ? 8 : 2],
         answer: [1 - f.leadClash, ctx.lead ? 10 : 0],
         above: [f.above, ctx.lead ? 5 : 0],
+        register: [f.register, ctx.chords ? 4 : 0],
         flow: [sweet(f.movement, 0.05, 0.15, 0.6, 0.9), 3],
         span: [sweet(f.range, 0.05, 0.15, 0.55, 0.85), 3],
         motif: [sweet(f.motif, 0.05, 0.3, 1, 1.01), 4],
@@ -393,6 +410,10 @@ export function learn(t: PartTaste, x: number[], kept: boolean, k = 1): PartTast
 const TASTE_KEY = 'groove.critic.tastes.v1';
 const local = (): Storage | undefined => (typeof localStorage === 'undefined' ? undefined : localStorage);
 
+/** A vector saved before measures were added at the end of a role's list, filled up to the length of today's. */
+const grown = (x: number[], dim: number, fill: number) => (x.length >= OLD_DIM_MIN && x.length < dim ? [...x, ...Array<number>(dim - x.length).fill(fill)] : x);
+const OLD_DIM_MIN = 9;
+
 export function loadTastes(storage: Pick<Storage, 'getItem'> | undefined = local()): Tastes {
   const out = emptyTastes();
   try {
@@ -401,8 +422,9 @@ export function loadTastes(storage: Pick<Storage, 'getItem'> | undefined = local
     for (const r of ROLES) {
       const t = saved[r];
       const dim = FEATURES[r].length;
-      if (t && t.v === 1 && Array.isArray(t.w) && t.w.length === dim && t.w.every(Number.isFinite) && Number.isFinite(t.b) && Number.isFinite(t.n) && Array.isArray(t.ex)) {
-        out[r] = { ...t, ex: t.ex.filter((e) => Array.isArray(e.x) && e.x.length === dim && (e.y === 0 || e.y === 1)).slice(-MAX_EX) };
+      if (t && t.v === 1 && Array.isArray(t.w) && Array.isArray(t.ex) && grown(t.w, dim, 0).length === dim && t.w.every(Number.isFinite) && Number.isFinite(t.b) && Number.isFinite(t.n)) {
+        const ex = t.ex.flatMap((e) => (Array.isArray(e.x) && (e.y === 0 || e.y === 1) && grown(e.x, dim, 0.5).length === dim ? [{ ...e, x: grown(e.x, dim, 0.5) }] : []));
+        out[r] = { ...t, w: grown(t.w, dim, 0), ex: ex.slice(-MAX_EX) };
       }
     }
   } catch { /* a broken entry starts over */ }
@@ -552,7 +574,7 @@ export function loadLedger(storage: Pick<Storage, 'getItem'> | undefined = local
   try {
     const raw = storage?.getItem(LEDGER_KEY);
     const a = raw ? (JSON.parse(raw) as Entry[]) : [];
-    return Array.isArray(a) ? a.filter((e) => e && ROLES.includes(e.role) && Array.isArray(e.sig) && Array.isArray(e.x) && Array.isArray(e.tracks) && Number.isFinite(e.at)).slice(-MAX_ENTRIES) : [];
+    return Array.isArray(a) ? a.filter((e) => e && ROLES.includes(e.role) && Array.isArray(e.sig) && Array.isArray(e.x) && Array.isArray(e.tracks) && Number.isFinite(e.at)).map((e) => ({ ...e, x: grown(e.x, FEATURES[e.role].length, 0.5) })).slice(-MAX_ENTRIES) : [];
   } catch { return []; }
 }
 export function saveLedger(l: Entry[], storage: Pick<Storage, 'setItem'> | undefined = local()): void {
