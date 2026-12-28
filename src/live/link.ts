@@ -151,6 +151,9 @@ export class Link {
   /** The session's exact tempo; null while there is none to follow. */
   get bpm(): number | null { return this.status === 'on' ? this.clock.bpm : null; }
 
+  /** The session's beat at `ms`, for what only looks at it (the visuals); null while there is none. */
+  beatAt(ms: number): number | null { return this.status === 'on' ? this.clock.beatAt(ms) : null; }
+
   /** Groove is about to start, at `earliest` or later: tells the session, and waits until it knows where the bar is. */
   async prepare(earliest: number) {
     if (this.bpm === null) return;

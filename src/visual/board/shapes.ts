@@ -316,6 +316,61 @@ export function drawSong(c: C, r: Rect, v: SongView) {
   }
 }
 
+export interface EnergyView {
+  title: string;
+  /** right of the title, and under it */
+  count: string;
+  sub: string;
+  /** how loud each bar was, 0..1, the newest last; `of` of them fit */
+  bars: number[];
+  of: number;
+  /** how far into the newest bar, 0..1 */
+  into: number;
+}
+/** The last bars of sound from outside: where the song strip stands, with the newest at the right. */
+export function drawEnergy(c: C, r: Rect, v: EnergyView) {
+  const top = cellTop(r);
+  const head = top - r.y;
+  const right = Math.min(r.w * 0.42, 420);
+  c.textBaseline = 'alphabetic';
+  c.textAlign = 'left';
+  c.fillStyle = INK.white;
+  fit(c, v.title, head * 0.86, r.w - right - 16, 600);
+  c.fillText(v.title, r.x, top - head * 0.2);
+  c.textAlign = 'right';
+  c.fillStyle = INK.now;
+  fit(c, v.count, Math.min(20, head * 0.33), right, 600, DIGITS);
+  c.fillText(v.count, r.x + r.w, r.y + head * 0.38);
+  c.fillStyle = INK.grey;
+  fit(c, v.sub, Math.min(16, head * 0.27), right, 500);
+  c.fillText(v.sub, r.x + r.w, r.y + head * 0.76);
+
+  const h = r.y + r.h - top;
+  const w = r.w / v.of;
+  // what is within 21 dB of the loudest of them is seen (the level runs over 60 dB)
+  const loud = Math.max(0.35, ...v.bars);
+  const first = v.of - v.bars.length;
+  v.bars.forEach((b, i) => {
+    const last = i === v.bars.length - 1;
+    const e = Math.min(1, Math.max(0.04, (b - (loud - 0.35)) / 0.35));
+    const x = r.x + (first + i) * w;
+    const y = top + h - 2 - e * (h - 6);
+    c.fillStyle = last ? INK.ember : INK.part;
+    c.fillRect(x, y, Math.max(1, w - 3), top + h - y);
+    c.strokeStyle = last ? INK.white : INK.dim;
+    c.lineWidth = 1;
+    c.strokeRect(x + 0.5, y + 0.5, Math.max(1, w - 4), top + h - y - 1);
+  });
+  // a mark every four bars, where the phrases begin
+  c.strokeStyle = INK.line;
+  c.beginPath();
+  for (let k = 0; k <= v.of; k += 4) { const x = r.x + k * w - 1.5; c.moveTo(x, top + h - 8); c.lineTo(x, top + h); }
+  c.stroke();
+  const px = r.x + (v.of - 1) * w + (w - 3) * v.into;
+  c.fillStyle = INK.now;
+  c.fillRect(px - 1, top - 2, 2, h + 4);
+}
+
 export function drawFoot(c: C, r: Rect, left: string, right: string) {
   c.textBaseline = 'middle';
   c.fillStyle = INK.dim;

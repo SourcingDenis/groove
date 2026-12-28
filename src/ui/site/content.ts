@@ -171,7 +171,7 @@ export function features(): Feature[] {
         { t: tl('Capture'), d: tl('Played something good with nothing recording? Capture turns the last phrase into a clip.') },
         { t: tl('XY pad, FILL and repeat'), d: tl('Filter, delay throw and reverb wash under one finger; hold FILL, or repeat in 1/4, 1/8 and 1/16.') },
         { t: tl('Motion'), d: tl('Tilt the phone to move the effect, knock on it to hit a drum, shake it to mutate the sound.') },
-        { t: tl('Visuals'), d: tl('A full-screen scene that moves with the music: the kick zooms, the bass warps, the highs flicker.') },
+        { t: tl('Visuals'), d: tl('Pictures that move with the music: Groove’s, or anything the computer or an audio input plays. A clean window for the projector.') },
         { t: tl('MIDI'), d: tl('Play notes from a controller, learn knobs, send or follow a tempo clock.') },
       ],
       where: [tl('Pads')],

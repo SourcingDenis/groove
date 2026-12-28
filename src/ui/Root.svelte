@@ -68,6 +68,10 @@
     if (route.name === 'app' && !App) void import('./App.svelte').then((m) => (App = m.default));
   });
 
+  // and the visuals alone, for a second screen
+  let Show = $state<Component | null>(null);
+  $effect(() => { if (route.name === 'show' && !Show) void import('./Show.svelte').then((m) => (Show = m.default)); });
+
   // so does the knowledge base, with everything its articles are built from
   let HelpPage = $state<Component<{ id: string | null }> | null>(null);
   let helpFailed = $state(false);
@@ -89,7 +93,7 @@
   function onHash() {
     const next = read();
     // leaving the running app: reload, so its audio engine and timers stop cleanly
-    if (route.name === 'app' && next.name !== 'app') { location.reload(); return; }
+    if ((route.name === 'app' || route.name === 'show') && next.name !== route.name) { location.reload(); return; }
     route = next;
     void toSection();
   }
@@ -109,7 +113,8 @@
       const id = route.id;
       const f = features().find((x) => x.id === id);
       document.title = f ? `${f.title} · Groove` : base;
-    } else if (route.name === 'how') document.title = `${tl('How it works')} · Groove`;
+    } else if (route.name === 'show') document.title = `${tl('Visuals')} · Groove`;
+    else if (route.name === 'how') document.title = `${tl('How it works')} · Groove`;
     else if (route.name === 'devices') document.title = `${tl('Devices for Ableton Live')} · Groove`;
     else if (route.name === 'help') { if (!route.id) document.title = `${tl('Knowledge base')} · Groove`; } // an article sets its own (HelpBrowser)
     else if (route.name !== 'beats') document.title = base; // a beat sets its own (BeatsPage)
@@ -121,6 +126,8 @@
 
 {#if route.name === 'app'}
   {#if App}<App />{:else}<div class="loading" role="status">Groove…</div>{/if}
+{:else if route.name === 'show'}
+  {#if Show}<Show />{:else}<div class="loading" role="status">Groove…</div>{/if}
 {:else}
   <!-- every link into the app throws confetti; for who is not signed in it leads to Google -->
   <div class="site" bind:this={site}>

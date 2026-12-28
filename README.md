@@ -321,7 +321,12 @@ ignored. It is known by its screen, so a browser with "Desktop site" on does not
 
 ## Visuals (Lumen)
 
-A WebGL scene that moves with the music: **Visuals** in the computer's top bar, or **Visuals** on top of the Pads on a phone or tablet.
+A picture that moves with the music: **Visuals** in the computer's top bar, or **Visuals** on top of the Pads on a phone or tablet.
+It follows Groove, or sound from outside it (`src/visual/input.ts`): **Computer sound**, the audio that comes with sharing the screen (Chrome and
+Edge; on a Mac Chrome 141+ and macOS 14.2+), or an **Audio input** (a microphone, an interface, BlackHole). Outside sound is only read: it is
+never played back, recorded or sent. Its beat comes from Ableton Link (the Groove Link program) or from **Tap** (`src/visual/clock.ts`).
+**Second screen** opens `#/show` (`src/ui/Show.svelte`), the picture alone for a projector or OBS: it follows the window that opened it, with its
+scene and intensity, and can also take the computer's sound or an input by itself.
 `src/visual/signal.ts` turns the analyser (bass/mid/high, spectral flux, beat) and the sequencer's own hits
 (`engine.onHit`, so a kick is a kick, not a guess) into smooth envelopes, and a map (`DEFAULT_MAP`: kick → zoom,
 bass → warp, brightness → hue, highs → glitch, …) turns those into scene parameters. Scenes are fragment shaders
@@ -338,3 +343,5 @@ It is played too (`src/ui/BoardControls.svelte`): a tap on a part goes there on 
 (no kick, no bass) work while held. All this lives in the engine's `stage` (`src/live/stage.ts`) for as long as the music plays: the project, its loop
 and the undo history are not touched. The buttons fade after 2 s, and the touch that brings them back presses nothing. Where a browser gives an
 element no full screen (iPhone), the picture is laid over the page.
+For outside sound the rings are six bands of the spectrum, with what is heard in each written step by step (`board/live.ts`), and the strip is the
+loudness of the last 32 bars.

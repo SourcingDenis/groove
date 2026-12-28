@@ -67,6 +67,15 @@ export interface Ring {
   slots: (Note | null)[];
 }
 
+/** A note that has been heard: how many steps of it have sounded, and how lit it still is (full at the hit, calmer while held). */
+export function glow(f: { at: number; note: Note | null } | undefined, now: number, stepMs: number) {
+  if (!f) return null;
+  const steps = (now - f.at) / stepMs;
+  // gone soon after it ends
+  const over = Math.max(0, steps - (f.note?.len ?? 1));
+  return { note: f.note, steps, heat: (0.55 + 0.45 * Math.exp(-steps)) * Math.exp(-over * stepMs / 260) };
+}
+
 /** Steps behind the playhead that still show what was played; the others already show what comes. */
 export const TRAIL = 4;
 

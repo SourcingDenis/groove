@@ -62,7 +62,7 @@
   import { applyUpdate, install, isIos, keepAwake, onPwa } from '../pwa/pwa';
   import Tour from './Tour.svelte';
   import Visuals from './Visuals.svelte';
-  import { SignalTracker } from '../visual/signal';
+  import { publishStage, type GrooveStage } from '../visual/sources';
   import DesktopShell from './desktop/DesktopShell.svelte';
   import { isDesktop, layout } from './layout.svelte';
   import { dismissHint, hintSeen, markTourSeen, PHONE_TOUR, tourSeenVersion, tourSteps, tourToOffer, type TourMode, type TourStep } from '../tour';
@@ -86,9 +86,20 @@
   store.onBlocked = () => notify(tl('Sketching: nothing gets deleted until the timer ends.'), 3000);
   const engine = new Engine(store);
   const performer = new Performer(engine, store);
-  const tracker = new SignalTracker();
-  let boardHit: ((track: number, vel: number) => void) | null = null;
-  engine.onHit = (t, v) => { tracker.hit(t, v, store.get().tracks[t]?.kind === 'kick'); boardHit?.(t, v); };
+  // what the visuals draw from: here, and in the window on a second screen (ui/Show.svelte)
+  const hitListeners = new Set<(track: number, vel: number, kick: boolean) => void>();
+  engine.onHit = (t, v) => {
+    const kick = store.get().tracks[t]?.kind === 'kick';
+    for (const fn of hitListeners) try { fn(t, v, kick); } catch { /* a window that has gone */ }
+  };
+  const visualStage: GrooveStage = {
+    bins: () => engine.bins(),
+    level: () => engine.master().level,
+    scope: () => engine.scope(),
+    view: () => ({ project: store.get(), pos, playing, ahead: { jump: engine.stage.jump, hold: engine.stage.hold }, queued: playing ? engine.queuedPattern : null }),
+    onHit: (fn) => { hitListeners.add(fn); return () => void hitListeners.delete(fn); },
+  };
+  publishStage(visualStage);
   store.paramHook = (t, p, v) => performer.move(t, p, v);
   store.takeKey = () => performer.takeKey();
   const library = new Library(store);
@@ -572,7 +583,9 @@
     // stopping ends the take, so the next ● REC starts one
     if (rec && !playing) setRec(false);
   };
-  $effect(() => keepAwake(playing));
+  // the screen stays on while music plays, or is being listened to for the visuals
+  let listening = $state(false);
+  $effect(() => keepAwake(playing || listening));
   onMount(() => installRanges(document));
   // projects follow the account; sync never swaps the open one under someone's hands
   let libraryReady = $state(false);
@@ -939,7 +952,7 @@
 {#snippet performPane()}
     {#if visuals}
       <button class="back" onclick={() => (visuals = false)}><Icon name="arrow-left" /> {tl('Back to Pads')}</button>
-      <Visuals {engine} {store} {tracker} {project} {pos} {playing} onHits={(fn) => (boardHit = fn)} onPlayFrom={(b) => void playFrom(b)} onToggle={() => void toggle()} />
+      {@render visualsScreen(true)}
     {:else}
       <LivePage {project} {store} {engine} {playingPattern} {queued} onPick={pickPattern} pos={pos.pos}
         {performer} {rec} onRec={() => void toggleRec()} {canCapture} onCapture={capture} {playTarget} onPlayTarget={pickPlayTarget} {playOctave} onPlayOctave={(o) => (playOctave = o)}
@@ -947,9 +960,14 @@
     {/if}
 {/snippet}
 
+{#snippet visualsScreen(secondScreen: boolean)}
+    <Visuals {engine} stage={visualStage} {link} linkState={linkVersion} {project} {pos} {playing} {secondScreen}
+      onPlayFrom={(b) => void playFrom(b)} onToggle={() => void toggle()} onListening={(on) => (listening = on)} />
+{/snippet}
+
 <!-- the phone opens the visuals as a screen of its own, from the pads -->
 {#snippet visualsPane()}
-    <Visuals {engine} {store} {tracker} {project} {pos} {playing} onHits={(fn) => (boardHit = fn)} onPlayFrom={(b) => void playFrom(b)} onToggle={() => void toggle()} />
+    {@render visualsScreen(false)}
 {/snippet}
 
 {#snippet topBar()}
