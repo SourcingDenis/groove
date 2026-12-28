@@ -15,6 +15,7 @@
   import Icon from './Icon.svelte';
   import Knob from './simple/Knob.svelte';
   import WavePad from './WavePad.svelte';
+  import { trackColor } from './color';
 
   interface Props { project: Project; store: Store; engine: Engine; index: number }
   let { project, store, engine, index }: Props = $props();
@@ -27,7 +28,7 @@
   const machines = $derived(MACHINES[track.kind as LabKind] ?? []);
   let picked = $state('osc');
   const part = $derived(parts.some((s) => s.id === picked) ? picked : parts[0]?.id);
-  const color = $derived(`var(--clip-${track.color % 14})`);
+  const color = $derived(trackColor(track));
   const spec = $derived(machine === 'synth' ? synthSpec(cfg as SynthCfg) : null);
 
   // A turning knob asks for a new patch on every frame. Most of them the playing voice just takes; some need a voice of
@@ -180,12 +181,11 @@
 <style>
   .panel { container-type: inline-size; display: flex; flex-direction: column; gap: var(--s-2); }
   .head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-  .seg { display: flex; flex: 1 1 180px; padding: 2px; border-radius: var(--r-ctl); background: var(--surface-0); border: 1px solid var(--divider); }
-  .seg button { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text-2); padding: 0 4px; }
-  .seg button.sel { background: var(--c); color: var(--on-track); font-weight: 600; }
+  .seg { flex: 1 1 180px; }
+  .seg button { padding: 0 4px; }
   .do { flex: 1 1 auto; white-space: nowrap; }
   .views { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
-  .view { position: relative; display: block; width: 100%; aspect-ratio: 240 / 110; background: var(--canvas); border: 1px solid var(--divider); border-radius: var(--r-ctl); overflow: hidden; }
+  .view { position: relative; display: block; width: 100%; aspect-ratio: 240 / 110; background: var(--canvas); border-radius: var(--r-ctl); overflow: hidden; }
   .view svg { display: block; width: 100%; height: 100%; }
   path { fill: none; stroke: var(--c); stroke-width: 1.2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
   .front { stroke-width: 2; }
@@ -195,15 +195,13 @@
   .dot { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: var(--c); border: 3px solid var(--canvas); box-shadow: 0 0 0 1.5px var(--c); pointer-events: none; }
   .dragging .dot { transform: scale(1.3); }
   .mods { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: var(--s-2); }
-  .mod { min-width: 0; display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-2); background: var(--surface-0); border: 1px solid var(--divider); border-top: 2px solid var(--c); border-radius: var(--r-ctl); }
+  .mod { min-width: 0; display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-2); background: var(--surface-0); border-top: 2px solid var(--c); border-radius: var(--r-ctl); }
   h4 { margin: 0; font-size: var(--fs-caption); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); }
-  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chips { flex-wrap: wrap; }
   .chips button { flex: 1 1 auto; min-width: 0; padding: 0 10px; font-size: var(--fs-label); }
-  .chips .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
   .knobs { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 10px 2px; }
   .jump { display: none; flex-wrap: wrap; gap: 4px; }
   .jump button { flex: 1 1 auto; padding: 0 10px; font-size: var(--fs-label); }
-  .jump .sel { background: var(--c); color: var(--on-track); border-color: transparent; font-weight: 600; }
   @container (max-width: 560px) {
     .jump { display: flex; }
     .one .mod:not(.on) { display: none; }

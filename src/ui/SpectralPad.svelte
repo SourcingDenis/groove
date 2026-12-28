@@ -74,12 +74,12 @@
 </div>
 
 <style>
-  .pad { position: relative; width: 100%; aspect-ratio: 2.4; min-height: 96px; touch-action: none; background: var(--canvas); border: 1px solid var(--border); border-radius: var(--r-ctl); overflow: hidden; cursor: crosshair; }
-  .pad.on, .pad:focus-visible { border-color: var(--accent); }
-  i { position: absolute; background: color-mix(in srgb, var(--accent) 45%, transparent); pointer-events: none; }
+  .pad { position: relative; width: 100%; aspect-ratio: 2.4; min-height: 96px; touch-action: none; background: var(--canvas); border-radius: var(--r-ctl); overflow: hidden; cursor: crosshair; }
+  .pad.on, .pad:focus-visible { box-shadow: inset 0 0 0 2px var(--c, var(--text-1)); }
+  i { position: absolute; background: color-mix(in srgb, var(--c, var(--text-1)) 45%, transparent); pointer-events: none; }
   .h { left: 0; right: 0; height: 1px; }
   .v { top: 0; bottom: 0; width: 1px; }
-  b { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: var(--accent); pointer-events: none; box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 60%, transparent); }
+  b { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: var(--c, var(--text-1)); pointer-events: none; box-shadow: 0 0 16px color-mix(in srgb, var(--c, var(--text-1)) 60%, transparent); }
   small { position: absolute; font-size: var(--fs-label); color: var(--text-2); pointer-events: none; }
   .lo { left: 6px; bottom: 4px; }
   .hi { left: 6px; top: 4px; }

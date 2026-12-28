@@ -46,7 +46,7 @@ export async function loadBeat(name, scene = 'Drop') {
   await Promise.all(project.tracks.map(async (t, i) => {
     if (!pt.has[i]) return;
     const hits = [];
-    for (let k = 0; k < 128; k++) { const x = pt.steps[i][k % pt.trackLen[i]]; if (x.on) hits.push({ s: k, n: x.notes, l: x.len ?? 1, v: x.vel, slide: !!x.slide, accent: !!x.accent }); }
+    for (let k = 0; k < 128; k++) { const x = pt.steps[i][k % pt.trackLen[i]]; if (x.on) hits.push({ s: k, n: x.notes, l: x.len ?? 1, v: x.vel, slide: !!x.slide, accent: !!x.accent, d: x.nudge ?? 0, r: x.ratchet ?? 1 }); }
     tracks[t.name] = { ...(await load(`/promo/out/stems/${name}/${scene}-${t.name}.s16`, bar)), name: t.name, kind: t.kind, color: CLIP[t.color % 8], hits, track: t };
   }));
   return { name, project, scene, bpm: project.bpm, bar, tracks, list: Object.values(tracks) };
@@ -124,7 +124,7 @@ export function endCard(g, s, lines, o = {}) {
   if (k > 0) {
     const y = 1010 + lines.length * size * 1.04 + 40, w = 800 * k;
     g.fillStyle = C.amber; g.beginPath(); g.roundRect(W / 2 - w / 2, y, w, 128, 64); g.fill();
-    if (k > 0.8) { g.fillStyle = '#000'; font(g, 60); g.textAlign = 'center'; g.fillText('groovebox.online', W / 2, y + 84); g.textAlign = 'left'; }
+    if (k > 0.8) { g.fillStyle = '#000'; font(g, 60); g.textAlign = 'center'; g.fillText(o.pill ?? 'groovebox.online', W / 2, y + 84); g.textAlign = 'left'; }
     g.globalAlpha = clamp((s - 0.6) / 0.3); g.fillStyle = C.soft; font(g, 38, 500); g.textAlign = 'center'; g.fillText(o.sub ?? 'free, in your browser', W / 2, y + 206); g.textAlign = 'left'; g.globalAlpha = 1;
   }
 }

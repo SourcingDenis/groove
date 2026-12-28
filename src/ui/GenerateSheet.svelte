@@ -11,6 +11,7 @@
   import type { Store } from '../store/store';
   import GeneratePanel from './GeneratePanel.svelte';
   import Sheet from './Sheet.svelte';
+  import { trackColor } from './color';
 
   interface Props {
     project: Project;
@@ -49,7 +50,7 @@
     <div class="tracks" role="group" aria-label={tl('Track')}>
       {#each project.tracks as t, i}
         {#if can(i)}
-          <button class:sel={i === sel} aria-pressed={i === sel} style:--c={`var(--clip-${t.color})`} onclick={() => pick(i)}>{t.name}</button>
+          <button class:sel={i === sel} aria-pressed={i === sel} style:--c={trackColor(t)} onclick={() => pick(i)}>{t.name}</button>
         {/if}
       {/each}
     </div>
@@ -63,11 +64,10 @@
 
 <style>
   .where { display: flex; flex-direction: column; gap: 6px; }
-  .scene { display: flex; align-items: center; gap: 6px; background: var(--surface-1); border: 1px solid var(--divider); border-radius: 999px; padding: 2px; }
+  .scene { display: flex; align-items: center; gap: 6px; background: var(--surface-1); border-radius: 999px; padding: 2px; }
   .scene span { flex: 1; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .scene button { border-radius: 50%; border: 0; background: transparent; font-size: var(--fs-value); }
   .tracks { display: flex; flex-wrap: wrap; gap: 4px; }
   .tracks button { flex: 1 1 72px; box-shadow: inset 0 -3px 0 var(--c); }
-  .tracks .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
   .none { margin: 0; color: var(--text-2); }
 </style>

@@ -12,6 +12,7 @@
   import { gen, type Ghost } from './gen.svelte';
   import { pieceOf } from '../../lab/similar';
   import { notifyUndo } from '../toast.svelte';
+  import { trackColor } from '../color';
 
   interface Props {
     project: Project;
@@ -74,7 +75,7 @@
     if (!idx.length || allRows[0]?.note === null || (!ghost && !hasClip(project, col, scene))) return allRows;
     return allRows.slice(Math.max(0, Math.min(...idx) - 1), Math.min(allRows.length, Math.max(...idx) + 2));
   });
-  const colorOf = (t: number) => `var(--clip-${project.tracks[t].color % 14})`;
+  const colorOf = (t: number) => trackColor(project.tracks[t]);
   const lenOf = (t: number) => Math.max(1, Math.min(pt.trackLen[t] ?? pt.length, pt.length));
   const melodic = $derived(!drum && project.tracks[col.tracks[0]].kind !== 'sampler');
 
@@ -398,7 +399,7 @@
           bind:this={surface}
           style:height={`${rows.length * ROW_H}px`}
           style:width={`${total * cellW}px`}
-          style:--c={`var(--clip-${col.color % 14})`}
+          style:--c={trackColor(col)}
           onpointerdown={down}
           onpointermove={move}
           onpointerup={up}
@@ -438,31 +439,29 @@
   .tools { display: flex; align-items: center; gap: 4px; padding: 6px 8px; background: var(--surface-1); border-bottom: 1px solid var(--surface-0); }
   /* no room on the narrowest phones: there the clip's hold menu deletes it */
   @media (max-width: 380px) { .erase { display: none !important; } }
-  .seg { display: flex; gap: 2px; margin-right: auto; }
-  .seg button { min-width: 36px; min-height: 44px; padding: 0 8px; white-space: nowrap; font-size: var(--fs-label); background: var(--surface-2); border-color: transparent; }
-  .sel { background: var(--selected) !important; color: var(--on-selected); }
-  .ic { min-width: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-2); border-color: transparent; }
+  .seg { margin-right: auto; }
+  .seg button { min-width: 36px; min-height: 44px; padding: 0 8px; white-space: nowrap; font-size: var(--fs-label); }
+  .ic { min-width: 44px; min-height: 44px; }
   .ic svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
   .bars { flex: 0 0 auto; display: flex; gap: 2px; padding: 0 8px 4px var(--lw); background: var(--surface-1); }
-  .bars button { flex: 1; min-width: 0; padding: 0; background: var(--surface-2); border-color: transparent; color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .bars button { flex: 1; min-width: 0; padding: 0; color: var(--text-2); }
   .bars .here { background: var(--surface-3); color: var(--text-1); font-weight: 700; }
-  .bars .live { box-shadow: inset 0 -3px 0 var(--accent); }
+  .bars .live { box-shadow: inset 0 -3px 0 var(--now); }
   .quant { padding: 0 12px; background: var(--surface-1); }
   .empty { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; font-size: var(--fs-label); color: var(--text-2); background: var(--surface-1); }
-  .make { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; min-height: var(--ctl); padding: 0 16px; border-radius: 999px; font-size: var(--fs-body); font-weight: 600;
-    color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+  .make { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 0 16px; border-radius: 999px; font-weight: 600; color: var(--on-text); background: var(--on); }
   .scroll { flex: 1 1 auto; overflow: auto; min-height: 0; overscroll-behavior: contain; background: var(--surface-0); }
   .inner { position: relative; }
   .ruler { position: sticky; top: 0; z-index: 3; display: flex; background: var(--surface-1); border-bottom: 1px solid var(--surface-0); }
   .corner { position: sticky; left: 0; flex: 0 0 var(--lw); background: var(--surface-1); z-index: 1; }
-  .tick { flex: 0 0 var(--cw); font-size: 11px; color: var(--text-2); line-height: 30px; padding-left: 2px; white-space: nowrap; overflow: visible; font-variant-numeric: tabular-nums; }
+  .tick { flex: 0 0 var(--cw); font-size: var(--fs-caption); color: var(--text-2); line-height: 30px; padding-left: 2px; white-space: nowrap; overflow: visible; font-variant-numeric: tabular-nums; }
   .tick.step { color: transparent; }
   .body { display: flex; }
   .labels { position: sticky; left: 0; z-index: 2; flex: 0 0 var(--lw); background: var(--surface-1); }
-  .lab { display: flex; align-items: center; justify-content: center; height: var(--rh); font-size: 12px; color: var(--text-2); border-bottom: 1px solid var(--surface-0); overflow: hidden; white-space: nowrap; }
+  .lab { display: flex; align-items: center; justify-content: center; height: var(--rh); font-size: var(--fs-caption); color: var(--text-2); border-bottom: 1px solid var(--surface-0); overflow: hidden; white-space: nowrap; }
   /* the kit's names switch the drum; the one being written is lit */
   .lab.drum { width: 100%; min-height: 0; flex-direction: column; gap: 1px; padding: 0 2px; border: 0; border-bottom: 1px solid var(--surface-0); border-radius: 0; background: transparent; opacity: 1; }
-  .lab.drum small { max-width: 100%; font-size: 11px; line-height: 1.05; white-space: normal; text-align: center; }
+  .lab.drum small { max-width: 100%; font-size: var(--fs-caption); line-height: 1.05; white-space: normal; text-align: center; }
   .lab.drum.own { color: var(--c); background: var(--surface-3); font-weight: 700; }
   .lane.own { background: var(--surface-3) !important; }
   .note.side { opacity: .55 !important; }
@@ -483,9 +482,9 @@
     background: color-mix(in srgb, var(--c) 35%, transparent); border: 2px dashed var(--text-1); box-sizing: border-box; }
   .ruler.picking { touch-action: none; cursor: col-resize; }
   .ruler.picking .tick { color: var(--text-1); }
-  .tick.in { background: color-mix(in srgb, var(--accent) 35%, var(--surface-1)); color: var(--text-1); }
+  .tick.in { background: color-mix(in srgb, var(--c) 35%, var(--surface-1)); color: var(--text-1); }
   .keepout { position: absolute; top: 0; bottom: 0; background: rgba(0, 0, 0, .35); pointer-events: none; z-index: 2; }
-  .pieceedge { position: absolute; top: 0; bottom: 0; box-shadow: inset 2px 0 0 var(--accent), inset -2px 0 0 var(--accent); pointer-events: none; z-index: 2; }
+  .pieceedge { position: absolute; top: 0; bottom: 0; box-shadow: inset 2px 0 0 var(--c), inset -2px 0 0 var(--c); pointer-events: none; z-index: 2; }
   .head { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text-1); pointer-events: none; }
   /* the roll's only teaching line: --text-2 (AA on every surface), never the disabled grey */
   .hint { margin: 0; padding: 6px 12px; font-size: var(--fs-label); color: var(--text-2); background: var(--surface-1); }

@@ -12,11 +12,12 @@
     createPane: Snippet;
     stepsPane: Snippet;
     soundPane: Snippet;
+    rackPane: Snippet;
     arrangePane: Snippet;
     mixerPane: Snippet;
     performPane: Snippet;
   }
-  let { view, onView, topBar, ideasPane, createPane, stepsPane, soundPane, arrangePane, mixerPane, performPane }: Props = $props();
+  let { view, onView, topBar, ideasPane, createPane, stepsPane, soundPane, rackPane, arrangePane, mixerPane, performPane }: Props = $props();
   const create = $derived(view === 'create');
 
   // dock height: dragged with the mouse or the arrow keys, remembered between visits
@@ -56,13 +57,14 @@
 <div class="desk" class:full={!create} style:--dock={`${Math.round(dock * 100)}%`}>
   <div class="top">{@render topBar()}</div>
 
-  <Nav {view} {onView} fixed={false} />
+  <Nav {view} {onView} fixed={false} rack />
 
   <div class="center" bind:this={root}>
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <section class="main" onpointerdowncapture={() => { if (create) feel.pane = 'clips'; }} class:perform={view === 'perform'} aria-label={tl('Main view')}>
       {#if view === 'ideas'}{@render ideasPane()}
       {:else if view === 'create'}{@render createPane()}
+      {:else if view === 'rack'}{@render rackPane()}
       {:else if view === 'arrange'}{@render arrangePane()}
       {:else if view === 'mix'}{@render mixerPane()}
       {:else}{@render performPane()}{/if}
@@ -117,15 +119,15 @@
   .main { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
   .split { flex: 0 0 10px; cursor: row-resize; display: flex; align-items: center; justify-content: center; touch-action: none; }
   .split::before { content: ''; width: 64px; height: 3px; border-radius: 2px; background: var(--border); }
-  .split:hover::before, .split:focus-visible::before { background: var(--accent); }
+  .split:hover::before, .split:focus-visible::before { background: var(--text-1); }
   .split:focus-visible { outline: none; }
-  .dock { flex: 0 0 var(--dock); min-height: 0; display: flex; flex-direction: column; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); }
+  .dock { flex: 0 0 var(--dock); min-height: 0; display: flex; flex-direction: column; background: var(--surface-1); border-radius: var(--r-panel); }
   .dock-body { flex: 1; min-height: 0; overflow: auto; padding: 6px; display: flex; flex-direction: column; gap: 6px; }
 
   /* the roll fills the editor; the first line of what follows (Develop, automation) shows that there is more below */
   .dock-body > :global(.roll.dense) { height: calc(100% - 30px); min-height: 330px; }
 
-  .inspector { min-height: 0; overflow: auto; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 6px; display: flex; flex-direction: column; gap: 6px; }
+  .inspector { min-height: 0; overflow: auto; background: var(--surface-1); border-radius: var(--r-panel); padding: 6px; display: flex; flex-direction: column; gap: 6px; }
   /* a mouse needs less room than a finger: the clip grid shrinks so a whole scene list fits */
   .main :global(.slot), .main :global(button.scene) { min-height: 36px; }
   /* bars a mouse can hit comfortably; the timeline fills the width */

@@ -63,8 +63,8 @@
 <style>
   .sk { position: relative; }
   .sk > button { min-height: 32px; padding: 0 10px; white-space: nowrap; }
-  .run { background: var(--accent); color: var(--on-accent, #111); border-color: var(--accent); font-variant-numeric: tabular-nums; }
-  .menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 50; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-panel, 8px); padding: 8px; display: flex; flex-direction: column; gap: 4px; width: 15em; }
+  .run { background: var(--on); color: var(--on-text); }
+  .menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 50; background: var(--surface-2); border-radius: var(--r-panel, 8px); padding: 8px; display: flex; flex-direction: column; gap: 4px; width: 15em; }
   .menu p { margin: 0 0 4px; font-size: var(--fs-label); color: var(--text-2); }
   .menu button { min-height: 32px; }
 </style>

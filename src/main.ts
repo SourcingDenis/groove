@@ -4,9 +4,9 @@ import Root from './ui/Root.svelte';
 import { i18n, setLang } from './i18n.svelte';
 import { catchReturn } from './connect/account.svelte';
 import { initPwa } from './pwa/pwa';
-import { applyTheme, loadTheme } from './ui/theme';
+import { applyTheme } from './ui/theme.svelte';
 
-applyTheme(loadTheme());
+applyTheme();
 // only sets <html lang>: a language guessed from the device is not stored, a chosen one already is
 setLang(i18n.lang, false);
 initPwa();

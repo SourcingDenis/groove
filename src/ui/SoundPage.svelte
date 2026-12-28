@@ -22,6 +22,7 @@
   import VocalFxPanel from './VocalFxPanel.svelte';
   import GeneratePanel from './GeneratePanel.svelte';
   import { canEvolve } from '../lab/genome';
+  import { trackColor } from './color';
 
   interface Props {
     project: Project;
@@ -85,7 +86,7 @@
     key === 'tune' ? `${v > 0 ? '+' : ''}${Math.round(v)} st` : `${Math.round(v * 100)}%`;
 </script>
 
-<section class="page">
+<section class="page" style:--c={trackColor(track)}>
   <div class="chips" bind:this={chipsEl}>
     {#each project.tracks as t, i}
       <button class:sel={i === selected} onclick={() => onSelect(i)} aria-pressed={i === selected}>{t.name}</button>
@@ -226,10 +227,10 @@
 </section>
 
 <style>
-  .page { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
-  .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; position: sticky; top: 0; z-index: 2; background: var(--surface-1); padding: 2px 0 6px; margin: 0 -2px; }
+  .page { background: var(--surface-1); border-radius: var(--r-panel); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .chips { gap: 6px; scroll-snap-type: x proximity; position: sticky; top: 0; z-index: 2; background: var(--surface-1); padding: 2px 0 6px; margin: 0 -2px; }
   .chips::-webkit-scrollbar, .opts::-webkit-scrollbar { display: none; }
-  .chips button { flex: 0 0 auto; min-width: 64px; scroll-snap-align: center; }
+  .chips button { min-width: 64px; scroll-snap-align: center; }
   .arp { display: flex; flex-direction: column; gap: 6px; }
   .modes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
   .modes button { min-width: 0; padding: 0; font-size: var(--fs-label); }
@@ -242,12 +243,10 @@
   .user { display: grid; grid-template-columns: 1fr var(--ctl); gap: 4px; }
   .apply { text-align: left; }
   .save { display: grid; grid-template-columns: 1fr auto auto; gap: 4px; }
-  .save input { min-width: 0; min-height: var(--ctl); font: inherit; color: var(--text-1); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); padding: 0 10px; user-select: text; -webkit-user-select: text; }
+  .save input { min-width: 0; padding: 0 10px; user-select: text; -webkit-user-select: text; }
   .tr { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
   .tr button { min-width: 0; }
-  .fold { border: 1px solid var(--border); border-radius: var(--r-ctl); padding: 0 8px; }
+  .fold { border-radius: var(--r-ctl); padding: 0 8px; }
   .fold[open] { padding-bottom: 8px; }
-  .fold summary { min-height: var(--ctl); display: flex; align-items: center; font-size: var(--fs-body); cursor: pointer; }
   .fold[open] summary { margin-bottom: 4px; }
-  .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
 </style>

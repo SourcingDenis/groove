@@ -34,6 +34,7 @@
   import { installRanges } from './range';
   import QuantizeSlider from './QuantizeSlider.svelte';
   import PianoRoll from './PianoRoll.svelte';
+  import RackPage from './rack/RackPage.svelte';
   import SessionView from './SessionView.svelte';
   import ArrangementView from './ArrangementView.svelte';
   import SoundPage from './SoundPage.svelte';
@@ -49,7 +50,7 @@
   import Guide from './Guide.svelte';
   import { genFromStyle } from './simple/gen.svelte';
   import { guideProject } from '../lab/guide';
-  import GenerateSheet from './GenerateSheet.svelte';
+  import GenerateSheet, { GEN_KINDS } from './GenerateSheet.svelte';
   import ProjectSheet from './ProjectSheet.svelte';
   import ProjectsHome from './ProjectsHome.svelte';
   import AccountPanel from './AccountPanel.svelte';
@@ -812,6 +813,8 @@
   }
 
   const desktop = $derived(isDesktop());
+  // the rack has no place on a smaller screen: the window was narrowed, or the layout switched
+  $effect(() => { if (!desktop && section === 'rack') section = 'create'; });
 
   // Song: play the arrangement instead of the clips (needs blocks on the timeline)
   function toggleSong() {
@@ -1027,6 +1030,18 @@
       }} />
 {/snippet}
 
+{#snippet rackPane()}
+    <RackPage {project} {store} {engine} {pos} {playing} {queued} onHits={(fn) => (boardHit = fn)} onToggle={() => void toggle()} onPlayFrom={(b) => void playFrom(b)} onMix={() => (section = 'mix')}
+      onEdit={(t, s) => { section = 'create'; editClip(t, s); }}
+      onAdd={(t) => {
+        pickTrack(t);
+        if (GEN_KINDS.includes(project.tracks[t].kind)) { genFor = t; return; }
+        section = 'create';
+        store.createClip(t, project.current);
+        editClip(t, project.current);
+      }} />
+{/snippet}
+
 {#snippet mixerPane()}
     <MixerPage {project} {store} {engine} {playing} selTrack={gridTrack} onTrack={desktop ? pickTrack : undefined} />
 {/snippet}
@@ -1103,7 +1118,7 @@
 {:else if home}
   <ProjectsHome {library} version={libVersion} onOpen={showProject} onGuide={() => openGuide(true)} onSettings={() => (sheet = 'settings')} onAccount={() => (sheet = 'account')} />
 {:else if desktop}
-  <DesktopShell view={section} onView={(v) => { section = v; visuals = false; }} {topBar} {ideasPane} {createPane} {stepsPane} {soundPane} {arrangePane} {mixerPane} {performPane} />
+  <DesktopShell view={section} onView={(v) => { section = v; visuals = false; }} {topBar} {ideasPane} {createPane} {stepsPane} {soundPane} {rackPane} {arrangePane} {mixerPane} {performPane} />
 {:else if phone}
   <div class="shell phone">
     <SimpleShell
@@ -1277,47 +1292,26 @@
 
 <style>
   .compare { position: fixed; left: 0; right: 0; top: calc(12px + env(safe-area-inset-top)); z-index: 61; display: flex; justify-content: center; padding: 0 8px; pointer-events: none; }
-  .compare span { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-weight: 600; box-shadow: 0 6px 24px #0008; }
-  .update {
-    position: fixed;
-    left: 8px;
-    right: 8px;
-    bottom: calc(68px + env(safe-area-inset-bottom));
-    max-width: 480px;
-    margin: 0 auto;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 6px 6px 6px 14px;
-    background: var(--surface-1);
-    border: 1px solid var(--border);
-    border-radius: var(--r-panel);
-    font-size: var(--fs-body);
-    z-index: 20;
-  }
+  .compare span { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 999px; background: var(--on); color: var(--on-text); font-weight: 600; box-shadow: 0 6px 24px #0008; }
+  .update { position: fixed; left: 8px; right: 8px; bottom: calc(68px + env(safe-area-inset-bottom)); max-width: 480px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 6px 6px 14px; background: var(--surface-1); border-radius: var(--r-panel); font-size: var(--fs-body); z-index: 20; }
   /* on a narrow phone the message wraps, never the buttons: squeezed, their words ran over the edge */
   .update span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .update button { flex: none; }
   .offer { max-width: 620px; bottom: 14px; }
-  .err { color: var(--danger); }
   .veil { position: fixed; inset: 0; z-index: 40; background: var(--surface-0); }
   .seg2 { display: flex; gap: 2px; }
-  .seg2 button { flex: 1; min-height: var(--ctl); font-size: var(--fs-body); }
-  .seg2 .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
+  .seg2 button { flex: 1; }
   .back { align-self: flex-start; }
   .ce-track { font-weight: 600; max-width: 12em; }
-  .ce-track, .ce-track ~ select { min-height: var(--ctl); }
   .ce-seg { display: flex; gap: 2px; }
-  .ce-seg button { padding: 0 10px; min-height: var(--ctl); }
-  .ce-seg .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
+  .ce-seg button { padding: 0 10px; }
   /* nothing recorded in this clip: no slider, and no room kept for it */
   .ce-quant { flex: 0 1 260px; min-width: 0; margin-left: auto; }
   .ce-quant:empty { display: none; }
   .ce-quant:empty + .ce-gen { margin-left: auto; }
-  .ce-gen { min-height: var(--ctl); padding: 0 10px; color: var(--accent); border-color: var(--accent); font-weight: 600; white-space: nowrap; }
-  .gen { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 0 14px; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface-1)); }
-  .gen span { color: var(--accent); font-weight: 700; white-space: nowrap; }
+  .ce-gen { padding: 0 10px; font-weight: 600; white-space: nowrap; }
+  .gen { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 0 14px; }
+  .gen span { font-weight: 600; white-space: nowrap; }
   .gen small { color: var(--text-2); font-size: var(--fs-label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .shell { min-height: 100dvh; }
   main {

@@ -30,7 +30,7 @@
 <style>
   .feel { display: flex; flex-direction: column; gap: 8px; padding: 4px; }
   .groups { columns: 2 300px; column-gap: 8px; }
-  section { break-inside: avoid; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 10px; margin-bottom: 8px; }
+  section { break-inside: avoid; background: var(--surface-2); border-radius: var(--r-panel); padding: 10px; margin-bottom: 8px; }
   h3 { margin: 0 0 8px; font-size: var(--fs-body); }
   dl { margin: 0; display: grid; grid-template-columns: minmax(96px, auto) 1fr; gap: 6px 12px; font-size: var(--fs-body); align-items: baseline; }
   dt { margin: 0; }

@@ -11,6 +11,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource-variable/martian-mono": "^6.0.1",
+    "@fontsource-variable/onest": "^6.0.1",
     "@supabase/supabase-js": "^2.121.0",
     "idb": "^8.0.4",
     "tone": "^15.1.22"

@@ -11,6 +11,7 @@
   import KindIcon from './KindIcon.svelte';
   import { colLabel } from './names';
   import { autoMix, mixing } from '../mixHelp.svelte';
+  import { trackColor } from '../color';
 
   interface Props { project: Project; store: Store; engine: Engine; cols: Column[]; onMore: () => void }
   let { project, store, engine, cols, onMore }: Props = $props();
@@ -37,7 +38,7 @@
   }
   function setVol(c: Column, db: number) {
     if (balance?.id !== c.id) hold(c);
-    atLevel(balance!.of, db, FADER_MIN).forEach((v, i) => { if (project.tracks[c.tracks[i]].vol !== v) store.setMix(c.tracks[i], 'vol', v); });
+    store.setVols(atLevel(balance!.of, db, FADER_MIN).map((vol, i) => ({ track: c.tracks[i], vol })));
   }
   function mute(c: Column) {
     const to = !columnMuted(project, c);
@@ -74,7 +75,7 @@
     setVol(c, snapDb(columnVol(project, c) + dir));
   }
   const name = colLabel;
-  const color = (c: Column) => `var(--clip-${c.color % 14})`;
+  const color = trackColor;
 </script>
 
 <div class="mixer">
@@ -124,16 +125,16 @@
   .head { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 6px; background: var(--surface-1); }
   .head small { font-size: var(--fs-caption); color: var(--text-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ms { flex: 0 0 auto; min-height: 64px; border: 0; border-radius: 0; border-top: 1px solid var(--surface-0); background: var(--surface-1); color: var(--text-2); font-size: var(--fs-title); font-weight: 700; }
-  .ms.on { background: var(--mute); color: var(--on-mute); }
-  .ms.solo.on { background: var(--solo); color: var(--on-solo); }
+  .ms.on { background: var(--on); color: var(--on-text); }
+  .ms.solo.on { background: var(--on); color: var(--on-text); }
   .fader { position: relative; flex: 1 1 auto; min-height: 160px; background: var(--surface-2); border-top: 1px solid var(--surface-0); touch-action: pan-x; overflow: hidden; cursor: ns-resize; }
-  .fader:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .fader:focus-visible { outline-offset: -2px; }
   .fill { position: absolute; left: 0; right: 0; bottom: 0; background: color-mix(in srgb, var(--c) 75%, var(--surface-1)); }
   .muted .fill { background: color-mix(in srgb, var(--c) 25%, var(--surface-2)); }
   .zero { position: absolute; left: 0; right: 0; height: 1px; background: rgba(255, 255, 255, .35); }
   .meter { position: absolute; left: 50%; bottom: 0; width: 6px; margin-left: -3px; background: rgba(255, 255, 255, .55); border-radius: 3px 3px 0 0; transition: height 60ms linear; }
   /* white on a dark pill: legible over the fill, over the empty track and in both themes */
   .db { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 2px 8px; border-radius: 999px; background: rgba(0, 0, 0, .72); color: #fff; white-space: nowrap; font-size: var(--fs-body); font-variant-numeric: tabular-nums; pointer-events: none; }
-  .auto { color: var(--accent); font-weight: 600; }
+  .auto { font-weight: 600; }
   .more { flex: 0 0 auto; min-height: 48px; border: 0; border-radius: 0; border-top: 1px solid var(--surface-0); background: var(--surface-1); color: var(--text-2); }
 </style>

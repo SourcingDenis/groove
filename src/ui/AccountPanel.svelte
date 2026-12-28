@@ -86,13 +86,12 @@
 <style>
   .panel { width: 100%; display: flex; flex-direction: column; gap: 8px; }
   p { margin: 0; font-size: var(--fs-body); color: var(--text-2); overflow-wrap: anywhere; }
-  .hint { display: grid; gap: 8px; padding: 10px 12px; background: var(--surface-2); border-left: 3px solid var(--accent); border-radius: var(--r-ctl); }
+  .hint { display: grid; gap: 8px; padding: 10px 12px; background: var(--surface-2); border-left: 3px solid var(--text-1); border-radius: var(--r-ctl); }
   .hint p { color: var(--text-1); }
   .url { flex: 1; min-width: 0; align-self: center; font-size: var(--fs-label); color: var(--text-2); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
   .row .copy { flex: none; }
-  .err { color: var(--danger); }
   form, .row { display: flex; gap: 6px; }
   .row button { flex: 1; }
-  input { flex: 1; min-width: 0; min-height: var(--ctl); font: inherit; color: var(--text-1); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); padding: 0 10px; user-select: text; -webkit-user-select: text; }
-  .main { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
+  input { flex: 1; min-width: 0; padding: 0 10px; user-select: text; -webkit-user-select: text; }
+  .main { background: var(--on); color: var(--on-text); }
 </style>

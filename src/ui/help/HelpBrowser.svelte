@@ -112,34 +112,34 @@
 </div>
 
 <style>
-  .help { container: help / inline-size; user-select: text; -webkit-user-select: text; font-size: 16px; line-height: 1.55; color: var(--text-1); }
+  .help { container: help / inline-size; user-select: text; -webkit-user-select: text; font-size: var(--fs-title); line-height: 1.55; color: var(--text-1); }
   .app { padding: var(--s-2) var(--s-2) var(--s-8); }
   h1, h2, p, ul { margin: 0; }
   h1:focus { outline: none; }
-  h1 { font: 700 clamp(30px, 6cqi, 48px)/1.1 var(--mono); letter-spacing: -0.03em; }
-  h1.found { font-size: 18px; letter-spacing: 0; }
-  h2 { font: 700 20px/1.25 var(--mono); }
-  .lead { max-width: 620px; font-size: 18px; color: var(--text-2); }
-  .app .lead { font-size: 16px; }
+  h1 { font: 700 clamp(28px, 6cqi, 48px)/1.1 var(--font); letter-spacing: -0.03em; }
+  h1.found { font-size: var(--fs-value); letter-spacing: 0; }
+  h2 { font: 700 var(--fs-display)/1.25 var(--font); }
+  .lead { max-width: 620px; font-size: var(--fs-value); color: var(--text-2); }
+  .app .lead { font-size: var(--fs-title); }
   .gt { margin-top: 2px; color: var(--text-2); }
   .wait { min-height: 60vh; color: var(--text-2); }
 
   .cols, .main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-6); align-content: start; }
   .main section { margin-top: var(--s-2); }
-  input { width: 100%; box-sizing: border-box; min-height: 48px; padding: 0 var(--s-4); font: inherit; color: var(--text-1); background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; }
+  input { width: 100%; box-sizing: border-box; min-height: 48px; padding: 0 var(--s-4); background: var(--surface-1); border-radius: 8px; }
   .toc { display: none; }
-  .back { justify-self: start; padding: 6px 0; font-size: 15px; color: var(--text-1); }
+  .back { justify-self: start; padding: 6px 0; font-size: var(--fs-body); color: var(--text-1); }
 
   ul { padding: 0; list-style: none; }
   .cards { display: grid; gap: var(--s-3); grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); margin-top: var(--s-3); }
   .cards.one { grid-template-columns: minmax(0, 1fr); max-width: 720px; margin: 0; }
-  .cards a { display: grid; gap: 4px; align-content: start; height: 100%; box-sizing: border-box; padding: var(--s-4); color: var(--text-1); text-decoration: none; background: var(--surface-1); border: 1px solid var(--divider); border-radius: 8px; }
-  .cards a:hover { border-color: var(--accent); }
-  .cards b { font: 700 16px/1.3 var(--mono); }
-  .cards span { font-size: 14px; line-height: 1.5; color: var(--text-2); }
+  .cards a { display: grid; gap: 4px; align-content: start; height: 100%; box-sizing: border-box; padding: var(--s-4); color: var(--text-1); text-decoration: none; background: var(--surface-1); border-radius: 8px; }
+  .cards a:hover { filter: var(--hover); }
+  .cards b { font: 700 var(--fs-title)/1.3 var(--font); }
+  .cards span { font-size: var(--fs-body); line-height: 1.5; color: var(--text-2); }
 
   .next { max-width: 720px; margin-top: var(--s-6); padding-top: var(--s-6); border-top: 1px solid var(--divider); }
-  .pager { display: flex; justify-content: space-between; gap: var(--s-4); margin-top: var(--s-6); font-size: 15px; }
+  .pager { display: flex; justify-content: space-between; gap: var(--s-4); margin-top: var(--s-6); font-size: var(--fs-body); }
   .pager a { color: var(--text-1); padding: 6px 0; text-underline-offset: 3px; }
   .nx { text-align: right; }
 
@@ -150,8 +150,8 @@
     .reading .toc { display: grid; gap: var(--s-4); margin-top: var(--s-4); }
     .reading .back { display: none; }
   }
-  .tgroup b { font: 700 13px var(--mono); color: var(--text-2); }
-  .tgroup a { display: block; padding: 5px 10px; font-size: 15px; line-height: 1.35; color: var(--text-1); text-decoration: none; border-radius: 6px; }
+  .tgroup b { font: 600 var(--fs-label) var(--font); color: var(--text-2); }
+  .tgroup a { display: block; padding: 5px 10px; font-size: var(--fs-body); line-height: 1.35; color: var(--text-1); text-decoration: none; border-radius: 6px; }
   .tgroup a:hover { background: var(--surface-2); }
   .tgroup a[aria-current] { background: var(--surface-3); font-weight: 600; }
 </style>

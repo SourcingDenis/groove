@@ -18,7 +18,7 @@ export function confetti(x: number, y: number) {
   canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:9999;pointer-events:none';
   g.scale(dpr, dpr);
   const css = getComputedStyle(document.documentElement);
-  const colours = ['--accent', '--track-0', '--track-1', '--track-2', '--track-3', '--track-5'].map((c) => css.getPropertyValue(c).trim());
+  const colours = ['--now', '--track-0', '--track-1', '--track-2', '--track-3', '--track-5'].map((c) => css.getPropertyValue(c).trim());
   // a wide screen takes more of them, and bigger
   const count = Math.round(Math.min(280, 130 + w / 9));
   const big = w > 700 ? 1.5 : 1.1;

@@ -141,10 +141,7 @@
 
 <style>
   .voice { display: flex; flex-direction: column; gap: 6px; }
-  .hint { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
-  .err { margin: 0; font-size: var(--fs-body); color: var(--on); }
-  .seg { display: flex; gap: 4px; }
-  .seg button { flex: 1; min-width: 0; }
+  .err { color: var(--on); }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
   .rec { color: var(--record); }
   .rec.on { background: var(--record); color: var(--on-record); }
@@ -153,6 +150,4 @@
   .cells { display: flex; gap: 1px; height: 16px; }
   .cells i { flex: 1; background: var(--surface-2); border-radius: 1px; }
   .cells i.on { background: var(--on); }
-  .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
-  .primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 </style>

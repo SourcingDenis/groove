@@ -12,5 +12,5 @@
 
 <style>
   .ui { padding: 1px 6px; font-weight: 600; background: var(--surface-3); border-radius: 4px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-  a { color: var(--accent); text-underline-offset: 3px; }
+  a { color: var(--text-1); text-underline-offset: 3px; }
 </style>

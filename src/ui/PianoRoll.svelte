@@ -23,6 +23,7 @@
   import { clampVel, copyNotes, drawVel, has, inBox, moveNotes, type Note, pasteNotes, removeNotes, resizeNotes, scaleVel, stepsOf, toggle } from '../rolledit';
   import type { Store } from '../store/store';
   import Slider from './Slider.svelte';
+  import { trackColor } from './color';
 
   interface Props {
     project: Project;
@@ -533,12 +534,12 @@
   });
 
   const barStyle = (b: NoteRect) => `left:${b.step * CELL + 1}px;top:${rowOf(b.pitch) * ROW + 1}px;width:${b.len * CELL - 2}px;height:${ROW - 2}px`;
-  const colour = $derived(`var(--clip-${project.tracks[track].color})`);
+  const colour = $derived(trackColor(project.tracks[track]));
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions, a11y_no_noninteractive_element_interactions -->
 <svelte:window onkeydown={key} />
-<section class="roll" class:dense data-tour="grid" bind:this={section}>
+<section class="roll" class:dense style:--c={colour} data-tour="grid" bind:this={section}>
   {#if !lead}
   <div class="bar">
     <div class="chips" role="tablist" aria-label={tl('Track')}>
@@ -622,7 +623,6 @@
               class:sel={on}
               class:loopcut={n.loopCut}
               style={barStyle(b)}
-              style:background={`var(--clip-${project.tracks[track].color})`}
               title={n.cut ? tl('Cut by the next note') : n.loopCut ? tl('Cut by the loop end') : undefined}
             >
               {#if n.cut}<u class="ghost" style:left={`${n.sounding * CELL - 2}px`}></u>{/if}
@@ -643,7 +643,7 @@
         <div class="vlane" style:width={`${trackLen * CELL}px`} style:--cell={`${CELL}px`} title={tl('Volume of each step: drag across to draw')}
           onpointerdown={velDown} onpointermove={velMove} onpointerup={() => (vdrag = null)} onpointercancel={() => (vdrag = null)}>
           {#each row.slice(0, trackLen) as s, i}
-            {#if s.on}<i class="vbar" class:sel={selBars.some((b) => b.step === i)} style:left={`${i * CELL + 6}px`} style:width={`${CELL - 12}px`} style:height={`${(s.vel ?? 0.9) * (LANE_H - 8)}px`} style:--c={colour}></i>{/if}
+            {#if s.on}<i class="vbar" class:sel={selBars.some((b) => b.step === i)} style:left={`${i * CELL + 6}px`} style:width={`${CELL - 12}px`} style:height={`${(s.vel ?? 0.9) * (LANE_H - 8)}px`}></i>{/if}
           {/each}
         </div>
       </div>
@@ -680,27 +680,26 @@
 </section>
 
 <style>
-  .roll { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 4px; display: flex; flex-direction: column; gap: 6px; }
+  .roll { background: var(--surface-1); border-radius: var(--r-panel); padding: 4px; display: flex; flex-direction: column; gap: 6px; }
   .bar { display: flex; flex-direction: column; gap: 6px; }
-  .chips { display: flex; flex-wrap: wrap; gap: 2px; }
-  .chip { min-height: var(--ctl); padding: 0 8px; font-size: var(--fs-body); }
-  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+  .chips { flex-wrap: wrap; gap: 2px; }
+  .chip { padding: 0 8px; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; }
   .tools { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; }
-  .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
 
-  .scroller { position: relative; overflow: auto; height: min(52vh, 420px); border: 1px solid var(--border); border-radius: var(--r-cell); background: var(--surface-0); overscroll-behavior: contain; }
+  .scroller { position: relative; overflow: auto; height: min(52vh, 420px); border-radius: var(--r-cell); background: var(--surface-0); overscroll-behavior: contain; }
   .inner { position: relative; }
   .ruler { position: sticky; top: 0; z-index: 3; background: var(--surface-1); border-bottom: 1px solid var(--border); }
   .ruler span { position: absolute; bottom: 0; box-sizing: border-box; font-size: var(--fs-label); line-height: 16px; padding-left: 4px; color: var(--text-2); border-left: 1px solid var(--divider); height: 8px; }
   .ruler span.beat { height: 16px; border-left-color: var(--text-3); color: var(--text-1); }
   .ruler span.bar { height: 100%; border-left: 2px solid var(--text-1); color: var(--text-1); font-weight: 700; line-height: 26px; }
   .ruler span.out { opacity: .35; }
-  .ruler span.now { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+  .ruler span.now { background: color-mix(in srgb, var(--now) 45%, transparent); }
   .keys { position: sticky; left: 0; z-index: 2; width: 48px; background: var(--surface-1); }
   .key { display: flex; align-items: center; justify-content: flex-end; padding-right: 4px; box-sizing: border-box; font-size: var(--fs-label); color: var(--on-text); background: var(--on); border-bottom: 1px solid var(--surface-3); border-right: 1px solid var(--border); }
   .key.black { background: var(--key-black); color: var(--text-2); width: 70%; margin-left: 30%; border-radius: 0 var(--r-cell) var(--r-cell) 0; border-bottom-color: var(--surface-1); }
   .key.c { font-weight: 700; border-bottom: 2px solid var(--text-3); }
-  .key.tonic { box-shadow: inset 4px 0 0 var(--accent); }
+  .key.tonic { box-shadow: inset 4px 0 0 var(--c); }
   .surface { position: absolute; touch-action: pan-y; user-select: none; -webkit-touch-callout: none; cursor: crosshair;
     background-image:
       linear-gradient(to right, var(--text-3) 2px, transparent 2px),
@@ -708,15 +707,15 @@
       linear-gradient(to right, var(--divider) 1px, transparent 1px);
     background-size: calc(var(--cell) * 16) 100%, calc(var(--cell) * 4) 100%, var(--cell) 100%; }
   .beyond { position: absolute; pointer-events: none; z-index: 1; background: repeating-linear-gradient(135deg, rgba(0, 0, 0, .5) 0 6px, rgba(0, 0, 0, .25) 6px 12px); }
-  .loopend { position: absolute; top: 0; width: 2px; background: var(--accent); z-index: 4; pointer-events: none; }
-  .loopend b { position: absolute; top: 2px; right: 4px; font-size: var(--fs-caption); line-height: 1; color: var(--on-accent); background: var(--accent); padding: 2px 4px; border-radius: var(--r-cell); white-space: nowrap; }
+  .loopend { position: absolute; top: 0; width: 2px; background: var(--on); z-index: 4; pointer-events: none; }
+  .loopend b { position: absolute; top: 2px; right: 4px; font-size: var(--fs-caption); line-height: 1; color: var(--on-text); background: var(--on); padding: 2px 4px; border-radius: var(--r-cell); white-space: nowrap; }
   .lane { position: absolute; left: 0; right: 0; border-bottom: 1px solid var(--divider); background: transparent; pointer-events: none; }
   .lane.black { background: rgba(0, 0, 0, .18); }
   .lane.c { border-bottom: 1px solid var(--text-3); }
-  .lane.tonic { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .lane.tonic { background: color-mix(in srgb, var(--c) 14%, transparent); }
   .marker { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px dashed var(--text-1); pointer-events: none; }
-  .play { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--accent) 16%, transparent); border-left: 2px solid var(--accent); box-sizing: border-box; pointer-events: none; }
-  .note { position: absolute; box-sizing: border-box; border-radius: var(--r-cell); border: 1px solid rgba(0, 0, 0, .35); box-shadow: inset 3px 0 0 rgba(255, 255, 255, .9); color: var(--on-track); font-size: var(--fs-label); font-style: normal; line-height: 1; padding: 4px 4px 4px 7px; overflow: hidden; pointer-events: none; }
+  .play { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--now) 16%, transparent); border-left: 2px solid var(--now); box-sizing: border-box; pointer-events: none; }
+  .note { position: absolute; box-sizing: border-box; border-radius: var(--r-cell); background: var(--c); border: 1px solid rgba(0, 0, 0, .35); box-shadow: inset 3px 0 0 rgba(255, 255, 255, .9); color: var(--on-track); font-size: var(--fs-label); font-style: normal; line-height: 1; padding: 4px 4px 4px 7px; overflow: hidden; pointer-events: none; }
   .note.sel { outline: 2px solid var(--text-1); outline-offset: 1px; z-index: 1; overflow: visible; }
   .note.loopcut { border-right: 3px dashed var(--danger); }
   .note .txt { position: relative; white-space: nowrap; }
@@ -727,7 +726,7 @@
     background-image: linear-gradient(to right, transparent 5px, var(--surface-0) 5px 7px, transparent 7px 11px, var(--surface-0) 11px 13px, transparent 13px); }
   .tip { position: absolute; z-index: 5; transform: translateX(-100%); font-style: normal; font-size: var(--fs-caption); line-height: 1; padding: 4px 6px; border-radius: var(--r-cell); background: var(--text-1); color: var(--surface-0); pointer-events: none; white-space: nowrap; }
   .surface.selecting { cursor: default; touch-action: none; }
-  .box { position: absolute; z-index: 5; pointer-events: none; box-sizing: border-box; border: 1px dashed var(--text-1); background: color-mix(in srgb, var(--selected) 25%, transparent); }
+  .box { position: absolute; z-index: 5; pointer-events: none; box-sizing: border-box; border: 1px dashed var(--text-1); background: color-mix(in srgb, var(--on) 25%, transparent); }
   /* stays at the bottom of the window while the rows scroll */
   .lanebar { position: sticky; bottom: 0; z-index: 3; display: flex; width: max-content; background: var(--surface-0); border-top: 1px solid var(--border); box-sizing: border-box; }
   .vname { position: sticky; left: 0; z-index: 1; flex: 0 0 48px; box-sizing: border-box; padding: 4px; font-size: var(--fs-label); color: var(--text-2); background: var(--surface-1); border-right: 1px solid var(--border); }
@@ -735,14 +734,14 @@
     background-image: linear-gradient(to right, var(--border) 1px, transparent 1px); background-size: calc(var(--cell) * 4) 100%; }
   .vbar { position: absolute; bottom: 0; background: var(--c); border-radius: 2px 2px 0 0; box-sizing: border-box; pointer-events: none; }
   .vbar.sel { background: var(--c); border: 0; outline: 2px solid var(--text-1); }
-  .map { position: relative; height: 10px; margin: 0 4px; background: var(--surface-0); border: 1px solid var(--divider); border-radius: var(--r-cell); }
-  .map .win { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--selected) 45%, transparent); border: 1px solid var(--selected); box-sizing: border-box; }
+  .map { position: relative; height: 10px; margin: 0 4px; background: var(--surface-0); border-radius: var(--r-cell); }
+  .map .win { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--on) 45%, transparent); border: 1px solid var(--on); box-sizing: border-box; }
   .map .dot { position: absolute; top: 3px; width: 3px; height: 3px; background: var(--text-1); }
 
   .note-bar { display: flex; flex-direction: column; gap: 4px; min-height: 196px; }
   .what { font-size: var(--fs-body); color: var(--text-2); height: 22px; line-height: 22px; }
   .btns { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; }
-  .btns button { min-height: var(--ctl); padding: 0 2px; font-size: var(--fs-body); }
+  .btns button { padding: 0 2px; }
   .props { display: flex; flex-direction: column; gap: 2px; }
   .toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
   .tools.one { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
@@ -756,5 +755,5 @@
   .dense .what { flex: 0 0 auto; min-width: 11em; }
   .dense .btns { display: flex; flex-wrap: wrap; }
   .dense .btns button, .dense .toggles button { padding: 0 8px; }
-  .hint { margin: 0 4px; font-size: var(--fs-label); color: var(--text-2); }
+  .hint { margin: 0 4px; }
 </style>

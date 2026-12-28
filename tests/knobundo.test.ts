@@ -38,6 +38,15 @@ describe('undo of knobs', () => {
     expect(s.get().tracks[0].vol).toBe(-4);
   });
 
+  it('one fader over all the drums is one step', () => {
+    const s = new Store();
+    for (const vol of [-10, -12, -14]) s.setVols([{ track: 0, vol }, { track: 1, vol: vol - 6 }]);
+    expect(s.get().tracks.slice(0, 2).map((t) => t.vol)).toEqual([-14, -20]);
+    s.undo();
+    expect(s.get().tracks.slice(0, 2).map((t) => t.vol)).toEqual([-4, -18]);
+    expect(s.canUndo).toBe(false);
+  });
+
   it('knobs moved during a take are one step with their curves, however long the take', () => {
     const s = new Store();
     s.takeKey = () => 'autorec:1';

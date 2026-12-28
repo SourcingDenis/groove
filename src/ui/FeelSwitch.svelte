@@ -12,8 +12,5 @@
   : tl('A click launches a clip and draws a note. Tab, the F keys, Ctrl/⌘ + R and others stay with the browser.')}</p>
 
 <style>
-  .seg { display: flex; gap: 4px; flex-wrap: wrap; }
-  .seg button { min-width: 96px; }
-  .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
   p { margin: 0; font-size: var(--fs-body); color: var(--text-2); }
 </style>

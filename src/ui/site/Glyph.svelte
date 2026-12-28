@@ -92,7 +92,7 @@
     {#each faders as v, i}
       {@const x = 18 + i * 26}
       <line x1={x} x2={x} y1="10" y2="86" class="rail" />
-      <rect x={x - 8} y={10 + (1 - v) * 70} width="16" height="8" rx="2" style="fill:{i === 4 ? 'var(--accent)' : tc(i)}" />
+      <rect x={x - 8} y={10 + (1 - v) * 70} width="16" height="8" rx="2" style="fill:{i === 4 ? 'var(--now)' : tc(i)}" />
       <rect x={x + 6} y={86 - v * 60} width="3" height={v * 60} class="meter" />
     {/each}
   {:else if id === 'perform'}
@@ -129,12 +129,12 @@
   .knob { fill: var(--surface-3); stroke: var(--border); }
   .needle { stroke: var(--text-1); stroke-width: 1.5; stroke-linecap: round; }
   .arrow { fill: none; stroke: var(--text-2); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-  .link { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; }
-  .ring { fill: none; stroke: var(--accent); stroke-width: 1.5; opacity: 0.5; }
-  .acc { fill: var(--accent); }
+  .link { fill: none; stroke: var(--now); stroke-width: 2.5; stroke-linecap: round; }
+  .ring { fill: none; stroke: var(--now); stroke-width: 1.5; opacity: 0.5; }
+  .acc { fill: var(--now); }
   .ink2 { fill: var(--text-2); }
   .ink3 { fill: var(--text-3); }
-  .meter { fill: var(--meter-ok); opacity: 0.8; }
-  .label { fill: var(--text-1); font: 600 11px var(--mono); }
+  .meter { fill: var(--track-2); opacity: 0.8; }
+  .label { fill: var(--text-1); font: 600 11px var(--font); }
   .label.sm { font-size: 10px; fill: var(--text-2); }
 </style>

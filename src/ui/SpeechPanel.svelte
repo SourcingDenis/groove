@@ -22,6 +22,7 @@
   import Knob from './simple/Knob.svelte';
   import { saidSamples, speech, speechText } from './speech.svelte';
   import { notifyUndo } from './toast.svelte';
+  import { theme } from './theme.svelte';
 
   interface Props {
     project: Project;
@@ -133,6 +134,7 @@
     const { x, words } = said;
     if (!canvas || !width) return;
     void i18n.lang;
+    void theme.now;
     const g = canvas.getContext('2d')!;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = width, h = canvas.clientHeight;
@@ -289,32 +291,28 @@
 </div>
 
 <style>
-  .speech { --wave: var(--accent); display: flex; flex-direction: column; gap: var(--s-2); container-type: inline-size; }
-  .box { display: grid; gap: var(--s-2); padding: var(--s-2); background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); }
+  .speech { --wave: var(--c, var(--text-1)); display: flex; flex-direction: column; gap: var(--s-2); container-type: inline-size; }
+  .box { display: grid; gap: var(--s-2); padding: var(--s-2); background: var(--surface-1); border-radius: var(--r-panel); }
   .top { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--s-2); }
   .wave { position: relative; min-width: 0; height: 92px; }
-  canvas { display: block; width: 100%; height: 100%; background: var(--canvas); border: 1px solid var(--border); border-radius: var(--r-ctl); cursor: pointer; }
-  .head { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; pointer-events: none; }
-  .play { width: 92px; height: 92px; padding: 0; display: grid; place-items: center; color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 20%, var(--surface-2)); }
-  .play.on { color: var(--text-1); }
+  canvas { display: block; width: 100%; height: 100%; background: var(--canvas); border-radius: var(--r-ctl); cursor: pointer; }
+  .head { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--text-1); pointer-events: none; }
+  .play { width: 92px; height: 92px; padding: 0; display: grid; place-items: center;  }
+  .play.on { background: var(--on); color: var(--on-text); }
   .tools { display: grid; grid-template-columns: repeat(2, 44px); gap: 4px; }
   .tools button { min-width: 0; min-height: 0; height: 44px; padding: 0; display: grid; place-items: center; }
   .words { margin: 0; min-height: 1.3em; font-family: var(--mono); font-size: var(--fs-label); color: var(--text-2); overflow-wrap: anywhere; }
-  .words .now { color: var(--accent); }
-  textarea { width: 100%; resize: vertical; font: inherit; font-size: var(--fs-title); color: var(--text-1); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); padding: var(--s-2) var(--s-3); user-select: text; -webkit-user-select: text; }
+  .words .now { color: var(--now); }
+  textarea { width: 100%; resize: vertical; font-size: var(--fs-title); padding: var(--s-2) var(--s-3); user-select: text; -webkit-user-select: text; }
   .voices { display: flex; flex-wrap: wrap; gap: var(--s-2); }
-  .seg { display: flex; flex: 1 1 200px; gap: 4px; }
-  .seg button { flex: 1; }
-  .step { display: grid; grid-template-columns: auto 1fr auto; align-items: center; flex: 1 1 180px; border: 1px solid var(--border); border-radius: var(--r-ctl); text-align: center; }
+  .seg { flex: 1 1 200px; }
+  .step { display: grid; grid-template-columns: auto 1fr auto; align-items: center; flex: 1 1 180px; border-radius: var(--r-ctl); text-align: center; }
   .step button { border: 0; background: none; display: grid; place-items: center; }
   .knobs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--s-2) 4px; }
   .out { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
   .out > button { flex: 1 1 auto; }
-  .primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-  .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
   p { margin: 0; font-size: var(--fs-body); }
-  .err { color: var(--danger); }
-  .link { min-height: 0; margin-left: 6px; padding: 0; border: 0; background: none; color: var(--accent); text-decoration: underline; }
+  .link { min-height: 0; margin-left: 6px; padding: 0; border: 0; background: none; text-decoration: underline; }
   @container (max-width: 480px) {
     .top { grid-template-columns: minmax(0, 1fr) auto; }
     .wave { grid-column: 1 / -1; }

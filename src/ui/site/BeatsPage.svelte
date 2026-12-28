@@ -68,7 +68,7 @@
 {/snippet}
 
 {#snippet card(b: Beat)}
-  <li class="card" class:on={sound.slug === b.slug}>
+  <li class="tile" class:on={sound.slug === b.slug}>
     <a href={beatHref(b.slug)} aria-label={b.name}><BeatCover beat={b} head={sound.slug === b.slug ? sound.head : -1} /></a>
     <div class="line">
       {@render play(b, false)}
@@ -138,46 +138,43 @@
 
 <style>
   .page { max-width: 1080px; margin: 0 auto; padding: 0 var(--pad) 96px; }
-  .crumbs { padding: var(--s-4) 0; font: 13px var(--mono); }
+  .crumbs { padding: var(--s-4) 0; font: var(--fs-label) var(--font); }
   .crumbs a { color: var(--text-1); text-decoration: none; }
-  .crumbs a:hover { color: var(--accent); }
+  .crumbs a:hover { text-decoration: underline; text-underline-offset: 4px; }
   header { padding: 56px 0 var(--s-6); }
-  h1 { margin: 0; font: 700 clamp(30px, 5vw, 52px)/1.05 var(--mono); letter-spacing: -0.03em; }
-  h2 { margin: 0 0 var(--s-3); font: 700 clamp(20px, 2.6vw, 26px)/1.15 var(--mono); letter-spacing: -0.02em; }
-  .lead { margin: var(--s-4) 0 0; max-width: 620px; font-size: 18px; line-height: 1.6; color: var(--text-2); }
-  .about { margin: 0 0 var(--s-6); max-width: 620px; font-size: 16px; line-height: 1.6; color: var(--text-2); }
-  .fine { margin: var(--s-4) 0 0; font-size: 14px; color: var(--text-2); }
+  h1 { margin: 0; font: 700 clamp(30px, 5vw, 52px)/1.05 var(--font); letter-spacing: -0.03em; }
+  h2 { margin: 0 0 var(--s-3); font: 700 clamp(20px, 2.6vw, 26px)/1.15 var(--font); letter-spacing: -0.02em; }
+  .lead { margin: var(--s-4) 0 0; max-width: 620px; font-size: var(--fs-value); line-height: 1.6; color: var(--text-2); }
+  .about { margin: 0 0 var(--s-6); max-width: 620px; font-size: var(--fs-title); line-height: 1.6; color: var(--text-2); }
+  .fine { margin: var(--s-4) 0 0; font-size: var(--fs-body); color: var(--text-2); }
   section { padding-top: 56px; }
 
   .art { margin: 0 calc(-1 * var(--pad)); }
   .top { display: grid; gap: var(--s-6); padding-top: var(--s-6); }
-  .facts { margin: var(--s-3) 0 0; font: 15px var(--mono); color: var(--text-2); }
+  .facts { margin: var(--s-3) 0 0; font: var(--fs-title) var(--mono); color: var(--text-2); }
   .acts { display: flex; flex-wrap: wrap; gap: var(--s-3); }
-  .said { margin: 0; min-height: 20px; font-size: 14px; color: var(--text-2); overflow-wrap: anywhere; }
+  .said { margin: 0; min-height: 20px; font-size: var(--fs-body); color: var(--text-2); overflow-wrap: anywhere; }
 
-  .play { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); flex: none; width: 44px; height: 44px; padding: 0; border: 1px solid var(--border); border-radius: 50%; background: var(--surface-2); color: var(--text-1); }
+  .play { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); flex: none; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: var(--surface-2); color: var(--text-1); }
   .play svg { fill: currentColor; }
-  .play:hover { border-color: var(--text-2); }
-  .play.big { width: auto; height: 52px; min-width: 124px; padding: 0 var(--s-6) 0 var(--s-4); border-radius: 6px; font: 600 16px var(--font); }
-  .play.on { background: var(--on); color: var(--on-text); border-color: var(--on); }
+  .play.big { width: auto; height: 52px; min-width: 124px; padding: 0 var(--s-6) 0 var(--s-4); border-radius: var(--r-panel); font: 600 var(--fs-title) var(--font); }
 
   .genres { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-bottom: var(--s-6); }
-  .genres button { min-height: 40px; padding: 0 var(--s-3); font: 600 14px var(--font); }
-  .genres .sel { background: var(--text-1); color: var(--surface-0); border-color: var(--text-1); }
+  .genres button { min-height: 40px; padding: 0 var(--s-3); font: 600 var(--fs-body) var(--font); }
 
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 32px var(--s-6); margin: 0; padding: 0; list-style: none; }
-  .card > a { display: block; outline-offset: 3px; }
+  .tile > a { display: block; outline-offset: 3px; }
   .line { display: flex; align-items: center; gap: var(--s-3); padding-top: var(--s-3); }
   .line p { margin: 0; min-width: 0; }
-  .line a { display: block; font: 700 16px/1.3 var(--mono); color: var(--text-1); text-decoration: none; }
-  .line a:hover { color: var(--accent); }
-  .line small { display: block; margin-top: 2px; font-size: 14px; color: var(--text-2); }
+  .line a { display: block; font: 700 var(--fs-title)/1.3 var(--font); color: var(--text-1); text-decoration: none; }
+  .line a:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .line small { display: block; margin-top: 2px; font-size: var(--fs-body); color: var(--text-2); }
 
   .bars { display: grid; gap: var(--s-6); }
   .bar { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px var(--s-3); align-items: center; }
-  .name { font: 13px var(--mono); color: var(--text-2); }
+  .name { font: var(--fs-label) var(--font); color: var(--text-2); }
   .row { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 3px; }
-  .row i { display: grid; place-items: center; height: 30px; border-radius: 3px; background: var(--surface-1); font: 700 12px var(--mono); color: var(--on-track); }
+  .row i { display: grid; place-items: center; height: 30px; border-radius: 3px; background: var(--surface-1); font: 700 var(--fs-caption) var(--mono); color: var(--on-track); }
   .row i.beat { background: var(--surface-3); }
   .row i.hit { background: color-mix(in srgb, var(--c) calc(var(--v) * 100%), var(--surface-1)); }
   .row i.now { box-shadow: 0 0 0 2px var(--text-1); }
@@ -188,5 +185,5 @@
     .top { grid-template-columns: 1fr auto; align-items: end; }
     .said { grid-column: 1 / -1; }
   }
-  @media (max-width: 480px) { .acts .btn, .play.big { padding: 0 var(--s-4); } .play.big { min-width: 0; } .row { gap: 2px; } .row i { height: 26px; } .name { font-size: 12px; } .bar { column-gap: var(--s-2); } }
+  @media (max-width: 480px) { .acts .btn, .play.big { padding: 0 var(--s-4); } .play.big { min-width: 0; } .row { gap: 2px; } .row i { height: 26px; } .name { font-size: var(--fs-caption); } .bar { column-gap: var(--s-2); } }
 </style>

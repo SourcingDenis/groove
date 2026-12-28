@@ -42,7 +42,7 @@
     const css = getComputedStyle(document.documentElement);
     const v = (name: string) => css.getPropertyValue(name).trim();
     const COLOURS = [0, 1, 2, 3].map((c) => v(`--track-${c}`));
-    const INK = v('--text-1'), ACCENT = v('--accent'), FLASH = v('--on');
+    const INK = v('--text-1'), ACCENT = v('--now'), FLASH = v('--on');
 
     let w = 0, h = 0, cx = 0, cy = 0, R = 1;
     let beat = BEATS[0].map((row) => [...row]);
@@ -234,13 +234,13 @@
   .pin { position: relative; width: 100vw; margin-inline: calc(50% - 50vw); height: 100svh; min-height: 300px; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: var(--s-3); padding: var(--s-6) var(--pad) calc(60px + max(12px, env(safe-area-inset-bottom))); box-sizing: border-box; user-select: none; -webkit-user-select: none; }
   .holds .pin { position: sticky; top: 0; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-  h2 { position: relative; flex: none; margin: 0; font: 700 clamp(26px, 4vw, 44px)/1.1 var(--mono); letter-spacing: -0.03em; text-align: center; }
+  h2 { position: relative; flex: none; margin: 0; font: 700 clamp(26px, 4vw, 44px)/1.1 var(--font); letter-spacing: -0.03em; text-align: center; }
   .stage { flex: 1 1 auto; min-height: 0; width: 100%; display: grid; place-items: center; }
-  .open { position: relative; display: grid; place-items: center; align-content: center; gap: 2px; width: var(--d); height: var(--d); padding: 8px; box-sizing: border-box; border-radius: 50%; background: var(--accent); color: var(--on-accent); font: 700 clamp(14px, calc(var(--d) * .115), 26px)/1.15 var(--mono); letter-spacing: -0.02em; text-align: center; text-decoration: none; box-shadow: 0 0 60px color-mix(in srgb, var(--accent) 45%, transparent); transition: box-shadow .2s ease, filter .2s ease; }
+  .open { position: relative; display: grid; place-items: center; align-content: center; gap: 2px; width: var(--d); height: var(--d); padding: 8px; box-sizing: border-box; border-radius: 50%; background: var(--now); color: var(--on-now); font: 700 clamp(14px, calc(var(--d) * .115), 26px)/1.15 var(--font); text-align: center; text-decoration: none; box-shadow: 0 0 60px color-mix(in srgb, var(--now) 45%, transparent); transition: box-shadow .2s ease, filter .2s ease; }
   /* the wheel around it is the link too */
   .open::before { content: ''; position: absolute; inset: calc(var(--d) * -.95); border-radius: 50%; }
-  .open:hover { filter: brightness(1.08); box-shadow: 0 0 90px color-mix(in srgb, var(--accent) 75%, transparent); }
+  .open:hover { filter: brightness(1.08); box-shadow: 0 0 90px color-mix(in srgb, var(--now) 75%, transparent); }
   .open span { font-size: 1.5em; line-height: 1; }
   @media (max-height: 720px) { .pin { gap: var(--s-1); padding-top: var(--s-4); } }
-  @media (max-height: 499px) { h2 { font-size: 20px; } .pin { gap: 0; padding-top: var(--s-2); } }
+  @media (max-height: 499px) { h2 { font-size: var(--fs-display); } .pin { gap: 0; padding-top: var(--s-2); } }
 </style>

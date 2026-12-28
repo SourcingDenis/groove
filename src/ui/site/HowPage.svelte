@@ -24,10 +24,10 @@
 
 <style>
   .page { max-width: 1080px; margin: 0 auto; padding: 0 var(--pad) 96px; }
-  .crumbs { display: flex; gap: var(--s-2); align-items: center; padding: var(--s-4) 0; font: 13px var(--mono); color: var(--text-2); }
+  .crumbs { display: flex; gap: var(--s-2); align-items: center; padding: var(--s-4) 0; font: var(--fs-label) var(--font); color: var(--text-2); }
   .crumbs a { color: var(--text-1); text-decoration: none; }
-  .crumbs a:hover { color: var(--accent); }
+  .crumbs a:hover { text-decoration: underline; text-underline-offset: 4px; }
   .page :global(.how) { padding-top: var(--s-4); }
-  .close { margin-top: 72px; padding: 32px var(--s-6); display: grid; gap: var(--s-4); justify-items: start; background: var(--surface-1); border: 1px solid var(--divider); border-left: 3px solid var(--accent); border-radius: 6px; }
-  .close h2 { margin: 0; font: 700 clamp(22px, 3vw, 28px)/1.15 var(--mono); letter-spacing: -0.02em; }
+  .close { margin-top: 72px; padding: 32px var(--s-6); display: grid; gap: var(--s-4); justify-items: start; background: var(--surface-1); border-radius: var(--r-panel); }
+  .close h2 { margin: 0; font: 700 clamp(22px, 3vw, 28px)/1.15 var(--font); letter-spacing: -0.02em; }
 </style>

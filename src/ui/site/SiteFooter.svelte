@@ -90,31 +90,31 @@
 
   /* the way in, above everything else: a light runs round its edge and glows on what is behind */
   @property --run { syntax: '<angle>'; inherits: true; initial-value: 40deg; }
-  .first { --light: conic-gradient(from var(--run), var(--accent), var(--track-1) 12%, transparent 30%, transparent 48%, var(--track-3) 60%, var(--track-0) 70%, transparent 84%, var(--accent)); position: relative; isolation: isolate; max-width: 640px; margin: 0 auto; padding: 48px var(--pad) 0; animation: run 5s linear infinite; }
+  .first { --light: conic-gradient(from var(--run), var(--now), var(--track-1) 12%, transparent 30%, transparent 48%, var(--track-3) 60%, var(--track-0) 70%, transparent 84%, var(--now)); position: relative; isolation: isolate; max-width: 640px; margin: 0 auto; padding: 48px var(--pad) 0; animation: run 5s linear infinite; }
   .first::before { content: ''; position: absolute; z-index: -1; inset: 48px var(--pad) 0; border-radius: 18px; background: var(--light); filter: blur(22px); animation: glow 2.5s ease-in-out infinite alternate; }
-  .first a { display: flex; align-items: center; gap: var(--s-3); min-height: 72px; padding: var(--s-3) var(--s-6); box-sizing: border-box; font: 700 clamp(16px, 2.4vw, 22px)/1.25 var(--mono); letter-spacing: -0.02em; color: var(--text-1); text-decoration: none; border: 2px solid transparent; border-radius: 16px; background: linear-gradient(var(--surface-0), var(--surface-0)) padding-box, var(--light) border-box, linear-gradient(var(--divider), var(--divider)) border-box; }
-  .first svg { flex: none; fill: var(--accent); }
-  .first .go { margin-left: auto; color: var(--accent); transition: transform .2s ease; }
+  .first a { display: flex; align-items: center; gap: var(--s-3); min-height: 72px; padding: var(--s-3) var(--s-6); box-sizing: border-box; font: 700 clamp(16px, 2.4vw, 22px)/1.25 var(--font); color: var(--text-1); text-decoration: none; border: 2px solid transparent; border-radius: 16px; background: linear-gradient(var(--surface-0), var(--surface-0)) padding-box, var(--light) border-box, linear-gradient(var(--divider), var(--divider)) border-box; }
+  .first svg { flex: none; fill: var(--now); }
+  .first .go { margin-left: auto; color: var(--now); transition: transform .2s ease; }
   .first a:hover { background: linear-gradient(var(--surface-2), var(--surface-2)) padding-box, var(--light) border-box, linear-gradient(var(--divider), var(--divider)) border-box; }
   .first a:hover .go { transform: translateX(4px); }
   @keyframes run { to { --run: 400deg; } }
   @keyframes glow { from { opacity: .4; } to { opacity: .85; } }
   @media (prefers-reduced-motion: reduce) { .first, .first::before { animation: none; } }
-  h2 { margin: 0 0 var(--s-3); font: 700 16px var(--mono); }
-  h3 { margin: 0 0 var(--s-1); font: 600 13px var(--mono); color: var(--accent); }
+  h2 { margin: 0 0 var(--s-3); font: 700 var(--fs-title) var(--font); }
+  h3 { margin: 0 0 var(--s-1); font: 600 var(--fs-label) var(--font); color: var(--now); }
   ul { list-style: none; margin: 0; padding: 0; }
-  li a { display: inline-block; padding: 6px 0; font-size: 15px; line-height: 1.35; color: var(--text-2); text-decoration: none; }
+  li a { display: inline-block; padding: 6px 0; font-size: var(--fs-title); line-height: 1.35; color: var(--text-2); text-decoration: none; }
   li a:hover { color: var(--text-1); text-decoration: underline; text-underline-offset: 4px; }
   h2 a { color: inherit; text-decoration: none; }
-  h2 a:hover { color: var(--accent); }
+  h2 a:hover { text-decoration: underline; text-underline-offset: 4px; }
   .groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s-6); }
   .base { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-6); padding-block: var(--s-4); border-top: 1px solid var(--divider); }
-  .brand { display: flex; align-items: center; gap: var(--s-2); font: 700 16px var(--mono); color: var(--text-1); text-decoration: none; }
+  .brand { display: flex; align-items: center; gap: var(--s-2); font: 700 var(--fs-title) var(--font); color: var(--text-1); text-decoration: none; }
   .dock { padding: 0 var(--pad) calc(72px + max(12px, env(safe-area-inset-bottom))); }
-  .dock p { margin: 0; font-size: 14px; color: var(--text-2); text-align: center; }
+  .dock p { margin: 0; font-size: var(--fs-body); color: var(--text-2); text-align: center; }
   /* with room for it the bar says this itself */
   @media (min-width: 700px) { .dock p { display: none; } }
-  .base p { margin: 0; flex: 1 1 200px; font-size: 14px; color: var(--text-2); }
+  .base p { margin: 0; flex: 1 1 200px; font-size: var(--fs-body); color: var(--text-2); }
   .base button { min-height: 40px; padding: 0 var(--s-3); }
   @media (min-width: 900px) { .in { grid-template-columns: 1fr 1fr 2.4fr 1fr; } }
 </style>

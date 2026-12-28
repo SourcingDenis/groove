@@ -20,6 +20,7 @@
   import { copyHits, copySteps, euclidFill, hitsIn, humanize, moveHits, pasteHits, pasteSteps, randomize, removeHits, rotate, clearSteps } from '../stepops';
   import { mulberry32, newSeed } from '../lab/generate';
   import { condLabel } from '../engine/sequencer';
+  import { trackColor } from './color';
 
   interface Props {
     store: Store;
@@ -368,9 +369,9 @@
   {@render tail?.()}
   </div>
   {#if narrow}
-    <div class="chips" role="tablist" aria-label={tl('Track')}>
+    <div class="tracks" role="tablist" aria-label={tl('Track')}>
       {#each tracks as track, t}
-        <button role="tab" class="chip" class:sel={t === visible[0]} aria-selected={t === visible[0]} onclick={() => onSel(t)}>
+        <button role="tab" style:--c={trackColor(track)} class:sel={t === visible[0]} aria-selected={t === visible[0]} onclick={() => onSel(t)}>
           {track.name}{#if hasNotes(t)}<i class="dot" aria-label={tl('has steps')}></i>{/if}
         </button>
       {/each}
@@ -378,16 +379,16 @@
   {/if}
   {#each visible as t (t)}
     {@const track = tracks[t]}
-    <div class="row">
+    <div class="row" style:--c={trackColor(track)}>
       <div class="head">
         {#if narrow}<span class="label">{track.name}</span>
-        {:else}<button class="label pick" class:sel={t === tt} aria-pressed={t === tt} onclick={() => onSel(t)}>{track.name}</button>{/if}
+        {:else}<button class="label pick" class:cur={t === tt} aria-pressed={t === tt} onclick={() => onSel(t)}>{track.name}</button>{/if}
         {#if onRoll && !narrow && MELODIC(track.kind)}<button class="rollbtn" onclick={() => onRoll(t)}>{tl('Roll')}</button>{/if}
         <button class="len" aria-label={tl('Shorter: {name}', { name: track.name })} disabled={trackLen[t] <= 1} onclick={() => onTrackLen(t, trackLen[t] - 1)}>−</button>
         <span class="lenv" aria-label={tl('Track length {name}', { name: track.name })}>{trackLen[t]}</span>
         <button class="len" aria-label={tl('Longer: {name}', { name: track.name })} disabled={trackLen[t] >= length} onclick={() => onTrackLen(t, trackLen[t] + 1)}>+</button>
-        <button class="m" class:active={track.muted} onclick={() => onMute(t)} aria-pressed={track.muted}>M</button>
-        <button class="s" class:active={track.solo} onclick={() => onSolo(t)} aria-pressed={track.solo}>S</button>
+        <button class="m" class:on={track.muted} onclick={() => onMute(t)} aria-pressed={track.muted}>M</button>
+        <button class="s" class:on={track.solo} onclick={() => onSolo(t)} aria-pressed={track.solo}>S</button>
       </div>
       <div class="cells">
         {#each steps[t].slice(first, first + PAGE) as step, i}
@@ -423,44 +424,37 @@
 </section>
 
 <style>
-  .grid { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 4px; display: flex; flex-direction: column; gap: 10px; }
+  .grid { background: var(--surface-1); border-radius: var(--r-panel); padding: 4px; display: flex; flex-direction: column; gap: 10px; }
   .topline { display: flex; flex-direction: column; gap: 10px; }
   .row { display: flex; flex-direction: column; gap: 4px; }
   .grid.wide .row { user-select: none; }
   .head { display: flex; align-items: center; gap: 6px; }
-  .label { flex: 1; font-size: var(--fs-body); color: var(--text-2); }
-  .m, .s { min-width: var(--ctl); font-size: var(--fs-body); }
-  .m.active { background: var(--mute); color: var(--on-mute); border-color: var(--mute); }
-  .s.active { background: var(--solo); color: var(--on-solo); border-color: var(--solo); }
+  .label { flex: 1; color: var(--text-2); }
   .bar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-  .seg { display: flex; gap: 2px; }
-  .seg button { min-width: var(--ctl); padding: 0 6px; font-size: var(--fs-body); }
-  .seg button.sel, .follow.sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
   .cap { align-self: center; font-size: var(--fs-label); color: var(--text-2); padding: 0 4px; }
-  .follow { font-size: var(--fs-body); padding: 0 10px; }
-  .len { min-width: var(--ctl); font-size: var(--fs-title); padding: 0; }
-  .lenv { min-width: 22px; text-align: center; font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
+  .len { font-size: var(--fs-title); padding: 0; }
+  .lenv { min-width: 28px; text-align: center; font: 500 var(--fs-caption) var(--mono); letter-spacing: -.04em; }
   .cell.out { opacity: .25; }
-  .chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
-  .chip { position: relative; min-width: 0; padding: 0 2px; font-size: var(--fs-body); }
-  .chip.sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
-  .dot { position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  .tracks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
+  .tracks button { position: relative; min-width: 0; padding: 0 2px; }
+  .dot { position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
+  .sel .dot { background: currentColor; }
   /* 2 rows of 8 on phones, one row of 16 on wide screens */
   .cells { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; touch-action: none; }
+  /* a step that plays has the colour of its track, the one under the playhead an amber edge */
   .cell {
-    position: relative; min-width: 0; min-height: var(--ctl); padding: 0; border-radius: var(--r-cell); background: var(--surface-2);
-    touch-action: none; font-size: var(--fs-label); color: var(--on-text); font-weight: 600;
+    position: relative; min-width: 0; padding: 0; border-radius: var(--r-cell); background: var(--surface-2);
+    touch-action: none; font-size: var(--fs-label); color: var(--on-track); font-weight: 600;
     -webkit-touch-callout: none; user-select: none;
   }
   .cell.beat { background: var(--surface-3); }
-  .cell.on { background: var(--on); border-color: var(--on); }
-  .cell.chance { border-style: dashed; border-color: var(--text-2); background: var(--text-2); }
-  .cell.picked { box-shadow: inset 0 0 0 3px var(--selected); }
-  .cell.play { outline: 2px solid var(--accent); outline-offset: -2px; }
-  .cell.play.on { background: var(--on); border-color: var(--on); }
-  .cell.acc { box-shadow: inset 0 0 0 3px var(--on-text); }
-  .mark { position: absolute; left: 3px; top: 1px; font-style: normal; font-size: var(--fs-label); font-weight: 700; line-height: 1; color: var(--on-text); opacity: .75; }
-  .rat { position: absolute; right: 3px; bottom: 1px; font-style: normal; font-size: var(--fs-label); font-weight: 700; line-height: 1; color: var(--on-text); opacity: .7; }
+  .cell.on { background: var(--c); color: var(--on-track); }
+  .cell.chance { background: color-mix(in srgb, var(--c) 55%, var(--surface-1)); }
+  .cell.play { outline: 2px solid var(--now); outline-offset: -2px; }
+  .cell.acc { box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--on-track) 70%, var(--c)); }
+  .cell.picked { box-shadow: inset 0 0 0 3px var(--text-1); }
+  .mark { position: absolute; left: 3px; top: 1px; font-style: normal; font-weight: 700; line-height: 1; opacity: .75; }
+  .rat { position: absolute; right: 3px; bottom: 1px; font-style: normal; font-weight: 700; line-height: 1; opacity: .7; }
   /* 8 cells can't be 44px wide below ~385px: go 4 x 4 */
   @media (max-width: 384px) { .cells { grid-template-columns: repeat(4, 1fr); } }
   @media (min-width: 760px) { .cells { grid-template-columns: repeat(16, 1fr); } }
@@ -470,20 +464,19 @@
   .grid.wide .topline { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
   .grid.wide .tools { margin: 0; flex: 1; min-width: 0; }
   .grid.wide .tools[open] { flex-basis: 100%; order: 1; }
-  .label.pick { min-height: var(--ctl); padding: 0 4px; border-color: transparent; background: transparent; text-align: left; }
-  .label.pick.sel { color: var(--text-1); font-weight: 600; background: var(--surface-3); }
-  .grid.wide .tools summary { padding: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .label.pick { padding: 0 6px; background: transparent; text-align: left; }
+  .label.pick.cur { color: var(--text-1); font-weight: 600; background: var(--surface-3); }
+  .grid.wide .tools summary { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .grid.wide { container-type: inline-size; }
   .grid.wide .head { gap: 3px; }
   .grid.wide .rollbtn { padding: 0 6px; }
   /* only when the 16 cells stay at least 24 px wide next to the controls (WCAG 2.2 target size) */
   @container (min-width: 700px) {
-    .row { display: grid; grid-template-columns: 250px minmax(0, 1fr); align-items: center; gap: 8px; }
+    .row { display: grid; grid-template-columns: 262px minmax(0, 1fr); align-items: center; gap: 8px; }
     .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   }
   .tools { margin: 4px 0; font-size: var(--fs-label); }
-  .tools summary { cursor: pointer; padding: 6px 2px; color: var(--text-2, inherit); }
   .trow { display: flex; align-items: center; gap: 8px; margin: 4px 0; flex-wrap: wrap; }
   .trow input[type='range'] { flex: 1; min-width: 80px; }
-  .trow button { min-height: var(--ctl, 36px); min-width: 40px; }
+  .trow button { min-width: 40px; }
 </style>

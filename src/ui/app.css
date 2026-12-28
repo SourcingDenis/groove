@@ -1,44 +1,43 @@
+@import './fonts.css';
 /* Groove design system.
    Roles, not appearances: every colour below says what it is FOR.
-   - accent: brand, primary action and keyboard focus. Never shows state.
-   - selected / on: what is chosen or lit. mute / solo / record have their own hues.
-   - track-0..7: identity of a track only (3:1 against surfaces 0-2, checked in tests/tokens.test.ts).
-   - meter-*: one fixed green/yellow/red scale. danger: destructive actions and errors.
+   The body is neutral graphite. Colour belongs to sound: a track, its clips, steps, notes, pads and fader.
+   Three signals, and no more:
+   - on: what is chosen or switched on, and the one main action of a screen (a lit key);
+   - now: the step, bar or clip that sounds now or waits for its turn (amber, the hot step of the logo);
+   - record: recording, and what throws something away (red; --danger is the same red as text).
+   track-0..7: identity of a track only (3:1 against surfaces 0-2, checked in tests/tokens.test.ts).
+   Keys have no outline; only fields one types into do.
    Density (data-density on <html>, set from the Layout setting): touch = 44 px targets, pointer = 24 px.
    Everything else is a 4 px grid. */
 :root {
-  /* surfaces, darkest to lightest */
-  --surface-0: #141414;
-  --surface-1: #1e1e1e;
-  --surface-2: #282828;
-  --surface-3: #333333;
-  --border: #7a7a7a;          /* control boundaries, 3:1 */
-  --divider: #3d3d3d;         /* decorative separators only */
-  --text-1: #f2f2f2;
-  --text-2: #b4b4b4;
-  --text-3: #6f6f6f;          /* disabled: exempt from contrast */
-  --accent: #ffb400;
-  --on-accent: #000000;
-  --selected: #3a6fd8;
-  --on-selected: #ffffff;
-  --on: #f4f4f4;              /* lit step / toggled on */
-  --on-text: #000000;
-  --mute: #9aa4b8;
-  --on-mute: #000000;
-  --solo: #ff4fd8;
-  --on-solo: #000000;
-  --record: #ff5252;
+  /* the body and what stands on it, darkest to lightest */
+  --surface-0: #111214;       /* the body */
+  --surface-1: #1a1b1e;       /* a panel */
+  --surface-2: #26282c;       /* a key */
+  --surface-3: #33363b;       /* a key on a key-coloured ground */
+  --well: #090a0b;            /* a channel cut into the body: the bed of a segment, a slider, a field */
+  --key: var(--surface-2);    /* what a button is made of; a ground of surface-2 sets it to surface-3 */
+  --border: #7d818a;          /* the edge of a field, 3:1 */
+  --divider: #2f3136;         /* decorative separators only */
+  --text-1: #ececee;
+  --text-2: #adb0b7;
+  --text-3: #6d7179;          /* disabled: exempt from contrast */
+  --on: #ececee;
+  --on-text: #111214;
+  --now: #ffb400;
+  --on-now: #000000;
+  --record: #ff5247;
   --on-record: #000000;
-  --danger: #ff8a80;
-  --meter-ok: #1fdc3a;
-  --meter-warn: #f7e04a;
-  --meter-clip: #ff5252;
-  --track-0: #5cb8ff; --track-1: #ff9f5a; --track-2: #7ddc7a; --track-3: #c79bff;
-  --track-4: #d9b38c; --track-5: #4de0d0; --track-6: #c2e05a; --track-7: #dcdcdc;
+  --danger: #ff8f85;
+  --track-0: #67abfe; --track-1: #fc8b5d; --track-2: #43d792; --track-3: #9f7cea;
+  --track-4: #ef98d7; --track-5: #75eefc; --track-6: #b6f77b; --track-7: #cccccc;
   --on-track: #000000;
   --scrim: rgba(0, 0, 0, .6);
-  --canvas: #060607;          /* drawing areas (sampler wave, XY pad) */
+  --canvas: #060607;          /* the screens of the instrument: waves, curves, the XY pad */
   --key-black: var(--surface-0);
+  --hover: brightness(1.14);
+  --press: brightness(1.32);
 
   /* shape and space (4 px grid); Touch is soft and rounded, Pointer stays tight */
   --r-panel: 16px;
@@ -46,19 +45,22 @@
   --r-cell: 6px;
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-6: 24px; --s-8: 32px;
 
-  /* type: one family, tabular numerals, six sizes by role */
-  --font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace; /* the display's readouts */
-  --fs-caption: 12px;  /* hints, units */
+  /* type: words and numbers, eight sizes by role; nothing is set smaller than the caption */
+  --font: 'Onest', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: 'Martian Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --fs-caption: 12px;  /* hints, units, readouts */
   --fs-label: 13px;    /* control labels, dense cells */
   --fs-body: 14px;     /* default text and buttons */
   --fs-title: 16px;    /* section headings */
   --fs-value: 18px;    /* tempo, big readouts */
-  --fs-display: 22px;  /* brand, empty states */
+  --fs-display: 22px;  /* screen titles, empty states */
+  --fs-big: 28px;      /* one number or word a screen is about */
+  --fs-giant: 36px;
 
   /* density: Touch is the default */
   --ctl: 44px;         /* minimum target size */
   --ctl-pad: var(--s-3);
+  --bar: 20px;         /* thickness of a slider */
 
   /* legacy clip indices (a track stores 0-13) fold onto the 8 track colours */
   --clip-0: var(--track-0); --clip-1: var(--track-1); --clip-2: var(--track-2); --clip-3: var(--track-3);
@@ -69,42 +71,38 @@
 }
 :root[data-density='pointer'] {
   --ctl: 24px;
-  --r-panel: 4px;
-  --r-ctl: 4px;
-  --r-cell: 2px;
+  --r-panel: 8px;
+  --r-ctl: 5px;
+  --r-cell: 3px;
   --ctl-pad: var(--s-2);
+  --bar: 10px;
 }
 :root[data-theme='light'] {
-  --surface-0: #e4e4e4;
-  --surface-1: #f0f0f0;
-  --surface-2: #fafafa;
+  --surface-0: #dfe0e2;
+  --surface-1: #ebecee;
+  --surface-2: #f8f8f9;
   --surface-3: #ffffff;
-  --border: #6b6b6b;
-  --divider: #c8c8c8;
-  --text-1: #161616;
-  --text-2: #4a4a4a;
-  --text-3: #8f8f8f;
-  --accent: #9a5b00;
-  --on-accent: #ffffff;
-  --selected: #1f55b8;
-  --on-selected: #ffffff;
-  --on: #161616;
+  --well: #cdcfd3;
+  --border: #696d75;
+  --divider: #cbcdd1;
+  --text-1: #141518;
+  --text-2: #484b52;
+  --text-3: #8b8f97;
+  --on: #1a1b1e;
   --on-text: #ffffff;
-  --mute: #4f5b73;
-  --on-mute: #ffffff;
-  --solo: #b0008f;
-  --on-solo: #ffffff;
-  --record: #c62020;
+  --now: #9a5b00;
+  --on-now: #ffffff;
+  --record: #b3201a;
   --on-record: #ffffff;
-  --danger: #b3261e;
-  --meter-ok: #1a8a2e;
-  --meter-warn: #a67c00;
-  --meter-clip: #c62020;
-  --track-0: #0b6fc2; --track-1: #b34d00; --track-2: #1a7a2a; --track-3: #7a3bd1;
-  --track-4: #8a5a2b; --track-5: #00796b; --track-6: #5a6b00; --track-7: #555555;
+  --danger: #b3201a;
+  --track-0: #1979c2; --track-1: #c4533f; --track-2: #005c25; --track-3: #6937ae;
+  --track-4: #bd4190; --track-5: #127670; --track-6: #637f31; --track-7: #454545;
   --on-track: #ffffff;
   --scrim: rgba(0, 0, 0, .45);
-  --key-black: #c4c4c4;
+  --canvas: var(--surface-2);
+  --key-black: #b9bcc2;
+  --hover: brightness(.95);
+  --press: brightness(.88);
   color-scheme: light;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -117,25 +115,90 @@ body {
   -webkit-user-select: none;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
-button {
-  font: inherit; color: inherit; background: var(--surface-2);
-  border: 1px solid var(--border); border-radius: var(--r-ctl);
+:focus-visible { outline: 2px solid var(--text-1); outline-offset: 2px; }
+
+/* --- keys ---------------------------------------------------------------------------------------- */
+/* the edge is transparent, not absent: Windows' high contrast mode draws it */
+button, .btn {
+  font: inherit; color: inherit; background: var(--key);
+  border: 1px solid transparent; border-radius: var(--r-ctl);
   min-height: var(--ctl); min-width: var(--ctl); padding: 0 var(--ctl-pad);
   touch-action: manipulation; cursor: pointer;
 }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); text-decoration: none; }
+@media (hover: hover) { button:hover:not(:disabled), .btn:hover { filter: var(--hover); } }
+button:active:not(:disabled), .btn:active { filter: var(--press); }
+button:disabled { opacity: .4; cursor: default; }
+/* A lit key: what is chosen (.sel) or switched on (.on), and the one main action of a screen (.primary).
+   The id in the list is no element's: it only lifts the rule above a component's own, so the look has one home. */
+button.on { background: var(--on); color: var(--on-text); }
+button:is(.sel, .primary, #_), .btn:is(.primary, #_) { background: var(--on); color: var(--on-text); }
+button.primary, .btn.primary { font-weight: 600; }
+/* recording */
+button.rec { color: var(--danger); }
+button.rec.on { background: var(--record); color: var(--on-record); }
+/* Destructive actions share one look: delete, remove, clear. Every one of them can be undone from the toast. */
+button.danger, .danger { color: var(--danger); }
+button.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 16%, var(--key)); }
+/* a key with a picture only */
+.ic { display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+
+/* --- groups of keys ------------------------------------------------------------------------------- */
+/* one of a few: keys in one channel */
+.seg { display: flex; gap: 2px; min-width: 0; padding: 2px; border-radius: var(--r-ctl); background: var(--well); }
+.seg > button { flex: 1 1 0; min-width: 0; padding: 0 var(--s-2); border-radius: calc(var(--r-ctl) - 2px); background: transparent; color: var(--text-2); }
+/* one of many: a row that scrolls sideways, or .wrap */
+.chips { display: flex; gap: var(--s-1); min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chips > button { flex: 0 0 auto; white-space: nowrap; }
+.chips.wrap { flex-wrap: wrap; overflow: visible; }
+
+/* --- surfaces and words ---------------------------------------------------------------------------- */
+.panel, .card { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-3); border-radius: var(--r-panel); background: var(--surface-1); }
+dialog { border: 0; color: var(--text-1); }
+.hint { margin: 0; font-size: var(--fs-label); line-height: 1.4; color: var(--text-2); }
+.err { margin: 0; font-size: var(--fs-body); color: var(--danger); }
+/* a readout: digits of one width, a size down, as Martian Mono runs wide */
+output, .num { font-family: var(--mono); font-size: var(--fs-caption); font-weight: 500; letter-spacing: -.02em; }
+/* visually hidden, still read by screen readers */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* --- fields ---------------------------------------------------------------------------------------- */
+input:not([type='range'], [type='checkbox'], [type='radio'], [type='file']), textarea {
+  font: inherit; color: var(--text-1); background: var(--well);
+  border: 1px solid var(--border); border-radius: var(--r-ctl); min-height: var(--ctl); padding: 0 var(--s-2);
+}
+input::placeholder, textarea::placeholder { color: var(--text-2); opacity: 1; }
+input[type='checkbox'], input[type='radio'] { width: 18px; height: 18px; margin: 0; accent-color: var(--on); }
+/* a choice from a list is a key, not a field: no edge, an arrow */
+select {
+  font: inherit; color: var(--text-1); background: var(--key) var(--arrow) no-repeat right 6px center / 12px;
+  border: 1px solid transparent; border-radius: var(--r-ctl); min-height: var(--ctl); padding: 0 22px 0 var(--s-2);
+  appearance: none; cursor: pointer; text-overflow: ellipsis;
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23888c94' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E");
+}
+select option { color: var(--text-1); background: var(--surface-2); }
+/* a fold: its name, and an arrow that turns when it opens */
+summary { display: flex; align-items: center; gap: var(--s-1); min-height: var(--ctl); font-size: var(--fs-body); color: var(--text-2); cursor: pointer; }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: ''; flex: none; width: 6px; height: 6px; margin: 0 6px 0 4px; border: solid; border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform .12s; }
+details[open] > summary { color: var(--text-1); }
+details[open] > summary::before { transform: rotate(45deg); }
+@media (hover: hover) { summary:hover { color: var(--text-1); } }
 /* iOS zooms the page into a field smaller than 16 px and stays there (PHONE_QUERY of src/ui/layout.ts); .big-in is larger already */
 @media (max-width: 599px), (max-height: 500px) and (pointer: coarse) {
   :root[data-density='touch'] :is(input:not([type='range'], [type='checkbox'], [type='radio'], [type='file'], .big-in), select, textarea) { font-size: 16px !important; }
 }
-button:active { filter: brightness(1.25); }
-button:disabled { opacity: .4; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-/* visually hidden, still read by screen readers */
-.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-
-/* Destructive actions share one look: delete, remove, clear. Every one of them can be undone from the toast. */
-button.danger, .danger {
-  color: var(--danger); border-color: color-mix(in srgb, var(--danger) 55%, var(--border));
-}
-button.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 14%, var(--surface-2)); }
+/* A slider is a channel filled up to a light cap, in the colour of the track it belongs to (--c) if there is one.
+   The cap throws the fill to its left as a shadow that the channel cuts off. .mid = zero in the middle: a cap only.
+   The cap's width is THUMB in src/ui/range.ts. */
+input[type='range'] { appearance: none; width: 100%; height: var(--ctl); margin: 0; background: transparent; border-radius: 4px; touch-action: pan-y; cursor: ew-resize; --fill: color-mix(in srgb, var(--c, var(--text-2)) 72%, transparent); }
+input[type='range']::-webkit-slider-runnable-track { height: var(--bar); border-radius: 4px; background: var(--well); overflow: hidden; }
+input[type='range']::-webkit-slider-thumb { appearance: none; width: 8px; height: var(--bar); border-radius: 3px; background: var(--on); box-shadow: -1000px 0 0 996px var(--fill); }
+input[type='range']::-moz-range-track { height: var(--bar); border-radius: 4px; background: var(--well); }
+input[type='range']::-moz-range-progress { height: var(--bar); border-radius: 4px 0 0 4px; background: var(--fill); }
+input[type='range']::-moz-range-thumb { width: 8px; height: var(--bar); border: 0; border-radius: 3px; background: var(--on); }
+input[type='range'].mid { --fill: transparent; }
+input[type='range'].mid::-webkit-slider-runnable-track { background: linear-gradient(var(--text-3), var(--text-3)) center / 2px 100% no-repeat, var(--well); }
+input[type='range'].mid::-moz-range-track { background: linear-gradient(var(--text-3), var(--text-3)) center / 2px 100% no-repeat, var(--well); }
+input[type='range']:disabled { opacity: .4; cursor: default; }
