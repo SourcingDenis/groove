@@ -269,6 +269,8 @@
   .panel { background: var(--surface-1); border-radius: var(--r-panel); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
   .chips { flex-wrap: wrap; gap: 6px; }
   .chips button { flex: 1; }
+  /* on a narrow phone a long word takes the width it needs */
+  @media (max-width: 379px) { .chips button { flex: 1 1 auto; } }
   .from { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
   .from select { flex: 1; min-width: 160px; }
   .from .hint { flex: 1; min-width: 180px; margin: 0; }

@@ -445,5 +445,7 @@
   .which { display: flex; overflow-x: auto; scrollbar-width: none; gap: 4px; padding-bottom: 6px; }
   .which button { flex: 0 0 auto; min-height: 44px; padding: 0 10px; font-size: var(--fs-label); }
   .develop { max-height: max(108px, 17dvh); overflow-y: auto; overscroll-behavior: contain; }
+  /* sideways the panel stands beside the roll and scrolls as a whole: the tools take the height there is */
+  @media (orientation: landscape) and (max-height: 500px) { .develop { max-height: none; overflow: visible; } }
   .cap { margin: 0; font-size: var(--fs-label); color: var(--text-2); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
 </style>

@@ -23,8 +23,12 @@ export async function unlock() {
   await Tone.start();
   if (typeof document !== 'undefined' && !watching) {
     watching = true;
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') void Tone.getContext().resume();
-    });
+    const wake = () => {
+      const ctx = Tone.getContext();
+      if (document.visibilityState === 'visible' && ctx.state !== 'running') void ctx.resume().catch(() => {});
+    };
+    document.addEventListener('visibilitychange', wake);
+    // a call or Siri stops the sound of an iPhone without hiding the page, and only a touch may bring it back
+    document.addEventListener('pointerup', wake, true);
   }
 }

@@ -421,6 +421,10 @@
   .tools { position: sticky; left: 0; display: flex; gap: 6px; padding: 6px 8px 8px; }
   .tools button { min-width: 44px; min-height: 44px; padding: 0; }
   .tools .wide { flex: 1 0 auto; padding: 0 6px; }
+  @media (max-width: 359px) {
+    .tools { gap: 3px; padding-inline: 4px; }
+    .tools .wide { flex: 1 1 auto; padding: 0 3px; font-size: var(--fs-label); }
+  }
   .go { background: var(--on); color: var(--on-text); display: grid; place-items: center; }
   .size { display: flex; align-items: center; border-radius: var(--r-ctl); }
   .size button { border: 0; background: transparent; font-size: var(--fs-display); min-width: 36px; }

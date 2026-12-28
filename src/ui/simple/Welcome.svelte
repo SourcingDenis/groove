@@ -92,7 +92,9 @@
   .style small { font-size: var(--fs-caption); color: var(--text-2); font-variant-numeric: tabular-nums; }
   .style.busy { background: var(--on); color: var(--on-text); }
   .style.busy small { color: inherit; }
-  .card { display: flex; align-items: center; gap: var(--s-3); min-height: 60px; padding: var(--s-2) var(--s-3); text-align: left; background: var(--surface-1); border-radius: var(--r-panel); color: var(--text-1); }
+  /* never squeezed: the middle scrolls instead */
+  .body > :global(*) { flex-shrink: 0; }
+  .card { display: flex; flex-direction: row; align-items: center; gap: var(--s-3); min-height: 60px; padding: var(--s-2) var(--s-3); text-align: left; background: var(--surface-1); border-radius: var(--r-panel); color: var(--text-1); }
   .ico { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: var(--surface-3); color: var(--text-1); }
   .txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .txt b { font-size: var(--fs-title); font-weight: 600; }

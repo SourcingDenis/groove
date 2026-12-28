@@ -42,10 +42,24 @@ export class Library {
       this.current = await createProject(FIRST_NAME, this.store.get());
     }
     this.saver = autosave((fn) => this.store.subscribe(fn), () => this.current?.id ?? null);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this.leave);
+      addEventListener('pagehide', this.leave);
+    }
     this.changed();
   }
 
-  stop() { this.saver?.stop(); }
+  /** A phone may close a page that went to the background without another word: what waits is written now. */
+  private leave = (e: Event) => {
+    if (e.type === 'pagehide' || document.visibilityState === 'hidden') void this.saver?.leave();
+  };
+
+  stop() {
+    this.saver?.stop();
+    if (typeof document === 'undefined') return;
+    document.removeEventListener('visibilitychange', this.leave);
+    removeEventListener('pagehide', this.leave);
+  }
 
   list = () => listProjects();
 

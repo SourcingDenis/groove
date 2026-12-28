@@ -313,6 +313,8 @@
   .brand { display: flex; align-items: center; gap: var(--s-2); font: 700 var(--fs-value) var(--font); }
   .brand :global(.logo) { border-radius: 6px; }
   .end { display: flex; align-items: center; gap: var(--s-2); }
+  .end :global(.btn) { white-space: nowrap; }
+  @media (max-width: 350px) { .top, .top .end { gap: var(--s-1); } .top .end :global(.btn) { padding: 0 10px; font-size: var(--fs-label); } }
   .lang { min-height: 40px; min-width: 44px; padding: 0 var(--s-2); font: 600 var(--fs-label) var(--font); }
 
   .mid { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: var(--s-4); width: 100%; max-width: 960px; text-align: center; }

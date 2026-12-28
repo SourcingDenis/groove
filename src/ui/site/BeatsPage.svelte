@@ -139,7 +139,8 @@
 <style>
   .page { max-width: 1080px; margin: 0 auto; padding: 0 var(--pad) 96px; }
   .crumbs { padding: var(--s-4) 0; font: var(--fs-label) var(--font); }
-  .crumbs a { color: var(--text-1); text-decoration: none; }
+  /* a finger needs more than the line of text */
+  .crumbs a { padding: 14px 0; margin: -14px 0; color: var(--text-1); text-decoration: none; }
   .crumbs a:hover { text-decoration: underline; text-underline-offset: 4px; }
   header { padding: 56px 0 var(--s-6); }
   h1 { margin: 0; font: 700 clamp(30px, 5vw, 52px)/1.05 var(--font); letter-spacing: -0.03em; }

@@ -99,7 +99,7 @@
   const stretch = $derived(canStretch(project.tracks[col.tracks[0]].kind));
   // a kit of a few drums takes the height it is given, up to a comfortable pad; pitches keep their 44 px and scroll
   const rowFit = $derived(Math.floor((height - RULER_H) / Math.max(1, rows.length)));
-  const ROW_H = $derived(fit ? Math.min(200, Math.max(28, rowFit)) : drum ? Math.min(64, Math.max(ROW, rowFit)) : ROW);
+  const ROW_H = $derived(fit ? Math.min(200, Math.max(28, rowFit)) : drum ? Math.min(84, Math.max(ROW, rowFit)) : ROW);
 
   /** every edit goes to this scene: the store edits the current one */
   function focus() {
@@ -195,11 +195,14 @@
   }
   $effect(() => { if (!playing) follow = true; });
   const page = $derived(head < 0 || !wide ? -1 : followPage(head, visible));
-  $effect(() => { if (page >= 0 && follow && !untrack(() => drag)) untrack(() => place(page)); });
+  $effect(() => { if (page >= 0 && follow && !untrack(() => touching)) untrack(() => place(page)); });
 
   // --- touching the roll: tap adds or removes, drag right stretches, hold opens the step ---
   const HOLD_MS = 450;
-  let drag = $state.raw<{ row: RollRow; step: number; x: number; y: number; moved: boolean; created: boolean; hit: boolean; timer: ReturnType<typeof setTimeout> | null; held: boolean } | null>(null);
+  interface Drag { row: RollRow; step: number; x: number; y: number; moved: boolean; created: boolean; hit: boolean; timer: ReturnType<typeof setTimeout> | null; held: boolean }
+  /** by finger: two thumbs may write at once */
+  const drags = new Map<number, Drag>();
+  let touching = $state(false);
   let surface: HTMLDivElement | undefined = $state();
 
   function cell(e: PointerEvent) {
@@ -236,30 +239,34 @@
     if (!r || step < 0 || step >= lenOf(r.track)) return;
     const hit = isOn(r, step);
     const at = start(r, step);
-    const timer = hit
+    release(e.pointerId);
+    const d: Drag = { row: r, step: at, x: e.clientX, y: e.clientY, moved: false, created: false, hit, timer: null, held: false };
+    d.timer = hit
       ? setTimeout(() => {
-          if (!drag || drag.moved) return;
-          drag.held = true;
+          if (d.moved) return;
+          d.held = true;
           navigator.vibrate?.(12);
           focus();
           onStep(r.track, at);
         }, HOLD_MS)
       : null;
-    drag = { row: r, step: at, x: e.clientX, y: e.clientY, moved: false, created: false, hit, timer, held: false };
+    drags.set(e.pointerId, d);
+    touching = true;
   }
   function move(e: PointerEvent) {
+    const drag = drags.get(e.pointerId);
     if (!drag || drag.held) return;
     const dx = e.clientX - drag.x;
     const dy = e.clientY - drag.y;
     if (!drag.moved) {
-      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { release(); return; } // scrolling the rows
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { release(e.pointerId); return; } // scrolling the rows
       if (Math.abs(dx) < 10) return;
       drag.moved = true;
       if (drag.timer) clearTimeout(drag.timer);
       // the notes go on past the edge: a swipe that starts beside a note scrolls (the browser does it), it writes nothing
-      if (wide && !drag.hit && e.pointerType !== 'mouse') { release(); return; }
+      if (wide && !drag.hit && e.pointerType !== 'mouse') { release(e.pointerId); return; }
       // only notes stretch: a sideways drag on a drum row does nothing
-      if (drag.row.note === null || !canStretch(project.tracks[drag.row.track].kind)) { release(); return; }
+      if (drag.row.note === null || !canStretch(project.tracks[drag.row.track].kind)) { release(e.pointerId); return; }
       surface?.setPointerCapture(e.pointerId);
       if (!drag.hit) { add(drag.row, drag.step); drag.created = true; }
     }
@@ -267,14 +274,17 @@
     const len = clampLen(step - drag.step + 1, drag.step, lenOf(drag.row.track));
     if ((pt.steps[drag.row.track][drag.step]?.len ?? 1) !== len) store.setStep(drag.row.track, drag.step, { len });
   }
-  function release() {
-    if (drag?.timer) clearTimeout(drag.timer);
-    drag = null;
+  function release(finger: number) {
+    const d = drags.get(finger);
+    if (d?.timer) clearTimeout(d.timer);
+    drags.delete(finger);
+    touching = drags.size > 0;
   }
-  function up() {
-    if (!drag) return;
-    const d = drag;
-    release();
+  const releaseAll = () => { for (const finger of [...drags.keys()]) release(finger); };
+  function up(e: PointerEvent) {
+    const d = drags.get(e.pointerId);
+    if (!d) return;
+    release(e.pointerId);
     if (d.moved || d.held) return;
     if (d.hit) remove(d.row, d.step);
     else add(d.row, d.step);
@@ -327,22 +337,31 @@
   }
 
   // --- two fingers on the notes or on the overview change how many steps are in sight; what lies between them stays there ---
+  /** px two fingers move apart or together before it is a pinch: until then they are two taps */
+  const PINCH_PX = 12;
   function pinch(node: HTMLElement, over: boolean) {
-    let from: { dist: number; span: number; step: number; px: number } | null = null;
+    let from: { on: boolean; dist: number; span: number; step: number; px: number } | null = null;
     const dist = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
     const begin = (e: TouchEvent) => {
       if (e.touches.length !== 2 || !scroller) return;
-      release();
+      // two fingers resting on notes hold nothing: only one asks for the step
+      for (const d of drags.values()) if (d.timer) clearTimeout(d.timer);
       pick = null;
       overDrag = null;
       // on the notes: the step between the fingers; on the overview: the middle of the window
       const px = over ? viewW / 2 : (e.touches[0].clientX + e.touches[1].clientX) / 2 - scroller.getBoundingClientRect().left - LABEL_W;
-      from = { dist: dist(e.touches), span: viewW / cellW, step: (scroller.scrollLeft + px) / cellW, px };
+      from = { on: false, dist: dist(e.touches), span: viewW / cellW, step: (scroller.scrollLeft + px) / cellW, px };
     };
     const change = (e: TouchEvent) => {
       if (!from || e.touches.length !== 2) return;
       e.preventDefault();
       const f = from;
+      if (!f.on) {
+        if (Math.abs(dist(e.touches) - f.dist) < PINCH_PX) return;
+        f.on = true;
+        f.dist = dist(e.touches);
+        releaseAll();
+      }
       fit = false;
       follow = false;
       span = pinchSpan(f.span, f.dist, dist(e.touches), total);
@@ -489,7 +508,7 @@
             onpointerdown={down}
             onpointermove={move}
             onpointerup={up}
-            onpointercancel={release}
+            onpointercancel={(e) => release(e.pointerId)}
             oncontextmenu={(e) => e.preventDefault()}
             use:pinch={false}
           >

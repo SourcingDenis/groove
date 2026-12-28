@@ -605,6 +605,8 @@
     header { padding: var(--s-1); gap: 0; }
     ol { gap: 0; }
     nav button { padding: 0 2px; min-width: 34px; }
+    /* a long word at the open stage: the row scrolls */
+    ol { overflow-x: auto; scrollbar-width: none; }
   }
   @media (prefers-reduced-motion: no-preference) { .lane { transition: height .18s ease-out; } }
 </style>

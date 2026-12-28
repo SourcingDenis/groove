@@ -1,5 +1,6 @@
 import { openDB } from 'idb';
 import { migrate, type Key, type Project } from '../model';
+import { compact, expand } from '../projects';
 import type { UserPreset } from '../presets';
 import type { Idea } from '../ideas';
 import { emptyLog, type VersionLog } from '../versions';
@@ -39,6 +40,32 @@ export const FIRST_NAME = 'My beat';
 
 const newProjectId = () => `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 
+// --- the last change before the page was closed ---
+
+/** A write to IndexedDB takes several turns, and a page that is being closed gets none: its last change waits here, written in one go. */
+const RESCUE = 'groove.unsaved';
+interface Rescue { id: string; at: number; project: ReturnType<typeof compact> }
+const local = (): Storage | null => { try { return typeof localStorage === 'undefined' ? null : localStorage; } catch { return null; } };
+
+function rescue(id: string, project: Project) {
+  try { local()?.setItem(RESCUE, JSON.stringify({ id, at: Date.now(), project: compact(project) } satisfies Rescue)); } catch { /* no room: the usual write may still make it */ }
+}
+function forgetRescued() {
+  try { local()?.removeItem(RESCUE); } catch { /* ignore */ }
+}
+/** At start-up: a change that never reached the database goes there now, unless the project was saved since or is gone. */
+async function takeRescued(d: Awaited<ReturnType<typeof db>>) {
+  try {
+    const raw = local()?.getItem(RESCUE);
+    if (!raw) return;
+    const r = JSON.parse(raw) as Rescue;
+    const project = migrate(expand(r.project));
+    const rec = (await d.get('projects', r.id)) as ProjectRecord | undefined;
+    if (project && rec && rec.updated < r.at) await d.put('projects', { ...rec, updated: r.at, project } satisfies ProjectRecord, r.id);
+  } catch { /* unreadable: the saved project stands */ }
+  forgetRescued();
+}
+
 /**
  * The project to open at start-up: the one last open. On the first run after projects arrived, the single
  * autosaved project becomes the first entry of the list.
@@ -46,6 +73,7 @@ const newProjectId = () => `p${Date.now().toString(36)}${Math.random().toString(
 export async function openCurrent(): Promise<{ meta: ProjectMeta; project: Project } | null> {
   try {
     const d = await db();
+    await takeRescued(d);
     const id = (await d.get('kv', CURRENT)) as string | undefined;
     if (id) {
       const rec = (await d.get('projects', id)) as ProjectRecord | undefined;
@@ -319,28 +347,46 @@ export async function deleteIdea(id: string): Promise<void> {
 /**
  * Saves the project a moment after each change. `currentId` names the project the change belongs to
  * (read when the change happens, not when it is written); null = the old single-project slot.
- * `flush` writes a pending change at once: call it before switching projects.
+ * `flush` writes a pending change at once: call it before switching projects. `leave` is for a page that may be closed right now.
  */
 export function autosave(subscribe: (fn: (p: Project) => void) => () => void, currentId: () => string | null = () => null, delay = 400) {
   let t: ReturnType<typeof setTimeout> | undefined;
   let pending: (() => Promise<void>) | null = null;
+  let last: { id: string | null; p: Project } | null = null;
   let at = Date.now();
-  const write = async (id: string | null, p: Project) => { await (id ? saveProjectTo(id, p) : saveProject(p)); at = Date.now(); };
+  /** writes on their way to the database */
+  let writing = 0;
+  const write = async (id: string | null, p: Project) => {
+    writing++;
+    await (id ? saveProjectTo(id, p) : saveProject(p));
+    writing--;
+    at = Date.now();
+  };
   const stop = subscribe((p) => {
     clearTimeout(t);
     const id = currentId();
     pending = () => write(id, p);
+    last = { id, p };
     t = setTimeout(() => { const w = pending; pending = null; void w?.(); }, delay);
   });
+  const flush = async () => {
+    clearTimeout(t);
+    const w = pending;
+    pending = null;
+    await w?.();
+  };
   return {
     stop,
     /** everything is written, and nothing was since this time (ms); null while a change waits */
     idleSince: () => (pending ? null : at),
-    async flush() {
-      clearTimeout(t);
-      const w = pending;
-      pending = null;
-      await w?.();
+    flush,
+    async leave() {
+      if (!last || (!pending && !writing)) return;
+      if (last.id) rescue(last.id, last.p);
+      // a write under way may be cut short too; its copy is older than the next save, so it can stay
+      if (!pending) return;
+      await flush();
+      forgetRescued();
     },
   };
 }
