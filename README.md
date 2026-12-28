@@ -58,6 +58,8 @@ Generate on a drum (on a phone: the first button in the row of rhythms) has a **
 
 **History by ear** — while the beat plays, **hold Undo** to hear it without the last change; let go and it is back (`src/ui/longhold.ts`). **History** (the clock in the top bar, ⋯ on a phone; `src/ui/HistorySheet.svelte`) lists the versions undo can reach as moments ("Notes: Bass", "Tempo: 124 BPM"; edits of one kind within 30 s of each other are one): tap a moment to hear it in place of the beat, **Go back to this version** makes it the project, as one undo step. Only the sound changes while listening (`Engine.listenTo`): the project, its autosave and the sync never see the old version, and the open scene and the mutes stay as they are. A version whose tracks were removed or moved since can be gone back to but not heard beside the beat, because the audio graph would have to stop. The rules are in `src/history.ts` (tested). The history lives in memory: 100 steps, until the project is closed or the page reloaded.
 
+**Versions** (the second page of History; `src/ui/VersionsPanel.svelte`, rules in `src/versions.ts`, tested) are named and stay. Each knows what it was made from, so going back to one and changing it makes a branch. Tapping one plays it and lists what differs from the beat, part by part: a part is a track's clip in a scene, its sound, effects, mix or name, a scene, the song, tempo, swing, key, master. **Join with mine…** is a three-way merge over those parts from the last common version: what one side changed is taken from it, what both changed is asked (Mine / Theirs), and the result can be heard first. Without a common version every difference is asked. Going to a version, joining and sending a link keep the beat as a version first. **Bring in somebody else's version** takes a beat link or a `.groove` file and hangs it on the closest version kept (`nearest`); samples with the same bytes or name are recognised. Versions are stored in this browser per project (`versions:<id>` in IndexedDB); they are neither synced nor written into `.groove` files.
+
 Tabs: **Session · Steps · Sound · Mixer · Live · More** (the Ukrainian interface calls them Кроки · Звук · Мікшер · Жива · Ще; the **UA / EN** button at the right end of the tab bar switches the language; the first visit follows the device — Ukrainian or Russian gives the Ukrainian interface, anything else English (`detectLang` in `src/i18n.svelte.ts`, tested) — and a choice made with the button is remembered). The names below are the English ones; the Ukrainian text lives in `src/lang/uk.ts`, keyed by the English string, and `tests/i18n.test.ts` fails if a `tl('…')` text has no entry
 
 On a phone — a screen narrower than 600 px, or a short touch screen, which is a phone turned sideways (`PHONE_QUERY` in `src/ui/layout.ts`, tested) — Groove is an interface of its own (`src/ui/simple/`): **four places under the thumb with ▶ between them: Clips · Pads · ▶ · Song · Mix**. The bar stays at the bottom of every screen but the clip editor, whose bar holds its tools with ▶ in the same spot; each screen has one row of its own on top. Turning the phone does not swap the interface: sideways the bar becomes a column at the right, the roll and the generator sit side by side, and the grid rows are shorter.
@@ -243,9 +245,10 @@ src/connect/          drive.ts (Google sign-in, file picker, downloads), account
 src/pad/              the controller page Groove Link serves to a phone (vite.pad.config.ts builds it into one file)
 live/                 the remote script for Ableton Live that shows its clips on that phone, and a pretend Live to test it
 src/live/             perform.ts (pads, keys and MIDI -> sound + recording), capture.ts (pure: what was just played -> loops), input.ts (pure keyboard and MIDI parsing), midimap.ts (pure CC mapping, clock follower), midi.ts (Web MIDI: learn, clock in / out), link.ts (Ableton Link through the program in bridge/), out.ts (Groove’s notes into Live: channels, keys, when)
+src/versions.ts       named versions: branches, what differs, joining (pure)
 src/projects.ts       beat links (#beat=) and .groove files
 src/pwa/              pwa.ts (service worker registration, update prompt, install, wake lock), sw-template.js; sw-plugin.ts writes sw.js at build time
-src/export/           wav.ts (encoder), render.ts (Tone.Offline render, stems), stems.ts (which tracks, file names), zip.ts (store-only ZIP)
+src/export/           wav.ts (encoder), render.ts (Tone.Offline render, stems), stems.ts (which tracks, file names), zip.ts (store-only ZIP), dawproject.ts (the open DAWproject format), release.ts (the release package), check.ts (pure: what is wrong with a finished file)
 src/export/als/       export to Ableton Live: notes.ts (clip → plain MIDI notes), als.ts (the set's XML), *.xml (templates of an empty set), export.ts (renders, gzip, ZIP)
 src/store/            store.ts (commands + undo), persist.ts (IndexedDB: projects, samples, presets), library.ts (switching projects), sync.ts (what to do when two devices differ)
 src/ui/               Svelte components
@@ -297,9 +300,15 @@ An edge belongs to fields only. Letters are **Onest**, digits and short marks ar
 
 The Export menu (a phone: ⋯ → Share) has a tile per DAW, `src/ui/DawPicker.svelte`. **Ableton Live** gets the set described above. **FL Studio, Cubase, Logic Pro and Pro Tools** get a ZIP (`src/export/daw.ts`): `MIDI/<name>.mid` (type 1, tempo, section markers, a track per audible Groove track; `src/export/midi.ts`), `Stems/` (the same WAVs as Export stems, 16-bit 44.1 kHz) and a `README.txt` with tempo, key, length and the import steps. Chance is written as a hit; synths and effects are in the audio only.
 
+**.dawproject** (`src/export/dawproject.ts`) is the open exchange format that Bitwig Studio, Studio One / Studio Pro and Cubase 14 and later read: one file with tempo, markers, a track per audible Groove track as audio and as notes, the scenes' clips and the mixer. It has been checked against the format's structure, not opened in those programs yet.
+
+## Release package
+
+Export → **Release package** (`src/ui/ReleaseSheet.svelte`, `src/export/release.ts`) renders the full mix, the instrumental, the acapella, a short version and the stems in one pass, in any of 24-bit 44.1, 24-bit 48 and 16-bit 44.1 kHz, and packs them with an `Info.txt`. The voice is the tracks one marks (those with recordings are marked at first). The short version drops repeated parts, then halves long ones, and keeps the beginning and the end (`shorten`). `src/export/check.ts` listens to each file for silence, clipping, true peaks above −0.3 dBTP, a late start, a cut ending, very low loudness, cancellation in mono, DC offset and broken samples. It reports and changes nothing: there is no loudness normalisation and no MP3. Steps with a chance fall the same way in every file, so the stems add up to the same take (`seededDice`).
+
 ## Roadmap
 
-MIDI note out, 24-bit stems, automation lanes on the arrangement, sharing sampler audio.
+MIDI note out, versions in the account and in `.groove` files, reading `.dawproject`, automation lanes on the arrangement, sharing sampler audio.
 
 ## Desktop layout
 

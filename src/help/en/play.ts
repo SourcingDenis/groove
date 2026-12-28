@@ -170,6 +170,65 @@ export const play = {
     ],
   },
 
+  versions: {
+    title: 'Versions: branch, compare, join',
+    summary: 'Keep named versions of a beat, see what differs, and join two of them into one.',
+    keywords: 'version history branch merge diff compare a/b git undo collaborate friend link conflict go back',
+    blocks: [
+      p('[[History]] (the clock in the top bar; on a phone ⋯) has two pages. [[Every change]] holds the moments since you opened the beat and is gone when you close it. [[Versions]] are the ones you name yourself, and they stay.'),
+      h('Try it another way'),
+      steps(
+        'Open [[History]] → [[Versions]], give the beat a name and press [[Save version]].',
+        'Change whatever you like, and save that as a version too.',
+        'Tap any version: it plays in place of the beat, and below you see what is different there, part by part.',
+        '[[Go to this version]] takes the beat back to it. What you had is kept first, by itself.',
+        'Go on from there: the drawing on the left shows that the beat now has two branches.',
+      ),
+      h('Join two versions'),
+      p('Tap the other version → [[Join with mine…]]. Groove looks for the last version both came from. What only one side changed is taken from that side. What both changed is a question: choose [[Mine]] or [[Theirs]], and press [[Hear the result]] before you agree.'),
+      h('Make a beat together'),
+      steps(
+        'Send a [link or a file](projects). The beat you sent as a link is kept as a version by itself.',
+        'The other person changes it and sends you theirs.',
+        'Do not open it as a new project: go to [[Versions]] → [[Bring in somebody else’s version]].',
+        'Tap it in the list and join it with yours.',
+      ),
+      tip('A clip, a sound, the effects and the mix of a track are separate parts. If one of you writes notes and the other one mixes, there is nothing to argue about.'),
+      fix(
+        ['A version cannot be heard', 'It has other tracks than the beat. Go to it: Undo brings you back.'],
+        ['Every part is a question', 'The two have no version in common. Next time send the beat from a saved version.'],
+        ['The versions are not on my other device', 'They are kept in this browser only: neither the account nor the .groove file carries them.'],
+      ),
+    ],
+  },
+  release: {
+    title: 'Release package',
+    summary: 'The full mix, the instrumental, the acapella, a short version and the stems in one go, checked for errors.',
+    keywords: 'release master instrumental acapella radio edit short stems 24-bit 48 khz lufs true peak clipping label distributor batch export render',
+    blocks: [
+      p('A finished track is rarely one file. A label asks for an instrumental, a remixer for the voice, an editor for thirty seconds. [[Release package]] makes them all at once and listens to each file before you send it.'),
+      steps(
+        'Press [[Export]] → [[Release package]]. On a phone: ⋯ → [[Share and export]].',
+        'Tick what you need and mark [[Which tracks are the voice]]. Tracks with recordings are marked already.',
+        'Choose the length of the short version and one or more formats.',
+        'Press [[Make and check]], look at the list and press [[Save ZIP]].',
+      ),
+      h('What is checked'),
+      list(
+        'Silence: the whole file, or its beginning.',
+        'Distortion, and peaks between the samples that crackle after MP3.',
+        'An ending cut off while it still rings.',
+        'A mix that is very quiet, or that fades away in mono.',
+        'A wave shifted from its center, and damaged samples.',
+      ),
+      p('Next to each file are its length, loudness (LUFS) and highest peak (dBTP). The same numbers are in Info.txt inside the ZIP.'),
+      tip('Groove does not change the loudness for you. If the full mix is too quiet or distorted, set the master in the [mixer](mixer) and make the package again.'),
+      fix(
+        ['The instrumental cannot be chosen', 'No track is marked as the voice.'],
+        ['The short version cannot be chosen', 'It needs a song on the [timeline](arrangement) that is longer than the length you chose.'],
+      ),
+    ],
+  },
   projects: {
     title: 'Projects, sharing and export',
     summary: 'Where beats are kept, how to send one, and how to get a WAV or separate tracks.',
@@ -191,6 +250,8 @@ export const play = {
         ['[[Export file]]', 'A .groove file with everything, samples too. For backups and for moving to another device. Open it with [[Import file]].'],
         ['[[Render song to WAV]]', 'A finished track for listening, a video or a release.'],
         ['[[Export stems (ZIP)]]', 'A WAV for each track. For finishing in Ableton, Logic or FL Studio, or for a sound engineer.'],
+        ['[[Release package]]', 'Every [version of a finished track](release) in one ZIP, checked for errors.'],
+        ['.dawproject', 'One file with tracks, clips, notes and mix for Bitwig Studio, Studio Pro and Cubase 14 or later: [[Export]] → [[Take it into your DAW]].'],
         ['[[Record set]]', 'A WAV of what you play now, with all your moves.'],
       ),
       h('A WAV of your song'),
@@ -210,7 +271,7 @@ export const play = {
       h('Projects'),
       list(
         '[[+ New beat]] opens the [guide](guide), [[Start from a style]] a ready beat.',
-        '[[Duplicate]] before a big change. It costs nothing.',
+        'Before a big change save a [version](versions) or press [[Duplicate]]. It costs nothing.',
         'A beat opened from a link is saved as a new project. It never touches yours.',
       ),
       h('Offline and as an app'),

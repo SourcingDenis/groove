@@ -19,7 +19,7 @@ import { getPreset, ringSeconds, type VoiceConfig } from '../presets';
 import { getSample } from './samples';
 import { pumpPoints } from '../pump';
 import { Stage } from '../live/stage';
-import { ACCENT_VEL, applyFollow, applyLaunches, duckPoints, duckSources, effectiveParams, expandHits, type Placement, queuedSceneOf, queueScene, quantizeHit, STOP, type TickMark, type TrackLaunch, type Trigger, triggerForTrack, audibleTracks, clipsOf, trackLength } from './sequencer';
+import { ACCENT_VEL, applyFollow, applyLaunches, duckPoints, duckSources, effectiveParams, expandHits, type Placement, queuedSceneOf, queueScene, quantizeHit, seededDice, STOP, type TickMark, type TrackLaunch, type Trigger, triggerForTrack, audibleTracks, clipsOf, trackLength } from './sequencer';
 
 /** One Session column as the screen shows it. */
 export interface TrackState {
@@ -1577,7 +1577,7 @@ export class Engine {
       this.stage.leaveSong();
       launch = applyLaunches(launch, g, project.quant);
       // clips with a follow action move on by themselves (a launch queued by hand wins)
-      launch = applyFollow(launch, project, g);
+      launch = applyFollow(launch, project, g, this.offline ? seededDice(-1, g) : Math.random);
       if (this.arrRec && !this.offline && g % 16 === 0) this.recordArrangementBar(launch, g, time);
     }
     this.launch = launch;
@@ -1630,7 +1630,9 @@ export class Engine {
       if (t) triggers.push({ ...t, pos });
     });
     this.skip.clear(); // only ever about the step right after the last one played
-    const hits = triggers.map((trig) => expandHits(trig, stepSeconds, Math.random, { mode: project.tracks[trig.track].arp, stepIndex: trig.pos }));
+    // a render rolls the same dice every time: the stems and versions of a song agree on which chance steps play
+    const at = bar >= 0 ? bar * 16 + (g % 16) : g;
+    const hits = triggers.map((trig) => expandHits(trig, stepSeconds, this.offline ? seededDice(trig.track, at) : Math.random, { mode: project.tracks[trig.track].arp, stepIndex: trig.pos }));
 
     // a held (legato) note ends here unless this step glides on from it
     const gliding = new Set(triggers.filter((t, i) => t.slide && hits[i].length).map((t) => t.track));

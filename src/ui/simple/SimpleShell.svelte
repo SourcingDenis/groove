@@ -88,8 +88,9 @@
     onRecSet: () => void;
     onRender: () => void;
     onStems: () => void;
+    onRelease: () => void;
     onLive: () => void;
-    onDaw: (daw: import('../../export/daw').DawId) => void;
+    onDaw: (daw: import('../../export/daw').AnyDaw) => void;
     onShareLink: () => void;
     onShareAudio: () => void;
     onSaveAudio: () => void;
@@ -682,6 +683,7 @@
             </button>
           {/if}
           <button class="card item" disabled={p.busy || p.recSet} onclick={p.onStems}><b>{tl('Export stems (ZIP)')}</b><small>{p.stemsHint}</small></button>
+          <button class="card item" disabled={p.busy || p.recSet} onclick={p.onRelease}><b>{tl('Release package')}</b><small>{tl('Every version of the finished track at once, checked for errors.')}</small></button>
           <div class="card"><DawPicker disabled={p.busy || p.recSet} onPick={(d) => (d === 'live' ? p.onLive() : p.onDaw(d))} /></div>
           <span class="lbl sect">{tl('Record')}</span>
           <button class="card item" class:on={p.recSet} aria-pressed={p.recSet} disabled={p.busy && !p.recSet} onclick={p.onRecSet}>
@@ -827,7 +829,7 @@
     {#each PAGES as pg}
       <button class="mi big" onclick={() => openPage(pg.id)}><b>{tl(pg.label)}</b><small>{tl(pg.hint)}</small></button>
     {/each}
-    <button class="mi big" onclick={() => { more = false; p.onHistory(); }}><b>{tl('History')}</b><small>{tl('Hear how the beat was, go back')}</small></button>
+    <button class="mi big" onclick={() => { more = false; p.onHistory(); }}><b>{tl('History')}</b><small>{tl('Hear how the beat was, go back, keep versions')}</small></button>
     <button class="mi big" onclick={() => { more = false; p.onSettings(); }}><b>{tl('Settings')}</b><small>{tl('Language, theme, MIDI, help')}</small></button>
     <button class="mi big" onclick={() => { more = false; openHelp(); }}><b>{tl('Knowledge base')}</b><small>{tl('Every feature, step by step')}</small></button>
   </Sheet>

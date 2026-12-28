@@ -10,6 +10,8 @@ import { zip, type ZipEntry } from './zip';
  * how to open them there.
  */
 
+/** what a tile of the Export menu can ask for besides these and Live */
+export type AnyDaw = DawId | 'dawproject';
 export type DawId = 'fl' | 'cubase' | 'logic' | 'protools';
 type Lang = 'en' | 'uk';
 
