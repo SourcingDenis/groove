@@ -8,16 +8,16 @@ export const song = {
     blocks: [
       art('song'),
       p('A loop answers the question “what does it sound like”, an arrangement “what happens”. The usual mistake is to write ever more loops. Two or three scenes are enough for a track, if they come and go at the right time.'),
-      h('On a computer or a tablet'),
+      h('On a computer'),
       steps(
-        'Open [[Arrange]].',
+        'Open [[Song]].',
         'Choose a scene with ◀ ▶ and press [[+ Add to end]]. Repeat for the next scenes.',
         'Or tap an empty bar on a track: only the clip of that track is placed there.',
         'Tap a block to edit it, drag it to move it, pull its right edge to make it longer.',
         'Tap a bar number to start from there, tap it twice to play at once, drag across the numbers to loop that part.',
       ),
       p('[[Arrangement: on]] means that ▶ plays the timeline. As soon as you launch a clip by hand, you are back in free playing. The timeline is not lost: switch it on again.'),
-      h('On a phone'),
+      h('On a phone or tablet'),
       steps(
         'Tap [[Song]] at the bottom.',
         'Tap [[Make a song from the rows]]: every filled row becomes a part.',
@@ -27,6 +27,7 @@ export const song = {
       ),
       p('[[Song tools]] holds the rest: an ending, instruments coming in one by one, and the detailed timeline.'),
       h('Shape the song'),
+      p('On the detailed timeline they are behind [[Shape the song]].'),
       table(
         ['[[Fill everything]]', 'Every clip plays through the whole length. Then you take things away with [[Erase]]. The fastest way to an arrangement if you find it easier to hear what is too much.'],
         ['[[Layering]]', 'Tracks come in one by one and leave in reverse. For techno and ambient that is already a form.'],
@@ -47,7 +48,7 @@ export const song = {
         ['[[Stop on one hit]]', 'One last hit that rings out.'],
       ),
       h('Sketch: a timer against perfectionism'),
-      p('[[Sketch]] in the top bar runs for 10, 20 or 45 minutes. In that time nothing can be deleted. You go only forward, and judge when the time is up.'),
+      p('On a computer, [[Sketch]] in the project menu runs for 10, 20 or 45 minutes. In that time nothing can be deleted. You go only forward, and judge when the time is up.'),
       h('A whole track at once'),
       p('[[Ready-made tracks]] above the timeline offers several forms made from the clips you have, each at least two minutes long: instruments come in and drop out, and a track with a second clip plays it later on. Tap one to lay it out and hear it; [[Other variants]] rolls new ones. It replaces what was on the timeline, and Undo brings that back.'),
       h('Example: 48 bars from two scenes'),

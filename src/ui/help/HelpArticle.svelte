@@ -41,8 +41,8 @@
   {#if meta.id === 'first-beat' || meta.id === 'guide'}<a class="begin" href={START_HASH}>{tl('Make it step by step')} →</a>{/if}
 
   <dl class="ways">
-    {@render way(tl('Computer and tablet'), meta.where, tl('Only on a phone'))}
-    {@render way(tl('Phone'), meta.phone, tl('Only on a computer or a tablet'))}
+    {@render way(tl('Computer'), meta.where, tl('Only on a phone or tablet'))}
+    {@render way(tl('Phone and tablet'), meta.phone, tl('Only on a computer'))}
   </dl>
 
   {#if heads.length > 2}

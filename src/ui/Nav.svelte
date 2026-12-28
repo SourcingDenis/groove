@@ -5,11 +5,11 @@
   const VIEWS: { id: ViewId; label: string; icon: IconName }[] = [
     { id: 'ideas', label: 'Ideas', icon: 'nav-ideas' },
     { id: 'muse', label: 'Muse', icon: 'nav-muse' },
-    { id: 'create', label: 'Create', icon: 'nav-create' },
+    { id: 'create', label: 'Clips', icon: 'nav-create' },
     { id: 'rack', label: 'Rack', icon: 'nav-rack' },
-    { id: 'arrange', label: 'Arrange', icon: 'nav-arrange' },
+    { id: 'arrange', label: 'Song', icon: 'nav-arrange' },
     { id: 'mix', label: 'Mix', icon: 'nav-mix' },
-    { id: 'perform', label: 'Perform', icon: 'nav-perform' },
+    { id: 'perform', label: 'Pads', icon: 'pads' },
   ];
   /** `rack`: a wide screen, where the devices of the rack have room.
    *  `fixed`: pinned to the screen (bottom bar below 600 px, side rail from 600 px); otherwise a plain side rail inside a grid cell */

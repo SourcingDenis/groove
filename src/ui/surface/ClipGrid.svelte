@@ -218,7 +218,7 @@
   .halt.playing { color: var(--text-1); }
   .halt.pending { color: var(--now); animation: blink .5s steps(2, jump-none) infinite; }
   /* the six drums of a kit fit a phone side by side: a hit needs less room than a melody */
-  .col.slim { flex-basis: clamp(50px, calc((100vw - var(--rail)) / 6), 80px); }
+  .col.slim { flex-basis: clamp(50px, calc((var(--w, 100vw) - var(--rail)) / 6), 80px); }
   .head {
     position: sticky; top: 0; z-index: 2; flex: 0 0 var(--head); min-height: 0; min-width: 0; padding: 0 2px; border-radius: 0; background: var(--surface-0); color: var(--c);
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;

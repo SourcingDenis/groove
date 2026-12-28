@@ -9,7 +9,7 @@ export const generate = {
       p('Generate writes a part for the selected track: drums, bass, chords, melody or bells. It works by musical rules, on your device, without a network. Think of it as a session player: it knows the key, hears the other parts, and is not offended when you say “again”.'),
       h('Your first part'),
       steps(
-        'In [[Create]] select an empty slot on a bass, lead, chord, bell or drum track.',
+        'In [[Clips]] select an empty slot on a bass, lead, chord, bell or drum track.',
         'Press [[Generate]].',
         'Pick a mood. Leave the shape on [[Auto]] for now.',
         'Press [[Generate]]. The part loops over what the scene already has, in the sound of the track.',

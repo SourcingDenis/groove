@@ -114,7 +114,7 @@
   .oct span { flex: 1; text-align: center; }
   .pads { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; touch-action: none; }
   .pads.keys { grid-template-columns: repeat(6, 1fr); }
-  .pads:not(.keys):not(.slices) { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
+  .pads:not(.keys):not(.slices) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .pad { min-width: 0; min-height: 60px; padding: 0 2px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: none; }
   .pad.black { background: var(--key-black); }
   .pad.tonic { box-shadow: inset 0 -3px 0 var(--text-1); }

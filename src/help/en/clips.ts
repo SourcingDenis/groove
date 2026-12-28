@@ -8,7 +8,7 @@ export const clips = {
     blocks: [
       art('clips'),
       p('Columns are tracks, rows are scenes. One track plays one clip at a time. Start another in the same column and it takes over from the first on the bar line.'),
-      h('On a computer or a tablet'),
+      h('On a computer'),
       steps(
         'Tap an empty slot: a clip is created and its editor opens.',
         'Tap a clip to start it. It blinks until its moment comes.',
@@ -16,7 +16,7 @@ export const clips = {
         'Tap ■ under a track name to stop one track, or [[All]] to stop everything.',
         'Hold a clip, or right-click it, for its menu.',
       ),
-      h('On a phone'),
+      h('On a phone or tablet'),
       steps(
         'Tap **+** to open an empty slot. It becomes a clip with its first note.',
         'Tap a clip to start it. The strip under the grid has ■ to stop it, [[Notes]], [[Sound]] and [[Copy]].',
@@ -136,7 +136,7 @@ export const clips = {
     keywords: 'pianoroll midi editor notes melody draw length velocity select copy paste quantize scale fold',
     blocks: [
       art('roll'),
-      p('Up is higher, right is later, the length of a bar is the length of the note. In [[Create]] choose a melodic track and switch the editor from [[Step]] to [[Roll]]. On a phone the roll is the only editor and it opens by itself.'),
+      p('Up is higher, right is later, the length of a bar is the length of the note. In [[Clips]] choose a melodic track and switch the editor from [[Step]] to [[Roll]]. On a phone the roll is the only editor and it opens by itself.'),
       h('With one note'),
       table(
         ['Tap an empty cell', 'Adds a note. Keep dragging right to make it longer.'],
@@ -155,7 +155,7 @@ export const clips = {
       ),
       h('How low and how high'),
       p('The roll holds every note from C-1 to G9: scroll, or press **−8va** and **+8va**. It opens on the notes of the clip. Two families of sounds stop a little earlier, because they go out of tune beyond that: strings and struck bells play C0 to F♯8, the acid bass C0 to C8.'),
-      h('On a phone'),
+      h('On a phone or tablet'),
       list(
         'A tap adds or removes a note, dragging right makes it longer, a swipe scrolls.',
         'Hold a note for the full step editor: chance, ratchet, slide.',

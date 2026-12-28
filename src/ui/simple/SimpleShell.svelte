@@ -44,6 +44,8 @@
   import { transition } from './transition';
 
   interface Props {
+    /** two panes: the grid stays on the screen and what a phone would lay over it stands beside it (a tablet) */
+    split?: boolean;
     project: Project;
     store: Store;
     engine: Engine;
@@ -137,6 +139,40 @@
   let target: Screen[] = GRID;
   const top = $derived(stack[stack.length - 1]);
   const place = $derived<Place>(stack[1]?.kind === 'place' ? stack[1].place : 'clips');
+
+  // --- two panes ---
+  // With room for two the grid never leaves the screen, and whatever a phone would lay over it stands beside it. At the root
+  // that is the editor, which shows the clip tapped last.
+  type ClipScreen = Extract<Screen, { kind: 'clip' }>;
+  let chosen = $state<{ col: string; scene: number } | null>(null);
+  const followed = $derived.by<ClipScreen | null>(() => {
+    if (!p.split) return null;
+    const col = (chosen && colById(chosen.col)) ?? cols[0];
+    return col ? { kind: 'clip', col: col.id, scene: chosen?.scene ?? p.project.current } : null;
+  });
+  /** what the screen shows: with two panes, the one beside the grid */
+  const view = $derived<Screen>(top.kind === 'grid' && followed ? followed : top);
+  /** the clip in the editor: on top of the stack, or, with two panes, the one the grid is followed by */
+  function editing(): ClipScreen | null {
+    const t = target[target.length - 1];
+    const s = t.kind === 'grid' ? followed : t;
+    return s?.kind === 'clip' ? s : null;
+  }
+  /** Another clip in the editor. Moving between clips is not a step back. */
+  function edit(col: string, scene: number) {
+    clipMenu = null;
+    if (p.split) chosen = { col, scene };
+    if (target[target.length - 1].kind === 'clip') swap({ kind: 'clip', col, scene });
+  }
+  /** A clip was tapped in the grid. With two panes the editor goes with the finger, and the generator does not start on every clip it passes. */
+  function choose(c: Column, scene: number) {
+    const was = editing();
+    chosen = { col: c.id, scene };
+    if (p.split && was && (was.col !== c.id || was.scene !== scene)) {
+      gen.open = false;
+      edit(c.id, scene);
+    }
+  }
   const mark = (simple: number) => ({ ...(history.state ?? {}), simple });
 
   function show(next: Screen[], then?: () => void) {
@@ -211,7 +247,7 @@
     if (!p.playing && place === 'song') {
       if (!p.project.arr.length) { p.onSong(); return; }
       p.store.setMode('arrangement');
-    } else if (!p.playing && (top.kind === 'grid' || top.kind === 'clip')) p.store.setMode('session');
+    } else if (!p.playing && (p.split || top.kind === 'grid' || top.kind === 'clip')) p.store.setMode('session');
     p.onToggle();
   }
 
@@ -247,7 +283,11 @@
         take = true;
       }
     }
-    push({ kind: 'clip', col: c.id, scene }, () => { if (take) gen.open = true; });
+    const open = () => { if (take) gen.open = true; };
+    // with two panes, an editor that is there already goes to the clip: nothing is laid on top of it
+    if (p.split && editing()) { gen.open = false; edit(c.id, scene); open(); return; }
+    if (p.split) chosen = { col: c.id, scene };
+    push({ kind: 'clip', col: c.id, scene }, open);
   }
   function openSound(c: Column, track?: number) {
     push({ kind: 'sound', col: c.id, track });
@@ -284,9 +324,8 @@
   }
 
   // --- the clip tapped last, with its actions above the bar, and the full menu (hold a clip) ---
-  let chosen = $state<{ col: string; scene: number } | null>(null);
   const strip = $derived.by(() => {
-    if (!chosen || top.kind !== 'grid') return null;
+    if (!chosen || (top.kind !== 'grid' && !p.split)) return null;
     const col = colById(chosen.col);
     return col && hasClip(p.project, col, chosen.scene) ? { col, scene: chosen.scene } : null;
   });
@@ -334,8 +373,8 @@
   // --- the editor: what its bar shows, and the generator under the roll (beat, bass, chords, lead, bells) ---
   let clipMenu = $state<'quant' | 'length' | 'more' | null>(null);
   let ghost = $state<Ghost | null>(null);
-  const editCol = $derived(top.kind === 'clip' ? colById(top.col) : null);
-  const editScene = $derived(top.kind === 'clip' ? top.scene : 0);
+  const editCol = $derived(view.kind === 'clip' ? colById(view.col) : null);
+  const editScene = $derived(view.kind === 'clip' ? view.scene : 0);
   /** how far the clip's notes are pulled to the grid; null when none was ever off it */
   const quantNow = $derived.by(() => {
     if (!editCol) return null;
@@ -349,8 +388,8 @@
     return Math.round(((ghost ? Math.max(own, ghost.bars * 16) : own) / 16) * 100) / 100;
   });
   function generate(c: Column, scene: number) {
-    const t = target[target.length - 1];
-    if (t.kind === 'clip' && t.col === c.id && t.scene === scene) { gen.open = true; return; }
+    const t = editing();
+    if (t && t.col === c.id && t.scene === scene) { gen.open = true; return; }
     openClip(c, scene, true);
   }
   /** Develop a track's clip of the current scene (asked for from the full Sound page). */
@@ -362,19 +401,19 @@
   const written = (c: Column, scene: number) => c.tracks.some((t) => holdsNotes(p.project.patterns[scene], t));
   /** the same instrument in another scene, where a take was put or a new clip is to be made */
   function gotoScene(scene: number) {
-    const t = target[target.length - 1];
-    if (t.kind !== 'clip') return;
+    const t = editing();
+    if (!t) return;
     p.store.selectPattern(scene);
-    swap({ ...t, scene });
+    edit(t.col, scene);
   }
   // the generator belongs to the editor
   $effect(() => {
-    if (top.kind !== 'clip' && gen.open) gen.open = false;
+    if (view.kind !== 'clip' && gen.open) gen.open = false;
   });
   /** the clip of a role in the scene on screen, adding its instrument when the project has none */
   function gotoRole(role: Role) {
-    const t = target[target.length - 1];
-    if (t.kind !== 'clip') return;
+    const t = editing();
+    if (!t) return;
     // the beat opens on its kick
     let c = cols.find((x) => x.kind === (role === 'beat' ? 'kick' : ROLE_KIND[role])) ?? cols.find((x) => roleOf(x.kind) === role);
     if (!c) {
@@ -387,12 +426,12 @@
       if (!c) return;
     }
     p.store.selectPattern(t.scene);
-    swap({ kind: 'clip', col: c.id, scene: t.scene });
+    edit(c.id, t.scene);
   }
   // the kit alone fills the tabs: the open one is kept in sight
   let tabsEl: HTMLDivElement | undefined = $state();
   $effect(() => {
-    if (top.kind === 'clip' && top.col) tabsEl?.querySelector('.cur')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+    if (view.kind === 'clip' && view.col) tabsEl?.querySelector('.cur')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
   });
 
   // --- the pads ---
@@ -476,60 +515,60 @@
   </span>
 {/snippet}
 
-<div class="simple">
-  <!-- one row, changing with the screen -->
-  <header>
-    {#if top.kind === 'grid'}
+{#snippet headerRow(s: Screen, beside: boolean)}
+    {#if s.kind === 'grid'}
       <button class="ic" onclick={p.onHome} aria-label={tl('All projects')}><Icon name="left" size={20} /></button>
       <button class="title" onclick={p.onProjects} aria-haspopup="dialog">{p.projectName}</button>
       {#if recording}{@render recMark()}{:else}<button class="word num" onclick={() => openPage('tempo')} aria-label={tl('Tempo and key')}>{p.project.bpm}</button>{/if}
       {@render undoRedo()}
       <button class="ic" data-tour="simple-more" onclick={() => (more = true)} aria-haspopup="dialog" aria-label={tl('More')}><Icon name="more" size={22} /></button>
-    {:else if top.kind === 'place' && top.place === 'pads'}
-      {@render leftKey()}
+    {:else if s.kind === 'place' && s.place === 'pads'}
+      {#if !beside}{@render leftKey()}{/if}
       <button class="title inst" onclick={() => (picking = true)} aria-haspopup="dialog" aria-label={tl('Instrument: {name}', { name: colName(playCol) })}>
         <span style:color={color(playCol)}><KindIcon kind={playCol.kind} preset={p.project.tracks[playCol.tracks[0]].preset} size={20} /></span>
         <span class="nm">{colName(playCol)}</span><Icon name="caret-down" size={16} />
       </button>
       {#if p.canCapture}<button class="word" onclick={p.onCapture}>{tl('Capture')}</button>{/if}
-      {@render undo()}
+      {#if !beside}{@render undo()}{/if}
       <button class="ic recbtn" class:on={p.recNotes} aria-pressed={p.recNotes} onclick={p.onRecNotes} aria-label={p.recNotes ? tl('Stop recording notes') : tl('Record notes')}>
         {#if p.count !== null}<span class="num">{p.count}</span>{:else}<Icon name="record" size={22} />{/if}
       </button>
       <button class="word viz" onclick={() => openPage('visuals')}><Icon name="spark" size={18} /><span>{tl('Visuals')}</span></button>
-    {:else if top.kind === 'place'}
-      {@render leftKey()}
-      <span class="title">{top.place === 'song' ? tl('Song') : tl('Mix')}</span>
-      {#if recording}{@render recMark()}{/if}
-      {@render undoRedo()}
-      {#if top.place === 'song'}<button class="word" onclick={() => (songMenu = true)} aria-haspopup="dialog">{tl('Song tools')}</button>{:else}{@render foldKit()}{/if}
-    {:else if top.kind === 'clip'}
+    {:else if s.kind === 'place'}
+      {#if !beside}{@render leftKey()}{/if}
+      <span class="title">{s.place === 'song' ? tl('Song') : tl('Mix')}</span>
+      {#if !beside}
+        {#if recording}{@render recMark()}{/if}
+        {@render undoRedo()}
+      {/if}
+      {#if s.place === 'song'}<button class="word" onclick={() => (songMenu = true)} aria-haspopup="dialog">{tl('Song tools')}</button>{:else}{@render foldKit()}{/if}
+    {:else if s.kind === 'clip'}
       {@const cur = editCol}
-      {@const scene = top.scene}
-      {@render leftKey()}
+      {@const scene = s.scene}
+      {#if !beside || top.kind !== 'grid'}{@render leftKey()}{/if}
       <div class="tabs" role="tablist" aria-label={tl('Clips of this scene')} bind:this={tabsEl}>
         {#each cols as c (c.id)}
-          <button role="tab" aria-selected={c.id === top.col} class:cur={c.id === top.col} style:color={color(c)}
-            onclick={() => swap({ kind: 'clip', col: c.id, scene })}>{colName(c)}</button>
+          <button role="tab" aria-selected={c.id === s.col} class:cur={c.id === s.col} style:color={color(c)}
+            onclick={() => edit(c.id, scene)}>{colName(c)}</button>
         {/each}
       </div>
-      {@render undoRedo()}
+      {#if !beside}{@render undoRedo()}{/if}
       {#if cur}<button class="word" style:color={color(cur)} onclick={() => openSound(cur)} aria-label={tl('Sound of {name}', { name: colName(cur) })}>{tl('Sound')}</button>{/if}
-    {:else if top.kind === 'sound'}
-      {@const cur = colById(top.col)}
+    {:else if s.kind === 'sound'}
+      {@const cur = colById(s.col)}
       {@render leftKey()}
       <span class="title">{cur ? colName(cur) : ''}</span>
-      {#if recording}{@render recMark()}{:else if p.canCapture}<button class="word" onclick={p.onCapture}>{tl('Capture')}</button>{/if}
-      {@render undoRedo()}
+      {#if recording && !beside}{@render recMark()}{:else if p.canCapture}<button class="word" onclick={p.onCapture}>{tl('Capture')}</button>{/if}
+      {#if !beside}{@render undoRedo()}{/if}
     {:else}
       {@render leftKey()}
-      <span class="title">{pageTitle(top.page)}</span>
-      {#if recording}{@render recMark()}{/if}
+      <span class="title">{pageTitle(s.page)}</span>
+      {#if recording && !beside}{@render recMark()}{/if}
     {/if}
-  </header>
+{/snippet}
 
-  <main>
-    {#if top.kind === 'grid'}
+{#snippet screenBody(s: Screen)}
+    {#if s.kind === 'grid'}
       {#if tapHintOn || p.hints}
         <div class="hintbar">
           {#if tapHintOn}
@@ -547,51 +586,54 @@
           {/if}
         </div>
       {/if}
-      <SimpleGrid bind:this={grid} project={p.project} store={p.store} engine={p.engine} pos={p.pos} playing={p.playing} {cols} {chosen}
-        onChoose={(c, s) => (chosen = { col: c.id, scene: s })} onOpen={openClip}
+      <!-- beside the editor the grid rings the clip it shows, also an empty one -->
+      <SimpleGrid bind:this={grid} project={p.project} store={p.store} engine={p.engine} pos={p.pos} playing={p.playing} {cols}
+        chosen={p.split && view.kind === 'clip' ? { col: view.col, scene: view.scene } : chosen} ringEmpty={p.split && view.kind === 'clip'}
+        onChoose={choose} onOpen={openClip}
         onMenu={(c, s) => { menu = { col: c.id, scene: s }; if (p.hints) { dismissHint(PHONE_HINTS.grid.id); hintTick++; } }}
         onSound={(c) => openSound(c)} onAdd={() => (addOpen = true)} at={gridAt} foot={strip ? STRIP : 0} />
       {#if strip}
-        {@const s = strip}
-        <div class="strip" role="group" aria-label={tl('Clip: {name}, scene {n}', { name: colName(s.col), n: s.scene + 1 })} style:--c={color(s.col)}>
-          <button class="end" disabled={!stripLive} onclick={() => p.engine.stopTracks(s.col.tracks)} aria-label={tl('Stop this track')}><Icon name="stop" size={18} /></button>
-          <button onclick={() => openClip(s.col, s.scene)}><Icon name="pencil" size={18} /> {tl('Notes')}</button>
-          <button onclick={() => openSound(s.col)}><Icon name="wave" size={18} /> {tl('Sound')}</button>
-          <button disabled={!canCopyBelow(p.project, s.col, s.scene)} onclick={() => duplicate(s.col, s.scene)}><Icon name="copy" size={18} /> {tl('Copy')}</button>
-          <button class="end" onclick={() => (menu = { col: s.col.id, scene: s.scene })} aria-haspopup="dialog" aria-label={tl('Clip menu: {name}, scene {n}', { name: colName(s.col), n: s.scene + 1 })}><Icon name="more" size={20} /></button>
+        {@const sel = strip}
+        <div class="strip" role="group" aria-label={tl('Clip: {name}, scene {n}', { name: colName(sel.col), n: sel.scene + 1 })} style:--c={color(sel.col)}>
+          <button class="end" disabled={!stripLive} onclick={() => p.engine.stopTracks(sel.col.tracks)} aria-label={tl('Stop this track')}><Icon name="stop" size={18} /></button>
+          <!-- no way to the notes while they stand beside the grid -->
+          {#if !(p.split && view.kind === 'clip')}<button onclick={() => openClip(sel.col, sel.scene)}><Icon name="pencil" size={18} /> {tl('Notes')}</button>{/if}
+          <button onclick={() => openSound(sel.col)}><Icon name="wave" size={18} /> {tl('Sound')}</button>
+          <button disabled={!canCopyBelow(p.project, sel.col, sel.scene)} onclick={() => duplicate(sel.col, sel.scene)}><Icon name="copy" size={18} /> {tl('Copy')}</button>
+          <button class="end" onclick={() => (menu = { col: sel.col.id, scene: sel.scene })} aria-haspopup="dialog" aria-label={tl('Clip menu: {name}, scene {n}', { name: colName(sel.col), n: sel.scene + 1 })}><Icon name="more" size={20} /></button>
         </div>
       {/if}
-    {:else if top.kind === 'place' && top.place === 'pads'}
+    {:else if s.kind === 'place' && s.place === 'pads'}
       <SimplePlay project={p.project} store={p.store} engine={p.engine} performer={p.performer} pos={p.pos} playing={p.playing}
         col={playCol} cols={playCols} octave={p.playOctave} onOctave={p.onPlayOctave} />
-    {:else if top.kind === 'place' && top.place === 'song'}
+    {:else if s.kind === 'place' && s.place === 'song'}
       <SimpleSong project={p.project} store={p.store} pos={p.pos} playing={p.playing} {cols} bind:menu={songMenu} songFrom={p.songFrom} onSongFrom={p.onSongFrom}
         onPlayFrom={p.onPlayFrom} onFromRows={makeSong} onClips={() => goPlace('clips')} onTimeline={() => openPage('song')} />
-    {:else if top.kind === 'place'}
+    {:else if s.kind === 'place'}
       <SimpleMixer project={p.project} store={p.store} engine={p.engine} {cols} onMore={() => openPage('mixer-full')} />
-    {:else if top.kind === 'clip'}
+    {:else if s.kind === 'clip'}
       {@const cur = editCol}
       {#if cur}
-        {#key `${top.col}:${top.scene}`}
+        {#key `${s.col}:${s.scene}`}
           <!-- the roll, and under it the generator; sideways, side by side -->
           <div class="edit">
-            <SimpleClip project={p.project} store={p.store} engine={p.engine} pos={p.pos} playing={p.playing} col={cur} scene={top.scene} onStep={p.onStep} {ghost} bind:menu={clipMenu}
-              onDrum={(t) => { const c = cols.find((x) => x.tracks.includes(t)); if (c) swap({ kind: 'clip', col: c.id, scene: editScene }); }} onScene={gotoScene} />
+            <SimpleClip project={p.project} store={p.store} engine={p.engine} pos={p.pos} playing={p.playing} col={cur} scene={s.scene} onStep={p.onStep} {ghost} bind:menu={clipMenu}
+              onDrum={(t) => { const c = cols.find((x) => x.tracks.includes(t)); if (c) edit(c.id, editScene); }} onScene={gotoScene} />
             {#if gen.open}
-              <SimpleGen project={p.project} store={p.store} engine={p.engine} {cols} col={cur} scene={top.scene} {canAdd} bind:ghost onGoto={gotoRole} onScene={gotoScene} />
+              <SimpleGen project={p.project} store={p.store} engine={p.engine} {cols} col={cur} scene={s.scene} {canAdd} bind:ghost onGoto={gotoRole} onScene={gotoScene} />
             {/if}
           </div>
         {/key}
       {/if}
-    {:else if top.kind === 'sound'}
-      {@const cur = colById(top.col)}
+    {:else if s.kind === 'sound'}
+      {@const cur = colById(s.col)}
       {#if cur}
-        <SimpleSound project={p.project} store={p.store} engine={p.engine} performer={p.performer} col={cur} track={top.track} userPresets={p.userPresets}
+        <SimpleSound project={p.project} store={p.store} engine={p.engine} performer={p.performer} col={cur} track={s.track} userPresets={p.userPresets}
           onMore={(t) => { p.onSoundTrack(t); openPage('sound'); }} />
       {/if}
     {:else}
       <div class="page">
-        {#if top.page === 'tempo'}
+        {#if s.page === 'tempo'}
           <div class="card">
             <span class="lbl">{tl('Tempo')}</span>
             <div class="bpm">
@@ -622,7 +664,7 @@
               {/each}
             </div>
           </div>
-        {:else if top.page === 'share'}
+        {:else if s.page === 'share'}
           <button class="card item primary" disabled={p.busy} onclick={p.onShareLink}>
             <b>{tl('Share a link to this beat')}</b><small>{tl('Whoever opens it can play it and make their own version.')}</small>
           </button>
@@ -643,19 +685,19 @@
           <button class="card item" class:on={p.recSet} aria-pressed={p.recSet} disabled={p.busy && !p.recSet} onclick={p.onRecSet}>
             <b>{p.recSet ? tl('Stop and save') : tl('Record set')}</b><small>{tl('Records everything you hear: mutes, XY pad effects, repeats.')}</small>
           </button>
-        {:else if top.page === 'song'}
+        {:else if s.page === 'song'}
           {@render p.arrange()}
-        {:else if top.page === 'mixer-full'}
+        {:else if s.page === 'mixer-full'}
           {@render p.mixer()}
-        {:else if top.page === 'ideas'}
+        {:else if s.page === 'ideas'}
           {@render p.ideas()}
-        {:else if top.page === 'muse'}
+        {:else if s.page === 'muse'}
           {@render p.muse()}
-        {:else if top.page === 'sound'}
+        {:else if s.page === 'sound'}
           {@render p.sound()}
-        {:else if top.page === 'visuals'}
+        {:else if s.page === 'visuals'}
           {@render p.visuals()}
-        {:else if top.page === 'tracks'}
+        {:else if s.page === 'tracks'}
           <ul class="tracks">
             {#each p.project.tracks as t, i}
               <li style:--c={trackColor(t)}>
@@ -671,21 +713,48 @@
         {/if}
       </div>
     {/if}
-  </main>
+{/snippet}
 
-  <!-- the four places with ▶ between them; in the editor its tools, ▶ in the same spot -->
+<!-- the editor's tools: in the bar on a phone, under the editor beside the grid -->
+{#snippet lengthTools()}
+  <button class="tool" disabled={quantNow === null} onclick={() => (clipMenu = 'quant')} aria-haspopup="dialog">
+    <b class="num">{quantNow === null ? '—' : `${Math.round(quantNow * 100)}%`}</b><span>{tl('Quant')}</span>
+  </button>
+  <button class="tool" onclick={() => (clipMenu = 'length')} aria-haspopup="dialog"><b class="num">{barsNow}</b><span>{tl('Length')}</span></button>
+{/snippet}
+{#snippet writeTools()}
+  {@const cur = editCol}
+  <button class="tool" class:cur={gen.open} aria-pressed={gen.open} onclick={() => { if (gen.open) gen.open = false; else if (cur) generate(cur, editScene); }}>
+    <Icon name="spark" size={22} /><span>{cur && written(cur, editScene) ? tl('Develop') : tl('Generate')}</span>
+  </button>
+  <button class="tool" onclick={() => (clipMenu = 'more')} aria-haspopup="dialog" aria-label={tl('Clip tools')}><Icon name="more" size={22} /><span>{tl('More')}</span></button>
+{/snippet}
+
+<div class="simple" class:split={p.split}>
+  {#if p.split}
+    <main class="panes">
+      <section class="pane left" aria-label={tl('Clips')}>
+        <header>{@render headerRow(GRID[0], false)}</header>
+        <div class="screen">{@render screenBody(GRID[0])}</div>
+      </section>
+      <section class="pane side">
+        <header>{@render headerRow(view, true)}</header>
+        <div class="screen">{@render screenBody(view)}</div>
+        {#if view.kind === 'clip'}<div class="tools">{@render lengthTools()}{@render writeTools()}</div>{/if}
+      </section>
+    </main>
+  {:else}
+    <!-- one row, changing with the screen -->
+    <header>{@render headerRow(top, false)}</header>
+    <main class="screen">{@render screenBody(top)}</main>
+  {/if}
+
+  <!-- the four places with ▶ between them; in a phone's editor its tools, ▶ in the same spot -->
   <footer>
-    {#if top.kind === 'clip'}
-      {@const cur = editCol}
-      <button class="tool" disabled={quantNow === null} onclick={() => (clipMenu = 'quant')} aria-haspopup="dialog">
-        <b class="num">{quantNow === null ? '—' : `${Math.round(quantNow * 100)}%`}</b><span>{tl('Quant')}</span>
-      </button>
-      <button class="tool" onclick={() => (clipMenu = 'length')} aria-haspopup="dialog"><b class="num">{barsNow}</b><span>{tl('Length')}</span></button>
+    {#if top.kind === 'clip' && !p.split}
+      {@render lengthTools()}
       {@render playKey()}
-      <button class="tool" class:cur={gen.open} aria-pressed={gen.open} onclick={() => { if (gen.open) gen.open = false; else if (cur) generate(cur, editScene); }}>
-        <Icon name="spark" size={22} /><span>{cur && written(cur, editScene) ? tl('Develop') : tl('Generate')}</span>
-      </button>
-      <button class="tool" onclick={() => (clipMenu = 'more')} aria-haspopup="dialog" aria-label={tl('Clip tools')}><Icon name="more" size={22} /><span>{tl('More')}</span></button>
+      {@render writeTools()}
     {:else}
       {@render tab('clips', 'nav-create', tl('Clips'))}
       {@render tab('pads', 'pads', tl('Pads'))}
@@ -796,9 +865,30 @@
   :global(html) { view-transition-name: none; }
   :global(::view-transition) { pointer-events: none; }
   :global(::view-transition-old(screen)), :global(::view-transition-new(screen)) { animation-duration: .16s; }
-  main {
+  .screen {
     position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
     padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); view-transition-name: screen;
+  }
+
+  /* two panes: the grid, and beside it (under it, upright) what a phone would lay over it */
+  .panes { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: max(380px, 44%) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+  .left { --w: max(380px, 44vw); }
+  .left header { padding-right: 2px; }
+  /* one name, one screen: only what stands beside the grid cross-fades */
+  .left .screen { padding-right: 0; view-transition-name: none; }
+  .side { border-left: 2px solid var(--surface-1); }
+  .side header { padding-left: 2px; }
+  .side .screen { padding-left: 0; }
+  .tools { flex: 0 0 auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--surface-1); padding-right: env(safe-area-inset-right); }
+  @media (orientation: portrait) {
+    .panes { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 44%) minmax(0, 1fr); }
+    .left { --w: 100vw; }
+    .left header { padding-right: calc(2px + env(safe-area-inset-right)); }
+    .left .screen { padding-right: env(safe-area-inset-right); }
+    .side { border-left: 0; border-top: 2px solid var(--surface-1); }
+    .side header { min-height: 44px; padding: 0 calc(2px + env(safe-area-inset-right)) 0 calc(2px + env(safe-area-inset-left)); }
+    .side .screen { padding-left: env(safe-area-inset-left); }
   }
   .hintbar { flex: 0 0 auto; padding: 0 8px; }
   .edit { display: contents; }
@@ -871,7 +961,7 @@
     .simple { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); }
     header { grid-column: 1 / -1; }
     .viz span { display: inline; }
-    main { grid-column: 1; grid-row: 2; padding-right: 0; }
+    main.screen { grid-column: 1; grid-row: 2; padding-right: 0; }
     .edit { display: flex; flex: 1 1 auto; min-height: 0; }
     .edit > :global(.clip) { flex: 1 1 0; min-width: 0; }
     .edit > :global(.gen) { flex: 0 0 min(380px, 54%); overflow-y: auto; border-top: 0; border-left: 1px solid var(--surface-0); }

@@ -221,7 +221,7 @@
 </div>
 
 <style>
-  .sound { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+  .sound { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; container-type: inline-size; }
   .drums { flex: 0 0 auto; display: flex; overflow-x: auto; scrollbar-width: none; background: var(--surface-1); border-bottom: 1px solid var(--surface-0); }
   .drums button { flex: 1 0 54px; min-width: 0; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0 2px; border: 0; border-radius: 0; background: transparent; color: var(--c); }
   .drums small { max-width: 100%; font-size: var(--fs-caption); line-height: 1.05; letter-spacing: -.02em; text-align: center; color: var(--text-2); }
@@ -255,6 +255,13 @@
   .pad { aspect-ratio: 1 / 0.7; border: 0; border-radius: 0; color: var(--text-2); font-size: var(--fs-label); touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
   .few .pad { aspect-ratio: auto; min-height: 120px; }
   .pad.lit, .pad:active { background: var(--c); color: var(--on-track); }
+  /* a wide pane, as on a tablet: the pads stay a finger high and the list keeps the rest */
+  @container (min-width: 600px) {
+    .pad { aspect-ratio: auto; height: 64px; }
+    .few .pad { min-height: 96px; }
+    /* upright, the pane is the lower half of the screen */
+    @media (orientation: portrait) { .pad { height: 52px; } }
+  }
   /* a short screen gives the room to the knobs and the list: the two lower rows of pads stay */
   @media (max-height: 700px) {
     .low .pad:nth-last-child(n + 9) { display: none; }

@@ -8,6 +8,7 @@
   import { formatParam, type ParamDef } from '../devices';
   import { clipsOf } from '../engine/sequencer';
   import Slider from './Slider.svelte';
+  import { trackColor } from './color';
 
   interface Props {
     project: Project;
@@ -134,7 +135,7 @@
   const bottomLabel = $derived(fmt(param, param.min));
 </script>
 
-<section class="lane" aria-label={tl('Automation')} data-tour="automation">
+<section class="lane" style:--c={trackColor(tr)} aria-label={tl('Automation')} data-tour="automation">
   <header>
     <label class="pick">
       <span class="cap">{tl('Automation')}<Help article="automation" /></span>

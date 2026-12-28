@@ -6,6 +6,8 @@ export const DESKTOP_QUERY = '(min-width: 1024px) and (hover: hover) and (pointe
 export const PHONE_MAX_WIDTH = 599;
 export const PHONE_MAX_HEIGHT = 500;
 export const PHONE_QUERY = `(max-width: ${PHONE_MAX_WIDTH}px), (max-height: ${PHONE_MAX_HEIGHT}px) and (pointer: coarse)`;
+/** Room for two panes of the phone's interface: a tablet either way up, not a small window, where one pane reads better. */
+export const SPLIT_QUERY = '(min-width: 900px) and (min-height: 600px), (min-width: 600px) and (min-height: 900px)';
 /** PHONE_QUERY for code that has numbers instead of a media query (and for the tests that pin the rule down). */
 export const isPhoneScreen = (width: number, height: number, coarse: boolean): boolean =>
   width <= PHONE_MAX_WIDTH || (height <= PHONE_MAX_HEIGHT && coarse);

@@ -7,7 +7,8 @@ import type { Store } from '../store/store';
 
 type Asks = { requestPermission?: () => Promise<'granted' | 'denied'> };
 
-export const motionSupported = typeof window !== 'undefined' && 'DeviceMotionEvent' in window;
+// a computer's browser has the event too, but nothing to tilt: a touch screen is asked for as well
+export const motionSupported = typeof window !== 'undefined' && 'DeviceMotionEvent' in window && navigator.maxTouchPoints > 0;
 
 /**
  * The phone itself as an instrument: tilting it plays the effect the XY pad plays, a knock hits an instrument, a shake changes its

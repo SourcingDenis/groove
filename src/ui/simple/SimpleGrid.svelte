@@ -20,6 +20,8 @@
     cols: Column[];
     /** the clip whose actions are on screen */
     chosen: { col: string; scene: number } | null;
+    /** ring it even when it is empty: the editor beside the grid shows that slot */
+    ringEmpty?: boolean;
     onChoose: (c: Column, scene: number) => void;
     /** open an empty slot in the editor */
     onOpen: (c: Column, scene: number) => void;
@@ -31,7 +33,7 @@
     /** px that the strip of actions covers at the bottom */
     foot: number;
   }
-  let { project, store, engine, pos, playing, cols, chosen, onChoose, onOpen, onMenu, onSound, onAdd, at, foot }: Props = $props();
+  let { project, store, engine, pos, playing, cols, chosen, ringEmpty = false, onChoose, onOpen, onMenu, onSound, onAdd, at, foot }: Props = $props();
 
   // rows grow with the song: at least 8, two past the last used scene
   const lastUsed = $derived(project.patterns.reduce((m, pt, i) => (cols.some((c) => c.tracks.some((t) => pt.has[t])) ? i : m), -1));
@@ -78,7 +80,7 @@
   queued={(c, s) => waits(cols[c], s)}
   progress={(c, s) => progress(cols[c], s)}
   thumb={(c, s) => thumb(project, cols[c], s)}
-  chosen={(c, s) => chosen?.col === cols[c].id && chosen.scene === s && hasClip(project, cols[c], s)}
+  chosen={(c, s) => chosen?.col === cols[c].id && chosen.scene === s && (ringEmpty || hasClip(project, cols[c], s))}
   free={(c) => free[c]}
   onTap={(c, s) => tap(cols[c], s)}
   onHold={(c, s) => { if (hasClip(project, cols[c], s)) { onChoose(cols[c], s); onMenu(cols[c], s); } }}

@@ -108,7 +108,7 @@
 
   {#if mode === 'pads'}
     {#key `${col.id}:${pads.length}`}
-      <PadGrid label={tl('Pads: {name}', { name: colLabel(col) })} cols={padColumns(pads.length, wide)}
+      <PadGrid label={tl('Pads: {name}', { name: colLabel(col) })} cols={padColumns(pads.length, width > height * 2)}
         pads={pads.map((p) => ({ id: p.id, label: tl(p.label), color: trackColor(project.tracks[p.track]), tonic: p.tonic }))}
         level={col.kind === 'beat' || col.tracks.length > 1 ? glow : undefined}
         onDown={(finger, i, vel) => performer.down(finger, pads[i].track, notes(pads[i]), vel)} onUp={(finger) => performer.up(finger)}

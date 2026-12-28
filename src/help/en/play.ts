@@ -6,7 +6,7 @@ export const play = {
     summary: 'Play and record with your fingers, keys or a controller, and perform the track instead of clicking it.',
     keywords: 'live performance pads keyboard finger drumming xy kaoss fill stutter repeat mute midi controller capture retrospective record quantize motion tilt shake visuals vj count-in',
     blocks: [
-      p('[[Perform]] is the page for hands on a computer and a tablet. On a phone tap [[Pads]] at the bottom: the instrument is chosen at the top, and below it are [[Pads]], [[Keys]], [[XY]] and [[Scenes]].'),
+      p('[[Pads]] is the page for hands. On a phone or tablet tap it at the bottom: the instrument is chosen at the top, and below it are [[Pads]], [[Keys]], [[XY]] and [[Scenes]].'),
       h('Play and record'),
       steps(
         'Choose what to play: the drum pads, a keyboard in the key of the project, or the slices of the sampler.',
@@ -40,7 +40,7 @@ export const play = {
         'Before you start, turn on [[Record set]]: it writes a WAV of everything you hear.',
       ),
       h('Motion'),
-      p('On a phone with motion sensors open [[XY]] under [[Pads]] and press [[Tilt]] (on a computer and a tablet [[Turn on motion]]). The tilt moves the XY effect, a [[Knock]] on the phone or on the table plays the chosen instrument, and [[Shake]] changes its sound. [[Calibrate]] takes the way you hold the phone now as the centre.'),
+      p('On a phone or tablet with motion sensors open [[XY]] under [[Pads]] and press [[Tilt]] (in the computer layout, [[Turn on motion]]). The tilt moves the XY effect, a [[Knock]] on the phone or on the table plays the chosen instrument, and [[Shake]] changes its sound. [[Calibrate]] takes the way you hold the phone now as the centre.'),
       h('MIDI'),
       p('It works in Chrome and Edge on a computer and on Android. Browsers on the iPhone do not support it.'),
       steps(
@@ -61,7 +61,7 @@ export const play = {
       p('Whoever changes the tempo changes it for all. If Groove is a little early or late, correct it with [[Shift Groove, ms]].'),
       p('On a Mac, Groove Link also makes an iPhone a [controller for Live](controller).'),
       h('Visuals'),
-      p('[[Open visuals]] draws a picture that follows the sound. Choose the scene and the intensity, and switch to [[Full screen]] for a projector or for recording a video.'),
+      p('[[Visuals]] draws a picture that follows the sound: in the top bar on a computer, on [[Pads]] on a phone or tablet. Choose the scene and the intensity, and switch to [[Full screen]] for a projector or for recording a video.'),
       p('[[Board]] draws the track itself: the rings are your tracks in their colours, one turn is a bar, a note lights up while it sounds, and amber marks this moment. You can play the song from it. The buttons go away after two seconds without a movement, so the audience sees only the picture; the first touch brings them back.'),
       table(
         ['A part of the song', 'Press it to go there on the next bar. Press it again to change your mind. In Session these are the scenes.'],
@@ -161,9 +161,9 @@ export const play = {
       steps(
         'Finish the [arrangement](arrangement). If it is empty, the current scene is rendered four times.',
         'Take off solo: you get exactly what you hear.',
-        'Press [[Record]] in the top bar → [[Render song to WAV]].',
+        'On a computer press [[Export]] in the top bar → [[Render song to WAV]].',
       ),
-      p('On a phone: ⋯ → [[Share and export]] → [[Make audio to share]], then share it or save it to the device.'),
+      p('On a phone or tablet: ⋯ → [[Share and export]] → [[Make audio to share]], then share it or save it to the device.'),
       h('Stems in another program'),
       steps(
         'Press [[Export stems (ZIP)]] and unpack the archive.',
