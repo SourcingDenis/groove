@@ -4,6 +4,7 @@
    * own sounds, and a link that opens the very beat in the app. The word GROOVE comes first and flies apart into the pads;
    * nothing waits for it. With reduced motion the pads are simply there.
    */
+  import { MAKE_HASH } from './route';
   import { onMount, tick } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { i18n, setLang, tl } from '../../i18n.svelte';
@@ -293,6 +294,7 @@
       <a class="btn big" class:primary={started} href={BEAT_HASH + encodeGrid(shown)}>{tl('Finish this beat')} →</a>
     </div>
     <p class="note" role="status">{failed ? tl('The sound did not load. Check the connection.') : tl('Free. No account needed. Works offline.')}</p>
+    <a class="make" href={MAKE_HASH}>{tl('Or let a track write itself')} <span aria-hidden="true">→</span></a>
   </div>
 
   <button class="down" onclick={() => document.getElementById('story')?.scrollIntoView({ behavior: reduced.current ? 'auto' : 'smooth', block: 'start' })}>
@@ -337,6 +339,8 @@
   .cta .btn { white-space: nowrap; }
   .play { min-width: 140px; }
   .play svg { flex: none; fill: currentColor; }
+  .make { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 44px; margin-top: calc(-1 * var(--s-3)); font: 600 var(--fs-body) var(--font); color: var(--now); text-decoration: none; }
+  .make:hover { text-decoration: underline; text-underline-offset: 4px; }
   .note { margin: 0; font-size: var(--fs-body); color: var(--text-2); }
   .down { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 44px; padding: 0 var(--s-4); font: 600 var(--fs-label) var(--font); color: var(--text-1); background: none; border: 0; }
   .down svg { fill: none; stroke: var(--now); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; animation: nudge 1.4s ease-in-out infinite; }

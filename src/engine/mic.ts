@@ -1,3 +1,4 @@
+import { used } from '../analytics';
 /**
  * The microphone, for everything that records. On an iPhone Groove holds the audio session as `playback`, so that the silent
  * switch does not mute it; Safari refuses the microphone in such a session at once, without asking the person. So the session is
@@ -35,6 +36,7 @@ async function problemOf(e: unknown): Promise<MicProblem> {
 /** Asks for the microphone (the browser shows its question if it has to). `close` lets it go; throws a MicError. */
 export async function openMic(audio: MediaTrackConstraints | true = true): Promise<{ stream: MediaStream; close: () => void }> {
   if (!navigator.mediaDevices?.getUserMedia) throw new MicError('unavailable');
+  used('voice', 'mic');
   users++;
   claimSession();
   let open = true;

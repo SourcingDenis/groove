@@ -1,5 +1,6 @@
 <script lang="ts">
   // The first screen: the saved projects, and the ways to start a new one. Nothing opens until one is picked.
+  import { MAKE_HASH } from './site/route';
   import Icon from './Icon.svelte';
   import { genFromStyle } from './simple/gen.svelte';
   import { showToast } from './toast.svelte';
@@ -94,6 +95,7 @@
   </header>
 
   <button class="new" onclick={onGuide}><b>{tl('+ New beat')}</b><small>{tl('Step by step: style, drums, bass, chords, melody, song')}</small></button>
+  <a class="auto" href={MAKE_HASH}><b>{tl('A track that writes itself')}</b><small>{tl('A new track in six presses: you listen, it writes')}</small></a>
   {#if offerMove}<MoveIn onClose={() => (offerMove = false)} />{/if}
   {#if error}<p class="err" role="alert">{error}</p>{/if}
 
@@ -143,6 +145,8 @@
   .other button { flex: 1; min-height: 44px; }
   .new small { color: inherit; font-weight: 400; font-size: var(--fs-label); }
   .new { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 8px 12px; min-height: 64px; font-size: var(--fs-value); font-weight: 700; background: var(--on); color: var(--on-text); }
+  .auto { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; padding: 8px 12px; font-size: var(--fs-title); color: var(--text-1); text-decoration: none; text-align: center; background: var(--surface-1); border-radius: var(--r-panel); }
+  .auto:hover { background: var(--surface-2); }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
   li { display: flex; align-items: stretch; gap: 4px; padding: 4px; background: var(--surface-1); border-radius: var(--r-panel); }
   li.last { background: var(--surface-2); --key: var(--surface-3); }

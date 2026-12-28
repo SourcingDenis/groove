@@ -7,7 +7,7 @@
   import { i18n, setLang, tl } from '../../i18n.svelte';
   import SignInCta from './SignInCta.svelte';
   import Logo from '../Logo.svelte';
-  import { BEATS_HREF } from './route';
+  import { BEATS_HREF, MAKE_HASH } from './route';
 
   /** `onSame`: the brand's link to the page that is already open goes to its top */
   let { float = false, onSame }: { float?: boolean; onSame?: () => void } = $props();
@@ -26,6 +26,7 @@
   </a>
   {#if float}<p class="free">{tl('Free, works offline, nothing to install.')}</p>{/if}
   <div class="end">
+    <a class="beats" href={MAKE_HASH}>{tl('Make a track')}</a>
     <a class="beats" href={BEATS_HREF}>{tl('Beats')}</a>
     <button class="lang" onclick={() => setLang(i18n.lang === 'uk' ? 'en' : 'uk')}
       aria-label={tl('Switch language')}>{i18n.lang === 'uk' ? 'EN' : 'UA'}</button>

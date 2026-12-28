@@ -5,6 +5,7 @@
 </script>
 
 <script lang="ts">
+  import { MAKE_HASH } from '../site/route';
   import { openHelp } from '../help/state.svelte';
   import { onMount, tick, untrack, type Snippet } from 'svelte';
   import { tl } from '../../i18n.svelte';
@@ -29,6 +30,7 @@
   import { kitView, setFolded } from '../kitView.svelte';
   import Hint from '../Hint.svelte';
   import { dismissHint, hintSeen } from '../../tour';
+  import { used } from '../../analytics';
   import { autoGenerateLeft, INSTALL_HINT, installOffer, PHONE_HINTS, usedAutoGenerate, type InstallEnv } from '../../welcome';
   import { setTouch, touch } from '../touch.svelte';
   import KindIcon from './KindIcon.svelte';
@@ -297,6 +299,7 @@
     push({ kind: 'sound', col: c.id, track });
   }
   function openPage(page: MorePage) {
+    used('screen', page);
     more = false;
     const t = target[target.length - 1];
     if (t.kind === 'page' && t.page === page) return;
@@ -831,6 +834,7 @@
       <button class="mi big" onclick={() => openPage(pg.id)}><b>{tl(pg.label)}</b><small>{tl(pg.hint)}</small></button>
     {/each}
     <button class="mi big" onclick={() => { more = false; p.onHistory(); }}><b>{tl('History')}</b><small>{tl('Hear how the beat was, go back, keep versions')}</small></button>
+    <button class="mi big" onclick={() => { more = false; location.hash = MAKE_HASH; }}><b>{tl('A track that writes itself')}</b><small>{tl('A new track in six presses: you listen, it writes')}</small></button>
     <button class="mi big" onclick={() => { more = false; p.onSettings(); }}><b>{tl('Settings')}</b><small>{tl('Language, theme, MIDI, help')}</small></button>
     <button class="mi big" onclick={() => { more = false; openHelp(); }}><b>{tl('Knowledge base')}</b><small>{tl('Every feature, step by step')}</small></button>
   </Sheet>

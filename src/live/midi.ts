@@ -1,3 +1,4 @@
+import { used } from '../analytics';
 import { parseMessage, routeMidi } from './input';
 import { bindingFor, ClockFollower, learn, PULSES_PER_STEP, resolveCC, unbind, type MidiMap } from './midimap';
 import type { Engine } from '../engine/engine';
@@ -80,6 +81,7 @@ export class Midi {
   async connect() {
     try {
       const access = await (navigator as Navigator & { requestMIDIAccess(): Promise<MIDIAccess> }).requestMIDIAccess();
+      used('live', 'midi');
       this.access = access;
       const attach = () => {
         const ins = [...access.inputs.values()];

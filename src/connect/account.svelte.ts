@@ -1,6 +1,8 @@
-import { APP_HASH, START_HASH } from '../ui/site/route';
+import { APP_HASH, MAKE_HASH, START_HASH, TRACK_HASH } from '../ui/site/route';
+import { isWaiting, waitForSignIn } from '../ui/site/made';
 import type { AuthError, SupabaseClient } from '@supabase/supabase-js';
 import { tl } from '../i18n.svelte';
+import { signedIn, signInStarted, track } from '../analytics';
 
 /**
  * Optional accounts, on Supabase Auth: Google, or an email with a one-time code / link (no passwords). The site stays
@@ -76,21 +78,28 @@ async function run(ask: (auth: SupabaseClient['auth']) => Promise<{ error: AuthE
 const AFTER = 'groove.after';
 /** Leaves for Google's page and comes back to this one with `?code=`, then on to `after`: the link that was clicked. */
 export function signInWithGoogle(after: string = APP_HASH): Promise<string> {
+  if (after === TRACK_HASH) waitForSignIn();
   try { sessionStorage.setItem(AFTER, after); } catch { /* no storage: it comes back to the app's own start */ }
+  signInStarted('google');
   return google();
 }
-/** Where a sign-in was going, asked once. Only the app's own addresses count. */
+/**
+ * Where a sign-in was going, asked once. Only the app's own addresses count. A link from a letter opens a new tab, which
+ * remembers nothing: there a made track that waits for its owner says where to go.
+ */
 function takeAfter(): string {
   try {
     const to = sessionStorage.getItem(AFTER);
     sessionStorage.removeItem(AFTER);
-    return to === START_HASH ? START_HASH : APP_HASH;
+    if (to === START_HASH || to === TRACK_HASH) return to;
+    return to === null && isWaiting() ? TRACK_HASH : APP_HASH;
   } catch { return APP_HASH; }
 }
 const google = () => run((a) => a.signInWithOAuth({ provider: 'google', options: { redirectTo: home() } }));
 
 /** Sends the letter; a new address becomes a new user. */
 export async function sendCode(email: string): Promise<string> {
+  signInStarted('email');
   const err = await run((a) => a.signInWithOtp({ email, options: { emailRedirectTo: home() } }));
   if (!err) account.codeFor = email;
   return err;
@@ -98,7 +107,11 @@ export async function sendCode(email: string): Promise<string> {
 
 export async function enterCode(code: string): Promise<string> {
   const email = account.codeFor ?? '';
-  const err = await run((a) => a.verifyOtp({ email, token: code.replace(/\s/g, ''), type: 'email' }));
+  const err = await run(async (a) => {
+    const r = await a.verifyOtp({ email, token: code.replace(/\s/g, ''), type: 'email' });
+    if (!r.error) signedIn(r.data.user);
+    return r;
+  });
   if (!err) account.codeFor = null;
   return err;
 }
@@ -128,7 +141,10 @@ let returned: AuthReturn | null = null;
 export function catchReturn(): void {
   if (!ACCOUNTS) return;
   returned = parseReturn(location.search, location.hash);
-  if (returned) history.replaceState(null, '', `${location.pathname}${takeAfter()}`);
+  if (!returned) return;
+  const to = takeAfter();
+  // a sign-in that did not happen leaves the track on the page that made it
+  history.replaceState(null, '', `${location.pathname}${returned.error && to === TRACK_HASH ? MAKE_HASH : to}`);
 }
 
 /** When the app is up: finishes a sign-in that left for Google or for the mail, or renews the session. Null: nothing to tell. */
@@ -137,7 +153,15 @@ export async function resumeAccount(): Promise<{ error: string } | { email: stri
   returned = null;
   if (r) {
     const { code } = r;
-    const error = code ? await run((a) => a.exchangeCodeForSession(code)) : reason(r.error!);
+    const error = code
+      ? await run(async (a) => {
+        const done = await a.exchangeCodeForSession(code);
+        if (!done.error) signedIn(done.data.user);
+        return done;
+      })
+      : reason(r.error!);
+    // the error's code only: its words may name the address
+    if (error) track('sign_up_error', { reason: r.error?.code || 'exchange' });
     return error ? { error } : { email: account.email ?? '' };
   }
   if (account.email) void supabase().catch(() => {});

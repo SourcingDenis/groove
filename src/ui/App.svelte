@@ -1,6 +1,7 @@
 <script lang="ts">
   import { help } from './help/state.svelte';
-  import { APP_HASH, BEAT_HASH, SOUND_HASH, START_HASH, TAKE_HASH } from './site/route';
+  import { APP_HASH, BEAT_HASH, SOUND_HASH, START_HASH, TAKE_HASH, TRACK_HASH } from './site/route';
+  import { clearMade, loadMade } from './site/made';
   import { decodeGrid } from '../lab/firstgrid';
   import { firstBeatProject } from '../lab/firstbeat';
   import { beatBy } from '../beats/catalogue';
@@ -88,8 +89,11 @@
   import { shareBeat as makeBeatLink } from '../beatlink';
   import { shareFile } from '../share';
   import { usedScenes } from '../simple';
+  import { used, track } from '../analytics';
+  import { countStore } from '../analytics/features';
 
   const store = new Store();
+  countStore(store);
   store.onBlocked = () => notify(tl('Sketching: nothing gets deleted until the timer ends.'), 3000);
   const engine = new Engine(store);
   const performer = new Performer(engine, store);
@@ -403,6 +407,7 @@
     notify(tl('Saved. Groove also saves by itself after every change.'), 2500);
   }
   async function saveCopy() {
+    used('export', 'file');
     await library.duplicate(tl('{name} copy', { name: library.current?.name ?? '' }));
     notify(tl('Now you are in a copy: {name}', { name: library.current?.name ?? '' }));
   }
@@ -542,6 +547,7 @@
     }
   }
   async function renderSong() {
+    used('export', 'wav');
     busy = true;
     failure = '';
     notice = tl('Rendering…');
@@ -556,6 +562,7 @@
     }
   }
   async function renderStemsZip() {
+    used('export', 'stems');
     busy = true;
     failure = '';
     notice = tl('Rendering…');
@@ -575,6 +582,7 @@
     }
   }
   async function exportToLive() {
+    used('export', 'ableton');
     busy = true;
     failure = '';
     notice = tl('Rendering…');
@@ -594,6 +602,7 @@
     }
   }
   async function exportToDaw(daw: import('../export/daw').AnyDaw) {
+    used('export', daw);
     busy = true;
     failure = '';
     notice = tl('Rendering…');
@@ -651,6 +660,7 @@
     notice = tl('Done: {name}', { name: rendered.name });
   }
   async function shareAudio() {
+    used('export', 'audio');
     const r = rendered;
     if (!r) return;
     // straight from the tap, the file already made: the share sheet needs a fresh gesture
@@ -658,6 +668,7 @@
     if (res === 'unsupported' || res === 'failed') saveAudio();
   }
   async function shareBeatLink() {
+    used('export', 'link');
     notice = '';
     failure = '';
     const r = await makeBeatLink(
@@ -757,9 +768,10 @@
   });
 
   /** the address carries what was made on the start page */
-  const madeThere = () => location.hash.startsWith(TAKE_HASH) || location.hash.startsWith(BEAT_HASH) || location.hash.startsWith(SOUND_HASH);
+  const madeThere = () => location.hash.startsWith(TAKE_HASH) || location.hash.startsWith(BEAT_HASH) || location.hash.startsWith(SOUND_HASH) || location.hash === TRACK_HASH;
   /** `#/app/beat/<beat>`, `#/app/sound/<sound>/<beat>`, `#/app/b/<slug>` (a beat of the library): it becomes a project, once, and is on screen. */
   async function openFirstBeat(firstRun = false) {
+    if (location.hash === TRACK_HASH) return openMade(firstRun);
     const ours = location.hash.startsWith(TAKE_HASH) ? beatBy(location.hash.slice(TAKE_HASH.length)) : undefined;
     const withSound = location.hash.startsWith(SOUND_HASH);
     const parts = location.hash.slice((withSound ? SOUND_HASH : BEAT_HASH).length).split('/');
@@ -787,6 +799,32 @@
     else showProject();
   }
 
+  /** `#/app/track`: the track of the make page becomes a project. It is forgotten there only once it is one here. */
+  async function openMade(firstRun: boolean) {
+    const made = loadMade();
+    history.replaceState(null, '', location.pathname + location.search + APP_HASH);
+    if (!made) { if (welcome === 'wait') welcome = null; return; }
+    const project = await decodeShare(made.code);
+    if (!project) { welcome = null; sharedError = true; return; }
+    const empty = firstRun ? library.current : null;
+    try {
+      const label = tl('My track');
+      const taken = (await library.list()).map((m) => m.name);
+      let name = label;
+      for (let n = 2; taken.includes(name); n++) name = `${label} ${n}`;
+      await library.create(name, phone ? phoneProject(project) : project);
+      if (empty && library.current && empty.id !== library.current.id) await library.remove(empty.id);
+    } catch {
+      welcome = null;
+      notify(tl('Could not open the track. Try again.'), 4000);
+      return;
+    }
+    clearMade();
+    track('made_opened', { style: (made.chain as { style?: string } | null)?.style ?? '' });
+    if (welcome) answerWelcome();
+    else showProject();
+  }
+
   /** `#/app/new` asks for the guide, once: a reload or Back must not start another beat. */
   function toStart(): boolean {
     if (location.hash !== START_HASH) return false;
@@ -796,6 +834,7 @@
 
   let starting = false;
   async function toggle() {
+    if (!engine.isPlaying) used('play', 'start');
     if (starting) return; // the sound is still being built: a second press must not start it twice
     if (engine.isPlaying) {
       engine.stop();
@@ -816,6 +855,15 @@
       notify(tl('Your sound arrives {n} ms late: that is the output, most likely Bluetooth. To play by hand, use a wire or the speakers.', { n: Math.round(engine.outputLatency() * 1000) }), 12000);
     }, 2500);
   }
+
+  // the screens of the app, counted as they come up
+  $effect(() => { if (!home) used('screen', visuals ? 'visuals' : section); });
+  $effect(() => { if (sheet) used('screen', sheet); });
+  $effect(() => { if (genFor !== null) used('generate', 'open'); });
+  $effect(() => { if (devOpen) used('develop', 'open'); });
+  $effect(() => { if (guide) used('guide', 'open'); });
+  $effect(() => { if (help.open !== null) used('help', 'open'); });
+  $effect(() => { if (rec) used('play', 'record'); });
 
   // --- the bar the song starts from, chosen on the timeline ---
   let songFrom = $state<number | null>(null);
@@ -905,7 +953,7 @@
   const localStore = (): Storage | null => { try { return localStorage; } catch { return null; } };
   const welcomeEnv = (): WelcomeEnv => ({ storage: localStore(), phone, webdriver: navigator.webdriver, sharedLink: location.hash.startsWith(SHARE_PREFIX) });
   // 'wait' covers the app while the library looks for saved beats, so a newcomer never sees the default grid flash by
-  let welcome = $state<'wait' | 'show' | null>(location.hash === START_HASH || location.hash.startsWith(BEAT_HASH) || location.hash.startsWith(SOUND_HASH) || welcomeLikely(welcomeEnv()) ? 'wait' : null);
+  let welcome = $state<'wait' | 'show' | null>(location.hash === START_HASH || location.hash.startsWith(BEAT_HASH) || location.hash.startsWith(SOUND_HASH) || location.hash === TRACK_HASH || welcomeLikely(welcomeEnv()) ? 'wait' : null);
   // the one-time hints on the grid are for people who came through the start screen
   let hints = $state(phoneHintsOn(localStore()));
   const launches = countLaunch(localStore());

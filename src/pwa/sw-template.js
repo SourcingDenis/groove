@@ -23,10 +23,10 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   if (req.mode === 'navigate') {
-    // the page itself: fresh when online, cached when not. A beat's page is not cached: the root shows the same one
-    const beat = /\/(b\/(?:[a-z0-9-]+\/)?)(?:index\.html)?$/.exec(new URL(req.url).pathname);
+    // the page itself: fresh when online, cached when not. A beat's page and /make/ are not cached: the root shows the same
+    const own = /\/(make\/|b\/(?:[a-z0-9-]+\/)?)(?:index\.html)?$/.exec(new URL(req.url).pathname);
     event.respondWith(
-      fetch(req).catch(() => beat ? Response.redirect(new URL('./#/' + beat[1].slice(0, -1), self.registration.scope).href) : caches.open(CACHE).then((c) => c.match('./')).then((r) => r || Response.error())),
+      fetch(req).catch(() => own ? Response.redirect(new URL('./#/' + own[1].slice(0, -1), self.registration.scope).href) : caches.open(CACHE).then((c) => c.match('./')).then((r) => r || Response.error())),
     );
     return;
   }

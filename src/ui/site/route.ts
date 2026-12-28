@@ -1,5 +1,5 @@
 /** Hash routes of the site: the feature map (home), one page per feature, and the app itself. */
-export type Route = { name: 'home' } | { name: 'how'; section?: HowSection } | { name: 'feature'; id: string } | { name: 'help'; id?: string } | { name: 'devices' } | { name: 'beats'; slug?: string } | { name: 'app' } | { name: 'show' };
+export type Route = { name: 'home' } | { name: 'how'; section?: HowSection } | { name: 'feature'; id: string } | { name: 'help'; id?: string } | { name: 'devices' } | { name: 'beats'; slug?: string } | { name: 'make' } | { name: 'privacy' } | { name: 'app' } | { name: 'show' };
 
 /** parts of the how-it-works page that can be linked to; each is the id of an element there */
 export const HOW_SECTIONS = ['first-beat', 'keys'] as const;
@@ -28,6 +28,15 @@ export function beatsPath(path: string): Route | null {
   const m = /\/b\/(?:([a-z0-9-]+)\/)?(?:index\.html)?$/.exec(path);
   return m ? (m[1] ? { name: 'beats', slug: m[1] } : { name: 'beats' }) : null;
 }
+/** the page that makes a track one press at a time; published as a real page too, `make/` (beats-plugin.ts) */
+export const MAKE_HREF = 'make/';
+export const MAKE_HASH = '#/make';
+/** the app, with the track made on that page as a new project (site/made.ts keeps it) */
+export const TRACK_HASH = '#/app/track';
+export const PRIVACY_HASH = '#/privacy';
+export function makePath(path: string): Route | null {
+  return /\/make\/(?:index\.html)?$/.test(path) ? { name: 'make' } : null;
+}
 export const HOW_HASH = '#/how';
 export const howHash = (section: HowSection) => `${HOW_HASH}/${section}`;
 export const featureHash = (id: string) => `#/f/${id}`;
@@ -46,7 +55,7 @@ export function parseRoute(hash: string, standalone = false, known?: readonly st
   if (hash.startsWith('#beat=')) return { name: 'app' };
   if (hash === '' || hash === '#') return standalone ? { name: 'app' } : { name: 'home' };
   const h = hash.replace(/^#\/?/, '');
-  if (h === 'app' || hash === START_HASH || hash.startsWith(BEAT_HASH) || hash.startsWith(SOUND_HASH) || hash.startsWith(TAKE_HASH)) return { name: 'app' };
+  if (h === 'app' || hash === START_HASH || hash === TRACK_HASH || hash.startsWith(BEAT_HASH) || hash.startsWith(SOUND_HASH) || hash.startsWith(TAKE_HASH)) return { name: 'app' };
   if (h === 'how' || h.startsWith('how/')) {
     const section = HOW_SECTIONS.find((s) => h === `how/${s}`);
     return section ? { name: 'how', section } : { name: 'how' };
@@ -55,6 +64,8 @@ export function parseRoute(hash: string, standalone = false, known?: readonly st
     const id = h.slice('help/'.length);
     return id && (!articles || articles.includes(id)) ? { name: 'help', id } : { name: 'help' };
   }
+  if (hash === MAKE_HASH) return { name: 'make' };
+  if (hash === PRIVACY_HASH) return { name: 'privacy' };
   const b = /^b(?:\/([a-z0-9-]+)?)?$/.exec(h);
   if (b) return b[1] ? { name: 'beats', slug: b[1] } : { name: 'beats' };
   if (hash === DEVICES_HASH) return { name: 'devices' };
