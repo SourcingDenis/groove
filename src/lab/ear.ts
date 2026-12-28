@@ -17,13 +17,15 @@ export interface EarTable {
   tone: [number[][], number[][]];
   /** log2 chance of a chord root that many semitones on from the last one */
   root: number[];
+  /** log2 of how much more than by chance a note of a line starts on each sixteenth of the bar: [lead, bass] */
+  onset: [number[], number[]];
   /** chance of a hit on each sixteenth of the bar */
   drum: Record<keyof DrumHits, number[]>;
   /** weights over a role's features, and the middle and the width of its scale */
   model: Partial<Record<Role, { w: Record<string, number>; mid: number; width: number }>>;
 }
 
-export const EAR_LINE = ['expect', 'place', 'settle', 'peak', 'turns', 'rhyme', 'fresh', 'close', 'touch'] as const;
+export const EAR_LINE = ['expect', 'place', 'settle', 'peak', 'turns', 'rhyme', 'fresh', 'close', 'touch', 'rhythm'] as const;
 export const EAR_CHORDS = ['expect', 'topline', 'touch'] as const;
 export const EAR_BEAT = ['expect', 'rhyme', 'touch'] as const;
 
@@ -97,7 +99,7 @@ function rhyme(hits: GenHit[], line: number[], bars: number): number {
 }
 
 export function lineEar(hits: GenHit[], bass: boolean, ctx: SceneContext, key: Key, bars: number, t: EarTable = TABLE): Record<(typeof EAR_LINE)[number], number> {
-  if (hits.length < 2) return { expect: 0, place: 0, settle: 0.5, peak: 0, turns: 0, rhyme: 0, fresh: 0, close: 0, touch: 0.5 };
+  if (hits.length < 2) return { expect: 0, place: 0, settle: 0.5, peak: 0, turns: 0, rhyme: 0, fresh: 0, close: 0, touch: 0.5, rhythm: 0.5 };
   const line = lineOf(hits, bass);
   const iv = line.slice(1).map((n, i) => n - line[i]);
   const moves = iv.map(moveOf);
@@ -127,6 +129,7 @@ export function lineEar(hits: GenHit[], bass: boolean, ctx: SceneContext, key: K
     fresh: clamp(ent / 2.4, 0, 1),
     close: last <= 2 ? 1 : last <= 4 ? 0.7 : 0.3,
     touch: touchOf(hits),
+    rhythm: clamp(0.6 + mean(hits.map((h) => t.onset[bass ? 1 : 0][h.step % 16])) / 2.5, 0, 1),
   };
 }
 

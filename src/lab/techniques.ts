@@ -2,6 +2,7 @@ import type { Key } from '../model';
 import { transposeInScale } from '../notes';
 import { FILL_BARS, fitMono, toward } from './corpus/phrase';
 import type { GenHit } from './generate';
+import { played } from './played';
 
 /**
  * Ways a musician takes an idea further, each a small rule: it changes some of the notes and leaves the idea to be heard
@@ -422,7 +423,7 @@ export function fillFor(voice: 'kick' | 'snare' | 'hat', hits: GenHit[], c: Tech
   if (!bar) return null;
   const from = c.total - 16;
   const loud = Math.max(...hits.map((h) => h.vel));
-  return [...within(hits, 0, from), ...bar.map((h) => ({ ...h, step: h.step + from, notes: [...hits[0].notes], vel: r2(h.vel * loud) }))];
+  return [...within(hits, 0, from), ...played(voice, bar).map((h) => ({ ...h, step: h.step + from, notes: [...hits[0].notes], vel: r2(h.vel * loud) }))];
 }
 
 export const techniquesFor = (v: Voice, small = false): Technique[] => TECHNIQUES.filter((t) => t.for.includes(v) && (!small || t.small));

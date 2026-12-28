@@ -1,6 +1,6 @@
 import type { EarTable } from '../ear';
 
-/** Made by scripts/train-critic.mjs from the phrase library. Do not edit by hand. */
+/** Made by scripts/train-critic.mjs from the phrase library and PDMX's counts. Do not edit by hand. */
 export const TABLE: EarTable = {
  "move": [
   [ -4.7851, -4.7851, -4.7851, -4.7851, -1.7596, -2.383, -2.383, -2.8376, -4.7851 ],
@@ -26,6 +26,10 @@ export const TABLE: EarTable = {
    [ -1.3267, -4.9044, -4.0813, -2.706, -5.0333, -4.4802, -7.0199, -3.0033, -7.0199, -5.7087, -3.661, -4.5751 ]
   ]
  ],
+ "onset": [
+  [ 1.6361, -3.5704, 0.1135, 0.6605, -0.017, -1.7254, 1.1403, -1.5838, 0.4788, -1.3366, 0.1545, -0.1604, 0.6025, -5.518, -0.1604, -3.5704 ],
+  [ 1.5603, -2.7875, -0.6486, 0.396, -0.9584, -1.4717, 0.7795, 0.0967, 0.2163, -1.4717, 1.1235, -0.3937, -0.7952, -1.3534, 0.8304, -3.5872 ]
+ ],
  "root": [ -6.8704, -4.5484, -3.1699, -3.8704, -3.5484, -2.1155, -4.8704, -2.9635, -3.5484, -3.7004, -4.063, -3.8704 ],
  "drum": {
   "kick": [ 0.9841, 0.0079, 0.0635, 0.2381, 0.3889, 0.0397, 0.1667, 0.1905, 0.4206, 0.0238, 0.4921, 0.0794, 0.4286, 0.0952, 0.0714, 0.0238 ],
@@ -47,56 +51,59 @@ export const TABLE: EarTable = {
   },
   "bass": {
    "w": {
-    "movement": -1.4157,
-    "repeat": 0.5881,
-    "downbeat": 2.4203,
-    "ear.expect": 12.2296,
-    "ear.place": 8.8615,
-    "ear.settle": 0.4353,
+    "movement": -1.4008,
+    "repeat": 0.6671,
+    "downbeat": 1.4639,
+    "ear.expect": 12.1299,
+    "ear.place": 8.0528,
+    "ear.settle": 0.4144,
     "ear.peak": 0,
-    "ear.turns": 1.5728,
-    "ear.rhyme": 4.2744,
-    "ear.fresh": 3.6053,
-    "ear.close": -0.3666
+    "ear.turns": 1.5667,
+    "ear.rhyme": 4.3479,
+    "ear.fresh": 3.5467,
+    "ear.close": -0.3546,
+    "ear.rhythm": 3.0602
    },
-   "mid": 19.0595,
-   "width": 1.8107
+   "mid": 20.0657,
+   "width": 1.7562
   },
   "lead": {
    "w": {
-    "chordFit": 1.7286,
-    "movement": 1.5354,
-    "leaps": 1.2801,
-    "motif": -1.5878,
-    "ending": -1.3282,
-    "ear.expect": 11.3789,
-    "ear.place": 9.5134,
-    "ear.settle": 0.5656,
-    "ear.peak": 1.32,
-    "ear.turns": 1.3047,
-    "ear.rhyme": 4.5361,
-    "ear.fresh": 2.0883,
-    "ear.close": 0.3494
+    "chordFit": 2.1532,
+    "movement": 1.5128,
+    "leaps": 1.2136,
+    "motif": -1.4541,
+    "ending": -1.3962,
+    "ear.expect": 11.231,
+    "ear.place": 7.5499,
+    "ear.settle": 0.5391,
+    "ear.peak": 1.3415,
+    "ear.turns": 1.3572,
+    "ear.rhyme": 4.1587,
+    "ear.fresh": 1.8709,
+    "ear.close": 0.3424,
+    "ear.rhythm": 4.3802
    },
-   "mid": 17.6881,
-   "width": 1.987
+   "mid": 19.7486,
+   "width": 1.7381
   },
   "bells": {
    "w": {
-    "chordFit": 1.6866,
-    "movement": 2.2989,
-    "motif": -1.5607,
-    "ear.expect": 11.618,
-    "ear.place": 9.2196,
-    "ear.settle": 0.7344,
-    "ear.peak": 1.549,
-    "ear.turns": 1.2334,
-    "ear.rhyme": 4.7504,
-    "ear.fresh": 2.3202,
-    "ear.close": 0.7062
+    "chordFit": 2.0669,
+    "movement": 2.2899,
+    "motif": -1.4298,
+    "ear.expect": 11.4824,
+    "ear.place": 7.2879,
+    "ear.settle": 0.7058,
+    "ear.peak": 1.5733,
+    "ear.turns": 1.2674,
+    "ear.rhyme": 4.4582,
+    "ear.fresh": 2.1259,
+    "ear.close": 0.675,
+    "ear.rhythm": 4.3799
    },
-   "mid": 19.4083,
-   "width": 2.0407
+   "mid": 21.552,
+   "width": 1.7895
   }
  }
 };

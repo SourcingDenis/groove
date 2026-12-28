@@ -39,7 +39,7 @@ function exam(role: 'lead' | 'bass' | 'beat', how: Spoil, only: (p: { site?: boo
 
 describe('the critic tells a phrase from a spoilt copy of it', () => {
   const floor: [Parameters<typeof exam>[0], Spoil, number][] = [
-    ['lead', 'shuffle', 0.8], ['lead', 'wander', 0.8], ['lead', 'monotone', 0.8],
+    ['lead', 'shuffle', 0.8], ['lead', 'wander', 0.8], ['lead', 'monotone', 0.8], ['lead', 'late', 0.8],
     ['bass', 'shuffle', 0.65], ['bass', 'wander', 0.8], ['bass', 'late', 0.8],
     ['beat', 'shuffle', 0.8], ['beat', 'wander', 0.9], ['beat', 'late', 0.8], ['beat', 'flat', 0.8],
   ];

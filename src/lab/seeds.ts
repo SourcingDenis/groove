@@ -3,6 +3,7 @@ import { BEAT_GROOVES, carryPhrase, fitMono, LINES, sameFamily, tonalKey, type P
 import { PROGRESSIONS } from './corpus/phrases';
 import { chordsFromHits, generateChords, MOOD_DEFS, mulberry32, QUALITIES, type BarChord, type DrumHits, type GenHit } from './generate';
 import { RANGE } from './phrase';
+import { played } from './played';
 import { applyTechnique, FILL_IDS, fillFor, techniquesFor, type TechContext, type Voice } from './techniques';
 
 /**
@@ -97,6 +98,7 @@ function beatTake(o: PartOptions, rng: Rng): DrumHits {
     let hits = Array.from({ length: Math.ceil(total / own) }, (_, i) => g.drums[v].map((h) => ({ ...h, step: h.step + i * own }))).flat().filter((h) => h.step < total);
     // soft hits are what a sparse beat does without
     if (o.density < 0.45) hits = hits.filter((h) => h.vel >= 0.5 || rng() < o.density);
+    hits = played(v, hits);
     const c: TechContext = { key: o.key, total, rng };
     if (v === extra && rng() < 0.6) hits = applyTechnique(pick(rng, techniquesFor(v, true)), v, hits, c) ?? hits;
     if (o.bars >= 4 || (o.bars === 2 && rng() < 0.3)) hits = fillFor(v, hits, c, fill) ?? hits;
