@@ -2069,6 +2069,12 @@ export const UK: Record<string, string> = {
   "The rack is empty. Write a part, and its device appears here:": "Рек порожній. Напишіть партію, і тут з’явиться її прилад:",
   "The rack": "Рек",
   // Muse
+  "What to change": "Що міняти",
+  "The notes": "Ноти",
+  "The world around": "Світ навколо",
+  "The same notes with other sounds, another beat, harmony and tempo. Your project stays as it is.": "Ті самі ноти з іншими звуками, бітом, гармонією й темпом. Ваш проєкт не змінюється.",
+  "Take me somewhere": "Занеси мене кудись",
+  "Another backing": "Інший супровід",
   "First phrase": "Перша фраза",
   "Nearby": "Поруч",
   "This project has no track for it.": "У цьому проєкті немає доріжки для неї.",

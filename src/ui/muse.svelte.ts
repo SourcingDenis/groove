@@ -12,6 +12,9 @@ export const muse = $state({
   branches: [] as Node[],
   distance: 'near' as Distance,
   seed: newSeed(),
+  /** what grows: the notes, or the world around them */
+  tab: 'notes' as 'notes' | 'worlds',
+  worldSeed: newSeed(),
   /** hear the phrase over the other parts of the scene */
   together: true,
 });

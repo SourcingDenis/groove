@@ -942,7 +942,7 @@
 {/snippet}
 
 {#snippet musePane()}
-    <MusePage {project} {store} {engine} onShowClips={() => {
+    <MusePage {project} {store} {engine} {library} {playing} onToggle={toggle} onShowClips={() => {
       if (phone) shell?.home();
       else { section = 'create'; pane = 'clips'; visuals = false; }
       window.scrollTo(0, 0);

@@ -2,6 +2,8 @@
   import { onMount } from 'svelte';
   import Icon from './Icon.svelte';
   import MuseRoll from './MuseRoll.svelte';
+  import MuseWorlds from './MuseWorlds.svelte';
+  import type { Library } from '../store/library';
   import { barsText, tl } from '../i18n.svelte';
   import type { Project } from '../model';
   import type { Engine } from '../engine/engine';
@@ -25,9 +27,12 @@
     project: Project;
     store: Store;
     engine: Engine;
+    library: Library;
+    playing: boolean;
+    onToggle: () => Promise<void>;
     onShowClips: () => void;
   }
-  let { project, store, engine, onShowClips }: Props = $props();
+  let { project, store, engine, library, playing, onToggle, onShowClips }: Props = $props();
 
   const KIND_LABEL: Record<MuseKind, string> = { lead: 'Melody', bass: 'Bass', chord: 'Chords', bell: 'Bell' };
   const ROLE: Record<MuseKind, Role> = { lead: 'lead', bass: 'bass', chord: 'chords', bell: 'bells' };
@@ -40,7 +45,9 @@
 
   // --- hearing: one loop at a time; going from one phrase to another of the same length keeps the groove running ---
   let heard = $state<{ id: number; bars: number } | null>(null);
+  let worlds = $state<MuseWorlds>();
   async function play(n: Node) {
+    worlds?.stop();
     const track = trackOf(n);
     if (track < 0) { notify(tl('This project has no track for it.')); return; }
     const scene = project.current;
@@ -317,6 +324,13 @@
       <label class="inc"><input type="checkbox" checked={muse.together} onchange={(e) => { muse.together = e.currentTarget.checked; if (heard) { const n = [current, ...muse.branches, ...muse.kept].find((x) => x.id === heard!.id); if (n) void play(n); } }} /> {tl('Hear it with the other parts')}</label>
     </div>
 
+    <div class="seg" role="group" aria-label={tl('What to change')}>
+      <button class:sel={muse.tab === 'notes'} aria-pressed={muse.tab === 'notes'} onclick={() => (muse.tab = 'notes')}>{tl('The notes')}</button>
+      <button class:sel={muse.tab === 'worlds'} aria-pressed={muse.tab === 'worlds'} onclick={() => { stop(); muse.tab = 'worlds'; }}>{tl('The world around')}</button>
+    </div>
+    {#if muse.tab === 'worlds'}
+      <MuseWorlds bind:this={worlds} phrase={current} {project} {library} {playing} {onToggle} onSound={stop} onOpened={onShowClips} />
+    {:else}
     <div class="row wrap">
       <div class="seg wrap" role="group" aria-label={tl('How far')}>
         {#each DISTANCES as d (d.id)}
@@ -328,6 +342,7 @@
     <ul class="grid">
       {#each muse.branches as n (n.id)}{@render card(n)}{/each}
     </ul>
+    {/if}
   {/if}
 
   {#if muse.kept.length}
