@@ -44,7 +44,7 @@ const rowSame = (a: Pattern, b: Pattern, t: number) => a.has[t] === b.has[t] && 
 function compare(a: Project, b: Project): Change {
   const all = b.tracks.map((_, i) => i);
   if (kinds(a).join() !== kinds(b).join()) return { kind: 'tracks', tracks: [] };
-  const arr = !same(a.arr, b.arr) || !same(a.marks, b.marks);
+  const arr = !same(a.arr, b.arr) || !same(a.marks, b.marks) || !same(a.risers, b.risers);
   if (arr) return { kind: 'song', tracks: [] };
   const changed = b.patterns.flatMap((pt, i) => (a.patterns[i] && a.patterns[i] !== pt ? [[a.patterns[i], pt] as const] : []));
   const notes = all.filter((t) => changed.some(([x, y]) => !rowSame(x, y, t)));

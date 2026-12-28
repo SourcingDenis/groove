@@ -9,6 +9,8 @@ import type { Captured } from '../live/capture';
 import type { SongPlan } from '../lab/guide';
 import { requantize, timing } from '../quantize';
 import { arrBars, BAR_STEPS, barOfClip, blocksAt, cleanMarks, emptyScene, eraseRange, fillAll, layering, stopHit, stripDown, MAX_BARS, moveBlock, placeBlock, recordBar, removeBlock, resizeBlock, skeleton, validLoop, type FormId } from '../arrangement';
+import { cleanRisers } from '../risers';
+import type { Riser } from '../model';
 import type { SongEdit } from '../parts';
 import { keepPlace } from '../history';
 import { findParam, movePoint, removePoint, setPoint, snapT } from '../automation';
@@ -61,6 +63,12 @@ export interface SliceHit { step: number; vel: number; ratchet?: number }
 
 /** One track of a phrase: what `setPhrase` puts into a clip. */
 export interface PhraseWrite { track: number; loop?: number; hits: { step: number; notes: number[]; vel: number; len?: number; slide?: boolean; accent?: boolean; prob?: number; ratchet?: number; nudge?: number; every?: [number, number]; locks?: { tone?: number; decay?: number } }[] }
+
+function putRisers(p: Project, risers: Riser[]) {
+  const ok = cleanRisers(risers);
+  if (ok.length) p.risers = ok;
+  else delete p.risers;
+}
 
 /** Single source of truth. Every edit is a command; each command is one undo step. */
 export class Store {
@@ -1302,6 +1310,7 @@ export class Store {
     this.edit((p) => {
       p.arr = placed.reduce((arr, blk) => placeBlock(arr, blk), [] as ArrBlock[]);
       delete p.marks; // the sections of the song that was there
+      delete p.risers;
       p.arrLoop = null;
     });
     return n;
@@ -1314,6 +1323,8 @@ export class Store {
       p.arr = next.arr.map((b) => ({ ...b }));
       if (next.marks.length) p.marks = next.marks.map((m) => ({ ...m }));
       else delete p.marks;
+      if (next.risers) putRisers(p, next.risers);
+      if (!p.arr.length) delete p.risers;
       p.arrLoop = p.arr.length && next.arrLoop ? { ...next.arrLoop } : null;
       if (!p.arr.length) p.mode = 'session';
     });
@@ -1336,26 +1347,34 @@ export class Store {
       }
       p.arr = plan.arr.map((b) => ({ ...b }));
       p.marks = cleanMarks(plan.marks);
+      delete p.risers;
       p.arrLoop = null;
       p.mode = 'arrangement';
     });
   }
 
   /** A ready-made track (`trackIdeas`): the timeline and its sections replaced, in one undo step; the timeline plays. */
-  arrIdea(arr: ArrBlock[], marks: Mark[]): boolean {
+  arrIdea(arr: ArrBlock[], marks: Mark[], risers: Riser[] = []): boolean {
     if (this.project.arr.length && this.sketching()) return false;
     this.edit((p) => {
       p.arr = arr.map((b) => ({ ...b }));
       p.marks = cleanMarks(marks);
+      putRisers(p, risers);
       p.arrLoop = null;
       p.mode = 'arrangement';
     });
     return true;
   }
 
+  /** The risers of the timeline, one undo step. */
+  arrSetRisers(risers: Riser[]) {
+    if (JSON.stringify(cleanRisers(risers)) === JSON.stringify(this.project.risers ?? [])) return;
+    this.edit((p) => putRisers(p, risers));
+  }
+
   arrClear() {
     if (this.sketching()) return;
-    this.edit((p) => { p.arr = []; p.mode = 'session'; p.arrLoop = null; });
+    this.edit((p) => { p.arr = []; p.mode = 'session'; p.arrLoop = null; delete p.risers; });
   }
 
   /** Moves and resizes a block in one undo step (a drag on the timeline). */

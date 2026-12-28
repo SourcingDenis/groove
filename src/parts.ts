@@ -1,4 +1,6 @@
 import { arrBars, BAR_STEPS, blockAt, blockEnd, cleanMarks, eraseRange, MAX_BARS, placeBlock } from './arrangement';
+import { cleanRisers } from './risers';
+import type { Riser } from './model';
 import type { ArrBlock, ArrLoop, Mark, Project } from './model';
 
 /**
@@ -17,9 +19,9 @@ export interface Part {
   clips: (number | null)[];
 }
 
-type Song = Pick<Project, 'arr' | 'marks' | 'arrLoop' | 'patterns' | 'tracks'>;
+type Song = Pick<Project, 'arr' | 'marks' | 'risers' | 'arrLoop' | 'patterns' | 'tracks'>;
 /** What an edit leaves on the timeline (`Store.arrSetSong` writes it as one undo step). */
-export interface SongEdit { arr: ArrBlock[]; marks: Mark[]; arrLoop: ArrLoop | null }
+export interface SongEdit { arr: ArrBlock[]; marks: Mark[]; arrLoop: ArrLoop | null; risers?: Riser[] }
 /** full: over the timeline's end · empty: the scene has no clips · last: the song would lose its last part · same: nothing to change */
 export type PartError = 'full' | 'empty' | 'last' | 'same';
 
@@ -60,8 +62,11 @@ function cut(arr: ArrBlock[], from: number, to: number, join: boolean): ArrBlock
 const cutMarks = (marks: Mark[], from: number, to: number) =>
   marks.filter((m) => m.bar < from || m.bar >= to).map((m) => (m.bar >= to ? { ...m, bar: m.bar - (to - from) } : m));
 
+const cutRisers = (risers: Riser[], from: number, to: number) =>
+  risers.filter((r) => r.bar < from || r.bar >= to).map((r) => (r.bar >= to ? { ...r, bar: r.bar - (to - from) } : r));
+
 /** Makes room for `n` bars at `at` and puts `blocks` and `marks` (counted from 0) there; a block running across is split. */
-function insert(p: Song, at: number, n: number, blocks: ArrBlock[], marks: Mark[]): SongEdit | PartError {
+function insert(p: Song, at: number, n: number, blocks: ArrBlock[], marks: Mark[], risers: Riser[] = []): SongEdit | PartError {
   const total = arrBars(p.arr);
   if (total + n > MAX_BARS) return 'full';
   const arr = p.arr.flatMap((o) => {
@@ -76,6 +81,7 @@ function insert(p: Song, at: number, n: number, blocks: ArrBlock[], marks: Mark[
     arr: blocks.reduce((a, b) => placeBlock(a, { ...b, start: b.start + at }), arr),
     marks: cleanMarks([...rest, ...marks.map((m) => ({ ...m, bar: m.bar + at }))]),
     arrLoop: keepLoop(p.arrLoop, at),
+    risers: cleanRisers([...(p.risers ?? []).map((r) => (r.bar >= at ? { ...r, bar: r.bar + n } : r)), ...risers.map((r) => ({ ...r, bar: r.bar + at }))]),
   };
 }
 
@@ -85,6 +91,10 @@ const blocksOf = (x: Part): ArrBlock[] =>
 /** Its marker; silence has no edges of its own, so it always gets one. */
 const marksOf = (x: Part, silence: string): Mark[] =>
   x.label !== null ? [{ bar: 0, label: x.label }] : x.scene < 0 ? [{ bar: 0, label: silence }] : [];
+
+/** The risers that end inside a part, counted from its first bar. */
+const risersOf = (p: Song, x: Part): Riser[] =>
+  (p.risers ?? []).filter((r) => r.bar >= x.start && r.bar < partEnd(x)).map((r) => ({ ...r, bar: r.bar - x.start }));
 
 /** A scene as a new part before bar `at` (the song's length = at the end), as long as the scene. */
 export function insertScene(p: Song, scene: number, at: number): SongEdit | PartError {
@@ -99,7 +109,7 @@ export function insertScene(p: Song, scene: number, at: number): SongEdit | Part
 export function duplicatePart(p: Song, i: number, silence = 'Silence'): SongEdit | PartError {
   const x = parts(p)[i];
   if (!x) return 'same';
-  return insert(p, partEnd(x), x.bars, blocksOf(x), marksOf(x, silence));
+  return insert(p, partEnd(x), x.bars, blocksOf(x), marksOf(x, silence), risersOf(p, x));
 }
 
 /** Takes the part out; what follows moves up. */
@@ -109,6 +119,7 @@ export function removePart(p: Song, i: number): SongEdit | PartError {
   return {
     arr: cut(p.arr, x.start, partEnd(x), false),
     marks: cutMarks(p.marks ?? [], x.start, partEnd(x)),
+    risers: cutRisers(p.risers ?? [], x.start, partEnd(x)),
     arrLoop: keepLoop(p.arrLoop, x.start),
   };
 }
@@ -120,7 +131,7 @@ export function movePart(p: Song, i: number, to: number, silence = 'Silence'): S
   if (!x || to === i || to < 0 || to >= all.length) return 'same';
   const target = to > i ? partEnd(all[to]) - x.bars : all[to].start;
   const without = removePart(p, i) as SongEdit;
-  const r = insert({ ...p, ...without }, target, x.bars, blocksOf(x), marksOf(x, silence));
+  const r = insert({ ...p, ...without }, target, x.bars, blocksOf(x), marksOf(x, silence), risersOf(p, x));
   if (typeof r === 'string') return r;
   // silence cannot be the last part: the song ends with its last block
   if (arrBars(r.arr) !== arrBars(p.arr)) return 'last';
@@ -141,7 +152,10 @@ export function resizePart(p: Song, i: number, bars: number): SongEdit | PartErr
   const end = partEnd(x);
   const n = want - x.bars;
   if (n < 0) {
-    return { arr: cut(p.arr, end + n, end, true), marks: cutMarks(p.marks ?? [], end + n, end), arrLoop: keepLoop(p.arrLoop, end + n) };
+    // a riser into the part's end stays at its end
+    const risers = (p.risers ?? []).map((r) => (r.bar === end - 1 ? { ...r, bar: end + n - 1 } : r));
+    const kept = risers.filter((r) => r.bar < end + n || r.bar >= end);
+    return { arr: cut(p.arr, end + n, end, true), marks: cutMarks(p.marks ?? [], end + n, end), arrLoop: keepLoop(p.arrLoop, end + n), risers: cleanRisers(cutRisers(kept, end + n, end)) };
   }
   const total = arrBars(p.arr);
   if (total + n > MAX_BARS) return 'full';
@@ -149,6 +163,7 @@ export function resizePart(p: Song, i: number, bars: number): SongEdit | PartErr
     arr: p.arr.map((o) => (o.start >= end ? { ...o, start: o.start + n } : blockEnd(o) >= end ? { ...o, bars: o.bars + n } : { ...o })),
     marks: cleanMarks((p.marks ?? []).map((m) => (m.bar >= end ? { ...m, bar: m.bar + n } : m))),
     arrLoop: keepLoop(p.arrLoop, end),
+    risers: cleanRisers((p.risers ?? []).map((r) => (r.bar >= end - 1 ? { ...r, bar: r.bar + n } : r))),
   };
 }
 

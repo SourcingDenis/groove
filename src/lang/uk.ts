@@ -2116,4 +2116,12 @@ export const UK: Record<string, string> = {
   "Use {name} and play it": "Взяти «{name}» і грати",
   "{name}: the timeline is laid out": "{name}: таймлайн розкладено",
   "Put notes in a clip first: the tracks are made from your clips.": "Спершу додайте ноти в кліп: треки збираються з ваших кліпів.",
+  "Risers": "Райзери",
+  "Riser length": "Довжина райзера",
+  "Risers into breaks": "Райзери в ями",
+  "A riser at the end of every break and before every big entry": "Райзер у кінці кожного брейку й перед кожним великим вступом",
+  "No breaks and no sections to lead into: tap the Risers row to place one.": "Немає ні брейків, ні розділів: торкніться рядка «Райзери», щоб поставити вручну.",
+  "Risers placed: {n}": "Поставлено райзерів: {n}",
+  "Remove the riser that ends at bar {bar}": "Прибрати райзер, що закінчується в такті {bar}",
+  "Add a riser that ends at bar {bar}": "Поставити райзер, що закінчується в такті {bar}",
 };

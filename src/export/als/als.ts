@@ -20,6 +20,8 @@ import setXml from './set.xml?raw';
 export interface LiveSample { file: string; size: number; crc: number; frames: number; rate: number; beats: number }
 
 export interface LiveAudio {
+  /** the risers over the whole arrangement, on a track of their own */
+  risers?: LiveSample;
   /** the whole arrangement of a track */
   song: Map<number, LiveSample>;
   /** one clip as a loop, by `track:scene` */
@@ -169,9 +171,16 @@ export function liveSet(p: Project, audio: LiveAudio, folder: string): string {
     return fill(audioTrackXml, { name: esc(t.name), note: esc(`The sound of ${t.name}, rendered in Groove with its effects and level.`), color: String(color), vol: '1', pan: '0', on: String(!t.muted), slots: audioSlots.join(''), freeze, events: audioEvents.join('') }) + midi;
   });
 
+  const risers = audio.risers;
+  const riserTrack = risers ? fill(audioTrackXml, {
+    name: 'Risers', note: 'The risers of the arrangement.', color: String(COLORS[0]), vol: '1', pan: '0', on: 'true',
+    slots: Array.from({ length: scenes }, (_, i) => slot(i)).join(''), freeze,
+    events: audioClip({ id: 0, name: 'Risers', color: COLORS[0], at: 0, end: risers.beats, loopStart: 0, loopEnd: risers.beats, loop: false, p }, risers, folder),
+  }) : '';
+
   const loop = p.arrLoop ?? { start: 0, bars: 4 };
   const xml = fill(setXml, {
-    tracks: tracks.join(''),
+    tracks: tracks.join('') + riserTrack,
     scenes: p.patterns.slice(0, scenes).map((pt, i) => sceneXml(pt.name, i, p.bpm)).join(''),
     locators: (p.marks ?? []).map((m, i) => `<Locator Id="${i}">${v('LomId', 0)}${v('Time', m.bar * BAR)}${v('Name', esc(m.label))}${v('Annotation', '')}${v('IsSongStart', false)}</Locator>`).join(''),
     bpm: num(p.bpm), root: String(p.key.scale === 'chromatic' ? 0 : p.key.root), scale: SCALE[p.key.scale],

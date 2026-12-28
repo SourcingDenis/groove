@@ -7,7 +7,8 @@ import { barrier } from './barrier';
 import { buildDevice, type BuiltDevice } from './devices';
 import { lfoPoints, reachOf } from '../lfo';
 import { chainSignature, chainTailSeconds, delaySeconds, SEND_DELAY_TIME } from '../devices';
-import { arrangementAt, arrBars, songAt, songMoved, songStart } from '../arrangement';
+import { arrangementAt, BAR_STEPS, arrBars, songAt, songMoved, songStart } from '../arrangement';
+import { riserAt, riserSamples, riserStart } from '../risers';
 import { previewTimes, type GenHit } from '../lab/generate';
 import { activeValues, storedValue, withAutomation } from '../automation';
 import { MasterBus, SendReverb } from './bus';
@@ -403,6 +404,35 @@ export class Engine {
 
   /** the transport event that calls `tick` */
   private ticker: number | null = null;
+  /** the riser that sounds; `key` says which one and since which step, so a jump starts it anew */
+  private riser: { key: string; src: Tone.ToneBufferSource } | null = null;
+  private riserBuffers = new Map<string, Tone.ToneAudioBuffer>();
+
+  private stopRiser(time: number) {
+    if (!this.riser) return;
+    this.riser.src.stop(time);
+    this.riser = null;
+  }
+
+  /** Keeps the riser of step `pos` of the song going: it starts with its first bar, or part way in when play lands inside it. */
+  private runRiser(p: Project, pos: number, time: number, stepSec: number) {
+    const r = riserAt(p.risers, Math.floor(pos / BAR_STEPS));
+    if (!r || !this.masterGain) { this.stopRiser(time); return; }
+    const into = pos - riserStart(r) * BAR_STEPS;
+    const key = `${r.bar}:${r.bars}:${this.run}:${this.g - into}`;
+    if (this.riser?.key === key) return;
+    this.stopRiser(time);
+    const seconds = r.bars * BAR_STEPS * stepSec;
+    const sr = this.transport.context.sampleRate;
+    const id = `${seconds.toFixed(4)}:${sr}`;
+    let buffer = this.riserBuffers.get(id);
+    if (!buffer) this.riserBuffers.set(id, (buffer = Tone.ToneAudioBuffer.fromArray(riserSamples(seconds, sr))));
+    // the source lets itself go when it has played; not in a render, where `onended` fires before any sound is computed
+    const src = new Tone.ToneBufferSource({ context: this.masterGain.context, url: buffer }).connect(this.masterGain);
+    if (!this.offline) src.onended = () => src.dispose();
+    src.start(time, into * stepSec);
+    this.riser = { key, src };
+  }
 
   /**
    * One tick per 16th from the transport's zero. The start is spelled out: left to Tone it is "where the transport
@@ -430,6 +460,7 @@ export class Engine {
   stop() {
     if (this.running && !this.offline) { this.onStopped?.(); this.lead?.stopped(); }
     const now = Tone.now();
+    this.stopRiser(now);
     this.voices.forEach((v) => { v.releaseHeld?.(now); v.hush?.(now); });
     this.liveVoices.forEach((v) => v?.hush?.(Tone.immediate()));
     this.stopTransport();
@@ -1524,12 +1555,14 @@ export class Engine {
         this.songPos = this.stage.next(project.arr, project.arrLoop, pos);
       }
       bar = at.bar;
+      this.runRiser(project, bar * BAR_STEPS + (g % BAR_STEPS), time, this.stepSec());
       launch = at.tracks.map((tr, i) => {
         const has = tr.scene !== null && clipsOf(project.patterns[tr.scene])[i];
         return has ? { clip: tr.scene, started: tr.started, queued: null } : { clip: null, started: 0, queued: null };
       });
     } else {
       this.songPos = null;
+      this.stopRiser(time);
       this.stage.leaveSong();
       launch = applyLaunches(launch, g, project.quant);
       // clips with a follow action move on by themselves (a launch queued by hand wins)

@@ -4,10 +4,11 @@
   import Icon from './Icon.svelte';
   import { untrack } from 'svelte';
   import { trackIdeas, type TrackIdea } from '../trackideas';
+  import { autoRisers, riserAt, RISER_LENGTHS, riserStart } from '../risers';
   import { doublePress } from './range';
   import { isDesktop } from './layout.svelte';
   import { densityFor } from './layout';
-  import { tl } from '../i18n.svelte';
+  import { barsText, tl } from '../i18n.svelte';
   import type { Project } from '../model';
   import type { Store } from '../store/store';
   import type { Engine, PlayPosition } from '../engine/engine';
@@ -136,7 +137,7 @@
   const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
   function useIdea(idea: TrackIdea) {
     // the section names are written in the interface language
-    if (!store.arrIdea(idea.arr, idea.marks.map((m) => ({ ...m, label: tl(m.label) })))) return;
+    if (!store.arrIdea(idea.arr, idea.marks.map((m) => ({ ...m, label: tl(m.label) })), idea.risers)) return;
     sel = null;
     erase = false;
     note = '';
@@ -220,6 +221,25 @@
     markBar = null;
   }
   const sectionOf = (bar: number) => [...marks].reverse().find((m) => m.bar <= bar);
+
+  // --- risers: a row above the lanes; a tap on a bar puts one that ends with it, another tap takes it away ---
+  let riserBars = $state(2);
+  const risers = $derived(project.risers ?? []);
+  function tapRiser(bar: number) {
+    note = '';
+    sel = null;
+    markBar = null;
+    const r = riserAt(risers, bar);
+    store.arrSetRisers(r ? risers.filter((x) => x.bar !== r.bar) : [...risers, { bar, bars: riserBars }]);
+  }
+  function fillRisers() {
+    const found = autoRisers(project);
+    note = found.length ? '' : tl('No breaks and no sections to lead into: tap the Risers row to place one.');
+    if (!found.length) return;
+    store.arrSetRisers(found);
+    sel = null;
+    notifyUndo(tl('Risers placed: {n}', { n: found.length }), store);
+  }
 
   // --- bar numbers: a tap chooses where Play starts (and goes there when the song plays), a double tap plays from there; a drag sets the loop ---
   const isDouble = doublePress();
@@ -337,6 +357,12 @@
     <button onclick={sections}>{tl('Sections')}</button>
     <button class="erase" class:on={erase} aria-pressed={erase} onclick={() => { erase = !erase; sel = null; }}>{tl('Erase')}</button>
   </div>
+  <div class="shape" role="group" aria-label={tl('Risers')}>
+    <select aria-label={tl('Riser length')} bind:value={riserBars}>
+      {#each RISER_LENGTHS as n (n)}<option value={n}>{barsText(n)}</option>{/each}
+    </select>
+    <button disabled={!total} onclick={fillRisers} title={tl('A riser at the end of every break and before every big entry')}>{tl('Risers into breaks')}</button>
+  </div>
   <div class="shape" role="group" aria-label={tl('Finish')}>
     <select aria-label={tl('Ending')} bind:value={endKind}>
       <option value="loop">{tl('Loop the last bar ×4')}</option>
@@ -369,6 +395,14 @@
         <button class="mk" class:start={!!m} class:in={!m && !!sectionOf(bar)} class:cur={markBar === bar}
           aria-label={m ? tl('Section {label} at bar {bar}', { label: m.label, bar: bar + 1 }) : tl('Name a section at bar {bar}', { bar: bar + 1 })}
           onclick={() => tapMark(bar)}>{#if m}<span>{m.label}</span>{/if}</button>
+      {/each}
+      <span class="name mk-name">{tl('Risers')}</span>
+      {#each Array.from({ length: cols }, (_, i) => i) as bar (bar)}
+        {@const r = riserAt(risers, bar)}
+        <button class="riser" class:on={!!r}
+          style:--from={r ? (bar - riserStart(r)) / r.bars : 0} style:--to={r ? (bar - riserStart(r) + 1) / r.bars : 0}
+          aria-label={r ? tl('Remove the riser that ends at bar {bar}', { bar: r.bar + 1 }) : tl('Add a riser that ends at bar {bar}', { bar: bar + 1 })}
+          onclick={() => tapRiser(bar)}></button>
       {/each}
       {#each project.tracks as tr, track (track)}
         <span class="name" style:--c="var(--clip-{tr.color})">{tr.name}</span>
@@ -471,6 +505,9 @@
   .mk.start { background: color-mix(in srgb, var(--on) 22%, var(--surface-1)); box-shadow: inset 2px 0 0 var(--on); }
   .mk span { position: absolute; left: 4px; top: 50%; transform: translateY(-50%); white-space: nowrap; z-index: 1; pointer-events: none; font-weight: 600; }
   .mk.cur { outline: 2px solid var(--on); outline-offset: -2px; }
+  /* a wedge that grows from the riser's first bar to its last */
+  .riser { height: 22px; min-width: 0; padding: 0; border: 0; border-radius: 0; background: var(--surface-1); }
+  .riser.on { background: var(--on); margin-right: -1px; clip-path: polygon(0 calc(100% - 15% - 85% * var(--from)), 100% calc(100% - 15% - 85% * var(--to)), 100% 100%, 0 100%); }
   .mk-name { height: 22px; color: var(--text-2); border-left-color: transparent; }
   .cell.erasing { touch-action: none; cursor: crosshair; }
   .cell.wipe { background: repeating-linear-gradient(45deg, var(--danger) 0 4px, transparent 4px 8px); }

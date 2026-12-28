@@ -1,7 +1,8 @@
 import { BAR_STEPS, MAX_BARS, placeBlock } from './arrangement';
 import { holdsNotes } from './engine/sequencer';
 import { mulberry32 } from './lab/generate';
-import type { ArrBlock, Mark, Project, TrackKind } from './model';
+import { autoRisers } from './risers';
+import type { ArrBlock, Mark, Project, Riser, TrackKind } from './model';
 
 /**
  * Ready-made tracks from the clips a project already has: each idea is a form (sections), and per section which
@@ -76,6 +77,7 @@ export interface TrackIdea {
   name: string;
   arr: ArrBlock[];
   marks: Mark[];
+  risers: Riser[];
   bars: number;
   seconds: number;
 }
@@ -199,7 +201,7 @@ export function trackIdea(p: Project, id: IdeaId, seed = 0): TrackIdea | null {
       else arr = placeBlock(arr, { track, scene, start, bars: PHRASE });
     }
   });
-  return { id, name, arr, marks, bars: total, seconds: (total * BAR_STEPS * 15) / p.bpm };
+  return { id, name, arr, marks, risers: autoRisers({ arr, marks, tracks: p.tracks }), bars: total, seconds: (total * BAR_STEPS * 15) / p.bpm };
 }
 
 /** Every idea for this project; those that would come out the same as an earlier one are left out. */

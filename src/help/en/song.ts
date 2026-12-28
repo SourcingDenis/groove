@@ -50,6 +50,8 @@ export const song = {
       p('[[Sketch]] in the top bar runs for 10, 20 or 45 minutes. In that time nothing can be deleted. You go only forward, and judge when the time is up.'),
       h('A whole track at once'),
       p('[[Ready-made tracks]] above the timeline offers several forms made from the clips you have, each at least two minutes long: instruments come in and drop out, and a track with a second clip plays it later on. Every 4 bars something is added, taken away or swapped. Tap one to lay it out and hear it; [[Other variants]] rolls new ones. It replaces what was on the timeline, and Undo brings that back.'),
+      h('Risers'),
+      p('A riser is a sweep that swells and stops dead at the end of a bar. Tap a bar in the [[Risers]] row above the lanes to put one that ends there, tap it again to remove it; its length is chosen above. [[Risers into breaks]] places them at the end of every break and before every big entry. Ready-made tracks come with them.'),
       h('Example: 48 bars from two scenes'),
       p('Scene 1 is the full loop, scene 2 the quiet one, and there is the build from [Automation](automation).'),
       table(

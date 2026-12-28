@@ -46,6 +46,7 @@ export async function renderStems(project: Project, onProgress?: (done: number, 
     const wav = await renderTrack(base, i);
     out.push({ name: stemName(i, base.tracks[i].name), data: new Uint8Array(await wav.arrayBuffer()) });
   }
+  if (hasRisers(base)) out.push({ name: stemName(base.tracks.length, 'Risers'), data: new Uint8Array(await (await renderRisers(base)).arrayBuffer()) });
   onProgress?.(list.length, list.length);
   return out;
 }
@@ -55,6 +56,18 @@ export async function renderTrack(project: Project, track: number): Promise<Blob
   const p = plain(project);
   // solo alone: the mutes stay, so a kick muted in the mix does not duck the stems either
   p.tracks.forEach((t, j) => { t.solo = j === track; });
+  // the risers are a stem of their own: here they would be heard once per track
+  delete p.risers;
+  return audioBufferToWav(await renderBuffer(p));
+}
+
+/** Whether any riser falls inside the arrangement. */
+export const hasRisers = (p: Project): boolean => !!p.risers?.some((r) => r.bar < arrBars(p.arr));
+
+/** The risers alone, over the whole arrangement. */
+export async function renderRisers(project: Project): Promise<Blob> {
+  const p = plain(project);
+  p.tracks.forEach((t) => { t.muted = true; t.solo = false; });
   return audioBufferToWav(await renderBuffer(p));
 }
 

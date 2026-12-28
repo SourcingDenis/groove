@@ -1,3 +1,4 @@
+import { cleanRisers } from './risers';
 import { fillParams, isDeviceKind } from './devices';
 import { cleanLfo } from './lfo';
 import { cleanPump, type Pump } from './pump';
@@ -180,6 +181,12 @@ export interface Mark {
   label: string;
 }
 
+/** A rising sweep that ends with bar `bar` and lasts `bars` bars (`src/risers.ts`). */
+export interface Riser {
+  bar: number;
+  bars: number;
+}
+
 /** A stretch of the timeline that plays over and over instead of the whole arrangement. */
 export interface ArrLoop {
   start: number;
@@ -209,6 +216,8 @@ export interface Project {
   arrLoop?: ArrLoop | null;
   /** section markers above the timeline (Intro, Drop…), sorted by bar */
   marks?: Mark[];
+  /** risers on the timeline, sorted by the bar they end on */
+  risers?: Riser[];
   /** seconds for a ducked track to come back up after a kick */
   duckRelease: number;
   /** the sidechain as a drawn curve; absent: the plain duck with `duckRelease` */
@@ -437,6 +446,11 @@ export function migrate(raw: unknown): Project | null {
     const ok = Array.isArray(p.marks) ? p.marks.filter((m) => m && typeof m.bar === 'number' && typeof m.label === 'string') : [];
     if (ok.length) p.marks = ok.map((m) => ({ bar: Math.max(0, Math.round(m.bar)), label: m.label.slice(0, 40) })).sort((a, b) => a.bar - b.bar);
     else delete p.marks;
+  }
+  if (p.risers !== undefined) {
+    const ok = cleanRisers(Array.isArray(p.risers) ? p.risers.filter((r) => r && typeof r.bar === 'number' && typeof r.bars === 'number') : []);
+    if (ok.length) p.risers = ok;
+    else delete p.risers;
   }
   delete old.song;
   delete old.songMode;

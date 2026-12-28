@@ -1,6 +1,7 @@
 import { audibleTracks, clipsOf } from '../../engine/sequencer';
 import type { Project } from '../../model';
-import { renderClipLoop, renderTrack } from '../render';
+import { hasRisers, renderClipLoop, renderRisers, renderTrack } from '../render';
+import { arrBars } from '../../arrangement';
 import { zip, type ZipEntry } from '../zip';
 import { blocksOf, liveSet, loopKey, SAMPLE_DIR, sampleCrc, sampleFile, sceneCount, type LiveAudio, type LiveSample } from './als';
 import { cycleSteps } from './notes';
@@ -52,6 +53,9 @@ export async function exportLive(source: Project, name: string, onProgress?: (do
         audio.loops.set(loopKey(i, s), await add(sampleFile(p, i, s), wav, steps / 4));
       });
     });
+  });
+  if (hasRisers(p)) jobs.push(async () => {
+    audio.risers = await add('Risers.wav', await renderRisers(p), arrBars(p.arr) * 4);
   });
   for (const [k, job] of jobs.entries()) {
     onProgress?.(k, jobs.length);
