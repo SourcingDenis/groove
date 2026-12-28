@@ -1,7 +1,6 @@
-// The voices of the "voice" reels. Groove's own text to speech says the words, Groove's own vocal effects change them; a clip
+// The voices of the "voice" reels. Two recorded voices say the words (assets/voices), Groove's own vocal effects change them; a clip
 // is eight bars of that with the list of what is said where, so that the reel can draw it. Rendered by promo/voice.cjs.
-import { knobsOf, say, SPEECH_RATE } from '../../src/lab/speech.ts';
-import { Biquad, chorus, drive, echo, filter, pitchShift, reverb, vocode } from '../../src/lab/vocalfx.ts';
+import { chorus, drive, echo, filter, pitchShift, reverb, vocode } from '../../src/lab/vocalfx.ts';
 
 const SR = 44100;
 /** stems come this late (see LATE in reels/howto.js); the voices wait for them */
@@ -11,19 +10,15 @@ const pad = (x, n) => { const o = new Float32Array(Math.max(n, x.length)); o.set
 const add = (to, x, at, g = 1) => { for (let i = 0; i < x.length; i++) { const k = at + i; if (k >= 0 && k < to.length) to[k] += x[i] * g; } return to; };
 const edges = (x, a = 0.002, z = 0.008) => { const o = Float32Array.from(x), n = o.length, p = Math.min(n, a * SR), q = Math.min(n, z * SR); for (let i = 0; i < p; i++) o[i] *= i / p; for (let i = 0; i < q; i++) o[n - 1 - i] *= i / q; return o; };
 
-/** Text as sound at 44.1 kHz with the time of every word. */
-export function spoken(text, voice = 'oles', knobs = {}) {
-  const { x, words } = say(text, 'uk', { voice, reverse: false, ...knobsOf(voice), ...knobs });
-  const o = new Float32Array(Math.floor((x.length - 1) * (SR / SPEECH_RATE))), lp = [0, 1].map(() => new Biquad('lp', 9500, 0.7, SR));
-  for (let i = 0; i < o.length; i++) { const p = i * (SPEECH_RATE / SR), k = Math.floor(p); o[i] = lp[1].process(lp[0].process(x[k] + (x[k + 1] - x[k]) * (p - k))); }
-  return { x: o, words };
-}
-/** One word, spoken fast or slowly enough to last `seconds`. */
-export function word(text, seconds, voice, knobs = {}) {
-  let speed = 1, r;
-  for (let i = 0; i < 6; i++) { r = spoken(text, voice, { inflect: 0, ...knobs, speed }); speed = Math.min(2.2, Math.max(0.4, speed * (r.x.length / SR / seconds))); }
-  return edges(r.x);
-}
+/** The recordings: the sound at 44.1 kHz and the time of every word. */
+const DIR = '/promo/assets/voices', said = await (await fetch(`${DIR}/words.json`)).json(), tapes = {};
+await Promise.all(Object.keys(said).map(async (n) => {
+  const b = await new OfflineAudioContext(1, 1, SR).decodeAudioData(await (await fetch(`${DIR}/${n}.flac`)).arrayBuffer());
+  tapes[n] = { x: b.getChannelData(0), words: said[n] };
+}));
+const spoken = (name) => tapes[name];
+/** Word `k` of a recording, faded out where it has to end. */
+const word = (name, k, seconds = 9) => { const { x, words } = tapes[name], a = Math.round(words[k].from * SR); return edges(x.slice(a, Math.min(Math.round(words[k].to * SR), a + Math.round(seconds * SR))), 0.003, 0.03); };
 /** Where the vowel comes in: that is what the ear puts on the beat, not the consonant before it. */
 function vowel(x) {
   const w = 220; let top = 0; const e = [];
@@ -56,47 +51,51 @@ const phrase = (r, at, bpm, o = {}) => { const st = 60 / bpm / 4; return r.words
 
 // ---------------------------------------------------------------- we are the machine
 const CHORDS = [[57, 3, 'A min'], [53, 2, 'F maj'], [48, 2, 'C maj'], [55, 2, 'G maj']];
+/** the root of each chord in the range of the voice: assets/voices/machine-<note>.flac */
+const HELD = [45, 41, 48, 43];
 const TRIAD = { 2: [0, 4, 7], 3: [0, 3, 7] };
+/** how much of the voice itself is heard next to the vocoder */
+const OWN = 0.75;
 function hook() {
   const bpm = 124, st = 60 / bpm / 4;
-  const words = [['we', 0, 2.6], ['are', 3, 2.6], ['the', 6, 1.6], ['machine', 8, 6.5]];
-  const plain = spoken('we are the machine', 'oles', { speed: 0.95 }), flat = spoken('we are the machine', 'oles', { speed: 0.95, inflect: 0 });
-  const grid = words.map(([t, s, l]) => ({ s, l, text: t, x: word(t, l * st, 'oles') }));
-  // the chord sings each word by itself, so that nothing smears over a change
-  // consonants are quiet, so the highs of the voice are lifted before the bands listen; some of the voice, on the root, keeps the words clear
-  const own = [0, -4, 3, -2].map((pitch) => words.map(([t, , l]) => word(t, l * st, 'oles', { pitch })));
-  const bright = (x) => x.map((v, i) => v - 0.8 * (x[i - 1] ?? 0));
-  const sing = (x, b) => { const n = x.length + 900, wet = vocode(pad(bright(x), n), SR, { note: CHORDS[b][0], chord: CHORDS[b][1], bands: 32, hiss: 0.6, mix: 1 }), top = (a) => a.reduce((m, v) => m + v * v, 0) ** 0.5, g = top(x) / top(wet); return edges(pad(x, n).map((v, i) => v * 0.8 + wet[i] * g)); };
-  const sung = (bars) => Array.from({ length: bars }, (_, b) => grid.map((e, i) => ({ ...e, s: e.s + b * 16, x: sing(own[b][i], b) }))).flat();
+  // where the words go, and how long there is for them
+  const words = [['we', 0, 4], ['are', 4, 4], ['the', 8, 2], ['machine', 10, 6]];
+  const plain = spoken('machine-plain'), flat = spoken('machine-note');
+  const placed = (name) => words.map(([t, s, l], k) => ({ s, l: l - 0.3, text: t, x: word(name, k, l * st + 0.02) }));
+  // consonants are quiet, so the highs of the voice are lifted before the bands listen; the voice itself, held on the root of the chord, keeps the words clear
+  const bright = (x) => x.map((v, i) => v - 0.8 * (x[i - 1] ?? 0)), size = (a) => a.reduce((m, v) => m + v * v, 0) ** 0.5;
+  const sing = (x, b) => { const n = x.length + 900, sung = vocode(pad(bright(x), n), SR, { note: CHORDS[b][0], chord: CHORDS[b][1], bands: 32, hiss: 0.12, mix: 1 }), soft = { kind: 0, cutoff: 7500, q: 0.6, wobble: 0, rate: 1 }, wet = filter(filter(sung, SR, soft), SR, soft), g = size(x) / size(wet); return edges(pad(x, n).map((v, i) => v * OWN + wet[i] * g)); };
+  const sung = (bars) => Array.from({ length: bars }, (_, b) => placed(`machine-${HELD[b]}`).map((e) => ({ ...e, s: e.s + b * 16, x: sing(e.x, b) }))).flat();
   const chords = (bars) => ({ Chord: Array.from({ length: 8 }, (_, b) => { const c = CHORDS[b % bars]; return { s: b * 16, l: 15.6, n: TRIAD[c[1]].map((i) => c[0] + i), v: 1, d: 0, r: 1, free: true, text: c[2] }; }) });
   const wide = (x, _, beat) => { const e = echo(x, SR, { time: beat * 0.75, feedback: 0.35, mix: 0.22 }); return reverb(chorus(e, SR, { rate: 0.6, depth: 0.4, mix: 0.35 }), SR, { size: 0.55, damp: 0.5, mix: 0.16 }); };
   return {
-    plain: () => clip({ bpm, events: phrase(plain, 2, bpm) }), flat: () => clip({ bpm, events: phrase(flat, 2, bpm) }), grid: () => clip({ bpm, events: grid }),
+    plain: () => clip({ bpm, events: phrase(plain, 1, bpm) }), flat: () => clip({ bpm, events: phrase(flat, 1, bpm) }), grid: () => clip({ bpm, events: placed('machine-45') }),
     chord: () => clip({ bpm, events: sung(1), fx: wide, also: chords(1), level: 0.15 }), moving: () => clip({ bpm, period: 4, events: sung(4), fx: wide, also: chords(4), level: 0.15 }),
   };
 }
 // ---------------------------------------------------------------- nobody goes home
 function line() {
-  const bpm = 126, st = 60 / bpm / 4, V = 'oles';
-  // words cut out of a phrase that was said in one breath: they keep their sound, only their places change
-  const from = (text, o = {}) => { const r = spoken(text, V, { speed: 0.95, inflect: 0.6, ...o }); return (k, s) => { const x = edges(r.x.slice(Math.round(r.words[k].from * SR), Math.round(r.words[k].to * SR) + 200)); return { s, l: Math.min(4, x.length / SR / st), text: r.words[k].text, x }; }; };
-  const say3 = from('nobody goes home'), say2 = from('not tonight', { pitch: 2 });
-  const nobody = (s) => [say3(0, s + 2), say3(1, s + 6), say3(2, s + 9)];
-  const long = spoken('welcome to the party, we hope you have a very nice time', V, { speed: 1.08 }), three = spoken('nobody goes home', V, { speed: 0.95 });
+  const bpm = 126, long = spoken('party'), three = spoken('nobody-plain'), not = spoken('tonight-plain'), st = 60 / bpm / 4;
+  // said in one breath: the phrase is moved as a whole, its words stay where the voice put them
+  const nobody = (s) => phrase(three, s + 2, bpm);
+  const no = (k, s) => { const x = word('tonight-plain', k); return { s, l: Math.min(5, x.length / SR / st), text: not.words[k].text, x, tight: true }; };
   const small = (x, _, beat) => reverb(echo(drive(x, { amount: 0.2, mix: 0.4 }), SR, { time: beat / 2, feedback: 0.25, mix: 0.12 }), SR, { size: 0.35, damp: 0.6, mix: 0.12 });
   return {
     long: () => clip({ bpm, period: 2, events: phrase(long, 0, bpm) }), three: () => clip({ bpm, events: phrase(three, 0, bpm) }), grid: () => clip({ bpm, events: nobody(0), fx: small }),
-    turn: () => clip({ bpm, period: 4, events: [...nobody(0), ...nobody(16), ...nobody(32), say2(0, 50), say2(1, 54)], fx: small }),
+    turn: () => clip({ bpm, period: 4, events: [...nobody(0), ...nobody(16), ...nobody(32), no(0, 50), no(1, 54)], fx: small }),
   };
 }
 // ---------------------------------------------------------------- turn it up
 export const PIECES = ['TURN', 'IT', 'UP'];
-export function source() { const r = spoken('turn it up', 'mira', { speed: 0.82, inflect: 0.5 }); return { ...r, cuts: [0, r.words[1].from, r.words[2].from, r.x.length / SR] }; }
+export function source() { const r = spoken('turn-loud'); return { ...r, cuts: [0, r.words[1].from, r.words[2].from, r.x.length / SR] }; }
+/** the slice of TURN that is repeated, in seconds */
+export const SLICE = [0.075, 0.175];
 function chop() {
   const bpm = 128, st = 60 / bpm / 4, src = source(), cut = src.cuts.map((c) => Math.round(c * SR));
   const get = (k, l, semi = 0) => { const p = pitchShift(src.x.slice(cut[k], cut[k + 1]), semi); return edges(p.slice(0, Math.min(p.length, Math.round(l * st * SR)))); };
   const h = (k, s, l, semi = 0, v = 1) => ({ s, l, text: PIECES[k], hue: k, n: 60 + semi, v, x: get(k, l, semi), tight: true });
-  const roll = (semi = 0) => [0, 1, 2, 3].map((i) => ({ ...h(0, 12 + i, 0.8, semi, 0.7 + i * 0.1), text: 'T' }));
+  const slice = edges(src.x.slice(...SLICE.map((c) => Math.round(c * SR))), 0.004, 0.012);
+  const roll = (semi = 0) => [0, 1, 2, 3].map((i) => ({ ...h(0, 12 + i, 0.8, semi, 0.7 + i * 0.1), text: 'TU', x: pitchShift(slice, semi) }));
   const groove = (p = [0, 0, 0, 0, 0]) => [h(2, 2, 2.5, p[0]), h(2, 5, 0.95, p[1]), h(0, 6, 3, p[2]), h(2, 10, 2, p[3])];
   const fx = (x, _, beat) => reverb(echo(x, SR, { time: beat * 0.75, feedback: 0.3, mix: 0.16 }), SR, { size: 0.4, damp: 0.5, mix: 0.12 });
   return {
@@ -109,15 +108,14 @@ function chop() {
 }
 // ---------------------------------------------------------------- down in the basement
 function dark() {
-  const bpm = 130, st = 60 / bpm / 4, LOW = -4, up = 2 ** (-LOW / 12);
-  // said faster, then slowed down with the pitch: it ends as long as it was
-  const make = (voice, semi, o = {}) => {
-    const r = spoken('down in the basement', voice, { speed: 0.85 * (semi ? up : 1), inflect: 0.6 }), cut = Math.round(r.words[3].from * SR), k = semi ? up : 1;
-    const x = semi ? pitchShift(r.x, semi) : r.x, c = Math.round(cut * k);
-    return r.words.map((w, i) => ({ s: 2 + (w.from * k) / st, l: ((w.to - w.from) * k) / st - 0.1, text: w.text, tight: true, x: i === 0 ? edges(x.slice(0, c)) : i === 3 ? edges(x.slice(c)) : new Float32Array(1), throw: i === 3, ...o }));
+  const bpm = 130, st = 60 / bpm / 4, LOW = -4;
+  // pitched like a tape: lower is also longer. The whisper is another recording; its last word is moved to where the voice says it
+  const make = (name, semi) => {
+    const r = spoken(name), k = 2 ** (-semi / 12), x = semi ? pitchShift(r.x, semi) : r.x, c = Math.round(r.words[3].from * k * SR);
+    return r.words.map((w, i) => ({ s: 2 + (w.from * k) / st, l: ((w.to - w.from) * k) / st - 0.1, text: w.text, tight: true, throw: i === 3, x: i === 0 ? edges(x.slice(0, c)) : i === 3 ? edges(x.slice(c)) : new Float32Array(1) }));
   };
-  const normal = make('oles', 0), low = make('oles', LOW), whisper = make('hush', -3, { text: undefined, v: 0.45 });
-  const grit = (x) => filter(drive(x, { amount: 0.55, mix: 0.65 }), SR, { kind: 1, cutoff: 130, q: 0.7, wobble: 0, rate: 1 });
+  const normal = make('basement-plain', 0), low = make('basement-plain', LOW), whisper = make('basement-whisper', -3).map((e, i) => ({ ...e, s: low[i].s, text: undefined, v: 0.5 }));
+  const grit = (x) => filter(drive(x, { amount: 0.4, mix: 0.5 }), SR, { kind: 1, cutoff: 130, q: 0.7, wobble: 0, rate: 1 });
   const tail = (x, last, beat) => {
     const e = echo(grit(last), SR, { time: beat * 0.75, feedback: 0.6, mix: 0.75 }), d = grit(last), y = grit(x);
     const thrown = filter(e.map((v, i) => v - d[i]), SR, { kind: 0, cutoff: 2600, q: 0.7, wobble: 0, rate: 1 });
@@ -129,9 +127,10 @@ function dark() {
 // ---------------------------------------------------------------- louder
 function one() {
   const bpm = 130, st = 60 / bpm / 4, S = (n) => Math.round(n * st * SR);
-  const w = edges(spoken('louder', 'mira', { speed: 0.8, inflect: 0.6 }).x), big = pad(w, S(20));
+  const w = edges(spoken('louder-plain').x), big = pad(w, S(20));
   const wash = reverb(big, SR, { size: 0.9, damp: 0.35, mix: 1 })[0], back = edges(Float32Array.from(wash.slice(0, S(18))).reverse(), 0.3, 0.004);
-  const bit = (l, semi = 0) => edges(pitchShift(w, semi).slice(Math.round(0.02 * SR), Math.round(0.02 * SR) + S(l)), 0.002, 0.006);
+  // from just before the vowel, or the shortest ones would be only breath
+  const bit = (l, semi = 0) => { const x = pitchShift(w, semi), a = Math.round((0.115 * SR) / 2 ** (semi / 12)); return edges(x.slice(a, a + S(l)), 0.003, 0.006); };
   const at = (text, s, l, x, v = 1, n = 60) => ({ text, s, l, x, v, n, tight: true });
   const swell = (s) => at('REDUOL', s + 14, 18, back, 1.5);
   const stutter = (s) => [...[0, 2, 4, 6].map((k) => at('LOU', s + k, 1.6, bit(1.6))), ...[8, 9, 10, 11].map((k) => at('L', s + k, 0.85, bit(0.85))), ...Array.from({ length: 8 }, (_, k) => at(k % 2 ? '' : 'L', s + 12 + k / 2, 0.45, bit(0.45), 0.9))];

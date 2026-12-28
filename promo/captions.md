@@ -162,7 +162,7 @@
 
 # Серия «Voice and FX»
 
-Голос во всех пяти роликах сделан синтезом речи Groove, эффекты тоже из Groove.
+Голоса записаны в vidIQ: Lily (женский) и Brian (мужской). Эффекты и биты сделаны в Groove.
 
 ## 22.01: «How to make a vocoder hook»
 Файл `voc-hook.mp4`, обложка `voc-hook-cover.jpg`. 124 BPM.
@@ -203,7 +203,7 @@
 >
 > 1. Cut it into 3 pieces, one per word
 > 2. Change the order: UP, UP, TURN, UP
-> 3. Repeat the first sound of TURN 4 times
+> 3. Repeat one slice of TURN 4 times
 > 4. Move pieces up and down: +5, -5, +7
 >
 > Do you chop by hand or let a sampler do it?
