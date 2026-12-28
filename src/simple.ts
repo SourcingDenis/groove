@@ -38,12 +38,23 @@ export const columnOf = (cols: Column[], track: number) => cols.find((c) => c.tr
 /** A column holds a clip in a scene when any of its tracks does. */
 export const hasClip = (p: Project, c: Column, scene: number) => c.tracks.some((t) => !!p.patterns[scene]?.has[t]);
 
-/**
- * What a tap on a grid cell does. An empty slot opens; a clip takes two taps, whoever started it (a tap or its row):
- * the first launches it, or only picks it when it is on already, the second opens it. A stray tap never leaves the grid.
- */
-export const clipTap = (c: { has: boolean; /** tapped last, and says "Edit ›" */ chosen: boolean; /** playing, or picked for ▶ */ on: boolean }): 'open' | 'pick' | 'launch' =>
-  !c.has || c.chosen ? 'open' : c.on ? 'pick' : 'launch';
+/** What a tap on a grid cell does. A clip always launches, whether it plays, waits or is silent; an empty slot opens. Everything else a clip can do is one hold away. */
+export const clipTap = (has: boolean): 'open' | 'launch' => (has ? 'launch' : 'open');
+
+/** The scene whose empty slots offer "+": the first one below a column's last clip, so a new clip lands next to the others. */
+export function nextFree(p: Project, c: Column): number {
+  let last = -1;
+  p.patterns.forEach((_, s) => { if (hasClip(p, c, s)) last = s; });
+  return last + 1 < p.patterns.length ? last + 1 : p.patterns.findIndex((_, s) => !hasClip(p, c, s));
+}
+
+/** There is an empty slot under this clip to copy it to. */
+export const canCopyBelow = (p: Project, c: Column, scene: number): boolean =>
+  hasClip(p, c, scene) && p.patterns.some((pt, i) => i > scene && c.tracks.every((t) => !pt.has[t]));
+
+/** Variations are written for one track, into the empty slots under its clip. */
+export const canVaryBelow = (p: Project, c: Column, scene: number): boolean =>
+  c.tracks.length === 1 && hasClip(p, c, scene) && p.patterns.some((pt, i) => i > scene && !pt.has[c.tracks[0]]);
 
 /** The scenes that hold at least one clip, in order: the rows of the grid that make a song. */
 export const usedScenes = (p: Project): number[] => p.patterns.flatMap((pt, s) => (p.tracks.some((_, t) => pt.has[t]) ? [s] : []));
@@ -95,15 +106,16 @@ export function fitRows(p: Project, rows: RollRow[], scene: number): RollRow[] {
   return used.length ? used : rows.slice(0, 1);
 }
 
-/** The phone roll's zoom: the whole clip, a bar across the screen, or half a bar with steps wide enough for a thumb. */
-export type RollZoom = 'fit' | 'bar' | 'half';
-export const nextZoom = (z: RollZoom): RollZoom => (z === 'bar' ? 'half' : z === 'half' ? 'fit' : 'bar');
+/** The phone roll's zoom is how many steps lie across the screen: from half a bar, a step as wide as a thumb, to four bars. */
+export const SPAN_MIN = 8;
+export const SPAN_MAX = 64;
+export const clampSpan = (span: number, total: number) => Math.min(SPAN_MAX, Math.max(16, total), Math.max(SPAN_MIN, span));
 
-/** Width of one step in px for `view` px of notes. */
-export function stepWidth(z: RollZoom, view: number, total: number): number {
-  if (z === 'fit') return Math.max(10, Math.floor(view / total));
-  return Math.max(20, Math.floor(view / (z === 'half' ? 8 : 16)));
-}
+/** Two fingers move apart from `from` px to `to` px: the notes between them stay between them. */
+export const pinchSpan = (span: number, from: number, to: number, total: number) => clampSpan((span * from) / Math.max(1, to), total);
+
+/** The part of a clip on screen, in steps: `at` is held inside the clip. */
+export const windowAt = (at: number, span: number, total: number) => Math.max(0, Math.min(at, total - span));
 
 /** The step at the left edge while the roll follows the playhead: it turns whole bars, or half bars when a bar does not fit. */
 export function followPage(head: number, visible: number): number {

@@ -6,7 +6,7 @@ export const play = {
     summary: 'Play and record with your fingers, keys or a controller, and perform the track instead of clicking it.',
     keywords: 'live performance pads keyboard finger drumming xy kaoss fill stutter repeat mute midi controller capture retrospective record quantize motion tilt shake visuals vj count-in',
     blocks: [
-      p('[[Perform]] is the page for hands. On a computer and a tablet it is one page, on a phone four tabs: [[Pads]], [[Effects]], [[Scenes]] and [[Motion]].'),
+      p('[[Perform]] is the page for hands on a computer and a tablet. On a phone tap [[Pads]] at the bottom: the instrument is chosen at the top, and below it are [[Pads]], [[Keys]], [[XY]] and [[Scenes]].'),
       h('Play and record'),
       steps(
         'Choose what to play: the drum pads, a keyboard in the key of the project, or the slices of the sampler.',
@@ -40,7 +40,7 @@ export const play = {
         'Before you start, turn on [[Record set]]: it writes a WAV of everything you hear.',
       ),
       h('Motion'),
-      p('On a phone with motion sensors press [[Turn on motion]]. [[Tilt]] moves the XY effect, a [[Knock]] on the phone or on the table plays the selected instrument, and [[Shake]] changes its sound. [[Calibrate]] takes the way you hold the phone now as the centre.'),
+      p('On a phone with motion sensors open [[XY]] under [[Pads]] and press [[Tilt]] (on a computer and a tablet [[Turn on motion]]). The tilt moves the XY effect, a [[Knock]] on the phone or on the table plays the chosen instrument, and [[Shake]] changes its sound. [[Calibrate]] takes the way you hold the phone now as the centre.'),
       h('MIDI'),
       p('It works in Chrome and Edge on a computer and on Android. Browsers on the iPhone do not support it.'),
       steps(

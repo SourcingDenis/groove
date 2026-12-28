@@ -19,7 +19,7 @@ export const song = {
       p('[[Arrangement: on]] means that ▶ plays the timeline. As soon as you launch a clip by hand, you are back in free playing. The timeline is not lost: switch it on again.'),
       h('On a phone'),
       steps(
-        'Switch to [[Song]] at the top.',
+        'Tap [[Song]] at the bottom.',
         'Tap [[Make a song from the rows]]: every filled row becomes a part.',
         'Tap a cell to switch an instrument on or off in that part. Hold it to choose another clip.',
         'Tap a name for the tools of the part: play from here, longer, shorter, copy, remove.',
@@ -97,7 +97,7 @@ export const song = {
         ['[[Delay]] and [[Reverb]]', 'How much of the track goes to the shared echo and the shared room. One room for all makes the tracks sound as if they were in the same place.'],
         ['**Duck**', 'The sidechain, see below.'],
       ),
-      p('On a phone the mixer is a sheet with a fader for each column, every drum of the kit included. When the drums are folded, one fader moves them all and keeps their balance. [[Pan, sends, sidechain, master, analyser]] opens the full mixer.'),
+      p('On a phone [[Mix]] at the bottom has a fader for each column. When the drums are folded, one fader moves them all and keeps their balance; [[Unfold]] at the top gives every drum its own. [[Pan, sends, sidechain, master, analyser]] opens the full mixer.'),
       h('Sidechain'),
       p('Kick and bass live in the same range. With a sidechain every kick pushes the other track down for a moment, and the two stop fighting. A new project already has it on the bass and the chords.'),
       table(

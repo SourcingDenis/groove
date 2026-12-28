@@ -108,7 +108,7 @@
   }
   function tap(c: Column, s: number) {
     if (hasClip(project, c, s)) {
-      for (const t of c.tracks) engine.launchClip(t, s);
+      engine.launchClips(c.tracks, s);
       onSelect?.(lead(c, s), s);
     } else {
       store.createClips(c.tracks, s);
@@ -217,7 +217,7 @@
           class:stopping={isStopping(c)}
           disabled={!playing || c.tracks.every((t) => ts(t)?.clip == null)}
           aria-label={tl('Stop {name}', { name: nameOf(c) })}
-          onclick={() => { for (const t of c.tracks) engine.stopTrack(t); }}
+          onclick={() => engine.stopTracks(c.tracks)}
         ><Icon name="stop" /></button>
       </div>
     {/each}

@@ -258,6 +258,8 @@
   function showTourStep(s: TourStep) {
     sheet = null;
     visuals = false;
+    // the phone's steps all point at the clip screen
+    if (phoneUi) shell?.home();
     section = s.tab;
     if (s.pane) pane = s.pane;
   }
@@ -970,12 +972,16 @@
       <button class="back" onclick={() => (visuals = false)}><Icon name="arrow-left" /> {tl('Back to Perform')}</button>
       <Visuals {engine} {store} {tracker} {project} {pos} {playing} onHits={(fn) => (boardHit = fn)} onPlayFrom={(b) => void playFrom(b)} onToggle={() => void toggle()} />
     {:else}
-      {#if !phoneUi}<button class="back" onclick={() => (visuals = true)}><Icon name="spark" /> {tl('Open visuals')}</button>{/if}
+      <button class="back" onclick={() => (visuals = true)}><Icon name="spark" /> {tl('Open visuals')}</button>
       <LivePage {project} {store} {engine} {playingPattern} {queued} onPick={pickPattern} pos={pos.pos}
-        {performer} {rec} onRec={() => void toggleRec()} {canCapture} onCapture={phone ? undefined : capture} {playTarget} onPlayTarget={pickPlayTarget} {playOctave} onPlayOctave={(o) => (playOctave = o)}
-        {quant} onQuant={(v) => { quant = v; performer.quantize(v); }}
-        phone={phoneUi} onVisuals={() => (visuals = true)} />
+        {performer} {rec} onRec={() => void toggleRec()} {canCapture} onCapture={capture} {playTarget} onPlayTarget={pickPlayTarget} {playOctave} onPlayOctave={(o) => (playOctave = o)}
+        {quant} onQuant={(v) => { quant = v; performer.quantize(v); }} />
     {/if}
+{/snippet}
+
+<!-- the phone opens the visuals as a screen of its own, from the pads -->
+{#snippet visualsPane()}
+    <Visuals {engine} {store} {tracker} {project} {pos} {playing} onHits={(fn) => (boardHit = fn)} onPlayFrom={(b) => void playFrom(b)} onToggle={() => void toggle()} />
 {/snippet}
 
 {#snippet topBar()}
@@ -1084,12 +1090,18 @@
       onSong={toggleSong}
       onStep={(track, step) => (editing = { track, step })}
       onSoundTrack={(t) => (soundTrack = t)}
+      {playTarget}
+      onPlayTarget={pickPlayTarget}
+      {playOctave}
+      onPlayOctave={(o) => (playOctave = o)}
+      {quant}
+      onQuant={(v) => { quant = v; performer.quantize(v); }}
       ideas={ideasPane}
       muse={musePane}
       mixer={mixerPane}
       arrange={arrangePane}
-      live={performPane}
       sound={soundPane}
+      visuals={visualsPane}
     />
   </div>
 {:else}
@@ -1240,6 +1252,6 @@
   }
   /* sideways the phone's footer is a column at the side, so nothing sits along the bottom edge */
   @media (orientation: landscape) and (max-height: 500px) {
-    .phone ~ .update { bottom: calc(12px + env(safe-area-inset-bottom)); }
+    .phone ~ .update { bottom: calc(12px + env(safe-area-inset-bottom)); right: calc(92px + env(safe-area-inset-right)); }
   }
 </style>

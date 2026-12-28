@@ -18,7 +18,7 @@ export interface ArticleMeta {
 
 export const ARTICLES = [
   { id: 'first-beat', group: 'start', where: ['Create'], phone: ['Clips'], next: ['screens', 'clips', 'generate'] },
-  { id: 'screens', group: 'start', where: ['Ideas', 'Create', 'Arrange', 'Mix', 'Perform'], phone: ['Clips', 'Song', '⋯'], next: ['clips', 'steps', 'presets'] },
+  { id: 'screens', group: 'start', where: ['Ideas', 'Create', 'Arrange', 'Mix', 'Perform'], phone: ['Clips', 'Pads', 'Song', 'Mix', '⋯'], next: ['clips', 'steps', 'presets'] },
   { id: 'guide', group: 'start', where: ['Projects', '+ New beat'], phone: ['Projects', '+ New beat'], next: ['generate', 'arrangement', 'projects'] },
 
   { id: 'ideas', group: 'ideas', where: ['Ideas'], phone: ['⋯', 'Ideas'], next: ['voice', 'sampler', 'projects'] },
@@ -26,21 +26,21 @@ export const ARTICLES = [
   { id: 'speech', group: 'ideas', where: ['Ideas', 'Text to speech'], phone: ['⋯', 'Ideas', 'Text to speech'], next: ['sampler', 'steps', 'vocal-fx'] },
   { id: 'vocal-fx', group: 'ideas', where: ['Create', 'Sound', 'Vocal FX'], phone: ['Instrument icon', 'Effects, Evolve, sampler', 'Vocal FX'], next: ['sampler', 'effects', 'voice'] },
 
-  { id: 'generate', group: 'generate', where: ['Create', 'Steps', 'Generate'], phone: ['Clips', 'Edit ›', 'Generate'], next: ['moods', 'shapes', 'generate-all'] },
-  { id: 'moods', group: 'generate', where: ['Create', 'Steps', 'Generate', 'Mood'], phone: ['Clips', 'Edit ›', 'Generate', 'Mood'], next: ['shapes', 'generate-all'] },
-  { id: 'shapes', group: 'generate', where: ['Create', 'Steps', 'Generate', 'Shape'], phone: ['Clips', 'Edit ›', 'Generate', 'Shape'], next: ['moods', 'develop', 'piano-roll'] },
+  { id: 'generate', group: 'generate', where: ['Create', 'Steps', 'Generate'], phone: ['Clips', 'Notes', 'Generate'], next: ['moods', 'shapes', 'generate-all'] },
+  { id: 'moods', group: 'generate', where: ['Create', 'Steps', 'Generate', 'Mood'], phone: ['Clips', 'Notes', 'Generate', 'Mood'], next: ['shapes', 'generate-all'] },
+  { id: 'shapes', group: 'generate', where: ['Create', 'Steps', 'Generate', 'Shape'], phone: ['Clips', 'Notes', 'Generate', 'Shape'], next: ['moods', 'develop', 'piano-roll'] },
   { id: 'generate-all', group: 'generate', where: ['Create', 'Steps', 'Generate', 'Generate all: bass + melody + chords'], phone: ['Projects', '+ New beat', 'Finish for me'], next: ['develop', 'arrangement', 'generate-phone'] },
-  { id: 'generate-phone', group: 'generate', where: [], phone: ['Clips', 'Edit ›', 'Generate'], next: ['shapes', 'develop', 'arrangement'] },
+  { id: 'generate-phone', group: 'generate', where: [], phone: ['Clips', 'Notes', 'Generate'], next: ['shapes', 'develop', 'arrangement'] },
   { id: 'acid', group: 'generate', where: ['Create', 'Steps', 'Generate', 'Acid line: the critic picks 3 of 500'], phone: [], next: ['presets', 'effects', 'lfo'] },
 
-  { id: 'drum-machine', group: 'generate', where: ['Create', 'Steps', 'Generate', 'Drum machine: a groove with variations'], phone: ['Clips', 'Edit ›', 'Generate', 'Drum machine'], next: ['generate', 'mixer', 'arrangement'] },
+  { id: 'drum-machine', group: 'generate', where: ['Create', 'Steps', 'Generate', 'Drum machine: a groove with variations'], phone: ['Clips', 'Notes', 'Generate', 'Drum machine'], next: ['generate', 'mixer', 'arrangement'] },
 
   { id: 'clips', group: 'clips', where: ['Create', 'Clips'], phone: ['Clips'], next: ['steps', 'arrangement', 'generate'] },
   { id: 'rack', group: 'clips', where: ['Rack'], phone: [], next: ['clips', 'arrangement', 'mixer'] },
-  { id: 'steps', group: 'clips', where: ['Create', 'Steps', 'Step'], phone: ['Clips', 'Edit ›'], next: ['piano-roll', 'polymeter', 'automation'] },
-  { id: 'piano-roll', group: 'clips', where: ['Create', 'Steps', 'Roll'], phone: ['Clips', 'Edit ›'], next: ['steps', 'develop', 'automation'] },
+  { id: 'steps', group: 'clips', where: ['Create', 'Steps', 'Step'], phone: ['Clips', 'Notes'], next: ['piano-roll', 'polymeter', 'automation'] },
+  { id: 'piano-roll', group: 'clips', where: ['Create', 'Steps', 'Roll'], phone: ['Clips', 'Notes'], next: ['steps', 'develop', 'automation'] },
   { id: 'polymeter', group: 'clips', where: ['Create', 'Steps', 'Tools'], phone: [], next: ['steps', 'develop', 'shapes'] },
-  { id: 'develop', group: 'clips', where: ['Create', 'Steps', 'Develop'], phone: ['Clips', 'Edit ›', 'Develop'], next: ['clips', 'arrangement', 'generate'] },
+  { id: 'develop', group: 'clips', where: ['Create', 'Steps', 'Develop'], phone: ['Clips', 'Notes', 'Develop'], next: ['clips', 'arrangement', 'generate'] },
 
   { id: 'presets', group: 'sound', where: ['Create', 'Sound'], phone: ['Instrument icon', 'Presets'], next: ['synth', 'effects', 'mixer'] },
   { id: 'synth', group: 'sound', where: ['Create', 'Sound', 'Synth'], phone: ['Instrument icon', 'Synth'], next: ['presets', 'evolve', 'lfo'] },
@@ -52,9 +52,9 @@ export const ARTICLES = [
   { id: 'evolve', group: 'sound', where: ['Create', 'Sound', 'Evolve'], phone: ['Instrument icon', 'Effects, Evolve, sampler', 'Evolve'], next: ['presets', 'effects'] },
 
   { id: 'arrangement', group: 'song', where: ['Arrange'], phone: ['Song'], next: ['mixer', 'projects', 'develop'] },
-  { id: 'mixer', group: 'song', where: ['Mix'], phone: ['⋯', 'Mixer'], next: ['effects', 'projects', 'arrangement'] },
+  { id: 'mixer', group: 'song', where: ['Mix'], phone: ['Mix'], next: ['effects', 'projects', 'arrangement'] },
 
-  { id: 'perform', group: 'play', where: ['Perform'], phone: ['⋯', 'Play live'], next: ['clips', 'arrangement', 'projects'] },
+  { id: 'perform', group: 'play', where: ['Perform'], phone: ['Pads'], next: ['clips', 'arrangement', 'projects'] },
   { id: 'projects', group: 'play', where: ['Projects'], phone: ['⋯', 'Share and export'], next: ['first-beat', 'ideas', 'arrangement'] },
 ] as const satisfies readonly ArticleMeta[];
 

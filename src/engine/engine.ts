@@ -483,9 +483,12 @@ export class Engine {
   }
 
   /** Clip launch: track `t` switches to the clip of scene `i`; an empty slot stops the track. */
-  launchClip(t: number, i: number) {
-    const has = clipsOf(this.heard().patterns[i])[t];
-    this.setQueued(t, has ? i : STOP);
+  launchClip(t: number, i: number) { this.launchClips([t], i); }
+
+  /** The same for several tracks at once (the folded drums): one launch, so nobody starts a bar late or alone. */
+  launchClips(tracks: number[], i: number) {
+    const has = clipsOf(this.heard().patterns[i]);
+    this.setQueued(tracks, (t) => (has[t] ? i : STOP));
   }
 
   /** A clip just written into a scene that is playing starts with the rest of it. */
@@ -494,7 +497,8 @@ export class Engine {
     for (const t of tracks) this.launchClip(t, scene);
   }
 
-  stopTrack(t: number) { this.setQueued(t, STOP); }
+  stopTrack(t: number) { this.stopTracks([t]); }
+  stopTracks(tracks: number[]) { this.setQueued(tracks, () => STOP); }
 
   stopAll() {
     if (!this.running) return;
@@ -509,24 +513,25 @@ export class Engine {
     if (this.heard().mode === 'arrangement') this.store.setMode('session');
   }
 
-  private setQueued(t: number, q: number) {
+  private setQueued(tracks: number[], to: (t: number) => number) {
     this.leaveArrangement();
     this.follow = null;
     if (!this.running) {
       // nothing is playing: starting a clip starts the transport on it
-      if (q === STOP) return;
-      // several at once (the drums as one column): they start together, from one Play
-      const starting = this.pending.size > 0;
-      this.pending.set(t, q);
-      if (!starting) void this.play('none').finally(() => this.pending.clear());
+      const start = tracks.filter((t) => to(t) !== STOP);
+      if (!start.length) return;
+      // tapped again while the sound is being built: the start on its way takes these clips along
+      const starting = this.pending !== null;
+      for (const t of start) (this.pending ??= new Map()).set(t, to(t));
+      if (!starting) void this.play('none').finally(() => (this.pending = null));
       return;
     }
-    this.launch = this.ensureLaunch().map((l, k) => (k === t ? { ...l, queued: q } : l));
+    this.launch = this.ensureLaunch().map((l, k) => (tracks.includes(k) ? { ...l, queued: to(k) } : l));
     this.announce();
   }
 
-  /** clips launched while stopped, track -> scene: on the first tick they are the only ones playing */
-  private readonly pending = new Map<number, number>();
+  /** the clips launched while stopped, by track: on the first tick they are all that plays */
+  private pending: Map<number, number> | null = null;
 
   private ensureLaunch(): TrackLaunch[] {
     const n = this.heard().tracks.length;
@@ -569,8 +574,8 @@ export class Engine {
     this.lastScene = scene;
     const has = clipsOf(project.patterns[scene]);
     this.launch = project.tracks.map((_, i) => ({ clip: from === 'current' && has[i] ? scene : null, started: 0, queued: null }));
-    if (from === 'none') for (const [track, sc] of this.pending) if (this.launch[track]) this.launch[track] = { clip: null, started: 0, queued: sc };
-    this.pending.clear();
+    if (from === 'none') this.pending?.forEach((sc, t) => { if (this.launch[t]) this.launch[t] = { clip: null, started: 0, queued: sc }; });
+    this.pending = null;
   }
 
   /** Seconds between the audio clock and the ear, as the browser measures it: a few ms on a wire, 0.15-0.3 over Bluetooth. */

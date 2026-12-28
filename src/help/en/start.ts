@@ -21,10 +21,10 @@ export const start = {
       h('On a phone'),
       steps(
         'On the first run tap a style. Its beat starts at once.',
-        'Tap a clip to start it, tap it again ([[Edit ›]]) to see its notes.',
+        'Tap a clip to start it. A strip appears under the grid: [[Notes]] there opens its notes.',
         'Tap the grid to add or remove notes. On a drum the rows are the whole kit, a row for each.',
         'Open an empty clip and tap [[Generate]]. Roll with 🎲, keep with [[Use]]. The button [[Next: {part}]] leads to the next instrument.',
-        'With two rows filled switch to [[Song]] at the top and tap [[Make a song from the rows]].',
+        'With two rows filled tap [[Song]] at the bottom, then [[Make a song from the rows]].',
         'Open ⋯ → [[Share and export]] and send a link.',
       ),
       tip('You cannot break anything. Undo takes back every change, one step at a time, and the project saves itself as you go.'),
@@ -40,7 +40,7 @@ export const start = {
 
   screens: {
     title: 'Where everything is',
-    summary: 'The views on a computer and a tablet, the three screens of a phone, and the top bar.',
+    summary: 'The views on a computer and a tablet, the four places of a phone, and the top bar.',
     keywords: 'interface map layout navigation tabs menu desktop tablet mobile shortcuts keyboard keys hotkeys',
     blocks: [
       h('Computer and tablet: the views'),
@@ -65,12 +65,14 @@ export const start = {
         ['[[History]]', 'Earlier moments of this beat, to hear and to go back to. It lasts until the project is closed.'],
         ['[[Record]]', 'Notes, a live set, a WAV file or stems. See [Projects and export](projects).'],
       ),
-      h('Phone: three screens and ⋯'),
+      h('Phone: four places and ▶'),
       list(
-        '**Clips.** Columns are instruments, rows are scenes. Every drum of the kit has a column of its own. The switch at the top turns the screen into [[Song]].',
-        '**Notes.** Opens when you tap a clip twice. One roll for every instrument, with [[Generate]] or [[Develop]] in the bottom bar.',
-        '**Sound.** Opens from the instrument icon at the top of a column: [[Presets]] and [[Knobs]]. The button [[Effects, Evolve, sampler]] opens the full sound page.',
-        '**⋯** holds everything else: Ideas, sharing, live playing, tempo and key, mixer, tracks, settings.',
+        '**Clips.** Columns are instruments, rows are scenes. A tap starts a clip, and the strip under the grid has ■, [[Notes]], [[Sound]] and [[Copy]] for it. The drum kit is one column; [[Unfold]] in [[Mix]] gives every drum its own.',
+        '**Notes.** The notes fill the screen. The bar under them has [[Quant]], [[Length]], ▶, [[Generate]] or [[Develop]], and [[More]].',
+        '**Pads.** One instrument on the whole screen as pads or keys, the XY effects and the scenes. ● records what you play, [[Visuals]] opens from here.',
+        '[[Song]] lines the rows up as parts, [[Mix]] has a fader for every instrument.',
+        '**Sound.** Opens from the instrument icon at the top of a column or with [[Sound]]: [[Presets]] and [[Knobs]]. The button [[Effects, Evolve, sampler]] opens the full sound page.',
+        '**⋯** at the top of the clips holds everything else: ideas, sharing, tempo and key, tracks, history, settings.',
       ),
       p('Some tools for detailed work are only on a computer or a tablet: automation curves, step tools and the acid line. The project is the same, so a beat started on a phone can be finished there: export it as a file or send yourself a link.'),
       h('Keyboard'),
