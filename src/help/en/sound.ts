@@ -4,7 +4,7 @@ export const sound = {
   presets: {
     title: 'Sounds: presets, macros, arpeggiator',
     summary: 'Change what an instrument sounds like, keep your own sounds, transpose a part and set the key.',
-    keywords: 'instrument timbre 808 909 kit supersaw reese acid tune length brightness arp transpose key scale synth',
+    keywords: 'instrument timbre 808 909 kit cinema film spooky horror scary halloween theremin supersaw reese acid tune length brightness arp transpose key scale synth',
     blocks: [
       art('sound'),
       p('Sound has three layers, and it helps to work in this order: first the **preset**, then the three **macros**, and only then [effects](effects). The wrong preset cannot be repaired with effects.'),
@@ -28,6 +28,7 @@ export const sound = {
         '**106.** The ten presets whose name starts with 106 are in the spirit of the chorus polysynths of the eighties: one oscillator, a square an octave below it and a wide, slow chorus. 106 pad and 106 strings for long chords, 106 brass and 106 stab for hits, 106 bass under them.',
         '**Chords.** Pad and Strings for long notes, E-piano and Organ for playing, Dub stab for short hits with a delay. Harp, Nylon and Pizzicato are plucked strings.',
         '**Bell.** Marimba+ and Kalimba for rhythm, Glass+ and Bell+ for air.',
+        '**For films.** [[Cinema]] and [[Spooky]] are two shelves at the end of the list. Cinema has a spy guitar, a whistle, a trailer horn, trembling strings; Spooky has a theremin, a dead choir, a haunted organ, a music box, a scraped string. Each has a drum kit too: a finger snap and a ticking clock, or a heartbeat and a knock at the door.',
         '**Single drums.** Tom, conga, ride, crash, shaker and cowbell are best on [tracks of their own](clips).',
       ),
       h('Arpeggiator'),

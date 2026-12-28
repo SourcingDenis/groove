@@ -121,7 +121,13 @@ export interface Preset {
   config: VoiceConfig;
   /** macro values the preset starts with (the rest stay at their defaults) */
   params?: Partial<SoundParams>;
+  /** the shelf it stands on; none = the ordinary sounds */
+  group?: PresetGroup;
 }
+
+/** Shelves of the catalogue after the ordinary sounds, in order. */
+export const PRESET_GROUPS = [{ id: 'film', label: 'Cinema' }, { id: 'spooky', label: 'Spooky' }] as const;
+export type PresetGroup = (typeof PRESET_GROUPS)[number]['id'];
 
 /** A user-saved sound: a built-in preset plus the macro values and arp it was saved with. */
 export interface UserPreset {
@@ -149,6 +155,8 @@ export const KITS = [
   { id: '909', name: '909' },
   { id: 'lofi', name: 'Lo-fi' },
   { id: 'tech', name: 'Techno' },
+  { id: 'cine', name: 'Cinema' },
+  { id: 'spook', name: 'Spooky' },
 ] as const;
 
 export const PRESETS: Record<TrackKind, Preset[]> = {
@@ -169,6 +177,9 @@ export const PRESETS: Record<TrackKind, Preset[]> = {
     { id: 'hardx', name: 'Hard+', config: { kind: 'kick', base: 31, pitchDecay: 0.026, octaves: 6.5, decay: 0.5, wave: 'sine', click: 0.8, drive: 1, gain: 1.05, model: 1 } },
     { id: 'deepx', name: 'Deep+', config: { kind: 'kick', base: 29.5, pitchDecay: 0.045, octaves: 3, decay: 0.6, wave: 'sine', click: 0.08, drive: 0.15, gain: 0.8, model: 1 } },
     { id: 'lofix', name: 'Lo-fi+', config: { kind: 'kick', base: 31, pitchDecay: 0.035, octaves: 3.6, decay: 0.26, wave: 'triangle', click: 0.25, drive: 0.5, gain: 0.85, model: 1 }, params: { tone: 0.6 } },
+    // for films (PRESET_GROUPS)
+    { id: 'cine', name: 'Trailer hit', group: 'film', config: { kind: 'kick', base: 25, pitchDecay: 0.06, octaves: 5, decay: 1, wave: 'sine', click: 0.7, drive: 0.6, gain: 1, model: 1 } },
+    { id: 'spook', name: 'Heartbeat', group: 'spooky', config: { kind: 'kick', base: 30, pitchDecay: 0.03, octaves: 1.6, decay: 0.24, wave: 'sine', click: 0, drive: 0.15, gain: 1, model: 1 } },
   ],
   snare: [
     { id: '808', name: '808', config: { kind: 'snare', noise: 'pink', decay: 0.22, hp: 500 } },
@@ -185,6 +196,9 @@ export const PRESETS: Record<TrackKind, Preset[]> = {
     { id: 'lofix', name: 'Lo-fi+', config: { kind: 'snare', noise: 'white', decay: 0.2, hp: 500, body: 190, wires: 0.6, gain: 0.7, model: 1 }, params: { tone: 0.65 } },
     { id: 'tomx', name: 'Tom', config: { kind: 'snare', noise: 'white', decay: 0.4, hp: 900, body: 105, wires: 0.08, gain: 0.85, type: 1, model: 1 } },
     { id: 'congax', name: 'Conga', config: { kind: 'snare', noise: 'white', decay: 0.22, hp: 1500, body: 285, wires: 0.16, gain: 0.7, type: 1, model: 1 } },
+    // for films (PRESET_GROUPS)
+    { id: 'cine', name: 'Finger snap', group: 'film', config: { kind: 'snare', noise: 'white', decay: 0.07, hp: 1700, bursts: 2, gain: 0.7, model: 1 } },
+    { id: 'spook', name: 'Door knock', group: 'spooky', config: { kind: 'snare', noise: 'brown', decay: 0.13, hp: 500, body: 165, wires: 0.12, gain: 0.85, type: 1, model: 1 } },
   ],
   hat: [
     { id: '808', name: '808', config: { kind: 'hat', noise: 'white', decay: 0.05, hp: 8000 } },
@@ -203,6 +217,9 @@ export const PRESETS: Record<TrackKind, Preset[]> = {
     { id: 'cowbellx', name: 'Cowbell', config: { kind: 'hat', noise: 'white', decay: 0.3, hp: 3000, metal: 1, gain: 0.6, type: 2, model: 1 } },
     { id: 'ridex', name: 'Ride', config: { kind: 'hat', noise: 'white', decay: 1.1, hp: 4200, metal: 1, gain: 0.7, type: 3, model: 1 } },
     { id: 'crashx', name: 'Crash', config: { kind: 'hat', noise: 'white', decay: 1.9, hp: 3000, metal: 0, gain: 0.7, type: 3, model: 1 } },
+    // for films (PRESET_GROUPS)
+    { id: 'cine', name: 'Clock tick', group: 'film', config: { kind: 'hat', noise: 'white', decay: 0.03, hp: 5200, metal: 1, gain: 0.6, type: 2, model: 1 } },
+    { id: 'spook', name: 'Rattle', group: 'spooky', config: { kind: 'hat', noise: 'white', decay: 0.26, hp: 3400, metal: 0, gain: 0.7, type: 1, model: 1 } },
   ],
   bass: [
     { id: 'saw', name: 'Saw', config: { kind: 'bass', osc: 'sawtooth', Q: 2, base: 120, octaves: 3, decay: 0.2, sustain: 0.35, release: 0.15 } },
@@ -240,6 +257,13 @@ export const PRESETS: Record<TrackKind, Preset[]> = {
     // a chorus polysynth of 1984: one oscillator per note, a square an octave below it, and a two-sided chorus after everything
     { id: 'poly106bass', name: '106 bass', config: { kind: 'bass', osc: 'sawtooth', Q: 1.8, base: 170, octaves: 2.8, decay: 0.28, sustain: 0.35, release: 0.1, model: 1, unison: 1, detune: 5, width: 0, drive: 0.25, sub: 0.2, osc2: 0.6, wave2: 1, semi: -12, age: 0.1 } },
     { id: 'poly106wide', name: '106 wide', config: { kind: 'bass', osc: 'sawtooth', Q: 1.2, base: 320, octaves: 1.8, decay: 0.45, sustain: 0.7, release: 0.18, model: 1, unison: 1, detune: 5, width: 0, drive: 0.2, sub: 0.4, pwm: 0.7, age: 0.15, chorus: 0.7 } },
+    // for films (PRESET_GROUPS)
+    { id: 'cinespy', name: 'Spy bass', group: 'film', config: { kind: 'bass', osc: 'sawtooth', Q: 1, base: 420, octaves: 1.8, decay: 0.34, sustain: 0.2, release: 0.1, model: 1, unison: 1, detune: 5, width: 0, drive: 0, sub: 0, string: 1 } },
+    { id: 'cinetoe', name: 'Tiptoe', group: 'film', config: { kind: 'bass', osc: 'sine', Q: 1.2, base: 260, octaves: 2.4, decay: 0.14, sustain: 0.05, release: 0.07, model: 1, unison: 1, detune: 5, width: 0, drive: 0.35, sub: 0.4, layer: 5, lmix: 0.5, osc2: 0.35, wave2: 2, semi: 0 } },
+    { id: 'cinechase', name: 'Chase engine', group: 'film', config: { kind: 'bass', osc: 'sawtooth', Q: 3, base: 210, octaves: 2.6, decay: 0.12, sustain: 0.25, release: 0.06, model: 1, unison: 2, detune: 9, width: 0.3, drive: 0.7, sub: 0.6, osc2: 0.5, wave2: 1, semi: -12 } },
+    { id: 'cinebraam', name: 'Trailer horn', group: 'film', config: { kind: 'bass', osc: 'sawtooth', Q: 1.4, base: 260, octaves: 3, decay: 0.5, sustain: 0.7, release: 0.4, model: 1, unison: 5, detune: 18, width: 0.8, drive: 0.8, sub: 0.7, attack: 0.04, fold: 0.25, osc2: 0.5, wave2: 0, semi: 7, age: 0.3 } },
+    { id: 'spookcellar', name: 'Cellar', group: 'spooky', config: { kind: 'bass', osc: 'sine', Q: 1.6, base: 200, octaves: 1.4, decay: 0.5, sustain: 0.8, release: 0.4, model: 1, unison: 1, detune: 6, width: 0, drive: 0.4, sub: 0.8, attack: 0.05, fold: 0.35, layer: 2, lmix: 0.35, lfo: 0.4, lcut: 0.3, lpitch: 0.12, age: 0.6 } },
+    { id: 'spookbeast', name: 'Under the bed', group: 'spooky', config: { kind: 'bass', osc: 'sawtooth', Q: 3, base: 300, octaves: 1.6, decay: 0.5, sustain: 0.7, release: 0.3, model: 1, unison: 3, detune: 22, width: 0.5, drive: 0.6, sub: 0.7, morph: 1, table: 1, scan: 0.6, layer: 0, lmix: 0.4, lfo: 6.5, lamp: 0.35 } },
   ],
   lead: [
     { id: 'square', name: 'Square', config: { kind: 'lead', osc: 'square', Q: 3, base: 500, octaves: 3, sustain: 0.5, release: 0.2, portamento: 0.02 } },
@@ -259,6 +283,15 @@ export const PRESETS: Record<TrackKind, Preset[]> = {
     // a chorus polysynth of 1984: one oscillator per note, a square an octave below it, and a two-sided chorus after everything
     { id: 'poly106lead', name: '106 lead', config: { kind: 'lead', osc: 'sawtooth', Q: 1.1, base: 1100, octaves: 1.6, sustain: 0.7, release: 0.3, portamento: 0.04, model: 1, unison: 1, detune: 5, width: 0, drive: 0, vibrato: 12, osc2: 0.3, wave2: 1, semi: -12, age: 0.15, chorus: 0.7 } },
     { id: 'poly106pulse', name: '106 pulse', config: { kind: 'lead', osc: 'sawtooth', Q: 1, base: 1500, octaves: 1.4, sustain: 0.75, release: 0.35, portamento: 0.02, model: 1, unison: 1, detune: 5, width: 0, drive: 0, vibrato: 8, pwm: 0.9, age: 0.15, chorus: 1 } },
+    // for films (PRESET_GROUPS)
+    { id: 'cinetwang', name: 'Spy guitar', group: 'film', config: { kind: 'lead', osc: 'sawtooth', Q: 1.4, base: 700, octaves: 2.8, sustain: 0.35, release: 0.35, portamento: 0.01, model: 1, unison: 1, detune: 5, width: 0, drive: 0.35, vibrato: 6, decay: 0.5, fdecay: 0.22, osc2: 0.3, wave2: 1, semi: 0, layer: 5, lmix: 0.35, lfo: 6.2, lamp: 0.45 } },
+    { id: 'cinewhistle', name: 'Whistle', group: 'film', config: { kind: 'lead', osc: 'triangle', Q: 0.7, base: 2200, octaves: 1, sustain: 0.85, release: 0.25, portamento: 0.06, model: 1, unison: 1, detune: 5, width: 0, drive: 0, vibrato: 24, attack: 0.05, layer: 1, lmix: 0.45 } },
+    { id: 'cinehorn', name: 'Space horn', group: 'film', config: { kind: 'lead', osc: 'sawtooth', Q: 0.9, base: 520, octaves: 2.2, sustain: 0.7, release: 0.5, portamento: 0.02, model: 1, unison: 3, detune: 9, width: 0.7, drive: 0.2, vibrato: 8, attack: 0.07, decay: 0.6, osc2: 0.45, wave2: 0, semi: -12, chorus: 0.35 } },
+    { id: 'cinesax', name: 'Night reed', group: 'film', config: { kind: 'lead', osc: 'square', Q: 1.8, base: 800, octaves: 1.8, sustain: 0.7, release: 0.3, portamento: 0.05, model: 1, unison: 1, detune: 5, width: 0, drive: 0.45, vibrato: 20, attack: 0.04, decay: 0.4, morph: 0.5, table: 1, layer: 1, lmix: 0.35, age: 0.3 } },
+    { id: 'cineneon', name: 'Neon arp', group: 'film', config: { kind: 'lead', osc: 'sawtooth', Q: 2.6, base: 650, octaves: 2.8, sustain: 0.2, release: 0.3, portamento: 0, model: 1, unison: 2, detune: 8, width: 0.6, drive: 0.15, vibrato: 0, decay: 0.22, fdecay: 0.16, osc2: 0.5, wave2: 1, semi: -12, age: 0.2, chorus: 0.7 } },
+    { id: 'spooktheremin', name: 'Theremin', group: 'spooky', config: { kind: 'lead', osc: 'triangle', Q: 0.7, base: 1500, octaves: 1, sustain: 0.9, release: 0.5, portamento: 0.15, model: 1, unison: 1, detune: 5, width: 0, drive: 0.25, vibrato: 40, attack: 0.09, age: 0.2 } },
+    { id: 'spookghost', name: 'Ghost', group: 'spooky', config: { kind: 'lead', osc: 'triangle', Q: 1.6, base: 1200, octaves: 1.2, sustain: 0.8, release: 0.6, portamento: 0.12, model: 1, unison: 3, detune: 20, width: 1, drive: 0, vibrato: 20, attack: 0.16, layer: 0, lmix: 0.8, lfo: 0.7, lpitch: 0.25, lcut: 0.2, chorus: 0.5 } },
+    { id: 'spookscream', name: 'Scraped string', group: 'spooky', config: { kind: 'lead', osc: 'sawtooth', Q: 3.5, base: 1700, octaves: 1.6, sustain: 0.6, release: 0.2, portamento: 0.01, model: 1, unison: 4, detune: 32, width: 0.9, drive: 0.3, vibrato: 0, layer: 2, lmix: 0.8, ftype: 1, lfo: 11, lpitch: 0.18, lamp: 0.3 } },
   ],
   chord: [
     { id: 'pad', name: 'Pad', config: { kind: 'chord', osc: 'sawtooth', attack: 0.02, decay: 0.3, sustain: 0.4, release: 0.5, level: -8 } },
@@ -290,6 +323,15 @@ export const PRESETS: Record<TrackKind, Preset[]> = {
     { id: 'harpx', name: 'Harp', config: { kind: 'chord', osc: 'triangle', attack: 0.004, decay: 0.6, sustain: 0, release: 0.5, level: -8, model: 1, base: 1300, octaves: 1.6, Q: 0.7, width: 0.8, string: 1 } },
     { id: 'guitarx', name: 'Nylon', config: { kind: 'chord', osc: 'triangle', attack: 0.003, decay: 0.4, sustain: 0, release: 0.3, level: -8, model: 1, base: 800, octaves: 1.8, Q: 0.7, width: 0.5, string: 1 } },
     { id: 'pizzx', name: 'Pizzicato', config: { kind: 'chord', osc: 'triangle', attack: 0.003, decay: 0.12, sustain: 0, release: 0.12, level: -6, model: 1, base: 900, octaves: 1.4, Q: 0.7, width: 0.9, string: 1 } },
+    // for films (PRESET_GROUPS)
+    { id: 'cinebrass', name: 'Spy brass', group: 'film', config: { kind: 'chord', osc: 'sawtooth', attack: 0.018, decay: 0.3, sustain: 0.45, release: 0.18, level: -8, model: 1, unison: 3, detune: 10, width: 0.7, drive: 0.35, base: 520, octaves: 2.8, Q: 1.2, fdecay: 0.25, age: 0.3 } },
+    { id: 'cinestrings', name: 'Epic strings', group: 'film', config: { kind: 'chord', osc: 'sawtooth', attack: 0.14, decay: 0.6, sustain: 0.85, release: 1.1, level: -10, model: 1, unison: 7, detune: 17, width: 1, drive: 0.05, base: 1100, octaves: 1.4, Q: 0.6, drift: 0.2, osc2: 0.45, wave2: 0, semi: -12, lfo: 5.2, lpitch: 0.08 } },
+    { id: 'cinetremolo', name: 'Tremolo strings', group: 'film', config: { kind: 'chord', osc: 'sawtooth', attack: 0.03, decay: 0.5, sustain: 0.8, release: 0.4, level: -9, model: 1, unison: 5, detune: 15, width: 1, drive: 0.05, base: 1300, octaves: 1, Q: 0.7, lfo: 13, lshape: 1, lamp: 0.7 } },
+    { id: 'cineneonpad', name: 'Neon pad', group: 'film', config: { kind: 'chord', osc: 'sawtooth', attack: 0.18, decay: 0.6, sustain: 0.8, release: 1.2, level: -10, model: 1, unison: 2, detune: 9, width: 0.8, drive: 0.1, base: 600, octaves: 2, Q: 1.4, fdecay: 1.4, osc2: 0.5, wave2: 1, semi: -12, pwm: 0.6, age: 0.35, chorus: 0.8 } },
+    { id: 'spookchoir', name: 'Dead choir', group: 'spooky', config: { kind: 'chord', osc: 'triangle', attack: 0.25, decay: 0.6, sustain: 0.85, release: 1.2, level: -9, model: 1, unison: 3, detune: 30, width: 1, drive: 0, base: 900, octaves: 0.9, Q: 0.8, drift: 0.6, layer: 0, lmix: 1, lfo: 0.5, lpitch: 0.25, age: 0.5 } },
+    { id: 'spookorgan', name: 'Haunted organ', group: 'spooky', config: { kind: 'chord', osc: 'square', attack: 0.02, decay: 0.4, sustain: 0.85, release: 0.35, level: -10, model: 1, unison: 1, detune: 6, width: 0, drive: 0.4, base: 1600, octaves: 0.8, Q: 0.7, morph: 1, table: 3, scan: 0.6, osc2: 0.4, wave2: 7, semi: 12, lfo: 5.8, lamp: 0.35, lpitch: 0.1, age: 0.7 } },
+    { id: 'spookmetal', name: 'Rusty gate', group: 'spooky', config: { kind: 'chord', osc: 'triangle', attack: 0.12, decay: 0.6, sustain: 0.7, release: 1.2, level: -10, model: 1, unison: 2, detune: 28, width: 1, drive: 0.25, base: 1300, octaves: 1.6, Q: 2.5, drift: 0.8, ring: 0.5, osc2: 0.3, wave2: 8, semi: -5, layer: 2, lmix: 0.9, lfo: 0.3, lpitch: 0.2 } },
+    { id: 'spookstab', name: 'Behind you', group: 'spooky', config: { kind: 'chord', osc: 'sawtooth', attack: 0.004, decay: 0.5, sustain: 0.4, release: 0.3, level: -9, model: 1, unison: 6, detune: 34, width: 1, drive: 0.4, base: 1500, octaves: 2, Q: 1.6, layer: 7, lmix: 0.7, osc2: 0.6, wave2: 0, semi: 12, lfo: 12, lamp: 0.4, lpitch: 0.12 } },
   ],
   bell: [
     { id: 'bell', name: 'Bell', config: { kind: 'bell', harmonicity: 3.01, modulationIndex: 14, decay: 0.8, release: 1.2, modulation: 'square' } },
@@ -300,9 +342,20 @@ export const PRESETS: Record<TrackKind, Preset[]> = {
     { id: 'marimbax', name: 'Marimba+', config: { kind: 'bell', harmonicity: 5, modulationIndex: 4, decay: 0.42, release: 0.4, modulation: 'sine', model: 1, material: 1, bright: 0.45, strike: 0.45, shimmer: 0.2 } },
     { id: 'glassx', name: 'Glass+', config: { kind: 'bell', harmonicity: 1.5, modulationIndex: 8, decay: 1.3, release: 1.8, modulation: 'sine', model: 1, material: 2, bright: 0.4, strike: 0.1, shimmer: 0.8 } },
     { id: 'kalimbax', name: 'Kalimba', config: { kind: 'bell', harmonicity: 6, modulationIndex: 3, decay: 0.6, release: 0.5, modulation: 'sine', model: 1, material: 3, bright: 0.45, strike: 0.5, shimmer: 0.3 } },
+    // for films (PRESET_GROUPS)
+    { id: 'cinevibes', name: 'Vibraphone', group: 'film', config: { kind: 'bell', harmonicity: 4, modulationIndex: 3, decay: 1.2, release: 1.2, modulation: 'sine', model: 1, material: 1, bright: 0.2, strike: 0.15, shimmer: 0.9 } },
+    { id: 'cinestar', name: 'Starlight', group: 'film', config: { kind: 'bell', harmonicity: 1.5, modulationIndex: 6, decay: 1.8, release: 2.2, modulation: 'sine', model: 1, material: 2, bright: 0.75, strike: 0.1, shimmer: 1 } },
+    { id: 'spookbox', name: 'Music box', group: 'spooky', config: { kind: 'bell', harmonicity: 6, modulationIndex: 3, decay: 0.9, release: 0.8, modulation: 'sine', model: 1, material: 3, bright: 0.75, strike: 0.6, shimmer: 0.7 } },
+    { id: 'spooktoll', name: 'Graveyard bell', group: 'spooky', config: { kind: 'bell', harmonicity: 3.01, modulationIndex: 14, decay: 2, release: 2.5, modulation: 'square', model: 1, material: 0, bright: 0.35, strike: 0.4, shimmer: 1 } },
   ],
   sampler: [{ id: 'default', name: 'Sampler', config: { kind: 'sampler' } }],
 };
+
+/** The sounds of a kind shelf by shelf; the first shelf has no label. */
+export const shelvesOf = (kind: TrackKind): { label: string; presets: Preset[] }[] => [
+  { label: '', presets: PRESETS[kind].filter((p) => !p.group) },
+  ...PRESET_GROUPS.map((g) => ({ label: g.label as string, presets: PRESETS[kind].filter((p) => p.group === g.id) })),
+].filter((s) => s.presets.length);
 
 export function getPreset(kind: TrackKind, id: string): Preset {
   return PRESETS[kind].find((p) => p.id === id) ?? PRESETS[kind][0];

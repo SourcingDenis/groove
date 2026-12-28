@@ -4,7 +4,7 @@
   import Icon from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import { ARP_MODES, hasArp, isMelodic, isSampled, MACROS, type Project } from '../model';
-  import { KITS, macroDefaults, PRESETS, type UserPreset, type VoiceConfig } from '../presets';
+  import { KITS, macroDefaults, shelvesOf, type UserPreset, type VoiceConfig } from '../presets';
   import type { Engine } from '../engine/engine';
   import type { Store } from '../store/store';
   import Slider from './Slider.svelte';
@@ -48,7 +48,7 @@
   const track = $derived(project.tracks[selected]);
   const isDrum = $derived(['kick', 'snare', 'hat'].includes(track.kind));
   const mine = $derived(userPresets.filter((u) => u.kind === track.kind));
-  const builtIn = $derived(PRESETS[track.kind]);
+  const shelves = $derived(shelvesOf(track.kind));
   // a drum kit is "active" when all three drum tracks sit on the same preset id
   const activeKit = $derived.by(() => {
     const ids = kitTracks(project.tracks).map((i) => project.tracks[i].preset);
@@ -117,14 +117,17 @@
     </div>
   {/if}
 
-  {#if builtIn.length > 1}
+  {#if track.kind !== 'sampler'}
     <div class="group" data-tour="presets">
       <span class="lbl">{tl('Preset')} · {track.name}</span>
+      {#each shelves as shelf (shelf.label)}
+      {#if shelf.label}<span class="lbl">{tl(shelf.label)}</span>{/if}
       <div class="opts">
-        {#each builtIn as pr}
+        {#each shelf.presets as pr (pr.id)}
           <button class:sel={track.preset === pr.id && !isSampled(track)} onclick={() => store.setPreset(selected, pr.id)} aria-pressed={track.preset === pr.id && !isSampled(track)}>{pr.name}</button>
         {/each}
       </div>
+      {/each}
     </div>
   {/if}
 

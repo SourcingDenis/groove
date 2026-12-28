@@ -20,7 +20,7 @@
   import { GENRES, type Genre } from '../lab/starter';
   import { NEW_BARS, type Project } from '../model';
   import { pitchClassName, SCALES } from '../notes';
-  import { KITS, PRESETS } from '../presets';
+  import { KITS, shelvesOf } from '../presets';
   import type { Store } from '../store/store';
   import { passedOver, tasteOf, wrote } from './critic.svelte';
   import Icon from './Icon.svelte';
@@ -241,8 +241,8 @@
     store.setBpm(project.bpm + d);
     if (listening) void listen();
   }
-  const sounds = $derived(role === 'beat' ? KITS.map((k) => ({ id: k.id as string, name: k.name as string }))
-    : role && mine.length ? PRESETS[project.tracks[mine[0]].kind].map((x) => ({ id: x.id, name: x.name })) : []);
+  const sounds = $derived(role === 'beat' ? [{ label: '', presets: KITS.map((k) => ({ id: k.id as string, name: k.name as string })) }]
+    : role && mine.length ? shelvesOf(project.tracks[mine[0]].kind) : []);
   const sound = $derived(!mine.length ? '' : role === 'beat' && !kitTracks(project.tracks).every((t) => project.tracks[t].preset === project.tracks[mine[0]].preset) ? '' : project.tracks[mine[0]].preset);
   function setSound(id: string) {
     if (role === 'beat') store.applyKit(id);
@@ -445,10 +445,13 @@
         <p class="cap" role="status">{why || tl('This part is in the beat. Go on, or try another in its place.')}</p>
 
         {#if sounds.length}
-          <div class="opt"><span id="g-sound">{tl('Sound')}</span>
-            <div class="chips" role="group" aria-labelledby="g-sound">
-              {#each sounds as s (s.id)}<button class:sel={sound === s.id} aria-pressed={sound === s.id} onclick={() => setSound(s.id)}>{tl(s.name)}</button>{/each}
+          <div class="opt"><span>{tl('Sound')}</span>
+            {#each sounds as shelf (shelf.label)}
+            {#if shelf.label}<span>{tl(shelf.label)}</span>{/if}
+            <div class="chips" role="group" aria-label={shelf.label ? tl(shelf.label) : tl('Sound')}>
+              {#each shelf.presets as s (s.id)}<button class:sel={sound === s.id} aria-pressed={sound === s.id} onclick={() => setSound(s.id)}>{tl(s.name)}</button>{/each}
             </div>
+            {/each}
           </div>
         {/if}
         {#if role === 'beat'}{@render shapes()}{/if}

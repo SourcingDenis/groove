@@ -10,7 +10,8 @@
   import { holdsNotes, newClipScene } from '../engine/sequencer';
   import { loopOf, repeatHits } from '../lab/build';
   import { CLASSICS, COMPOSERS, keyOf, settle, trackFor, type Classic, type Setting } from '../lab/classics';
-  import { film, MOODS_FILM } from '../lab/film';
+  import { film, MOODS_FILM, seatFor, SHELVES } from '../lab/film';
+  import { getPreset } from '../presets';
   import { newSeed } from '../lab/generate';
   import { MUSE_KINDS, type MuseKind } from '../lab/muse';
   import { classics } from './classics.svelte';
@@ -26,8 +27,11 @@
 
   /** a film mood's phrase on screen */
   const take = (m: (typeof MOODS_FILM)[number]): Classic => film(m, classics.takes[m.id].seeds[classics.takes[m.id].at]);
+  const moodOf = (id: string) => MOODS_FILM.find((m) => m.id === id)!;
+  /** the sound a film mood brings along for this part; none = the project's own */
+  const soundOf = (c: Classic, s: Setting) => (classics.film && classics.dressed ? { kind: s.kind, preset: moodOf(c.id).sound[s.kind] } : undefined);
   const root = $derived(classics.ours ? project.key.root : null);
-  const shown = $derived((classics.film ? MOODS_FILM.map(take) : CLASSICS.filter((c) => classics.group === 'all' || c.group === classics.group))
+  const shown = $derived((classics.film ? MOODS_FILM.filter((m) => classics.shelf === 'all' || m.shelf === classics.shelf).map(take) : CLASSICS.filter((c) => classics.group === 'all' || c.group === classics.group))
     .map((c) => ({ c, s: settle(c, root, classics.kind ?? c.kind) })));
 
   // --- hearing it: with the project's own sounds, over the drums of the open scene ---
@@ -54,7 +58,7 @@
     engine.onPreviewEnd = () => (heard = null);
     cancelAnimationFrame(raf);
     follow();
-    await engine.previewPhrase([...base.parts, { track, hits: repeatHits(s.hits, s.bars, base.bars) }], base.bars, true, inTime);
+    await engine.previewPhrase([...base.parts, { track, sound: soundOf(c, s), hits: repeatHits(s.hits, s.bars, base.bars) }], base.bars, true, inTime);
   }
   function stop() {
     engine.stopPreview();
@@ -73,24 +77,31 @@
     const t = classics.takes[id];
     if (by > 0 && t.at === t.seeds.length - 1) t.seeds.push(newSeed());
     t.at = Math.max(0, t.at + by);
-    void play(take(MOODS_FILM.find((m) => m.id === id)!));
+    void play(take(moodOf(id)));
   }
   onMount(() => () => stop());
 
   // --- taking it ---
   function intoClip(c: Classic, s: Setting) {
-    const track = trackFor(project, s.kind);
+    const sound = soundOf(c, s);
+    const seat = sound ? seatFor(project, sound.kind, sound.preset) : trackFor(project, s.kind);
+    if (seat === null) { notify(tl('There is no room for another track.')); return; }
+    const track = seat;
     if (track < 0) { notify(tl('This project has no track for it.')); return; }
-    const scene = newClipScene(project, [track], project.current);
+    const scene = track === project.tracks.length ? project.current : newClipScene(project, [track], project.current);
     if (scene < 0) { notify(tl('No scene has an empty slot for it: delete a clip first.')); return; }
     stop();
-    store.setPhrase(scene, s.bars, [{ track, hits: s.hits }]);
+    if (sound) store.setPhraseAs(scene, s.bars, track, s.hits, sound);
+    else store.setPhrase(scene, s.bars, [{ track, hits: s.hits }]);
     if (scene !== project.current) store.selectPattern(scene);
     engine.joinScene([track], scene);
     notifyUndo(tl('“{name}” is on the track “{track}”, scene {n}. Undo removes it.', { name: tl(c.title), track: project.tracks[track].name, n: scene + 1 }), store);
   }
   function intoMuse(c: Classic, s: Setting) {
-    const track = trackFor(project, s.kind);
+    // Muse plays the project's tracks: the one with this sound, if it is there already
+    const sound = soundOf(c, s);
+    const same = sound ? project.tracks.findIndex((t) => t.kind === sound.kind && t.preset === sound.preset && !t.patch && !t.sample) : -1;
+    const track = same >= 0 ? same : trackFor(project, s.kind);
     if (track < 0) { notify(tl('This project has no track for it.')); return; }
     stop();
     // the branches go by the scale the motif is in, not by the project's, which may be all twelve notes
@@ -105,6 +116,11 @@
 <div class="set">
   {#if classics.film}
     <p class="sub">{tl('No quotes from soundtracks: the devices of the genre, and a new phrase on every roll. It is yours to use.')}</p>
+    <div class="seg wrap" role="group" aria-label={tl('Mood')}>
+      {#each [{ id: 'all', label: 'All' }, ...SHELVES] as const as g (g.id)}
+        <button class:sel={classics.shelf === g.id} aria-pressed={classics.shelf === g.id} onclick={() => (classics.shelf = g.id)}>{tl(g.label)}</button>
+      {/each}
+    </div>
   {:else}
   <div class="seg wrap" role="group" aria-label={tl('Composer')}>
     {#each GROUPS as g (g.id)}
@@ -121,6 +137,7 @@
   <div class="row">
     <label><input type="checkbox" checked={classics.ours} onchange={(e) => { classics.ours = e.currentTarget.checked; again(); }} /> {tl('In the key of the project')}</label>
     <label><input type="checkbox" checked={classics.drums} onchange={(e) => { classics.drums = e.currentTarget.checked; again(); }} /> {tl('Over your drums')}</label>
+    {#if classics.film}<label><input type="checkbox" checked={classics.dressed} onchange={(e) => { classics.dressed = e.currentTarget.checked; again(); }} /> {tl('With film sounds')}</label>{/if}
     <button onclick={onShowClips}>{tl('Open the clips')}</button>
   </div>
 </div>
@@ -133,7 +150,7 @@
         <button class="play" class:on onclick={() => toggle(c)} aria-label={`${on ? tl('Stop') : tl('Play')}: ${tl(c.title)}`}><Icon name={on ? 'stop' : 'play'} size={18} /></button>
         <div class="meta">
           <strong>{tl(c.title)}</strong>
-          <span class="sub">{[[c.composer && tl(c.composer), c.opus].filter(Boolean).join(', '), keyName(c, s), barsText(s.bars), tl(KIND_LABEL[s.kind])].filter(Boolean).join(' · ')}</span>
+          <span class="sub">{[[c.composer && tl(c.composer), c.opus].filter(Boolean).join(', '), keyName(c, s), barsText(s.bars), tl(KIND_LABEL[s.kind]), soundOf(c, s) && getPreset(s.kind, soundOf(c, s)!.preset).name].filter(Boolean).join(' · ')}</span>
         </div>
       </div>
       <Score events={s.events} bars={s.bars} fifths={s.fifths} now={on ? now : -1} label={tl('The notes of “{name}”', { name: tl(c.title) })} />

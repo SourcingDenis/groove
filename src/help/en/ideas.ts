@@ -81,6 +81,7 @@ export const ideas = {
       ),
       h('Cinema: in the manner of a film'),
       p('Film themes are under copyright, so [[Cinema]] quotes none of them. It takes what a whole genre has in common, the semitones of a spy film or the open fifths of a western, and writes a phrase of its own. [[Another variation]] writes the next one, [[The one before]] goes back.'),
+      p('[[With film sounds]] plays each mood with an instrument of its own: a trembling guitar for the spy, a theremin for the ghost. Into a clip it goes on a track that is still empty, or on a new one, so the sounds you have chosen stay as they are. Switch it off to hear the phrase with your own sounds. [[Grow it in Muse]] always plays the tracks of the project.'),
       h('Make it yours'),
       list(
         '[[Grow it in Muse]] opens the motif as the first phrase: nearby, turned around or far out variations grow from it.',

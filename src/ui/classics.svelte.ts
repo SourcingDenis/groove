@@ -1,5 +1,5 @@
 import { newSeed } from '../lab/generate';
-import { MOODS_FILM } from '../lab/film';
+import { MOODS_FILM, type Shelf } from '../lab/film';
 import type { Composer } from '../lab/classics';
 import type { MuseKind } from '../lab/muse';
 
@@ -9,6 +9,9 @@ export const classics = $state({
   open: false,
   /** which shelf is open: the classics or the film moods */
   film: false,
+  shelf: 'all' as Shelf | 'all',
+  /** film moods bring their own sound */
+  dressed: true,
   /** the phrases written for each mood, as seeds, and the one on screen */
   takes: Object.fromEntries(MOODS_FILM.map((m) => [m.id, { seeds: [newSeed()], at: 0 }])) as Record<string, { seeds: number[]; at: number }>,
   group: 'all' as Composer | 'all',

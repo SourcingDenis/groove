@@ -5,7 +5,7 @@
   import { formatDb, FADER_MAX, FADER_MIN } from '../../mixer';
   import { CLIP_COLORS, MACROS, type Project, type SoundParams } from '../../model';
   import { chordName, noteName } from '../../notes';
-  import { KITS, macroDefaults, PRESETS } from '../../presets';
+  import { KITS, macroDefaults, shelvesOf } from '../../presets';
   import { armedScene, beatsLeft, clipsIn, isKit, laneOf, sounding, type Unit } from '../../rack';
   import { atLevel, balanceOf, columnMuted, columnSolo, columnVol } from '../../simple';
   import type { Store } from '../../store/store';
@@ -77,7 +77,10 @@
     {:else}
       <select aria-label={`${tl('Sound')}: ${label}`} value={own ? '' : track.preset} onchange={(e) => store.setPreset(unit.tracks[0], e.currentTarget.value)}>
         {#if own}<option value="" disabled>{track.sampleName || tl('own sound')}</option>{/if}
-        {#each PRESETS[track.kind] as p}<option value={p.id}>{p.name}</option>{/each}
+        {#each shelvesOf(track.kind) as shelf (shelf.label)}
+          {#if shelf.label}<optgroup label={tl(shelf.label)}>{#each shelf.presets as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</optgroup>
+          {:else}{#each shelf.presets as p (p.id)}<option value={p.id}>{p.name}</option>{/each}{/if}
+        {/each}
       </select>
     {/if}
     <div class="lcd">
