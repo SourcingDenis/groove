@@ -100,7 +100,7 @@ describe('develop', () => {
       expect(far('near')).toBeLessThan(far('develop'));
       expect(far('develop')).toBeLessThan(far('contrast'));
     }
-  });
+  }, 30_000); // thirty-odd rounds of the generator: over the default 5 s on a CI runner
 
   it('what it makes of a good clip is nearly as good: the median within 0.1 of the source', () => {
     for (const [role, v] of [['lead', 'line'], ['bass', 'bass'], ['chords', 'chords']] as const) {
