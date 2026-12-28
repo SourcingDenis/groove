@@ -132,7 +132,7 @@ export const generate = {
     summary: 'A whole scene in one press, locks for the lines you like, and one beat from zero to two sections.',
     keywords: 'whole song scene all parts lock keep roll all example walkthrough recipe',
     blocks: [
-      p('[[Generate all: bass + melody + chords]] writes the parts together from one chord progression: the bass plays its roots, the melody leans on its notes. The result holds together better than parts rolled one at a time in different moods.'),
+      p('[[Generate all: bass + melody + chords]] writes the parts together from one chord progression: the bass plays its roots, the melody leans on its notes. The result holds together better than parts rolled one at a time in different moods. The critic picks each of them in turn: the beat, a bass for its kick, chords under the bass, a lead above the chords.'),
       h('Locks'),
       steps(
         'Press [[Generate all: bass + melody + chords]]. Tick [[Include drums in Generate all]] if you want a beat too, and choose its [[Rhythm]].',

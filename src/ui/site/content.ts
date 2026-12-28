@@ -48,7 +48,7 @@ export function features(): Feature[] {
         { t: tl('Generate all'), d: tl('Chords, bass, melody and drums in one go, from one progression. 🔒 keeps a line while 🎲 re-rolls the others around it.') },
         { t: tl('Part by part, on a phone'), d: tl('The take is drawn on the roll as dashed notes. Beat, bass, chords, lead, bells, in order: each part fits the ones already in the scene.') },
         { t: tl('Similar and Melody first'), d: tl('On a phone, ≈ Similar changes a note or two and keeps the rest. Melody first turns the order round: chords and bass are found under your tune.') },
-        { t: tl('Start from a style'), d: tl('Techno, Dub techno, Acid, Hard techno, Industrial, Breaks, Minimal, House, Hip-hop, Lo-fi, Trap or Dark ambient: a new project with a seeded beat in the genre’s tempo and key.') },
+        { t: tl('Start from a style'), d: tl('Techno, Dub techno, Acid, Hard techno, Industrial, Breaks, Minimal, Electro, House, Hip-hop, Lo-fi, Trap or Dark ambient: a new project with a seeded beat in the genre’s tempo and key.') },
       ],
       where: [tl('Clips'), tl('Generate')],
       phone: [tl('Clips'), tl('Notes'), tl('Generate')],

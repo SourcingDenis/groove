@@ -3,8 +3,8 @@
   import Icon from './Icon.svelte';
   import { onDestroy, tick } from 'svelte';
   import { barsText, tl } from '../i18n.svelte';
-  import { generateScene, MOOD_DEFS, MOODS, newSeed, STYLES, stepsOn, type DrumHits, type GenHit, type GenKind, type MoodId, type PartKind } from '../lab/generate';
-  import { RANGE } from '../lab/phrase';
+  import { MOOD_DEFS, MOODS, newSeed, STYLES, stepsOn, type DrumHits, type GenHit, type MoodId, type PartKind } from '../lab/generate';
+  import { pickScene } from '../lab/scene';
   import { pitchClassName, SCALES } from '../notes';
   import type { Project } from '../model';
   import type { Engine } from '../engine/engine';
@@ -40,6 +40,8 @@
   let { project, store, engine, selected, acid = true, onDevelop, onTrack, onGuide }: Props = $props();
 
   interface Part { kind: PartKind; track: number; hits: GenHit[] }
+  /** a part the critic picked: what it needs to learn from it */
+  interface Pick { role: Role; tracks: number[]; part: CPart; features: Features; taught?: boolean }
   interface Cand {
     id: number;
     scene: boolean;
@@ -48,8 +50,7 @@
     /** what each line would write, and on which track */
     parts: Part[];
     note: string;
-    /** a single part the critic picked: what it needs to learn from it */
-    critic?: { role: Role; tracks: number[]; part: CPart; features: Features; taught?: boolean };
+    critics: Pick[];
   }
 
   const track = $derived(project.tracks[selected]);
@@ -84,6 +85,7 @@
 
   const style = $derived(styleOf[kind]);
   const writes = $derived(cand ? cand.parts.map((p) => ({ track: p.track, hits: p.hits })) : []);
+  const KIND_OF: Record<Role, PartKind> = { beat: 'drums', bass: 'bass', chords: 'chords', lead: 'melody', bells: 'melody' };
   const KINDS: { id: PartKind; label: string }[] = [
     { id: 'drums', label: 'Drums' },
     { id: 'chords', label: 'Chords' },
@@ -102,8 +104,12 @@
 
   /** Builds a candidate from the clip's kick and chords and starts hearing it; nothing is written yet. */
   function make(scene: boolean, roll: boolean) {
-    // rolling past a take the critic picked tells it a little
-    if (roll && cand?.critic && !cand.critic.taught) { passedOver(cand.critic.role, cand.critic.features); cand.critic.taught = true; }
+    // rolling past a take the critic picked tells it a little; a locked line is not rolled past
+    if (roll) for (const x of cand?.critics ?? []) {
+      if (x.taught || (cand!.scene && scene && locked[KIND_OF[x.role]])) continue;
+      passedOver(x.role, x.features);
+      x.taught = true;
+    }
     if (roll) seed = newSeed();
     const pt = project.patterns[project.current];
     const kickTrack = firstOf(['kick']);
@@ -112,27 +118,34 @@
     let c: Cand;
     if (scene) {
       // a locked kind keeps the lines of the candidate on screen
-      const keep: Partial<Record<GenKind, GenHit[]>> & { drums?: DrumHits } = {};
+      const keep: Partial<Record<Role, CPart>> = {};
+      const kept: Pick[] = [];
       if (cand?.scene) {
-        for (const k of ['chords', 'bass', 'melody'] as const) {
+        for (const [k, r] of [['chords', 'chords'], ['bass', 'bass'], ['melody', 'lead']] as const) {
           const part = cand.parts.find((p) => p.kind === k);
-          if (locked[k] && part) keep[k] = part.hits;
+          if (locked[k] && part) keep[r] = part.hits;
         }
         const dr = cand.parts.filter((p) => p.kind === 'drums');
         if (locked.drums && dr.length) {
-          keep.drums = gatherBeat(project, dr.map((p) => p.track), (t) => dr.find((p) => p.track === t)?.hits ?? []);
+          keep.beat = gatherBeat(project, dr.map((p) => p.track), (t) => dr.find((p) => p.track === t)?.hits ?? []);
         }
+        kept.push(...cand.critics.filter((x) => keep[x.role]));
       }
       const useDrums = withDrums && firstOf(['kick', 'snare', 'hat']) >= 0;
-      const r = generateScene({ key, bars, density, seed, kickSteps, mood }, { bass: RANGE.bass, melody: RANGE.lead, chords: RANGE.chord }, keep, useDrums, $state.snapshot(styleOf));
+      const lines = [['chords', 'chords', 'chord'], ['bass', 'bass', 'bass'], ['lead', 'melody', 'lead']] as const;
+      const roles: Role[] = [...(useDrums ? (['beat'] as const) : []), ...lines.filter(([, , t]) => firstOf([t]) >= 0).map(([r]) => r)];
+      // each part is picked by the critic for the ones before it, the locked lines first
+      const r = pickScene({ key, mood, bars, density, seed, kickSteps, styles: $state.snapshot(gen.shape) }, roles, keep, tasteOf);
       const parts: Part[] = [];
-      if (r.drums) parts.push(...drumParts(r.drums));
-      const add = (k: GenKind, kinds: string[], hits: GenHit[]) => { const t = firstOf(kinds); if (t >= 0) parts.push({ kind: k, track: t, hits }); };
-      add('chords', ['chord'], r.chords);
-      add('bass', ['bass'], r.bass);
-      add('melody', ['lead'], r.melody);
+      if (r.parts.beat) parts.push(...drumParts(r.parts.beat as DrumHits));
+      for (const [role, k, t] of lines) {
+        const track = firstOf([t]);
+        if (track >= 0 && r.parts[role]) parts.push({ kind: k, track, hits: r.parts[role] as GenHit[] });
+      }
       if (!parts.length) { note = tl('This project has no bass, lead or chord track.'); return; }
-      c = { id: ++counter, scene: true, bars, seed, parts, note: tl('Scene · {mood} · {key} · {bars} · seed {seed}', { mood: moodLabel, key: keyText(), bars: barsText(bars), seed }) };
+      const tracksOf = (role: Role) => parts.filter((p) => p.kind === KIND_OF[role]).map((p) => p.track);
+      const critics = [...kept, ...r.picks.map((x) => ({ ...x, tracks: tracksOf(x.role) }))];
+      c = { id: ++counter, scene: true, bars, seed, parts, critics, note: tl('Scene · {mood} · {key} · {bars} · seed {seed}', { mood: moodLabel, key: keyText(), bars: barsText(bars), seed }) };
     } else {
       // the critic hears 120 takes from this seed and keeps the one that fits the scene, the mood and your taste
       const role: Role = kind === 'drums' ? 'beat' : kind === 'bass' ? 'bass' : kind === 'chords' ? 'chords' : track.kind === 'bell' ? 'bells' : 'lead';
@@ -145,10 +158,10 @@
       if (role === 'beat') {
         const parts = drumParts(best.part as DrumHits);
         critic.tracks = parts.map((p) => p.track);
-        c = { id: ++counter, scene: false, bars, seed, parts, critic, note: tl('Drums · {mood} · {bars} · seed {seed}', { mood: moodLabel, bars: barsText(bars), seed }) + why };
+        c = { id: ++counter, scene: false, bars, seed, parts, critics: [critic], note: tl('Drums · {mood} · {bars} · seed {seed}', { mood: moodLabel, bars: barsText(bars), seed }) + why };
       } else {
         const hits = best.part as GenHit[];
-        c = { id: ++counter, scene: false, bars, seed, parts: [{ kind, track: selected, hits }], critic, note: tl('{mood} · {key} · {bars} · {n} notes · seed {seed}', { mood: moodLabel, key: keyText(), bars: barsText(bars), n: hits.length, seed }) + why };
+        c = { id: ++counter, scene: false, bars, seed, parts: [{ kind, track: selected, hits }], critics: [critic], note: tl('{mood} · {key} · {bars} · {n} notes · seed {seed}', { mood: moodLabel, key: keyText(), bars: barsText(bars), n: hits.length, seed }) + why };
       }
     }
     show(c);
@@ -197,7 +210,7 @@
     stop();
     const tracks = writes.map((w) => w.track);
     store.setPhrase(scene, cand.bars, writes);
-    if (cand.critic) wrote(cand.critic.role, scene, cand.critic.tracks, $state.snapshot(cand.critic.part) as CPart, $state.snapshot(cand.critic.features));
+    for (const x of cand.critics) wrote(x.role, scene, x.tracks, $state.snapshot(x.part) as CPart, $state.snapshot(x.features));
     if (scene !== project.current) store.selectPattern(scene);
     engine.joinScene(tracks, scene);
     note = tl('Written to a new clip in scene {n}. Undo removes it.', { n: scene + 1 });
