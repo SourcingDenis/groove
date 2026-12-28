@@ -1,0 +1,315 @@
+{
+ "machine-plain": [
+  {
+   "text": "we",
+   "from": 0.0,
+   "to": 0.42
+  },
+  {
+   "text": "are",
+   "from": 0.53,
+   "to": 0.82
+  },
+  {
+   "text": "the",
+   "from": 0.82,
+   "to": 0.93
+  },
+  {
+   "text": "machine",
+   "from": 0.93,
+   "to": 1.69
+  }
+ ],
+ "machine-note": [
+  {
+   "text": "we",
+   "from": 0.0,
+   "to": 0.42
+  },
+  {
+   "text": "are",
+   "from": 0.53,
+   "to": 0.82
+  },
+  {
+   "text": "the",
+   "from": 0.82,
+   "to": 0.93
+  },
+  {
+   "text": "machine",
+   "from": 0.93,
+   "to": 1.69
+  }
+ ],
+ "machine-slow": [
+  {
+   "text": "we",
+   "from": 0.0,
+   "to": 0.91
+  },
+  {
+   "text": "are",
+   "from": 0.91,
+   "to": 1.76
+  },
+  {
+   "text": "the",
+   "from": 1.76,
+   "to": 2.57
+  },
+  {
+   "text": "machine",
+   "from": 2.57,
+   "to": 3.42
+  }
+ ],
+ "machine-45": [
+  {
+   "text": "we",
+   "from": 0.0,
+   "to": 0.91
+  },
+  {
+   "text": "are",
+   "from": 0.91,
+   "to": 1.76
+  },
+  {
+   "text": "the",
+   "from": 1.76,
+   "to": 2.57
+  },
+  {
+   "text": "machine",
+   "from": 2.57,
+   "to": 3.42
+  }
+ ],
+ "machine-41": [
+  {
+   "text": "we",
+   "from": 0.0,
+   "to": 0.91
+  },
+  {
+   "text": "are",
+   "from": 0.91,
+   "to": 1.76
+  },
+  {
+   "text": "the",
+   "from": 1.76,
+   "to": 2.57
+  },
+  {
+   "text": "machine",
+   "from": 2.57,
+   "to": 3.42
+  }
+ ],
+ "machine-48": [
+  {
+   "text": "we",
+   "from": 0.0,
+   "to": 0.91
+  },
+  {
+   "text": "are",
+   "from": 0.91,
+   "to": 1.76
+  },
+  {
+   "text": "the",
+   "from": 1.76,
+   "to": 2.57
+  },
+  {
+   "text": "machine",
+   "from": 2.57,
+   "to": 3.42
+  }
+ ],
+ "machine-43": [
+  {
+   "text": "we",
+   "from": 0.0,
+   "to": 0.91
+  },
+  {
+   "text": "are",
+   "from": 0.91,
+   "to": 1.76
+  },
+  {
+   "text": "the",
+   "from": 1.76,
+   "to": 2.57
+  },
+  {
+   "text": "machine",
+   "from": 2.57,
+   "to": 3.42
+  }
+ ],
+ "basement-plain": [
+  {
+   "text": "down",
+   "from": 0.0,
+   "to": 0.42
+  },
+  {
+   "text": "in",
+   "from": 0.42,
+   "to": 0.53
+  },
+  {
+   "text": "the",
+   "from": 0.53,
+   "to": 0.6
+  },
+  {
+   "text": "basement",
+   "from": 0.6,
+   "to": 1.19
+  }
+ ],
+ "basement-whisper": [
+  {
+   "text": "down",
+   "from": 0.0,
+   "to": 0.36
+  },
+  {
+   "text": "in",
+   "from": 0.36,
+   "to": 0.49
+  },
+  {
+   "text": "the",
+   "from": 0.49,
+   "to": 0.57
+  },
+  {
+   "text": "basement",
+   "from": 0.57,
+   "to": 1.47
+  }
+ ],
+ "party": [
+  {
+   "text": "welcome",
+   "from": 0.0,
+   "to": 0.4
+  },
+  {
+   "text": "to",
+   "from": 0.4,
+   "to": 0.51
+  },
+  {
+   "text": "the",
+   "from": 0.51,
+   "to": 0.59
+  },
+  {
+   "text": "party",
+   "from": 0.59,
+   "to": 1.14
+  },
+  {
+   "text": "we",
+   "from": 1.49,
+   "to": 1.63
+  },
+  {
+   "text": "hope",
+   "from": 1.63,
+   "to": 1.85
+  },
+  {
+   "text": "you",
+   "from": 1.85,
+   "to": 1.95
+  },
+  {
+   "text": "have",
+   "from": 1.95,
+   "to": 2.12
+  },
+  {
+   "text": "a",
+   "from": 2.12,
+   "to": 2.18
+  },
+  {
+   "text": "very",
+   "from": 2.18,
+   "to": 2.66
+  },
+  {
+   "text": "nice",
+   "from": 2.66,
+   "to": 2.96
+  },
+  {
+   "text": "time",
+   "from": 2.96,
+   "to": 3.39
+  }
+ ],
+ "nobody-plain": [
+  {
+   "text": "nobody",
+   "from": 0.0,
+   "to": 0.59
+  },
+  {
+   "text": "goes",
+   "from": 0.59,
+   "to": 0.88
+  },
+  {
+   "text": "home",
+   "from": 0.88,
+   "to": 1.24
+  }
+ ],
+ "tonight-plain": [
+  {
+   "text": "not",
+   "from": 0.0,
+   "to": 0.27
+  },
+  {
+   "text": "tonight",
+   "from": 0.27,
+   "to": 1.03
+  }
+ ],
+ "turn-loud": [
+  {
+   "text": "turn",
+   "from": 0.0,
+   "to": 0.245
+  },
+  {
+   "text": "it",
+   "from": 0.245,
+   "to": 0.36
+  },
+  {
+   "text": "up",
+   "from": 0.36,
+   "to": 0.71
+  }
+ ],
+ "louder-plain": [
+  {
+   "text": "louder",
+   "from": 0.0,
+   "to": 0.88
+  }
+ ]
+}
