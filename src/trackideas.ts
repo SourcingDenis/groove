@@ -130,6 +130,9 @@ function lengths(plan: Section[], total: number): number[] {
 const ENTRY: TrackKind[] = ['kick', 'hat', 'bass', 'snare', 'chord', 'sampler', 'lead', 'bell'];
 const rank = (p: Project, t: number) => ENTRY.indexOf(p.tracks[t].kind);
 
+/** Sections that are a pit: the kick is out of them. */
+const PITS = ['Break', 'Bridge'];
+
 /** What plays in one phrase: track → scene of its clip. */
 type Phrase = Map<number, number>;
 const same = (a: Phrase, b: Phrase) => a.size === b.size && [...a].every(([t, s]) => b.get(t) === s);
@@ -142,7 +145,7 @@ const same = (a: Phrase, b: Phrase) => a.size === b.size && [...a].every(([t, s]
 function vary(p: Project, clips: number[][], prev: Phrase, next: Phrase, label: string, turn: number): Phrase {
   const live = clips.flatMap((c, t) => (c.length ? [t] : []));
   const by = (a: number, b: number) => rank(p, a) - rank(p, b) || a - b;
-  const add = live.filter((t) => !next.has(t)).sort(by).map((t) => new Map(next).set(t, clips[t][0]));
+  const add = live.filter((t) => !next.has(t) && !(PITS.includes(label) && p.tracks[t].kind === 'kick')).sort(by).map((t) => new Map(next).set(t, clips[t][0]));
   // the kick goes only when nothing else can; a phrase is never left empty
   const on = [...next.keys()].sort((a, b) => by(b, a));
   const soft = on.filter((t) => p.tracks[t].kind !== 'kick');
@@ -154,7 +157,9 @@ function vary(p: Project, clips: number[][], prev: Phrase, next: Phrase, label: 
   });
   const swap = rotate(on.filter((t) => clips[t].length > 1)).map((t) => new Map(next).set(t, clips[t][(clips[t].indexOf(next.get(t)!) + 1) % clips[t].length]));
   const order = label.startsWith('Build') || label === 'Intro' ? [add, swap, drop] : label === 'Outro' ? [drop, swap, add] : [swap, drop, add];
-  return order.flat().find((o) => !same(o, prev)) ?? next;
+  // with next to nothing to play with, the kick may come back even in a pit: something has to change
+  const back = live.filter((t) => !next.has(t)).map((t) => new Map(next).set(t, clips[t][0]));
+  return [...order.flat(), ...back].find((o) => !same(o, prev)) ?? next;
 }
 
 /** `seed` 0 is the form as written; any other one swaps clips and drops an instrument here and there. */
@@ -171,8 +176,12 @@ export function trackIdea(p: Project, id: IdeaId, seed = 0): TrackIdea | null {
   let bar = 0;
   plan.forEach((s, i) => {
     let on = live.filter((t) => !s.on || s.on.includes(p.tracks[t].kind));
-    // none of the section's instruments are here: a part of what there is
-    if (!on.length) on = live.slice(0, Math.max(1, Math.ceil(live.length / 3)));
+    // none of the section's instruments are here: a part of what there is, in a pit without the kick and the bass
+    if (!on.length) {
+      const light = PITS.includes(s.label) ? live.filter((t) => !['kick', 'bass'].includes(p.tracks[t].kind)) : [];
+      const from = light.length ? light : live;
+      on = from.slice(0, Math.max(1, Math.ceil(from.length / 3)));
+    }
     if (seed && on.length > 2 && rng() < 0.6) {
       const out = on[Math.floor(rng() * on.length)];
       if (p.tracks[out].kind !== 'kick' || s.on) on = on.filter((t) => t !== out);

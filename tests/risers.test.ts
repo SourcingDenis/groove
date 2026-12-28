@@ -28,6 +28,20 @@ describe('risers', () => {
     for (const idea of trackIdeas(plainProject())) expect(idea.risers.length, idea.id).toBeGreaterThan(0);
   });
 
+  it('have a pit to rise out of, also without a single melodic instrument', () => {
+    const p = plainProject();
+    p.patterns.forEach((pt) => pt.steps.forEach((row, t) => {
+      if (!['kick', 'snare', 'hat', 'bass'].includes(p.tracks[t].kind)) row.forEach((s) => (s.on = false));
+    }));
+    for (const seed of [0, 1, 2]) {
+      const idea = trackIdeas(p, seed).find((i) => i.id === 'drop')!;
+      const start = idea.marks.find((m) => m.label === 'Break')!.bar;
+      const end = idea.marks.find((m) => m.bar > start)!.bar;
+      expect(idea.arr.some((x) => p.tracks[x.track].kind === 'kick' && x.start < end && x.start + x.bars > start), `seed ${seed}`).toBe(false);
+      expect(idea.risers.some((r) => r.bar === end - 1), `seed ${seed}`).toBe(true);
+    }
+  });
+
   it('swell to the end, stop on silence and sound the same every time', () => {
     const a = riserSamples(2, 44100);
     const peak = (from: number, to: number) => a.slice(from, to).reduce((m, x) => Math.max(m, Math.abs(x)), 0);
