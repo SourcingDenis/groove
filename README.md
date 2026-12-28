@@ -293,9 +293,13 @@ An edge belongs to fields only. Letters are **Onest**, digits and short marks ar
 - The service worker precaches every built file (cache name = hash of the build) and serves the page network-first; a new version waits until you tap "Оновити".
 - iOS: `Tone.start()` runs from the Play tap and `navigator.audioSession.type = 'playback'` keeps the silent switch from muting audio.
 
+## Into another DAW
+
+The Export menu (a phone: ⋯ → Share) has a tile per DAW, `src/ui/DawPicker.svelte`. **Ableton Live** gets the set described above. **FL Studio, Cubase, Logic Pro and Pro Tools** get a ZIP (`src/export/daw.ts`): `MIDI/<name>.mid` (type 1, tempo, section markers, a track per audible Groove track; `src/export/midi.ts`), `Stems/` (the same WAVs as Export stems, 16-bit 44.1 kHz) and a `README.txt` with tempo, key, length and the import steps. Chance is written as a hit; synths and effects are in the audio only.
+
 ## Roadmap
 
-MIDI note out, automation lanes on the arrangement, sharing sampler audio.
+MIDI note out, 24-bit stems, automation lanes on the arrangement, sharing sampler audio.
 
 ## Desktop layout
 

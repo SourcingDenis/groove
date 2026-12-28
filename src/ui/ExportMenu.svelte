@@ -1,9 +1,11 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import Popover from './Popover.svelte';
+  import DawPicker from './DawPicker.svelte';
+  import type { DawId } from '../export/daw';
   import { tl } from '../i18n.svelte';
 
-  /** What leaves Groove: a link, the song as sound, a set for Ableton Live. */
+  /** What leaves Groove: a link, the song as sound, a package for a DAW. */
   interface Props {
     busy: boolean;
     recSet: boolean;
@@ -13,6 +15,7 @@
     onRender: () => void;
     onStems: () => void;
     onLive: () => void;
+    onDaw: (daw: DawId) => void;
   }
   let p: Props = $props();
 </script>
@@ -32,9 +35,6 @@
       <b>{tl('Export stems (ZIP)')}</b>
       <small>{p.stemsHint}</small>
     </button>
-    <button class="item" role="menuitem" disabled={p.busy || p.recSet} onclick={() => { close(); p.onLive(); }}>
-      <b>{tl('Export to Ableton Live')}</b>
-      <small>{tl('Clips, scenes and the arrangement as notes and as sound, in a ZIP. For Live 11.3 and later.')}</small>
-    </button>
+    <DawPicker disabled={p.busy || p.recSet} onPick={(d) => { close(); if (d === 'live') p.onLive(); else p.onDaw(d); }} />
   {/snippet}
 </Popover>
