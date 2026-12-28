@@ -14,6 +14,8 @@
   import { flow, startWord } from './word.svelte';
   import SpeechPanel from './SpeechPanel.svelte';
   import { speech } from './speech.svelte';
+  import ClassicsPage from './ClassicsPage.svelte';
+  import { classics } from './classics.svelte';
   import Chopper from './Chopper.svelte';
   import { chopping } from './chopper.svelte';
   import { MAX_SOURCE } from '../lab/chopper';
@@ -47,8 +49,10 @@
     onLoaded: () => void;
     /** open the clip grid after an idea went into the project; `message` says what happened (this page is left behind) */
     onShowClips: (message?: string) => void;
+    /** a phrase was handed to Muse: open that page */
+    onMuse: () => void;
   }
-  let { project, store, engine, library, pos, playing, onToggle, onSong, onLoaded, onShowClips }: Props = $props();
+  let { project, store, engine, library, pos, playing, onToggle, onSong, onLoaded, onShowClips, onMuse }: Props = $props();
 
   const LOOPS = 2;
   const MAX_VOICE = 120;
@@ -181,6 +185,12 @@
     stopPlay();
     error = notice = '';
     speech.open = true;
+    window.scrollTo(0, 0);
+  }
+  function openClassics() {
+    stopPlay();
+    error = notice = '';
+    classics.open = true;
     window.scrollTo(0, 0);
   }
   /** A phrase said by the app is a word like any other: a whole track is made of it. */
@@ -385,6 +395,15 @@
     </header>
     <SpeechPanel {project} {store} {engine} {onLoaded} onTrack={trackOf} onClips={() => onShowClips()} />
   </section>
+{:else if classics.open}
+  <section class="ideas" data-tour="ideas">
+    <header>
+      <button class="back" onclick={() => { classics.open = false; window.scrollTo(0, 0); }}><Icon name="arrow-left" /> {tl('Ideas')}</button>
+      <h2>{tl('El Clásico')}</h2>
+      <Help article="classics" text={tl('Motifs of Bach, Beethoven and others: see the notes, hear them with your sound, take them into the beat.')} />
+    </header>
+    <ClassicsPage {project} {store} {engine} onShowClips={() => onShowClips()} {onMuse} />
+  </section>
 {:else}
 <section class="ideas" data-tour="ideas">
   <header>
@@ -404,6 +423,12 @@
     <Icon name="wave" size={22} />
     <span class="t">{tl('Text to speech')}</span>
     <span class="s">{tl('Type a phrase: a robot, a woman or a man says it in your beat.')}</span>
+  </button>
+
+  <button class="say" onclick={openClassics} disabled={!!busy || recording}>
+    <Icon name="notes" size={22} />
+    <span class="t">{tl('El Clásico')}</span>
+    <span class="s">{tl('Bach, Beethoven and company: ready motifs for your beat.')}</span>
   </button>
 
   <div class="capture">

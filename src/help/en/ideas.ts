@@ -63,6 +63,36 @@ export const ideas = {
     ],
   },
 
+  classics: {
+    title: 'El Clásico: Bach and Beethoven in a beat',
+    summary: 'Motifs from classical music with their notes: listen, take one into a clip, make it your own.',
+    keywords: 'classical bach beethoven mozart vivaldi score sheet music notes motif melody riff public domain',
+    blocks: [
+      p('Every card is a short motif of one to four bars, written out as a score. Play it and the note that sounds lights up.'),
+      steps(
+        'Choose a composer and press Play. The motif sounds with the instruments of your project and at its tempo.',
+        'Try another part under [[Play it with]]: a cello line as a bell, an organ theme as a bass.',
+        'Press [[Into a new clip]]. The notes go to the matching track, in the first scene where its slot is free.',
+      ),
+      h('The switches'),
+      table(
+        ['[[In the key of the project]]', 'The motif is moved to the key of your track, and the score with it. Switched off, it is as the composer wrote it. Major stays major and minor stays minor.'],
+        ['[[Over your drums]]', 'You hear the motif over the drums of the open scene. Switched off, it plays alone.'],
+      ),
+      h('Make it yours'),
+      list(
+        '[[Grow it in Muse]] opens the motif as the first phrase: nearby, turned around or far out variations grow from it.',
+        'Remove every second note in the [piano roll](piano-roll), or let it loop on 3, 5 or 7 steps: see [Polymeter](polymeter).',
+        'Keep the rhythm and change the notes, or the other way round.',
+      ),
+      tip('The music itself is in the public domain, so you may use these notes in your own releases. A recording of an orchestra is another matter: that belongs to whoever made it.'),
+      fix(
+        ['It does not sound quite like the original', 'The grid is sixteenths in 4/4. Waltzes, triplets and free tempo were fitted to it, and the card says how.'],
+        ['It clashes with my chords', 'The motif brings its own harmony. Mute the chords or write new ones under it.'],
+      ),
+    ],
+  },
+
   voice: {
     title: 'Beatbox and hum',
     summary: 'Your voice becomes drum steps or notes in the key of the project.',

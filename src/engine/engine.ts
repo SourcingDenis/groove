@@ -837,6 +837,12 @@ export class Engine {
   /** moves the preview's hits that are still to come to the project's tempo and swing */
   private retimePreview: ((bpm: number, swing: number) => void) | null = null;
   get previewing() { return this.previewTimer !== null; }
+  /** steps since the preview's loop began, not wrapped; null before its first sound and when there is none */
+  get previewPos(): number | null {
+    if (!this.previewLoop) return null;
+    const at = (Tone.immediate() - this.previewLoop.origin) / (60 / this.previewLoop.bpm / 4);
+    return at < 0 ? null : at;
+  }
   /** Steps since the loop being previewed began, as heard now; null while nothing is previewed. The caller wraps it to the loop's length. */
   previewStep(): number | null {
     const l = this.previewLoop;
