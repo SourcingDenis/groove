@@ -9,6 +9,9 @@ export interface Frame {
   phase: number;
   /** the part that plays: the shapes change places when it does */
   section: number;
+  /** bars into the part and to its end, when the part is a measure (a song); for the camera */
+  part?: { into: number; left: number };
+  stepMs: number;
   rings: Pick<RingsView, 'rings' | 'names' | 'colors' | 'heard' | 'flash'>;
   /** draws the strip below; `pulse` is a slow 0..1 wave for what waits */
   strip: (c: CanvasRenderingContext2D, r: Rect, pulse: number) => void;

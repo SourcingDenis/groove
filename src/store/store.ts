@@ -1,3 +1,4 @@
+import type { Change } from '../live/change';
 import { getPreset, KITS, presetParams, type UserPreset, type VoiceConfig } from '../presets';
 import { clampPatch } from '../lab/genome';
 import { canCut, cutsOf, moveCut, renumber, sliceOf } from '../slices';
@@ -1329,6 +1330,18 @@ export class Store {
       else delete p.marks;
       p.arrLoop = p.arr.length && next.arrLoop ? { ...next.arrLoop } : null;
       if (!p.arr.length) p.mode = 'session';
+    });
+    return true;
+  }
+
+  /** What a command of the Board makes of a part (`src/live/change.ts`), one undo step. False when a sketch session refuses a removal. */
+  applyChange(next: Change, removes = false): boolean {
+    if (removes && this.sketching()) return false;
+    this.edit((p) => {
+      for (const { scene, pattern } of next.scenes) p.patterns[scene] = structuredClone(pattern);
+      p.arr = next.arr.map((b) => ({ ...b }));
+      if (next.marks.length) p.marks = next.marks.map((m) => ({ ...m }));
+      else delete p.marks;
     });
     return true;
   }

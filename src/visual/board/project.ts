@@ -80,6 +80,8 @@ export class ProjectFeed implements Feed {
       g: this.g,
       phase,
       section: at.i,
+      part: song && items[at.i] ? { into: at.bar + (phase % 16) / 16, left: items[at.i].bars - at.bar - (phase % 16) / 16 } : undefined,
+      stepMs: this.stepMs(),
       rings: {
         rings: this.rings,
         names: this.tracks.map((t) => v.project.tracks[t].name),

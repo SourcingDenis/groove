@@ -53,6 +53,8 @@
       },
       scope: () => s.scope(),
       intensity: () => look.intensity,
+      seed: () => look.seed,
+      camera: () => look.camera,
       still: reduced,
     });
     onScale?.(1);

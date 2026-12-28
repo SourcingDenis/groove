@@ -1010,7 +1010,7 @@
 {/snippet}
 
 {#snippet visualsScreen(secondScreen: boolean)}
-    <Visuals {engine} stage={visualStage} {link} linkState={linkVersion} {project} {pos} {playing} {secondScreen}
+    <Visuals {engine} {store} stage={visualStage} {link} linkState={linkVersion} {project} {pos} {playing} {secondScreen}
       onPlayFrom={(b) => void playFrom(b)} onToggle={() => void toggle()} onListening={(on) => (listening = on)} />
 {/snippet}
 

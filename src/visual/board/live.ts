@@ -139,6 +139,7 @@ export class LiveFeed implements Feed {
       g,
       phase,
       section: 0,
+      stepMs,
       rings: {
         rings: h.rings,
         names: words.names,

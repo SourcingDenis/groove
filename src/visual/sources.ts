@@ -11,14 +11,15 @@ import { SignalTracker, type VisualSignal } from './signal';
 
 export type AnyScene = SceneId | 'board';
 export const ALL_SCENES: { id: AnyScene; label: string }[] = [{ id: 'board', label: 'Board' }, ...SCENES];
-export interface Look { scene: AnyScene; palette: number; intensity: number }
+export interface Look { scene: AnyScene; palette: number; intensity: number; /** the Board's layout, 0 = the usual */ seed: number; camera: boolean }
+const FIRST: Look = { scene: 'board', palette: 0, intensity: 1, seed: 0, camera: true };
 export const LOOK_KEY = 'groove.visual';
 export function loadLook(): Look {
   try {
     const v = JSON.parse(localStorage.getItem(LOOK_KEY) ?? '{}');
-    if (ALL_SCENES.some((s) => s.id === v.scene) && Number.isFinite(v.palette) && Number.isFinite(v.intensity)) return v;
+    if (ALL_SCENES.some((s) => s.id === v.scene) && Number.isFinite(v.palette) && Number.isFinite(v.intensity)) return { ...FIRST, ...v };
   } catch { /* storage blocked or bad JSON */ }
-  return { scene: 'board', palette: 0, intensity: 1 };
+  return FIRST;
 }
 
 /** Groove as the visuals see it: in this window, or in the one that opened the second screen. */
