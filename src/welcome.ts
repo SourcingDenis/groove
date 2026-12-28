@@ -4,7 +4,7 @@
  */
 import type { Project } from './model';
 import { Store } from './store/store';
-import { markTourSeen, tourSeenVersion } from './tour';
+import { dismissHint, markTourSeen, tourSeenVersion } from './tour';
 
 const KEY = 'groove.welcome';
 
@@ -41,6 +41,8 @@ export const welcomeToOffer = (env: WelcomeEnv, firstRun: boolean) => firstRun &
 export function markWelcomeSeen(storage: WelcomeEnv['storage']) {
   try { storage?.setItem(KEY, '1'); } catch { /* no storage: it is not offered again anyway */ }
   markTourSeen(storage);
+  // a newcomer never knew the old way of tapping
+  if (storage) dismissHint(PHONE_HINTS.tap.id, storage);
 }
 
 /** A hint the phone shows once, in place. `text` and `action` are English source text, passed through `tl()` by Hint.svelte. */
@@ -48,7 +50,9 @@ export interface PhoneHint { id: string; text: string; action?: string }
 
 export const PHONE_HINTS = {
   /** on the clip grid, until a clip is opened or the card is closed */
-  grid: { id: 'p-grid', text: 'Tap a clip to play it, tap it again to edit its notes. Hold a clip for more.' },
+  grid: { id: 'p-grid', text: 'Tap a clip to play it. Its notes and sound are under the grid; hold it for more.' },
+  /** for someone who used Groove while a second tap opened a clip */
+  tap: { id: 'p-tap', text: 'A tap now always plays a clip. To change its notes press Notes under the grid, or hold the clip.' },
   /** once two rows hold clips: they can become a song in one tap */
   song: { id: 'p-song', text: 'Each row is a part of the song. Line the rows up under Song to play it start to finish.', action: 'Make a song' },
 } as const satisfies Record<string, PhoneHint>;

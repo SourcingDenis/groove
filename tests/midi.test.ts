@@ -127,6 +127,19 @@ describe('Midi', () => {
     expect(up).toHaveBeenCalledWith('midi:1:40');
   });
 
+  it('does not listen to Groove Link’s port: what Groove plays into Live would come back', async () => {
+    const port = (name: string) => ({ id: name, name, onmidimessage: null as null | ((e: { data: Uint8Array; timeStamp: number }) => void) });
+    const inputs = new Map([['a', port('Groove')], ['b', port('Keys')]]);
+    vi.stubGlobal('navigator', { requestMIDIAccess: async () => ({ inputs, outputs: new Map(), onstatechange: null }) });
+    const down = vi.fn();
+    const midi = new Midi({ store: new Store(plainProject()), engine: fakeEngine(), performer: { down, up: vi.fn() }, playTarget: () => 3, selTrack: () => 0, storage: null });
+    await midi.connect();
+    expect(midi.inputs).toEqual(['Keys']);
+    for (const i of inputs.values()) i.onmidimessage!({ data: new Uint8Array([0x90, 40, 100]), timeStamp: 0 });
+    expect(down).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+
   it('follows an external clock only when asked', () => {
     const store = new Store(plainProject());
     const engine = fakeEngine();

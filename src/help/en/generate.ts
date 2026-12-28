@@ -9,7 +9,7 @@ export const generate = {
       p('Generate writes a part for the selected track: drums, bass, chords, melody or bells. It works by musical rules, on your device, without a network. Think of it as a session player: it knows the key, hears the other parts, and is not offended when you say “again”.'),
       h('Your first part'),
       steps(
-        'In [[Create]] select an empty slot on a bass, lead, chord, bell or drum track.',
+        'In [[Clips]] select an empty slot on a bass, lead, chord, bell or drum track.',
         'Press [[Generate]].',
         'Pick a mood. Leave the shape on [[Auto]] for now.',
         'Press [[Generate]]. The part loops over what the scene already has, in the sound of the track.',
@@ -169,7 +169,7 @@ export const generate = {
       p('On a phone the generator lives under the roll. A take is drawn as **dashed notes** over the grid and plays at once. It is not in the clip until you tap [[Use]].'),
       h('Part by part'),
       steps(
-        'Open an empty clip and tap [[Generate]] in the bottom bar.',
+        'Open an empty clip and tap [[Generate]] in the bar at the bottom.',
         'Tap 🎲 for another take. ‹ and › go back and forth through them, ✕ throws the take away.',
         'Tap the line with the mood to open mood, shape and density.',
         'Tap [[Use]]. The part goes on looping.',

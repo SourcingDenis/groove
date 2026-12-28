@@ -4,6 +4,7 @@
   import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import Slider from './Slider.svelte';
+  import { trackColor } from './color';
   import { onDestroy, onMount } from 'svelte';
   import { loadLedger, record, saveLedger, settle, type LedgerEntry } from '../lab/verdicts';
   import { tl } from '../i18n.svelte';
@@ -198,7 +199,7 @@
   const learned = $derived(Math.round(Math.min(0.7, taste.n / (taste.n + 25)) * 100));
 </script>
 
-<div class="acid">
+<div class="acid" style:--c={trackColor(track)}>
   <Help article="acid" text={tl('Rolling a line costs nothing, so the critic does the work: it makes 500, measures each against your kick, tempo and place in the set, and shows the three worth hearing. Use what you like and it learns your taste.')} />
   <div class="seg" role="group" aria-label={tl('Place in the set')}>
     {#each POSITIONS as p (p)}

@@ -91,6 +91,8 @@ export class Link {
   status: 'off' | 'connecting' | 'on' = 'off';
   /** other Link apps in the session */
   peers = 0;
+  /** where Groove Link can play notes into: its “Groove” port, the IAC bus or a printer; null: nowhere (not a Mac, or an older program) */
+  midi: string | null = null;
   startStop: boolean;
   /** ms Groove sounds later than the session (negative: earlier), for what the computer doesn't know about its own delay */
   shift: number;
@@ -151,6 +153,9 @@ export class Link {
   /** The session's exact tempo; null while there is none to follow. */
   get bpm(): number | null { return this.status === 'on' ? this.clock.bpm : null; }
 
+  /** The session's beat at `ms`, for what only looks at it (the visuals); null while there is none. */
+  beatAt(ms: number): number | null { return this.status === 'on' ? this.clock.beatAt(ms) : null; }
+
   /** Groove is about to start, at `earliest` or later: tells the session, and waits until it knows where the bar is. */
   async prepare(earliest: number) {
     if (this.bpm === null) return;
@@ -169,6 +174,23 @@ export class Link {
 
   /** How many beats the session is ahead of a sound that is `beat` beats into Groove's bars and heard at `ms`. */
   ahead(ms: number, beat: number) { return wrapBeats(this.clock.beatAt(ms - this.shift) - beat); }
+
+  // --- notes for Live ---
+
+  /** A note to play into that port at `ms` on this page's clock, on channel `ch` (0 to 15), for `len` ms (null: until released). */
+  play(ch: number, n: number, v: number, ms: number, len: number | null) {
+    if (this.status !== 'on') return;
+    this.send({ t: 'note', ch, n, v, at: this.clock.toBridge(ms), ...(len === null ? {} : { len: Math.round(len * 1000) }) });
+  }
+
+  release(ch: number, n: number, ms: number) {
+    if (this.status === 'on') this.send({ t: 'off', ch, n, at: this.clock.toBridge(ms) });
+  }
+
+  /** Drop the notes that wait, let go of those that sound. */
+  quiet() {
+    if (this.status === 'on') this.send({ t: 'quiet' });
+  }
 
   /** Groove stopped. */
   stopped() {
@@ -211,6 +233,7 @@ export class Link {
     this.ws = null;
     this.status = this.saysOn ? 'connecting' : 'off';
     this.peers = 0;
+    this.midi = null;
     this.playing = false;
     this.sent = 0;
     this.acks.splice(0).forEach((a) => a.done());
@@ -252,9 +275,11 @@ export class Link {
     if (!this.clock.ready) return;
     const joined = this.status !== 'on';
     const peers = Number(m.peers) || 0;
-    if (joined || peers !== this.peers) {
+    const midi = typeof m.midi === 'string' ? m.midi : null;
+    if (joined || peers !== this.peers || midi !== this.midi) {
       this.status = 'on';
       this.peers = peers;
+      this.midi = midi;
       this.changed();
     }
     this.adopt(m.bpm);

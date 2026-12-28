@@ -3,11 +3,13 @@
   import type { Engine, PlayPosition } from '../../engine/engine';
   import { isPoly, LENGTHS, type Project } from '../../model';
   import { addNote, clampLen, gridLevel, noteAt, rects, removePitch, rulerLabel } from '../../pianoroll';
-  import { frameRows, canStretch, clipLen, drumTracks, fitRows, followPage, hasClip, isDrum, nextZoom, rollRows, stepWidth, type Column, type RollRow, type RollZoom } from '../../simple';
+  import { canCopyBelow, canStretch, canVaryBelow, clampSpan, clipLen, drumTracks, fitRows, followPage, frameRows, hasClip, isDrum, pinchSpan, rollRows, windowAt, type Column, type RollRow } from '../../simple';
   import type { Store } from '../../store/store';
+  import { newSeed } from '../../lab/generate';
   import { onMount, tick, untrack } from 'svelte';
   import Icon from '../Icon.svelte';
   import QuantizeSlider from '../QuantizeSlider.svelte';
+  import Sheet from '../Sheet.svelte';
   import KindIcon from './KindIcon.svelte';
   import { gen, type Ghost } from './gen.svelte';
   import { pieceOf } from '../../lab/similar';
@@ -28,8 +30,12 @@
     ghost?: Ghost | null;
     /** a tap on the name of another drum: go on with that one */
     onDrum: (track: number) => void;
+    /** go on with the same instrument in another scene (where a copy was put) */
+    onScene: (scene: number) => void;
+    /** which of the editor's sheets is open; its buttons are in the bar under the thumb */
+    menu?: 'quant' | 'length' | 'more' | null;
   }
-  let { project, store, engine, pos, playing, col, scene, onStep, ghost = null, onDrum }: Props = $props();
+  let { project, store, engine, pos, playing, col, scene, onStep, ghost = null, onDrum, onScene, menu = $bindable(null) }: Props = $props();
 
   const ROW = 44;
   /** the folded drums: every row is written alike */
@@ -46,8 +52,9 @@
   const total = $derived(Math.max(own, ...kit, (ghost?.bars ?? 0) * 16));
   /** the length on the buttons: the take's, else this clip's */
   const shownLen = $derived(ghost ? total : own);
-  let zoom = $state<RollZoom>('bar');
-  const fit = $derived(zoom === 'fit');
+  /** how many steps lie across the screen; `fit` = the whole clip, rows and all */
+  let span = $state(16);
+  let fit = $state(false);
   // the pitch window moves by octaves; it starts around the notes already there
   let shift = $state(0);
   // pitches of the generated take: the window stretches to show them, off-key ones get a row of their own
@@ -79,16 +86,19 @@
   const lenOf = (t: number) => Math.max(1, Math.min(pt.trackLen[t] ?? pt.length, pt.length));
   const melodic = $derived(!drum && project.tracks[col.tracks[0]].kind !== 'sampler');
 
-  // cells fill the screen width for one bar; longer clips scroll sideways
+  // cells fill the screen width for one bar; longer clips scroll sideways. With the whole clip asked for, the rows share the height too.
   let width = $state(360);
-  // ⤢ the whole clip on screen: the loop fits the width, the rows share the height
   let height = $state(400);
-  const viewW = $derived(width - LABEL_W);
-  const cellW = $derived(stepWidth(zoom, viewW, total));
+  const viewW = $derived(Math.max(1, width - LABEL_W));
+  const cellW = $derived(fit ? Math.max(4, viewW / total) : Math.max(14, viewW / clampSpan(span, total)));
+  /** steps in sight */
+  const visible = $derived(Math.min(total, viewW / cellW));
   /** wider than the screen: a swipe scrolls the notes sideways, and only a drag on a note stretches it */
   const wide = $derived(total * cellW > viewW + 1);
   const stretch = $derived(canStretch(project.tracks[col.tracks[0]].kind));
-  const ROW_H = $derived(fit ? Math.min(200, Math.max(28, Math.floor((height - RULER_H) / Math.max(1, rows.length)))) : ROW);
+  // a kit of a few drums takes the height it is given, up to a comfortable pad; pitches keep their 44 px and scroll
+  const rowFit = $derived(Math.floor((height - RULER_H) / Math.max(1, rows.length)));
+  const ROW_H = $derived(fit ? Math.min(200, Math.max(28, rowFit)) : drum ? Math.min(64, Math.max(ROW, rowFit)) : ROW);
 
   /** every edit goes to this scene: the store edits the current one */
   function focus() {
@@ -183,7 +193,7 @@
     place(b * 16);
   }
   $effect(() => { if (!playing) follow = true; });
-  const page = $derived(head < 0 || !wide ? -1 : followPage(head, viewW / cellW));
+  const page = $derived(head < 0 || !wide ? -1 : followPage(head, visible));
   $effect(() => { if (page >= 0 && follow && !untrack(() => drag)) untrack(() => place(page)); });
 
   // --- touching the roll: tap adds or removes, drag right stretches, hold opens the step ---
@@ -302,20 +312,117 @@
     if (gen.piece && gen.piece[1] > total) gen.piece = null;
   });
 
-  function turnZoom() {
-    // keep the same bar in sight
+  /** A zoom from the sheet: a number of steps across, or the whole clip (null). The bar in sight stays in sight. */
+  function zoomTo(n: number | null) {
     const at = barHere * 16;
-    zoom = nextZoom(zoom);
+    fit = n === null;
+    if (n !== null) span = n;
     void tick().then(() => {
       if (!scroller) return;
-      place(fit ? 0 : page >= 0 && follow ? page : at);
+      place(fit ? 0 : page >= 0 && follow ? page : windowAt(at, visible, total));
       if (fit) scroller.scrollTop = 0;
       else showNotes();
     });
   }
 
+  // --- two fingers on the notes or on the overview change how many steps are in sight; what lies between them stays there ---
+  function pinch(node: HTMLElement, over: boolean) {
+    let from: { dist: number; span: number; step: number; px: number } | null = null;
+    const dist = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    const begin = (e: TouchEvent) => {
+      if (e.touches.length !== 2 || !scroller) return;
+      release();
+      pick = null;
+      overDrag = null;
+      // on the notes: the step between the fingers; on the overview: the middle of the window
+      const px = over ? viewW / 2 : (e.touches[0].clientX + e.touches[1].clientX) / 2 - scroller.getBoundingClientRect().left - LABEL_W;
+      from = { dist: dist(e.touches), span: viewW / cellW, step: (scroller.scrollLeft + px) / cellW, px };
+    };
+    const change = (e: TouchEvent) => {
+      if (!from || e.touches.length !== 2) return;
+      e.preventDefault();
+      const f = from;
+      fit = false;
+      follow = false;
+      span = pinchSpan(f.span, f.dist, dist(e.touches), total);
+      void tick().then(() => place(windowAt(f.step - f.px / cellW, visible, total)));
+    };
+    const end = (e: TouchEvent) => { if (e.touches.length < 2) from = null; };
+    node.addEventListener('touchstart', begin, { passive: true });
+    node.addEventListener('touchmove', change, { passive: false });
+    node.addEventListener('touchend', end);
+    node.addEventListener('touchcancel', end);
+    return {
+      destroy() {
+        node.removeEventListener('touchstart', begin);
+        node.removeEventListener('touchmove', change);
+        node.removeEventListener('touchend', end);
+        node.removeEventListener('touchcancel', end);
+      },
+    };
+  }
+
+  // --- the overview: the whole clip in one strip, the frame is the screen. A tap goes there, a drag scrolls ---
+  /** the notes by the rows that have any, so a narrow range still fills the strip */
+  const overview = $derived.by(() => {
+    const used = [...new Set(bars.map((b) => b.row))].sort((a, b) => a - b);
+    const height = Math.max(6, used.length);
+    const top = (height - used.length) / 2;
+    return { height, notes: bars.map((b) => ({ x: b.step, y: top + used.indexOf(b.row), w: b.len, color: colorOf(rows[b.row].track) })) };
+  });
+  let overDrag: { x: number; moved: boolean } | null = null;
+  const overAt = (e: PointerEvent) => {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    return Math.max(0, Math.min(total - 1, ((e.clientX - r.left) / Math.max(1, r.width)) * total));
+  };
+  /** Shows the part starting at `step`; the roll keeps following the playhead only if that is where it is. */
+  function goTo(step: number) {
+    const to = windowAt(step, visible, total);
+    follow = head >= to && head < to + visible;
+    place(to);
+  }
+  function overDown(e: PointerEvent) {
+    if (!e.isPrimary) { overDrag = null; return; }
+    overDrag = { x: e.clientX, moved: false };
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+  }
+  function overMove(e: PointerEvent) {
+    if (!overDrag || !e.isPrimary) return;
+    if (!overDrag.moved && Math.abs(e.clientX - overDrag.x) < 6) return;
+    overDrag.moved = true;
+    goTo(overAt(e) - visible / 2);
+  }
+  function overUp(e: PointerEvent) {
+    if (!overDrag || !e.isPrimary) return;
+    const d = overDrag;
+    overDrag = null;
+    if (d.moved) return;
+    // a tap: the bar under the finger (half a bar when less than one fits)
+    const unit = visible >= 16 ? 16 : 8;
+    goTo(Math.floor(overAt(e) / unit) * unit);
+  }
+  function overKey(e: KeyboardEvent) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    goBar(Math.max(0, Math.min(barCount - 1, barHere + (e.key === 'ArrowLeft' ? -1 : 1))));
+  }
+
   const barsLabel = (n: number) => barsText(n / 16);
-  const zoomLabel = $derived(zoom === 'bar' ? tl('Zoom in: half a bar') : zoom === 'half' ? tl('Whole clip on screen') : tl('Back to the full range'));
+  const canCopy = $derived(canCopyBelow(project, col, scene));
+  const canVary = $derived(canVaryBelow(project, col, scene));
+  function duplicate() {
+    const to = store.duplicateClips(col.tracks, scene);
+    menu = null;
+    if (to < 0) return;
+    notifyUndo(tl('Clip duplicated'), store);
+    onScene(to);
+  }
+  /** Four variations, as different as possible, into the empty scenes below (variation.ts). */
+  function vary() {
+    const to = store.variationsBelow(col.tracks[0], scene, 'clones', 4, newSeed());
+    menu = null;
+    if (to.length) notifyUndo(tl('Variations in scenes {a}–{b}', { a: to[0] + 1, b: to[to.length - 1] + 1 }), store);
+  }
   /** Erase all: every note of this clip goes; the toast brings them back */
   function eraseAll() {
     focus();
@@ -331,130 +438,153 @@
 </script>
 
 <div class="clip" bind:clientWidth={width} style:--lw={`${LABEL_W}px`}>
-  <div class="tools">
-    <div class="seg" role="group" aria-label={tl('Clip length')}>
-      {#each LENGTHS as n}
-        <button class:sel={shownLen === n} aria-pressed={shownLen === n} aria-label={barsLabel(n)} onclick={() => setLen(n)}>{shownLen === n ? barsLabel(n) : n / 16}</button>
-      {/each}
-    </div>
-    {#if melodic && !fit}
-      <button class="ic" disabled={!room.down} onclick={() => (shift -= 1)} aria-label={tl('Octave down')}>▼</button>
-      <button class="ic" disabled={!room.up} onclick={() => (shift += 1)} aria-label={tl('Octave up')}>▲</button>
-    {/if}
-    <button class="ic" class:sel={zoom !== 'bar'} onclick={turnZoom} aria-label={zoomLabel} title={zoomLabel}>
-      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">{#if zoom === 'bar'}<path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20M10.5 7.5v6M7.5 10.5h6" />{:else if fit}<path d="M10 4v6H4M14 20v-6h6M4 4l6 6M20 20l-6-6" />{:else}<path d="M4 10V4h6M20 14v6h-6M4 4l6 6M20 20l-6-6" />{/if}</svg>
-    </button>
-    <button class="ic danger erase" onclick={eraseAll} disabled={!hasClip(project, col, scene) || !!ghost} aria-label={tl('Erase all')} title={tl('Erase all')}>
-      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v6M14 11v6" /></svg>
-    </button>
-  </div>
-
-  {#if !gen.open}<div class="quant"><QuantizeSlider {project} {store} {scene} tracks={col.tracks} /></div>{/if}
-
-  {#if !hasClip(project, col, scene)}
-    <div class="empty">
-      <span>{tl('Tap the grid to add notes.')}</span>
-      <!-- the quickest way to a first line: let the generator write one (it has no say over audio tracks) -->
-      {#if (drum || melodic) && !gen.open}
-        <button class="make" onclick={() => (gen.open = true)}><Icon name="spark" size={18} /> {tl('Generate for me')}</button>
-      {/if}
-    </div>
-  {/if}
-
-  <!-- a clip longer than the screen: which bar is in sight, which one plays, and a way to each; the generator needs the room -->
-  {#if wide && barCount > 1 && !gen.open}
-    <div class="bars" role="group" aria-label={tl('Bars of the clip')}>
-      {#each Array.from({ length: barCount }, (_, b) => b) as b}
-        <button class:here={b === barHere} class:live={b === headBar} aria-pressed={b === barHere} aria-label={tl('Go to bar {n}', { n: b + 1 })} onclick={() => goBar(b)}>{b + 1}</button>
-      {/each}
-    </div>
-  {/if}
-
-  <div class="scroll" onscroll={onScroll} bind:this={scroller} bind:clientHeight={height} style:--cw={`${cellW}px`} style:--rh={`${ROW_H}px`}>
-    <div class="inner" style:width={`${LABEL_W + total * cellW}px`}>
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="ruler" class:picking={gen.open} style:height={`${RULER_H}px`}
-        onpointerdown={rulerDown} onpointermove={rulerMove} onpointerup={rulerUp} onpointercancel={() => (pick = null)}>
-        <span class="corner" aria-hidden="true"></span>
-        {#each Array.from({ length: total }, (_, i) => i) as i}
-          <span class="tick {gridLevel(i)}" class:in={!!gen.piece && i >= gen.piece[0] && i < gen.piece[1]}>{rulerLabel(i)}</span>
+  <!-- a clip longer than the screen: all of it in one strip, the frame is what is on screen; the generator needs the room -->
+  {#if wide && !gen.open}
+    <div class="over" role="slider" tabindex="0" aria-label={tl('Bars of the clip')} aria-valuemin={1} aria-valuemax={barCount} aria-valuenow={barHere + 1}
+      style:--c={trackColor(col)} onpointerdown={overDown} onpointermove={overMove} onpointerup={overUp} onpointercancel={() => (overDrag = null)} onkeydown={overKey} use:pinch={true}>
+      <svg viewBox={`0 0 ${total} ${overview.height}`} preserveAspectRatio="none" aria-hidden="true">
+        {#each overview.notes as n}
+          <rect x={n.x} y={n.y + 0.1} width={Math.max(0.6, n.w - 0.15)} height="0.8" style:fill={n.color} />
         {/each}
-      </div>
-      <div class="body">
-        <div class="labels">
-          {#each rows as r, i}
-            {#if drum}
-              <button class="lab drum" class:own={!whole && i === 0} style:--c={colorOf(r.track)} aria-pressed={whole ? undefined : i === 0} disabled={(!whole && i === 0) || !!ghost}
-                aria-label={tl(r.label)} onclick={() => { void engine.audition(r.track, []); if (!whole) onDrum(r.track); }}><KindIcon kind={project.tracks[r.track].kind} preset={project.tracks[r.track].preset} size={16} /><small>{tl(r.label)}</small></button>
-            {:else}
-            <span class="lab" class:root={r.note !== null && melodic && ((r.note - project.key.root) % 12 + 12) % 12 === 0}>{r.label}</span>
-            {/if}
+      </svg>
+      {#each Array.from({ length: barCount }, (_, b) => b) as b}
+        <span class="bn" class:live={b === headBar} style:left={`${((b * 16) / total) * 100}%`} aria-hidden="true">{b + 1}</span>
+      {/each}
+      <i class="win" style:left={`${(left / (total * cellW)) * 100}%`} style:width={`${(visible / total) * 100}%`}></i>
+      {#if head >= 0}<i class="ph" style:left={`${(head / total) * 100}%`}></i>{/if}
+    </div>
+  {/if}
+
+  <div class="stage">
+    <div class="scroll" onscroll={onScroll} bind:this={scroller} bind:clientHeight={height} style:--cw={`${cellW}px`} style:--rh={`${ROW_H}px`}>
+      <div class="inner" style:width={`${LABEL_W + total * cellW}px`}>
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div class="ruler" class:picking={gen.open} style:height={`${RULER_H}px`}
+          onpointerdown={rulerDown} onpointermove={rulerMove} onpointerup={rulerUp} onpointercancel={() => (pick = null)}>
+          <span class="corner" aria-hidden="true"></span>
+          {#each Array.from({ length: total }, (_, i) => i) as i}
+            <span class="tick {gridLevel(i)}" class:in={!!gen.piece && i >= gen.piece[0] && i < gen.piece[1]}>{cellW < 9 && gridLevel(i) !== 'bar' ? '' : rulerLabel(i)}</span>
           {/each}
         </div>
-        <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <div
-          class="surface"
-          class:wide
-          class:stretch
-          bind:this={surface}
-          style:height={`${rows.length * ROW_H}px`}
-          style:width={`${total * cellW}px`}
-          style:--c={trackColor(col)}
-          onpointerdown={down}
-          onpointermove={move}
-          onpointerup={up}
-          onpointercancel={release}
-          oncontextmenu={(e) => e.preventDefault()}
-        >
-          {#each rows as r, i}
-            <div class="lane" class:own={drum && !whole && i === 0} style:top={`${i * ROW_H}px`}>
-              {#if !ghost && lenOf(r.track) < total}<i class="off" style:left={`${lenOf(r.track) * cellW}px`}></i>{/if}
-            </div>
-          {/each}
-          {#each Array.from({ length: total }, (_, i) => i) as i}
-            {#if i > 0}<i class="vline {gridLevel(i)}" style:left={`${i * cellW}px`}></i>{/if}
-          {/each}
-          {#each ghostBars as b}
-            <i class="ghost" style:--c={colorOf(rows[b.row].track)} style:left={`${b.step * cellW + 1}px`} style:top={`${b.row * ROW_H + 2}px`} style:width={`${b.len * cellW - 2}px`} style:opacity={0.6 + b.vel * 0.4}></i>
-          {/each}
-          {#each bars as b}
-            <i class="note" class:under={!!ghost} class:side={drum && !whole && b.row > 0} style:--c={colorOf(rows[b.row].track)} style:left={`${b.step * cellW + 1}px`} style:top={`${b.row * ROW_H + 2}px`} style:width={`${b.len * cellW - 2}px`} style:opacity={0.55 + b.vel * 0.45}></i>
-          {/each}
-          {#if gen.piece}
-            <!-- outside the piece is kept: it is shaded -->
-            <i class="keepout" style:left="0" style:width={`${gen.piece[0] * cellW}px`}></i>
-            <i class="keepout" style:left={`${gen.piece[1] * cellW}px`} style:width={`${(total - gen.piece[1]) * cellW}px`}></i>
-            <i class="pieceedge" style:left={`${gen.piece[0] * cellW}px`} style:width={`${(gen.piece[1] - gen.piece[0]) * cellW}px`}></i>
-          {/if}
-          {#if head >= 0}<i class="head" style:left={`${head * cellW + cellW / 2}px`}></i>{/if}
+        <div class="body">
+          <div class="labels">
+            {#each rows as r, i}
+              {#if drum}
+                <button class="lab drum" class:own={!whole && i === 0} style:--c={colorOf(r.track)} aria-pressed={whole ? undefined : i === 0} disabled={(!whole && i === 0) || !!ghost}
+                  aria-label={tl(r.label)} onclick={() => { void engine.audition(r.track, []); if (!whole) onDrum(r.track); }}><KindIcon kind={project.tracks[r.track].kind} preset={project.tracks[r.track].preset} size={16} /><small>{tl(r.label)}</small></button>
+              {:else}
+              <span class="lab" class:root={r.note !== null && melodic && ((r.note - project.key.root) % 12 + 12) % 12 === 0}>{r.label}</span>
+              {/if}
+            {/each}
+          </div>
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <div
+            class="surface"
+            class:wide
+            class:stretch
+            bind:this={surface}
+            style:height={`${rows.length * ROW_H}px`}
+            style:width={`${total * cellW}px`}
+            style:--c={trackColor(col)}
+            onpointerdown={down}
+            onpointermove={move}
+            onpointerup={up}
+            onpointercancel={release}
+            oncontextmenu={(e) => e.preventDefault()}
+            use:pinch={false}
+          >
+            {#each rows as r, i}
+              <div class="lane" class:own={drum && !whole && i === 0} style:top={`${i * ROW_H}px`}>
+                {#if !ghost && lenOf(r.track) < total}<i class="off" style:left={`${lenOf(r.track) * cellW}px`}></i>{/if}
+              </div>
+            {/each}
+            {#each Array.from({ length: total }, (_, i) => i) as i}
+              {#if i > 0 && (cellW >= 9 || gridLevel(i) !== 'step')}<i class="vline {gridLevel(i)}" style:left={`${i * cellW}px`}></i>{/if}
+            {/each}
+            {#each ghostBars as b}
+              <i class="ghost" style:--c={colorOf(rows[b.row].track)} style:left={`${b.step * cellW + 1}px`} style:top={`${b.row * ROW_H + 2}px`} style:width={`${b.len * cellW - 2}px`} style:opacity={0.6 + b.vel * 0.4}></i>
+            {/each}
+            {#each bars as b}
+              <i class="note" class:under={!!ghost} class:side={drum && !whole && b.row > 0} style:--c={colorOf(rows[b.row].track)} style:left={`${b.step * cellW + 1}px`} style:top={`${b.row * ROW_H + 2}px`} style:width={`${b.len * cellW - 2}px`} style:opacity={0.55 + b.vel * 0.45}></i>
+            {/each}
+            {#if gen.piece}
+              <!-- outside the piece is kept: it is shaded -->
+              <i class="keepout" style:left="0" style:width={`${gen.piece[0] * cellW}px`}></i>
+              <i class="keepout" style:left={`${gen.piece[1] * cellW}px`} style:width={`${(total - gen.piece[1]) * cellW}px`}></i>
+              <i class="pieceedge" style:left={`${gen.piece[0] * cellW}px`} style:width={`${(gen.piece[1] - gen.piece[0]) * cellW}px`}></i>
+            {/if}
+            {#if head >= 0}<i class="head" style:left={`${head * cellW + cellW / 2}px`}></i>{/if}
+          </div>
         </div>
       </div>
     </div>
+    <!-- how to write, while there is nothing written; it takes no room and no taps -->
+    {#if !hasClip(project, col, scene) && !gen.open}
+      <p class="teach">{stretch ? tl('Tap: add or remove. Drag right: longer. Hold: more.') : tl('Tap: add or remove. Hold: more.')}</p>
+    {/if}
   </div>
-  {#if !gen.open}<p class="hint">{wide && stretch ? tl('Tap: add or remove. Drag a note: longer. Swipe: scroll. Hold: more.') : melodic ? tl('Tap: add or remove. Drag right: longer. Hold: more.') : tl('Tap: add or remove. Hold: more.')}</p>{/if}
 </div>
+
+{#if menu === 'quant'}
+  <Sheet title={tl('Quantize')} onClose={() => (menu = null)}>
+    <QuantizeSlider {project} {store} {scene} tracks={col.tracks} />
+    <p class="hint">{tl('How far notes played off the grid are pulled onto it. It can be changed back at any time.')}</p>
+  </Sheet>
+{:else if menu === 'length'}
+  <Sheet title={tl('Clip length')} onClose={() => (menu = null)}>
+    <div class="pair">
+      {#each LENGTHS as n}
+        <button class:sel={shownLen === n} aria-pressed={shownLen === n} onclick={() => { setLen(n); menu = null; }}>{barsLabel(n)}</button>
+      {/each}
+    </div>
+  </Sheet>
+{:else if menu === 'more'}
+  <Sheet title={tl('Clip tools')} onClose={() => (menu = null)}>
+    {#if melodic}
+      <div class="pair">
+        <button disabled={fit || !room.down} onclick={() => (shift -= 1)}>▼ {tl('Octave down')}</button>
+        <button disabled={fit || !room.up} onclick={() => (shift += 1)}>▲ {tl('Octave up')}</button>
+      </div>
+    {/if}
+    <span class="lbl">{tl('Zoom')}</span>
+    <div class="seg" role="group" aria-label={tl('Zoom')}>
+      <button class:sel={!fit && span === 8} aria-pressed={!fit && span === 8} onclick={() => zoomTo(8)}>½</button>
+      <button class:sel={!fit && span === 16} aria-pressed={!fit && span === 16} onclick={() => zoomTo(16)}>{barsText(1)}</button>
+      <button class:sel={!fit && span === 32} aria-pressed={!fit && span === 32} disabled={total < 32} onclick={() => zoomTo(32)}>{barsText(2)}</button>
+      <button class:sel={fit} aria-pressed={fit} onclick={() => zoomTo(null)}>{tl('Whole clip')}</button>
+    </div>
+    <button class="mi" disabled={!canCopy || !!ghost} onclick={duplicate}><Icon name="copy" /> {tl('Duplicate below')}</button>
+    {#if col.tracks.length === 1}
+      <button class="mi" disabled={!canVary || !!ghost} onclick={vary}><Icon name="spark" /> {tl('4 variations below')}</button>
+    {/if}
+    <button class="mi danger" disabled={!hasClip(project, col, scene) || !!ghost} onclick={() => { menu = null; eraseAll(); }}><Icon name="close" /> {tl('Erase all')}</button>
+  </Sheet>
+{/if}
 
 <style>
   .clip { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
-  .tools { display: flex; align-items: center; gap: 4px; padding: 6px 8px; background: var(--surface-1); border-bottom: 1px solid var(--surface-0); }
-  /* no room on the narrowest phones: there the clip's hold menu deletes it */
-  @media (max-width: 380px) { .erase { display: none !important; } }
-  .seg { margin-right: auto; }
-  .seg button { min-width: 36px; min-height: 44px; padding: 0 8px; white-space: nowrap; font-size: var(--fs-label); }
-  .ic { min-width: 44px; min-height: 44px; }
-  .ic svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-  .bars { flex: 0 0 auto; display: flex; gap: 2px; padding: 0 8px 4px var(--lw); background: var(--surface-1); }
-  .bars button { flex: 1; min-width: 0; padding: 0; color: var(--text-2); }
-  .bars .here { background: var(--surface-3); color: var(--text-1); font-weight: 700; }
-  .bars .live { box-shadow: inset 0 -3px 0 var(--now); }
-  .quant { padding: 0 12px; background: var(--surface-1); }
-  .empty { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; font-size: var(--fs-label); color: var(--text-2); background: var(--surface-1); }
-  .make { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 0 16px; border-radius: 999px; font-weight: 600; color: var(--on-text); background: var(--on); }
+  /* the whole clip: 44 px for a thumb */
+  .over { position: relative; flex: 0 0 44px; height: 44px; margin: 0 8px 4px; border-radius: var(--r-cell); background: var(--well); overflow: hidden; touch-action: none; cursor: pointer; }
+  .over svg { position: absolute; left: 0; top: 14px; width: 100%; height: 28px; display: block; }
+  .bn { position: absolute; top: 1px; padding-left: 4px; font-size: var(--fs-caption); line-height: 14px; color: var(--text-2); border-left: 1px solid var(--border); height: 100%; pointer-events: none; }
+  .bn:first-of-type { border-left: 0; }
+  .bn.live { color: var(--now); }
+  .win { position: absolute; top: 0; bottom: 0; box-sizing: border-box; border: 2px solid var(--text-1); border-radius: var(--r-cell); background: color-mix(in srgb, var(--text-1) 8%, transparent); pointer-events: none; }
+  .ph { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--now); pointer-events: none; }
+  .stage { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .teach {
+    position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); margin: 0; padding: 6px 12px;
+    border-radius: 999px; background: color-mix(in srgb, var(--surface-1) 92%, transparent); font-size: var(--fs-label); color: var(--text-2); text-align: center; pointer-events: none; z-index: 3;
+  }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .pair button { min-height: 52px; font-size: var(--fs-title); }
+  .lbl { font-size: var(--fs-label); color: var(--text-2); }
+  .mi { display: flex; align-items: center; gap: 10px; justify-content: flex-start; min-height: 52px; font-size: var(--fs-title); text-align: left; }
   .scroll { flex: 1 1 auto; overflow: auto; min-height: 0; overscroll-behavior: contain; background: var(--surface-0); }
   .inner { position: relative; }
   .ruler { position: sticky; top: 0; z-index: 3; display: flex; background: var(--surface-1); border-bottom: 1px solid var(--surface-0); }
   .corner { position: sticky; left: 0; flex: 0 0 var(--lw); background: var(--surface-1); z-index: 1; }
-  .tick { flex: 0 0 var(--cw); font-size: var(--fs-caption); color: var(--text-2); line-height: 30px; padding-left: 2px; white-space: nowrap; overflow: visible; font-variant-numeric: tabular-nums; }
+  .tick { flex: 0 0 var(--cw); font-family: var(--mono); font-size: var(--fs-caption); letter-spacing: -.02em; color: var(--text-2); line-height: 30px; padding-left: 2px; white-space: nowrap; overflow: visible; }
   .tick.step { color: transparent; }
   .body { display: flex; }
   .labels { position: sticky; left: 0; z-index: 2; flex: 0 0 var(--lw); background: var(--surface-1); }
@@ -486,7 +616,4 @@
   .keepout { position: absolute; top: 0; bottom: 0; background: rgba(0, 0, 0, .35); pointer-events: none; z-index: 2; }
   .pieceedge { position: absolute; top: 0; bottom: 0; box-shadow: inset 2px 0 0 var(--c), inset -2px 0 0 var(--c); pointer-events: none; z-index: 2; }
   .head { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text-1); pointer-events: none; }
-  /* the roll's only teaching line: --text-2 (AA on every surface), never the disabled grey */
-  .hint { margin: 0; padding: 6px 12px; font-size: var(--fs-label); color: var(--text-2); background: var(--surface-1); }
-  @media (orientation: landscape) and (max-height: 500px) { .hint { display: none; } }
 </style>

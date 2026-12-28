@@ -80,5 +80,5 @@
   .row { display: grid; grid-template-columns: 6.5em 1fr; align-items: center; gap: 8px; min-height: var(--ctl); }
   .row.three { grid-template-columns: 6.5em 1fr 4.6em; }
   .name { font-size: var(--fs-body); color: var(--text-2); }
-  output { font-size: var(--fs-body); text-align: right; font-variant-numeric: tabular-nums; }
+  output { text-align: right; }
 </style>

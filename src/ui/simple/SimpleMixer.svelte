@@ -30,6 +30,9 @@
     return () => cancelAnimationFrame(raf);
   });
   const level = (c: Column) => Math.max(0, ...c.tracks.map((t) => levels[t] ?? 0));
+  /** not heard: muted, or another one is on solo */
+  const soloing = $derived(project.tracks.some((t) => t.solo));
+  const unheard = (c: Column) => columnMuted(project, c) || (soloing && !c.tracks.some((t) => project.tracks[t].solo));
 
   /** the folded drums keep their balance, also over a trip to the bottom: there it cannot be read from the faders any more */
   let balance: { id: string; of: number[] } | null = null;
@@ -83,10 +86,12 @@
     {#each cols as c (c.id)}
       {@const vol = columnVol(project, c)}
       {@const muted = columnMuted(project, c)}
-      <div class="col" style:--c={color(c)} class:muted>
-        <span class="head" style:color={color(c)} title={name(c)}><KindIcon kind={c.kind} preset={project.tracks[c.tracks[0]].preset} size={26} /><small>{name(c)}</small></span>
-        <button class="ms" class:on={muted} aria-pressed={muted} onclick={() => mute(c)} aria-label={tl('Mute {name}', { name: name(c) })}>M</button>
-        <button class="ms solo" class:on={columnSolo(project, c)} aria-pressed={columnSolo(project, c)} onclick={() => solo(c)} aria-label={tl('Solo {name}', { name: name(c) })}>S</button>
+      <div class="col" style:--c={color(c)} class:silent={unheard(c)}>
+        <span class="head" style:color={color(c)} title={name(c)}><KindIcon kind={c.kind} preset={project.tracks[c.tracks[0]].preset} size={24} /><small>{name(c)}</small></span>
+        <div class="msrow">
+          <button class="ms" class:on={muted} aria-pressed={muted} onclick={() => mute(c)} aria-label={tl('Mute {name}', { name: name(c) })}>M</button>
+          <button class="ms" class:on={columnSolo(project, c)} aria-pressed={columnSolo(project, c)} onclick={() => solo(c)} aria-label={tl('Solo {name}', { name: name(c) })}>S</button>
+        </div>
         <div
           class="fader"
           role="slider"
@@ -110,10 +115,12 @@
       </div>
     {/each}
   </div>
-  <button class="more auto" disabled={mixing.busy} aria-busy={mixing.busy} onclick={() => autoMix(store)}>{mixing.busy ? tl('Listening…') : tl('Balance the mix')}</button>
-  <button class="more" onclick={() => (pumping = true)}>{tl('Sidechain')} ›</button>
+  <div class="extra">
+    <button class="more auto" disabled={mixing.busy} aria-busy={mixing.busy} onclick={() => autoMix(store)}>{mixing.busy ? tl('Listening…') : tl('Balance the mix')}</button>
+    <button class="more" onclick={() => (pumping = true)}>{tl('Sidechain')} ›</button>
+    <button class="more" onclick={onMore}>{tl('Pan, sends, sidechain, master, analyser')} ›</button>
+  </div>
   {#if pumping}<Sheet title={tl('Sidechain')} onClose={() => (pumping = false)}><PumpPanel {project} {store} {engine} /></Sheet>{/if}
-  <button class="more" onclick={onMore}>{tl('Pan, sends, sidechain, master, analyser')} ›</button>
 </div>
 
 <style>
@@ -122,19 +129,30 @@
   .col { flex: 1 0 max(88px, 25vw); display: flex; flex-direction: column; border-right: 1px solid var(--surface-0); min-width: 0; }
   /* more than fit: the next one peeks in, like on the clip grid */
   .many .col { flex-basis: clamp(88px, calc(100vw / 3.6), 128px); }
-  .head { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 6px; background: var(--surface-1); }
+  .head { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 4px 2px; background: var(--surface-1); }
   .head small { font-size: var(--fs-caption); color: var(--text-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ms { flex: 0 0 auto; min-height: 64px; border: 0; border-radius: 0; border-top: 1px solid var(--surface-0); background: var(--surface-1); color: var(--text-2); font-size: var(--fs-title); font-weight: 700; }
+  .msrow { flex: 0 0 auto; display: flex; gap: 1px; border-top: 1px solid var(--surface-0); }
+  .ms { flex: 1 1 0; min-width: 0; min-height: 48px; padding: 0; border: 0; border-radius: 0; background: var(--surface-1); color: var(--text-2); font-size: var(--fs-title); font-weight: 700; }
   .ms.on { background: var(--on); color: var(--on-text); }
-  .ms.solo.on { background: var(--on); color: var(--on-text); }
   .fader { position: relative; flex: 1 1 auto; min-height: 160px; background: var(--surface-2); border-top: 1px solid var(--surface-0); touch-action: pan-x; overflow: hidden; cursor: ns-resize; }
   .fader:focus-visible { outline-offset: -2px; }
   .fill { position: absolute; left: 0; right: 0; bottom: 0; background: color-mix(in srgb, var(--c) 75%, var(--surface-1)); }
-  .muted .fill { background: color-mix(in srgb, var(--c) 25%, var(--surface-2)); }
+  /* a track that is not heard keeps its colour, at 30 % */
+  .silent .fill { background: color-mix(in srgb, var(--c) 30%, var(--surface-2)); }
+  .silent .head { opacity: .55; }
   .zero { position: absolute; left: 0; right: 0; height: 1px; background: rgba(255, 255, 255, .35); }
   .meter { position: absolute; left: 50%; bottom: 0; width: 6px; margin-left: -3px; background: rgba(255, 255, 255, .55); border-radius: 3px 3px 0 0; transition: height 60ms linear; }
   /* white on a dark pill: legible over the fill, over the empty track and in both themes */
-  .db { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 2px 8px; border-radius: 999px; background: rgba(0, 0, 0, .72); color: #fff; white-space: nowrap; font-size: var(--fs-body); font-variant-numeric: tabular-nums; pointer-events: none; }
+  .db { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 2px 8px; border-radius: 999px; background: rgba(0, 0, 0, .72); color: #fff; white-space: nowrap; font-family: var(--mono); font-size: var(--fs-caption); letter-spacing: -.02em; pointer-events: none; }
+  .extra { flex: 0 0 auto; display: flex; flex-direction: column; }
   .auto { font-weight: 600; }
-  .more { flex: 0 0 auto; min-height: 48px; border: 0; border-radius: 0; border-top: 1px solid var(--surface-0); background: var(--surface-1); color: var(--text-2); }
+  .more { flex: 0 0 auto; min-height: 44px; border: 0; border-radius: 0; border-top: 1px solid var(--surface-0); background: var(--surface-1); color: var(--text-2); }
+  /* sideways the three keys share a row and the faders get the height */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .extra { flex-direction: row; }
+    .more { flex: 1 1 0; min-width: 0; padding: 0 6px; line-height: 1.15; font-size: var(--fs-label); }
+    .head { flex-direction: row; justify-content: center; gap: 6px; padding: 4px; }
+    .fader { min-height: 96px; }
+    .db { bottom: 4px; }
+  }
 </style>

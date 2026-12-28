@@ -32,7 +32,7 @@ export const sound = {
       h('Arpeggiator'),
       p('Chord and bell tracks have one: [[Off]], up, down, up and down, random. It plays **one note of the chord per step**. So put the same chord on several steps in a row, and they turn into a run.'),
       h('Key and transposing'),
-      p('[[Transpose pattern]] moves the part. With a scale chosen, one step is one degree of the key, so the part stays in key. The scale itself is in the top bar under [[Key]], on a phone in ⋯ → [[Tempo and key]].'),
+      p('[[Transpose pattern]] moves the part. With a scale chosen, one step is one degree of the key, so the part stays in key. The scale itself is in the top bar under the tempo, at [[Key]]; on a phone or tablet in ⋯ → [[Tempo and key]].'),
       p('Changing the key does not move notes that are already written. Set it before you write, or transpose the parts afterwards.'),
       h('Your own sounds'),
       p('[[+ Save current sound]] keeps the preset and the macros under a name, for all projects in this browser. A sound bred in [Evolve](evolve) can be kept the same way.'),
@@ -340,7 +340,7 @@ export const sound = {
       p('A curve belongs to a clip and repeats with it. Different clips of one track can hold different curves: the same bass, closed in the verse and opening in the build.'),
       h('Draw it'),
       steps(
-        'On a computer or a tablet select a clip and find [[Automation]] under its steps.',
+        'In the computer layout select a clip and find [[Automation]] under its steps.',
         'Choose what to move: volume, pan, sends, macros or any setting of any device. A ● in the list marks those that already have a curve.',
         'Tap to add a point, drag to move it.',
         'For an exact number select the point and use the [[Value]] slider.',

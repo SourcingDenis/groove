@@ -13,10 +13,8 @@
     onTarget: (t: number) => void;
     octave: number;
     onOctave: (o: number) => void;
-    /** phone: the instruments in one row that scrolls, so the pads start higher */
-    compact?: boolean;
   }
-  let { project, performer, target, onTarget, octave, onOctave, compact = false }: Props = $props();
+  let { project, performer, target, onTarget, octave, onOctave }: Props = $props();
 
   const playable = $derived(project.tracks.map((t, i) => ({ t, i })).filter(({ t }) => isMelodic(t.kind) || t.kind === 'sampler'));
   const track = $derived(target >= 0 ? project.tracks[target] : null);
@@ -73,7 +71,7 @@
 
 <svelte:window onpointerup={(e) => lift(e.pointerId)} onpointercancel={(e) => lift(e.pointerId)} />
 
-<div class="surface" class:compact>
+<div class="surface">
   <div class="targets" role="tablist" aria-label={tl('What to play')}>
     <button role="tab" class:sel={target < 0} aria-selected={target < 0} onclick={() => onTarget(-1)}>{tl('Pads')}</button>
     {#each playable as { t, i } (i)}
@@ -112,23 +110,11 @@
   .surface { display: flex; flex-direction: column; gap: 6px; }
   .targets { display: flex; flex-wrap: wrap; gap: 4px; }
   .targets button { flex: 1; min-width: 64px; }
-  .compact .targets { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .compact .targets::-webkit-scrollbar { display: none; }
-  .compact .targets button { flex: 1 0 auto; }
-  @media (max-width: 359px) { .compact .pads:not(.keys):not(.slices) { grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); } }
-  /* sideways: the octave beside the instruments and lower pads, so two rows of keys show at once */
-  @media (orientation: landscape) and (max-height: 500px) {
-    .compact { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
-    .compact .pads, .compact .hint { grid-column: 1 / -1; }
-    .compact .oct { min-width: 210px; }
-    .compact .pads:not(.slices) { grid-template-columns: repeat(8, minmax(0, 1fr)); }
-    .compact .pad { min-height: 48px; }
-  }
   .oct { display: flex; align-items: center; gap: 8px; font-size: var(--fs-body); }
   .oct span { flex: 1; text-align: center; }
   .pads { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; touch-action: none; }
   .pads.keys { grid-template-columns: repeat(6, 1fr); }
-  .pads:not(.keys):not(.slices) { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
+  .pads:not(.keys):not(.slices) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .pad { min-width: 0; min-height: 60px; padding: 0 2px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: none; }
   .pad.black { background: var(--key-black); }
   .pad.tonic { box-shadow: inset 0 -3px 0 var(--text-1); }

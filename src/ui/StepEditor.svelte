@@ -7,6 +7,7 @@
   import { isPoly, MACROS, type Key, type Step, type StepCond, type StepLocks, type Track } from '../model';
   import { canSlide } from '../engine/sequencer';
   import Slider from './Slider.svelte';
+  import { trackColor } from './color';
   import { sheetOpened } from './sheets';
 
   interface Props {
@@ -101,7 +102,7 @@
 
 <!-- the native dialog gives a focus trap, Escape, Android's Back and a backdrop -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<dialog class="sheet" onclose={onClose} onclick={(e) => { if (e.target === dialog) onClose(); }} aria-label={tl('Step {n}, {name}', { n: stepIndex + 1, name: track.name })} bind:this={dialog}>
+<dialog class="sheet" style:--c={trackColor(track)} onclose={onClose} onclick={(e) => { if (e.target === dialog) onClose(); }} aria-label={tl('Step {n}, {name}', { n: stepIndex + 1, name: track.name })} bind:this={dialog}>
   <div class="in">
   <div class="top">
     <strong>{track.name} · {tl('step {n}', { n: stepIndex + 1 })}</strong>

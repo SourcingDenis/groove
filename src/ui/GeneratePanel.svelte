@@ -16,6 +16,7 @@
   import { gen } from './simple/gen.svelte';
   import { notify } from './toast.svelte';
   import Slider from './Slider.svelte';
+  import { trackColor } from './color';
   import AcidPanel from './AcidPanel.svelte';
   import DrumPanel from './DrumPanel.svelte';
   import { sceneContext, type Role } from '../lab/build';
@@ -226,7 +227,7 @@
   import Hint from './Hint.svelte';
 </script>
 
-<div class="gen">
+<div class="gen" style:--c={trackColor(track)}>
   {#if taken && !cand}
     <p class="taken">{tl('This clip already has notes. Develop it, or generate into a new clip.')}</p>
     {#if next && onTrack}<button class="go" onclick={() => void goNext()}>{tl('Next: {part}', { part: tl(ROLE_LABEL[next]) })} ›</button>{/if}

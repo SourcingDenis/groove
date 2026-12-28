@@ -6,7 +6,7 @@ export const play = {
     summary: 'Play and record with your fingers, keys or a controller, and perform the track instead of clicking it.',
     keywords: 'live performance pads keyboard finger drumming xy kaoss fill stutter repeat mute midi controller capture retrospective record quantize motion tilt shake visuals vj count-in',
     blocks: [
-      p('[[Perform]] is the page for hands. On a computer and a tablet it is one page, on a phone four tabs: [[Pads]], [[Effects]], [[Scenes]] and [[Motion]].'),
+      p('[[Pads]] is the page for hands. On a phone or tablet tap it at the bottom: the instrument is chosen at the top, and below it are [[Pads]], [[Keys]], [[XY]] and [[Scenes]].'),
       h('Play and record'),
       steps(
         'Choose what to play: the drum pads, a keyboard in the key of the project, or the slices of the sampler.',
@@ -40,7 +40,7 @@ export const play = {
         'Before you start, turn on [[Record set]]: it writes a WAV of everything you hear.',
       ),
       h('Motion'),
-      p('On a phone with motion sensors press [[Turn on motion]]. [[Tilt]] moves the XY effect, a [[Knock]] on the phone or on the table plays the selected instrument, and [[Shake]] changes its sound. [[Calibrate]] takes the way you hold the phone now as the centre.'),
+      p('On a phone or tablet with motion sensors open [[XY]] under [[Pads]] and press [[Tilt]] (in the computer layout, [[Turn on motion]]). The tilt moves the XY effect, a [[Knock]] on the phone or on the table plays the chosen instrument, and [[Shake]] changes its sound. [[Calibrate]] takes the way you hold the phone now as the centre.'),
       h('MIDI'),
       p('It works in Chrome and Edge on a computer and on Android. Browsers on the iPhone do not support it.'),
       steps(
@@ -59,8 +59,9 @@ export const play = {
         'Press Play. Groove comes in at the start of the next bar.',
       ),
       p('Whoever changes the tempo changes it for all. If Groove is a little early or late, correct it with [[Shift Groove, ms]].'),
+      p('On a Mac, Groove Link also makes an iPhone a [controller for Live](controller).'),
       h('Visuals'),
-      p('[[Open visuals]] draws a picture that follows the sound. Choose the scene and the intensity, and switch to [[Full screen]] for a projector or for recording a video.'),
+      p('[[Visuals]] draws a picture that follows the sound: in the top bar on a computer, on [[Pads]] on a phone or tablet. Choose the scene and the intensity, and switch to [[Full screen]] for a projector or for recording a video.'),
       p('[[Board]] draws the track itself: the rings are your tracks in their colours, one turn is a bar, a note lights up while it sounds, and amber marks this moment. You can play the song from it. The buttons go away after two seconds without a movement, so the audience sees only the picture; the first touch brings them back.'),
       table(
         ['A part of the song', 'Press it to go there on the next bar. Press it again to change your mind. In Session these are the scenes.'],
@@ -70,11 +71,101 @@ export const play = {
         ['[[Break]]', 'While held, kick and bass are silent.'],
       ),
       p('None of this changes the project.'),
+      h('Visuals for any sound'),
+      p('Under the picture, choose what it follows. The sound is only drawn: it is not recorded, and nothing is sent.'),
+      table(
+        ['Groove', 'What Groove plays. This is where it starts.'],
+        ['[[Computer sound]]', 'Whatever the computer plays: Live, a DJ app, a video. The browser asks to share the screen: turn on sharing the system audio. It works in Chrome and Edge; on a Mac it takes Chrome 141 and macOS 14.2 or newer.'],
+        ['[[Audio input]]', 'A microphone, an audio interface, or a virtual cable such as BlackHole. On a phone it listens to the room.'],
+      ),
+      p('Groove does not know the notes of an outside sound, so the [[Board]] draws six parts of its spectrum as rings, and the loudness of the last 32 bars below. The beat comes from Ableton Link while it is on. Without it, press [[Tap]] in time, the first tap on the 1 of a bar.'),
+      p('[[Second screen]] on a computer opens a window with the picture alone. Drag it to the projector and double-click it for the whole screen, or capture the window in OBS. It follows the Groove window that opened it, with the scene chosen there.'),
       fix(
         ['Keys and pads sound late', 'Bluetooth headphones add 0.15 to 0.3 seconds, and no app can take that away. Use a cable or the speakers. [[Settings]] show the delay of your output. Recording allows for it, so notes played to the beat land on the beat.'],
         ['The computer keys do not play', 'The cursor is in a text field, or a window is open over the page. Click on an empty place.'],
         ['There is no Motion tab', 'This device or browser has no motion sensors.'],
         ['I pressed Capture and nothing happened', 'There is nothing to take yet: play a phrase first.'],
+        ['The picture does not move with the computer’s sound', 'Press [[Computer sound]] again and turn on the system audio in the window that asks what to share. Firefox and Safari share no sound: use Chrome or Edge.'],
+      ),
+    ],
+  },
+
+  controller: {
+    title: 'Your iPhone as a controller for Ableton Live',
+    summary: 'Live’s clips, pads, keys, knobs, an XY pad and scene buttons on the phone play Ableton Live on your Mac, through the small Groove Link program.',
+    keywords: 'ableton live controller iphone midi pads drum rack keys knobs xy scenes launch map qr code wifi mac groove link port remote clips session script control surface mixer volume mute solo arm macros',
+    blocks: [
+      p('On a Mac, Groove Link does more than Link: it serves a controller page to your iPhone and makes a MIDI port, “Groove”, that Live lists like a hardware controller. The phone needs nothing installed.'),
+      h('Set it up'),
+      steps(
+        'On the Mac open Settings → [[Ableton Link]] in Groove and press [[Download Groove Link]]. Unpack the file and open it. The first time macOS asks: System Settings → Privacy & Security → Open Anyway.',
+        'It opens a page with a QR code. Point the iPhone’s camera at it and open the link. The phone and the Mac have to be on the same network.',
+        'In Live open Settings → Link, Tempo & MIDI. Under MIDI Ports turn on Track and Remote for the input “Groove”.',
+        'On a Drum Rack track choose MIDI From: Groove, channel 10, and arm it. For a synth choose channel 1.',
+      ),
+      tip('Add the page to the Home Screen (Share → Add to Home Screen): next time it opens like an app, as long as Groove Link is running.'),
+      h('Live’s clips on the phone'),
+      p('A small script inside Live sends it to the phone: the [[Clips]] tab shows your tracks and scenes with their names and colours, and plays them. It needs no Max for Live.'),
+      steps(
+        'On the Mac, on Groove Link’s page, press [[Install in Live]].',
+        'Restart Live.',
+        'In Live open Settings → Link, Tempo & MIDI and choose Groove as a Control Surface. Leave its Input and Output at None.',
+      ),
+      table(
+        ['A clip', 'Tap: it starts as in Live, on the next bar. An empty slot stops its track, or records if the track is armed.'],
+        ['▶ at the left', 'Starts the whole scene.'],
+        ['■ under a track', 'Stops that track. The ■ at the top stops them all.'],
+        ['A track’s name, or holding a clip', 'Mute, solo, arm and volume, and eight knobs of the device chosen on that track: a rack’s macros, or its first parameters.'],
+      ),
+      p('With the script, ▶ and the tempo at the top of the phone are Live’s own. The phone shows the first 32 tracks and 64 scenes.'),
+      h('What each screen sends'),
+      table(
+        ['[[Pads]]', 'Sixteen pads from C1 to D#2, the notes of a Drum Rack, on channel 10. Higher up on a pad is louder.'],
+        ['[[Keys]]', 'A keyboard in the key and scale you choose, on channel 1. You can slide from key to key.'],
+        ['[[Knobs]]', 'Eight knobs (CC 20 to 27), an XY pad (CC 28 and 29) and eight scene buttons (notes 0 to 7), all on channel 16.'],
+      ),
+      h('Map knobs and scenes'),
+      steps(
+        'In Live press Cmd+M: everything that can be mapped lights up.',
+        'Click a control in Live, then turn a knob or press a scene button on the phone.',
+        'For the XY pad use [[Send X]] and [[Send Y]]: each moves one direction alone, so Live can tell them apart.',
+        'Press Cmd+M again.',
+      ),
+      h('Tempo, start and stop'),
+      p('Without the clips script, ▶ and the tempo at the top of the phone go through Ableton Link: in Live turn on Link and, to start and stop together, Start Stop Sync.'),
+      tip('With Link, whoever is there first sets the tempo. Turn it on in Live before the phone connects, or Live takes 120 BPM from the phone.'),
+      fix(
+        ['The phone can’t open the page', 'Check that both are on the same Wi-Fi, or turn on Personal Hotspot on the iPhone and plug it into the Mac with a cable. On the Mac’s page open [[The phone can’t open it?]] for a code with the network number. If macOS asks, let Groove Link receive connections.'],
+        ['Live does not list “Groove”', 'Turn on the IAC Driver in Audio MIDI Setup and start Groove Link from Terminal with --iac. In Live use the input “IAC Driver” instead.'],
+        ['No “Groove” among Control Surfaces', 'Restart Live after installing. If you moved your User Library, start Groove Link from Terminal with --user-library and its folder, and install again.'],
+        ['The iPhone’s screen goes off', 'Touch the page once after opening it. If it still goes off, set a longer Auto-Lock in the iPhone’s Settings while you play.'],
+        ['“This link is old”', 'The phone has an address from before. Scan the code on the Mac again.'],
+      ),
+    ],
+  },
+
+  'to-live': {
+    title: 'Groove plays into Ableton Live',
+    summary: 'Groove’s notes go straight into Live on your Mac, each track on a channel of its own, so Live’s instruments play your beat.',
+    keywords: 'ableton live midi out notes channel drum rack groove link port iac monitor silence mute latency early record arm',
+    blocks: [
+      p('With Groove Link on a Mac, what Groove plays also goes into its MIDI port, “Groove”, note by note, at the moment it is heard. You write the beat in Groove and Live’s instruments play it.'),
+      h('Set it up'),
+      steps(
+        'Open Groove Link and connect to it in Settings → [[Ableton Link]].',
+        'Turn on [[Play Groove’s notes into Live]]. Below it you see which channel each track is on.',
+        'In Live open Settings → Link, Tempo & MIDI and turn on Track for the input “Groove”.',
+        'On a MIDI track choose MIDI From: Groove and the channel, set Monitor to In, and put an instrument on it.',
+      ),
+      table(
+        ['[[All drums on channel 10, for one Drum Rack]]', 'Every drum comes on channel 10, on its General MIDI key: kick C1, snare D1, clap D#1, closed hat F#1, open hat A#1.'],
+        ['[[Silence Groove’s own synths and drums]]', 'Only Live is heard for them. Samples and recordings still sound in Groove.'],
+        ['[[Send early, ms]]', 'Live adds a little delay of its own. If Live sounds late, raise the number.'],
+      ),
+      p('To record it, arm the tracks in Live and press Record there. With Link on in both, the bars match. To have them start together, turn on [[Start and stop together]] here and Start Stop Sync in Live.'),
+      fix(
+        ['Nothing arrives in Live', 'Check that Groove Link runs on this Mac, that Monitor is In, and that the track listens to Groove on the channel Groove shows.'],
+        ['Every note arrives twice', 'Keep only one Groove tab connected.'],
       ),
     ],
   },
@@ -106,9 +197,9 @@ export const play = {
       steps(
         'Finish the [arrangement](arrangement). If it is empty, the current scene is rendered four times.',
         'Take off solo: you get exactly what you hear.',
-        'Press [[Record]] in the top bar → [[Render song to WAV]].',
+        'On a computer press [[Export]] in the top bar → [[Render song to WAV]].',
       ),
-      p('On a phone: ⋯ → [[Share and export]] → [[Make audio to share]], then share it or save it to the device.'),
+      p('On a phone or tablet: ⋯ → [[Share and export]] → [[Make audio to share]], then share it or save it to the device.'),
       h('Stems in another program'),
       steps(
         'Press [[Export stems (ZIP)]] and unpack the archive.',

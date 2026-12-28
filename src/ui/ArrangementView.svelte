@@ -4,6 +4,7 @@
   import Icon from './Icon.svelte';
   import { untrack } from 'svelte';
   import { trackIdeas, type TrackIdea } from '../trackideas';
+  import Popover from './Popover.svelte';
   import { doublePress } from './range';
   import { isDesktop } from './layout.svelte';
   import { densityFor } from './layout';
@@ -276,15 +277,64 @@
 </script>
 
 <section class="arr">
-  <div class="bar">
+  <!-- one line, wrapping where the room runs out: how it plays, what gets placed, how it is shaped -->
+  <div class="head">
     <button class="mode" class:sel={project.mode === 'arrangement'} aria-pressed={project.mode === 'arrangement'} disabled={!arr.length} onclick={toggleMode}>
       {project.mode === 'arrangement' ? tl('Arrangement: on') : tl('Arrangement: off')}
     </button>
-    <button class="fromb" disabled={!arr.length} onclick={() => onPlayFrom(songFrom ?? loop?.start ?? 0)}><Icon name="play" /> {tl('From bar {bar}', { bar: (songFrom ?? loop?.start ?? 0) + 1 })}</button>
-    {#if loop}<button class="fromb" onclick={() => store.arrSetLoop(null)} title={tl('Remove the loop')} aria-label={tl('Remove the loop')}>{tl('Loop {a}–{b}', { a: loop.start + 1, b: loop.start + loop.bars })} <Icon name="close" /></button>{/if}
+    <button disabled={!arr.length} onclick={() => onPlayFrom(songFrom ?? loop?.start ?? 0)}><Icon name="play" /> {tl('From bar {bar}', { bar: (songFrom ?? loop?.start ?? 0) + 1 })}</button>
+    {#if loop}<button onclick={() => store.arrSetLoop(null)} title={tl('Remove the loop')} aria-label={tl('Remove the loop')}>{tl('Loop {a}–{b}', { a: loop.start + 1, b: loop.start + loop.bars })} <Icon name="close" /></button>{/if}
     <span class="dim">{total ? tl('{n} bars', { n: total }) : tl('empty')}</span>
-    <button class="recarr" class:on={recArr} aria-pressed={recArr} onclick={toggleRecArr}><Icon name="record" /> {tl('Record launches')}</button>
-    <button class="clear danger" disabled={!arr.length} onclick={() => { store.arrClear(); sel = null; notifyUndo(tl('Arrangement cleared'), store); }}>{tl('Clear')}</button>
+
+    <div class="brush" role="group" aria-label={tl('Scene to place')}>
+      <button aria-label={tl('Previous scene')} disabled={brush <= 0} onclick={() => (brush = Math.max(0, brush - 1))}><Icon name="left" /></button>
+      <span class="scene">{scene(brush)}</span>
+      <button aria-label={tl('Next scene')} disabled={brush >= project.patterns.length - 1} onclick={() => (brush = Math.min(project.patterns.length - 1, brush + 1))}><Icon name="right" /></button>
+      <button class="add" onclick={append}>{tl('+ Add to end')}</button>
+    </div>
+
+    <div class="end">
+      <Popover label={tl('Shape the song')} kind="dialog" width={380} tour="arr-shape">
+        {#snippet face()}<Icon name="spark" /> {tl('Shape the song')} <Icon name="caret-down" />{/snippet}
+        {#snippet children()}
+          <div class="shape">
+            <select aria-label={tl('Length')} bind:value={size}>
+              {#each [16, 32, 64, 128] as n (n)}<option value={n}>{tl('{n} bars', { n })}</option>{/each}
+            </select>
+            <button onclick={fill} title={tl('Every clip plays through the whole length: then take things away')}>{tl('Fill everything')}</button>
+            <button onclick={layer} title={tl('Tracks come in one by one, then leave in reverse')}>{tl('Layering')}</button>
+          </div>
+          <div class="shape">
+            <select aria-label={tl('Form')} bind:value={form}>
+              <option value="dance">{tl('Build and drop')}</option>
+              <option value="song">{tl('Verse and chorus')}</option>
+              <option value="arc">{tl('Rise, peak, resolve')}</option>
+            </select>
+            <button onclick={sections}>{tl('Sections')}</button>
+          </div>
+          <div class="shape" role="group" aria-label={tl('Finish')}>
+            <select aria-label={tl('Ending')} bind:value={endKind}>
+              <option value="loop">{tl('Loop the last bar ×4')}</option>
+              <option value="strip">{tl('Strip down, one by one')}</option>
+              <option value="stop">{tl('Stop on one hit')}</option>
+            </select>
+            <button disabled={!total} onclick={addEnding}>{tl('Add ending')}</button>
+          </div>
+          <div class="shape">
+            <select aria-label={tl('One-off event')} bind:value={onceKind}>
+              <option value="vary">{tl('A bar that changes once')}</option>
+              <option value="drums">{tl('Drums out for a bar')}</option>
+              <option value="silence">{tl('A bar of silence')}</option>
+            </select>
+            <label class="at">{tl('bar')} <input type="number" min="1" max={Math.max(1, total)} bind:value={onceBar} /></label>
+            <button disabled={!total} onclick={addOnce}>{tl('Once')}</button>
+          </div>
+        {/snippet}
+      </Popover>
+      <button class:on={erase} aria-pressed={erase} onclick={() => { erase = !erase; sel = null; }}>{tl('Erase')}</button>
+      <button class="recarr" class:on={recArr} aria-pressed={recArr} onclick={toggleRecArr}><Icon name="record" /> {tl('Record launches')}</button>
+      <button class="danger" disabled={!arr.length} onclick={() => { store.arrClear(); sel = null; notifyUndo(tl('Arrangement cleared'), store); }}>{tl('Clear')}</button>
+    </div>
   </div>
   {#if recArr}<p class="hint rec-hint">{playing ? tl('Recording: clips you launch in Clips are written here bar by bar, from bar 1.') : tl('Press Play and launch clips in Clips: they are written here bar by bar, from bar 1.')}</p>{/if}
 
@@ -316,42 +366,6 @@
     {/if}
   </div>
 
-  <div class="brush" role="group" aria-label={tl('Scene to place')}>
-    <button aria-label={tl('Previous scene')} disabled={brush <= 0} onclick={() => (brush = Math.max(0, brush - 1))}><Icon name="left" /></button>
-    <span class="scene">{scene(brush)}</span>
-    <button aria-label={tl('Next scene')} disabled={brush >= project.patterns.length - 1} onclick={() => (brush = Math.min(project.patterns.length - 1, brush + 1))}><Icon name="right" /></button>
-    <button class="add" onclick={append}>{tl('+ Add to end')}</button>
-  </div>
-
-  <div class="shape" role="group" aria-label={tl('Shape the song')} data-tour="arr-shape">
-    <select aria-label={tl('Length')} bind:value={size}>
-      {#each [16, 32, 64, 128] as n (n)}<option value={n}>{tl('{n} bars', { n })}</option>{/each}
-    </select>
-    <button onclick={fill} title={tl('Every clip plays through the whole length: then take things away')}>{tl('Fill everything')}</button>
-    <button onclick={layer} title={tl('Tracks come in one by one, then leave in reverse')}>{tl('Layering')}</button>
-    <select aria-label={tl('Form')} bind:value={form}>
-      <option value="dance">{tl('Build and drop')}</option>
-      <option value="song">{tl('Verse and chorus')}</option>
-      <option value="arc">{tl('Rise, peak, resolve')}</option>
-    </select>
-    <button onclick={sections}>{tl('Sections')}</button>
-    <button class="erase" class:on={erase} aria-pressed={erase} onclick={() => { erase = !erase; sel = null; }}>{tl('Erase')}</button>
-  </div>
-  <div class="shape" role="group" aria-label={tl('Finish')}>
-    <select aria-label={tl('Ending')} bind:value={endKind}>
-      <option value="loop">{tl('Loop the last bar ×4')}</option>
-      <option value="strip">{tl('Strip down, one by one')}</option>
-      <option value="stop">{tl('Stop on one hit')}</option>
-    </select>
-    <button disabled={!total} onclick={addEnding}>{tl('Add ending')}</button>
-    <select aria-label={tl('One-off event')} bind:value={onceKind}>
-      <option value="vary">{tl('A bar that changes once')}</option>
-      <option value="drums">{tl('Drums out for a bar')}</option>
-      <option value="silence">{tl('A bar of silence')}</option>
-    </select>
-    <label class="at">{tl('bar')} <input type="number" min="1" max={Math.max(1, total)} bind:value={onceBar} /></label>
-    <button disabled={!total} onclick={addOnce}>{tl('Once')}</button>
-  </div>
   {#if erase}<p class="hint">{tl('Erase: drag across a lane to cut those bars out of it. Arrange by taking away.')}</p>{/if}
 
   <div class="scroller" role="grid" aria-label={tl('Arrangement timeline')} bind:clientWidth={scrollW}>
@@ -429,10 +443,8 @@
 
 <style>
   .arr { --cell: var(--ctl); display: flex; flex-direction: column; gap: 6px; }
-  .bar { flex-wrap: wrap; }
-  .bar, .brush { display: flex; gap: 6px; align-items: center; }
-  .bar button, .brush button, .btns button { padding: 0 10px; }
-  .mode { flex: 1; }
+  .head, .brush, .end { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .head button, .btns button { padding: 0 10px; white-space: nowrap; }
   .ideas { display: flex; flex-direction: column; gap: 6px; }
   .ideas-head { display: flex; gap: 6px; flex-wrap: wrap; }
   .ideas-head button { padding: 0 10px; }
@@ -442,8 +454,9 @@
   .card-name { font-size: var(--fs-body); }
   .card svg { width: 100%; height: 56px; }
   .dim { color: var(--text-2); font-size: var(--fs-label); }
-  .scene { flex: 1 1 auto; max-width: 16em; min-width: 0; text-align: center; font-size: var(--fs-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .add { white-space: nowrap; margin-left: auto; }
+  .brush { flex-wrap: nowrap; margin-left: 12px; min-width: 0; }
+  .scene { min-width: 7em; max-width: 14em; text-align: center; font-size: var(--fs-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .end { margin-left: auto; }
   .scroller { overflow-x: auto; overscroll-behavior-x: contain; border-radius: var(--r-panel); background: var(--surface-1); }
   .grid { position: relative; display: grid; width: max-content; min-width: 100%; gap: 1px; background: var(--divider); }
   /* one bar plus its grid line, measured to fill the panel with bars */
@@ -455,15 +468,14 @@
   .num { touch-action: none; cursor: col-resize; user-select: none; -webkit-user-select: none; }
   .num.loop { background: color-mix(in srgb, var(--on) 26%, var(--surface-1)); color: var(--text-1); }
   .num.from { box-shadow: inset 4px 0 0 var(--on); color: var(--text-1); font-weight: 700; }
-  .fromb { white-space: nowrap; }
   .num.now { background: var(--on); color: var(--on-text); }
   .cell.grab { touch-action: none; cursor: grab; }
   .cell.grab.last { box-shadow: inset -5px 0 0 rgba(0, 0, 0, 0.35); cursor: ew-resize; }
   .cell.dragging { opacity: 0.45; }
   .cell.ghost { outline: 2px dashed var(--on); outline-offset: -2px; }
-  .recarr { white-space: nowrap; }
-  .shape { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-  .shape button { padding: 0 10px; }
+  .shape { display: flex; gap: 6px; align-items: center; padding: 4px; }
+  .shape select { flex: 1; min-width: 0; }
+  .shape button { padding: 0 10px; white-space: nowrap; }
   .at { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-label); color: var(--text-2); }
   .at input { width: 4.5em; }
   .mk { height: 22px; padding: 0; border: 0; border-radius: 0; background: var(--surface-1); font-size: var(--fs-label); color: var(--text-1); position: relative; overflow: visible; text-align: left; }

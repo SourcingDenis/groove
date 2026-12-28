@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultProject, track } from '../src/model';
-import { clipLen, clipTap, columnOf, columns, fitRows, followPage, hasClip, nextZoom, padNotes, rollRows, stepWidth, thumb, usedScenes, frameRows } from '../src/simple';
+import { clipLen, clipTap, columnOf, columns, fitRows, clampSpan, followPage, hasClip, padNotes, pinchSpan, rollRows, thumb, windowAt, usedScenes, frameRows, nextFree } from '../src/simple';
 import { Store } from '../src/store/store';
 import { plainProject } from './fixtures';
 
@@ -113,27 +113,42 @@ describe('simple interface: the rows of a song', () => {
 });
 
 describe('simple interface: taps on the grid', () => {
-  it('a clip opens on the second tap, whoever started it', () => {
-    expect(clipTap({ has: true, chosen: false, on: false })).toBe('launch');
-    expect(clipTap({ has: true, chosen: false, on: true })).toBe('pick');
-    expect(clipTap({ has: true, chosen: true, on: true })).toBe('open');
+  it('a clip launches on every tap, an empty slot opens', () => {
+    expect(clipTap(true)).toBe('launch');
+    expect(clipTap(false)).toBe('open');
   });
-  it('an empty slot opens at once', () => {
-    expect(clipTap({ has: false, chosen: false, on: false })).toBe('open');
+  it('"+" stands in one slot of a column: under its last clip', () => {
+    const s = new Store(plainProject());
+    const [kick, , , bass] = columns(s.get());
+    expect(nextFree(s.get(), kick)).toBe(1);
+    s.createClips(bass.tracks, 3);
+    expect(nextFree(s.get(), bass)).toBe(4);
+    s.deleteClips(kick.tracks, 0);
+    expect(nextFree(s.get(), kick)).toBe(0);
+  });
+  it('a column whose last scene is taken offers the first gap, a full one nothing', () => {
+    const p = plainProject();
+    const [kick] = columns(p);
+    p.patterns.forEach((pt, i) => { pt.has[0] = i !== 2; });
+    expect(nextFree(p, kick)).toBe(2);
+    p.patterns[2].has[0] = true;
+    expect(nextFree(p, kick)).toBe(-1);
   });
 });
 
 describe('simple interface: zoom and following the playhead', () => {
-  it('goes from a bar to half a bar to the whole clip and back', () => {
-    expect(nextZoom('bar')).toBe('half');
-    expect(nextZoom('half')).toBe('fit');
-    expect(nextZoom('fit')).toBe('bar');
+  it('two fingers zoom between half a bar and the whole clip', () => {
+    expect(pinchSpan(16, 100, 200, 64)).toBe(8);
+    expect(pinchSpan(16, 100, 400, 64)).toBe(8); // no closer
+    expect(pinchSpan(16, 200, 100, 64)).toBe(32);
+    expect(pinchSpan(16, 200, 10, 32)).toBe(32); // no more than there is
+    expect(pinchSpan(16, 200, 10, 128)).toBe(64); // eight bars would be a smear
+    expect(clampSpan(16, 12)).toBe(16);
   });
-  it('steps are wide enough for a thumb at half a bar', () => {
-    expect(stepWidth('bar', 346, 64)).toBe(21);
-    expect(stepWidth('half', 346, 64)).toBe(43);
-    expect(stepWidth('fit', 346, 32)).toBe(10);
-    expect(stepWidth('bar', 276, 16)).toBe(20);
+  it('the window stays inside the clip', () => {
+    expect(windowAt(-5, 16, 64)).toBe(0);
+    expect(windowAt(60, 16, 64)).toBe(48);
+    expect(windowAt(4, 16, 16)).toBe(0);
   });
   it('turns whole bars, or half bars when a bar does not fit', () => {
     expect(followPage(15, 16.4)).toBe(0);
