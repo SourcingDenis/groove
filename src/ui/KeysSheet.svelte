@@ -9,7 +9,7 @@
   let { onClose }: { onClose: () => void } = $props();
   const shown = $derived(SHORTCUTS.map((g) => ({ ...g, list: g.list.filter((k) => !k.live || feel.live) })));
   /** a command letter needs Shift while the letters play notes */
-  const label = (keys: string) => tl((keys === 'S' || keys === 'O') && feel.notes ? `Shift + ${keys}` : keys)
+  const label = (keys: string) => (keys === 'Delete' ? keys : tl((keys === 'S' || keys === 'O') && feel.notes ? `Shift + ${keys}` : keys)) // what is printed on the key
     .replace(/Mod/g, isMac ? '⌘' : 'Ctrl').replace(/Alt/g, isMac ? '⌥' : 'Alt');
 </script>
 
