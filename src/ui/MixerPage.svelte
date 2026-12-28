@@ -17,7 +17,7 @@
   import MixHelp from './MixHelp.svelte';
   import { trackColor } from './color';
 
-  let { project, store, engine, playing }: { project: Project; store: Store; engine: Engine; playing: boolean } = $props();
+  let { project, store, engine, playing, selTrack = -1, onTrack, onFill }: { project: Project; store: Store; engine: Engine; playing: boolean; /** the track the keys act on */ selTrack?: number; onTrack?: (track: number) => void; onFill?: (track: number, scene: number) => void } = $props();
   let pumping = $state(false);
 
   let levels = $state<number[]>([]);
@@ -78,13 +78,14 @@
     </div>
   {/if}
 
-  <MixHelp {store} {engine} {playing} />
+  <MixHelp {project} {store} {engine} {playing} {onFill} />
 
   <div class="board" style:--n={cols.length}>
     {#each cols as i}
       {@const t = project.tracks[i]}
       <div class="strip" class:quiet={!heard[i]} style:--c={color(i)}>
-        <span class="name" title={t.name}>{t.name}</span>
+        {#if onTrack}<button class="name pick" class:cur={i === selTrack} aria-pressed={i === selTrack} title={t.name} onclick={() => onTrack(i)}>{t.name}</button>
+        {:else}<span class="name" title={t.name}>{t.name}</span>{/if}
         {@render peak(peaks[i], t.name)}
         <Fader height={dense ? 'fill' : 200} peak={peaks[i]?.line} label={tl('Volume {name}', { name: t.name })} value={t.vol} level={levels[i] ?? 0} color={color(i)} onChange={(v) => store.setMix(i, 'vol', v)} />
         <button class="db" aria-label={tl('{name}: reset to 0 dB', { name: t.name })} onclick={() => store.setMix(i, 'vol', 0)}>{formatDb(t.vol)}</button>
@@ -137,6 +138,8 @@
   .strip { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 4px 2px; background: var(--surface-1); }
   .master { background: var(--surface-2); --key: var(--surface-3); --c: var(--text-2); }
   .name { font-size: var(--fs-label); font-weight: 600; line-height: 20px; height: 20px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--c); }
+  button.pick { min-height: 20px; padding: 0 4px; border: 0; border-radius: var(--r-cell); background: transparent; }
+  button.pick.cur { background: color-mix(in srgb, var(--c) 30%, var(--surface-1)); color: var(--text-1); }
   .db { padding: 0; font: 500 var(--fs-caption) var(--mono); letter-spacing: -.04em; }
   .peak { min-height: 24px; padding: 0; background: transparent; font: 500 var(--fs-caption) var(--mono); letter-spacing: -.04em; color: var(--text-2); }
   .peak.over { background: var(--record); color: var(--on-record); font-weight: 700; }

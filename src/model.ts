@@ -172,6 +172,8 @@ export interface ArrBlock {
   /** bars from the start (a bar is 16 steps) */
   start: number;
   bars: number;
+  /** the bar of the clip the block begins with, when it was split off a longer one; none = the clip's beginning */
+  from?: number;
 }
 
 /** A labelled section start on the timeline. */

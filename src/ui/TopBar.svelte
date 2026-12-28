@@ -20,6 +20,10 @@
     musicKey: Key;
     loopOn: boolean;
     metro: boolean;
+    /** letters of the computer keyboard play notes; left out where there is no keyboard to speak of */
+    noteKeys?: boolean;
+    onNoteKeys?: () => void;
+    onKeys?: () => void;
     canUndo: boolean;
     canRedo: boolean;
     /** notes being recorded into the pattern */
@@ -85,6 +89,7 @@
     <button class="play" class:on={p.playing} onclick={p.onToggle} aria-label={p.playing ? tl('Stop') : tl('Play')}>{#if p.playing}<Icon name="stop" size={20} />{:else}<Icon name="play" size={20} />{/if}</button>
     {#if p.count !== null}<span class="count in" role="timer" aria-label={tl('Count-in {n}', { n: p.count })}>{p.count}</span>{:else}<span class="count" role="timer" aria-label={tl('Bar and beat')}>{counter}</span>{/if}
     <button class:on={p.loopOn} aria-pressed={p.loopOn} onclick={p.onLoop} aria-label={tl('Loop')} title={tl('Loop')}><Icon name="loop" size={18} /></button>
+    {#if p.onNoteKeys}<button class:on={p.noteKeys} aria-pressed={p.noteKeys} onclick={p.onNoteKeys} aria-label={tl('Letters play notes')} title={tl('Letters play notes (M). Off, they are commands: S solo, O metronome.')}><Icon name="keys" size={18} /></button>{/if}
     <RecordMenu recNotes={p.recNotes} recSet={p.recSet} busy={p.busy} onRecNotes={p.onRecNotes} canCapture={p.canCapture} onCapture={p.onCapture} onRecSet={p.onRecSet} />
     {#if recording}
       <span class="live" role="status" aria-label={tl('Recording {time}', { time: clock })}><i aria-hidden="true"></i>{clock}</span>
@@ -98,6 +103,7 @@
     {/if}
     <ExportMenu busy={p.busy} recSet={p.recSet} renderHint={p.renderHint} stemsHint={p.stemsHint} onShareLink={p.onShareLink} onRender={p.onRender} onStems={p.onStems} onRelease={p.onRelease} onLive={p.onLive} onDaw={p.onDaw} />
     <button class:on={p.visuals} aria-pressed={p.visuals} onclick={p.onVisuals} title={tl('Visuals')}><Icon name="spark" size={18} /><span class="word">&nbsp;{tl('Visuals')}</span></button>
+    {#if p.onKeys}<button onclick={p.onKeys} aria-haspopup="dialog" aria-label={tl('Keyboard shortcuts')} title={tl('Keyboard shortcuts (Shift + ?)')}><Icon name="help" size={18} /></button>{/if}
     <button data-tour="settings" onclick={p.onSettings} aria-haspopup="dialog" aria-label={tl('Settings')} title={tl('Settings')}><Icon name="settings" size={18} /></button>
   </div>
 </header>

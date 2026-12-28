@@ -9,7 +9,7 @@ import { clampLen } from '../pianoroll';
 import type { Captured } from '../live/capture';
 import type { SongPlan } from '../lab/guide';
 import { requantize, timing } from '../quantize';
-import { arrBars, BAR_STEPS, barOfClip, blocksAt, cleanMarks, emptyScene, eraseRange, fillAll, layering, stopHit, stripDown, MAX_BARS, moveBlock, placeBlock, recordBar, removeBlock, resizeBlock, skeleton, validLoop, type FormId } from '../arrangement';
+import { arrBars, BAR_STEPS, barOfClip, blocksAt, cleanMarks, clipBar, emptyScene, eraseRange, fillAll, layering, stopHit, stripDown, MAX_BARS, moveBlock, placeBlock, recordBar, removeBlock, resizeBlock, skeleton, splitBlock, validLoop, type FormId } from '../arrangement';
 import type { SongEdit } from '../parts';
 import { keepPlace } from '../history';
 import { findParam, movePoint, removePoint, setPoint, snapT } from '../automation';
@@ -22,7 +22,7 @@ import { hitsOf, roleOf, sceneContext, tiled, type Role } from '../lab/build';
 import type { PartTaste } from '../lab/critic';
 import { develop, type Developed, type Distance } from '../lab/develop';
 import { gatherBeat } from '../lab/kit';
-import { type ArpMode, type ArrBlock, type ArrLoop, type Mark, type DeviceKind, type Follow, isMelodic, isPoly, type Key, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, hit, LENGTHS, type Lfo, type Project, type SoundParams, type Step, type StepLocks, type Track } from '../model';
+import { type ArpMode, type ArrBlock, type ArrLoop, type Mark, type DeviceKind, type Envelope, type Follow, isMelodic, isPoly, type Key, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, hit, LENGTHS, type Lfo, type Project, type SoundParams, type Step, type StepLocks, type Track, type TrackKind } from '../model';
 
 type Listener = (p: Project) => void;
 const MAX_CLIP = Math.max(...LENGTHS);
@@ -44,6 +44,11 @@ const fitRow = (row: Step[], len: number): Step[] => Array.from({ length: len },
 const HISTORY_LIMIT = 100;
 /** Edits with the same key inside this window share one undo entry (slider drags). */
 const COALESCE_MS = 700;
+
+/** A clip taken out of its slot: it can be put into another one, also after its own was emptied. */
+export interface ClipCopy { track: number; kind: TrackKind; length: number; trackLen: number; steps: Step[]; auto: Envelope[]; follow: Follow | null }
+/** What a clip's steps hold: slices, notes or plain hits. A clip only makes sense on a track of its own group. */
+const clipGroup = (k: TrackKind) => (k === 'sampler' ? 'slices' : isMelodic(k) ? 'notes' : 'drum');
 
 /** A sample to play as an instrument. */
 export interface OwnSound { id: string; name: string; root?: number; loop?: boolean }
@@ -626,6 +631,67 @@ export class Store {
       dst.auto = (dst.auto ?? []).filter((e) => !tracks.includes(e.track)).concat(structuredClone((src.auto ?? []).filter((e) => tracks.includes(e.track))));
     });
     return to;
+  }
+
+  takeClip(track: number, scene: number): ClipCopy | null {
+    const pt = this.project.patterns[scene];
+    const t = this.project.tracks[track];
+    if (!t || !pt?.has[track]) return null;
+    return structuredClone({
+      track, kind: t.kind, length: pt.length, trackLen: pt.trackLen[track], steps: pt.steps[track],
+      auto: (pt.auto ?? []).filter((e) => e.track === track), follow: pt.follow?.[track] ?? null,
+    });
+  }
+
+  /** Whether the clip can stand on this track: drums on drums, notes on melodic tracks, slices on samplers. */
+  clipFits(c: ClipCopy, track: number): boolean {
+    const t = this.project.tracks[track];
+    return !!t && clipGroup(t.kind) === clipGroup(c.kind);
+  }
+
+  /**
+   * Puts clips into slots, over what is there, and empties the slots in `from` first (a move): one undo step.
+   * Nothing happens unless every clip fits its track.
+   */
+  putClips(list: { clip: ClipCopy; track: number; scene: number }[], from: { track: number; scene: number }[] = []): boolean {
+    if (!list.length || list.some((x) => !this.project.patterns[x.scene] || !this.clipFits(x.clip, x.track))) return false;
+    // in a sketch session nothing is lost: a move takes a clip away, and a paste may cover one
+    const covers = list.some((x) => this.project.patterns[x.scene].has[x.track]);
+    if ((from.length || covers) && this.sketching()) return false;
+    this.edit((p) => {
+      const clear = (track: number, scene: number) => {
+        const pt = p.patterns[scene];
+        pt.has[track] = false;
+        pt.steps[track] = Array.from({ length: pt.length }, emptyStep);
+        pt.trackLen[track] = pt.length;
+        if (pt.auto) pt.auto = pt.auto.filter((e) => e.track !== track);
+        if (pt.follow) pt.follow[track] = null;
+      };
+      for (const x of from) clear(x.track, x.scene);
+      for (const { clip, track, scene } of list) {
+        const pt = p.patterns[scene];
+        clear(track, scene);
+        growTo(pt, clip.trackLen);
+        pt.has[track] = true;
+        pt.steps[track] = fitRow(structuredClone(clip.steps), pt.length);
+        pt.trackLen[track] = Math.min(clip.trackLen, pt.length);
+        // a curve of a device belongs to the track that has the device
+        const auto = clip.auto.filter((e) => track === clip.track || !/^[a-z]:/.test(e.param)).map((e) => ({ ...structuredClone(e), track }));
+        if (auto.length) pt.auto = [...(pt.auto ?? []), ...auto];
+        if (clip.follow) (pt.follow ??= p.tracks.map(() => null))[track] = { ...clip.follow };
+      }
+    });
+    return true;
+  }
+
+  /** The clips that play (a scene per track, null = silent) as a scene of their own: the first empty one after the current. Returns it, or -1. */
+  captureScene(playing: (number | null)[]): number {
+    const { patterns, current } = this.project;
+    const clips = playing.flatMap((s, track) => { const clip = s === null ? null : this.takeClip(track, s); return clip ? [{ clip, track }] : []; });
+    if (!clips.length) return -1;
+    const scene = patterns.map((_, k) => (current + 1 + k) % patterns.length).find((i) => patterns[i].has.every((h) => !h)) ?? -1;
+    if (scene < 0) return -1;
+    return this.putClips(clips.map((x) => ({ ...x, scene }))) ? scene : -1;
   }
 
   /** Loop length of the clips of `tracks` in `scene` (16 / 32 / 64 / 128); the scene grows to fit, other tracks keep theirs. */
@@ -1274,6 +1340,14 @@ export class Store {
     this.edit((p) => { p.arr = resizeBlock(p.arr, track, start, bars); });
   }
 
+  /** Cuts the block of `track` in two at the start of bar `at`; the song sounds as before. False when there is nothing to cut. */
+  arrSplit(track: number, at: number): boolean {
+    const next = splitBlock(this.project.arr, track, at);
+    if (next === this.project.arr) return false;
+    this.edit((p) => { p.arr = splitBlock(p.arr, track, at); });
+    return true;
+  }
+
   /** Another scene's clip in the same block slot. */
   arrSetScene(track: number, start: number, scene: number) {
     if (!this.project.patterns[scene]) return;
@@ -1482,7 +1556,7 @@ export class Store {
       pt.length = BAR_STEPS;
       for (const b of playing) {
         const src = p.patterns[b.scene];
-        const bar = barOfClip(src.steps[b.track], src.trackLen[b.track] ?? src.length, at - 1 - b.start);
+        const bar = barOfClip(src.steps[b.track], src.trackLen[b.track] ?? src.length, clipBar(b, at - 1));
         pt.steps[b.track] = kind === 'stop' ? stopHit(bar, isMelodic(p.tracks[b.track].kind)) : bar;
         pt.trackLen[b.track] = BAR_STEPS;
         pt.has[b.track] = true;
@@ -1518,7 +1592,7 @@ export class Store {
       const rng = mulberry32(seed);
       for (const b of hit) {
         const src = p.patterns[b.scene];
-        const one = barOfClip(src.steps[b.track], src.trackLen[b.track] ?? src.length, bar - b.start);
+        const one = barOfClip(src.steps[b.track], src.trackLen[b.track] ?? src.length, clipBar(b, bar));
         pt.steps[b.track] = mutate(one, BAR_STEPS, 'any', rng, p.key, isMelodic(p.tracks[b.track].kind)).row;
         pt.trackLen[b.track] = BAR_STEPS;
         pt.has[b.track] = true;

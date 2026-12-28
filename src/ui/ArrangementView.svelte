@@ -6,13 +6,15 @@
   import { trackIdeas, type TrackIdea } from '../trackideas';
   import Popover from './Popover.svelte';
   import { doublePress } from './range';
+  import { keysFree, usesArrows } from './keys';
+  import { copyDrag, feel } from './feel.svelte';
   import { isDesktop } from './layout.svelte';
   import { densityFor } from './layout';
   import { tl } from '../i18n.svelte';
-  import type { Project } from '../model';
+  import type { ArrBlock, Project } from '../model';
   import type { Store } from '../store/store';
   import type { Engine, PlayPosition } from '../engine/engine';
-  import { arrBars, blockAt, blockEnd, clipBars, loopBetween, MAX_BARS, skeleton, validLoop, type FormId } from '../arrangement';
+  import { arrBars, blockAt, blockEnd, clipBar, clipBars, loopBetween, MAX_BARS, skeleton, validLoop, type FormId } from '../arrangement';
 
   interface Props {
     project: Project;
@@ -24,9 +26,19 @@
     songFrom: number | null;
     onSongFrom: (bar: number | null) => void;
     onPlayFrom: (bar: number) => void;
+    /** launches are being written here */
+    recArr: boolean;
+    onRecArr: () => void;
+    /** the loop on or off, when no block is selected */
+    onLoop: () => void;
+    /** the track the keys act on (mute, solo), chosen by its name or a block */
+    selTrack: number;
+    onTrack: (track: number) => void;
   }
-  let { project, store, engine, pos, playing, songFrom, onSongFrom, onPlayFrom }: Props = $props();
+  let { project, store, engine, pos, playing, songFrom, onSongFrom, onPlayFrom, recArr, onRecArr, onLoop, selTrack, onTrack }: Props = $props();
 
+  /** the mouse of Ableton Live: a click on an empty bar sets where Play starts, a double click places a clip */
+  const live = $derived(feel.live && isDesktop());
   let brush = $state(0);
   let sel = $state<{ track: number; start: number } | null>(null);
   let note = $state('');
@@ -45,10 +57,28 @@
   const nowBar = $derived(playing && project.mode === 'arrangement' ? pos.bar : -1);
   const scene = (i: number) => `${i + 1} · ${project.patterns[i]?.name ?? ''}`;
 
-  function tapCell(track: number, bar: number) {
+  // --- the cut: the bar clicked last, in a block or on the numbers; Ctrl+E splits the block there ---
+  let cutBar = $state<number | null>(null);
+  const cut = $derived.by(() => {
+    if (cutBar === null) return null;
+    const b = blockAt(arr, selBlock?.track ?? selTrack, cutBar);
+    return b && cutBar > b.start && (!selBlock || b === selBlock) ? { track: b.track, at: cutBar } : null;
+  });
+  function split() {
+    if (!cut) { note = tl('Click the bar of a block where it should be cut: any but its first.'); return; }
+    const { track, at } = cut;
+    if (!store.arrSplit(track, at)) return;
     note = '';
+    sel = { track, start: at };
+  }
+
+  function tapCell(track: number, bar: number, place = !live) {
+    note = '';
+    onTrack(track);
+    cutBar = bar;
     const b = blockAt(arr, track, bar);
     if (b) { sel = { track, start: b.start }; return; }
+    if (!place) { sel = null; onSongFrom(bar); return; }
     const pt = project.patterns[brush];
     if (!pt?.has[track]) {
       note = tl('Scene {n} has no clip on {name}.', { n: brush + 1, name: project.tracks[track].name });
@@ -64,7 +94,47 @@
     const { track, start, bars } = selBlock;
     const to = Math.max(0, Math.min(MAX_BARS - bars, start + d));
     store.arrMove(track, start, d);
+    cutBar = null;
     sel = { track, start: to };
+  }
+
+  // --- keys: the selected block is worked on as in the clip grid ---
+  let section: HTMLElement;
+  let copied: ArrBlock | null = null;
+  function key(e: KeyboardEvent) {
+    if (!keysFree(e, section) || e.altKey || e.shiftKey) return;
+    if (e.code.startsWith('Arrow') && usesArrows(e.target as HTMLElement | null)) return;
+    const b = selBlock;
+    const copy = () => { if (b) copied = { ...b }; };
+    const paste = () => {
+      if (!copied) return;
+      const { track } = copied;
+      const start = songFrom ?? (b && b.track === track ? blockEnd(b) : blockEnd(copied));
+      if (start >= MAX_BARS) return;
+      store.arrPlace({ ...copied, start });
+      sel = { track, start };
+      // the next one goes after it, not on top
+      if (songFrom !== null) onSongFrom(Math.min(MAX_BARS - 1, start + copied.bars));
+    };
+    const beside = (d: number) => {
+      if (!b) return;
+      for (let t = b.track + d; project.tracks[t]; t += d) {
+        const n = blockAt(arr, t, b.start) ?? arr.find((x) => x.track === t);
+        if (n) { sel = { track: t, start: n.start }; onTrack(t); return; }
+      }
+    };
+    const keys: Record<string, () => void> = e.ctrlKey || e.metaKey
+      ? {
+          KeyV: paste,
+          ...(b ? { KeyC: copy, KeyX: () => { copy(); remove(); }, KeyD: duplicate } : {}),
+          ...(b || cut || live ? { KeyE: split } : {}),
+          ...(live ? { KeyL: () => (b && !(loop && loop.start === b.start && loop.bars === b.bars) ? store.arrSetLoop({ start: b.start, bars: b.bars }) : onLoop()) } : {}),
+        }
+      : b
+        ? { ArrowLeft: () => move(-1), ArrowRight: () => move(1), ArrowUp: () => beside(-1), ArrowDown: () => beside(1), Delete: remove, Backspace: remove, Escape: () => (sel = null) }
+        : {};
+    const fn = keys[e.code];
+    if (fn) { e.preventDefault(); fn(); }
   }
 
   function duplicate() {
@@ -92,7 +162,7 @@
   // --- dragging the selected block: the body moves it, the last bar's right edge stretches it ---
   const CELL = $derived((densityFor(isDesktop()) === 'pointer' ? 24 : 44) + 1); // --ctl cell + 1 px gap
   const EDGE = 14;
-  let drag = $state<{ track: number; start: number; bars: number; x0: number; resize: boolean; d: number; id: number } | null>(null);
+  let drag = $state<{ track: number; start: number; bars: number; x0: number; resize: boolean; d: number; id: number; copy: boolean } | null>(null);
   let dragged = false;
   const ghost = $derived.by(() => {
     if (!drag || !drag.d) return null;
@@ -103,25 +173,32 @@
 
   function dragStart(e: PointerEvent, track: number, bar: number) {
     const b = blockAt(arr, track, bar);
-    if (!b || !sel || sel.track !== track || sel.start !== b.start) return;
+    if (!b || e.button > 0) return;
+    // a mouse takes a block at once; a finger selects it first, so that it can scroll
+    if (e.pointerType === 'mouse') sel = { track, start: b.start };
+    else if (!sel || sel.track !== track || sel.start !== b.start) return;
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const resize = bar === blockEnd(b) - 1 && e.clientX > r.right - EDGE;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    drag = { track, start: b.start, bars: b.bars, x0: e.clientX, resize, d: 0, id: e.pointerId };
+    drag = { track, start: b.start, bars: b.bars, x0: e.clientX, resize, d: 0, id: e.pointerId, copy: false };
     dragged = false;
   }
   function dragMove(e: PointerEvent) {
     if (!drag || e.pointerId !== drag.id) return;
     const d = Math.round((e.clientX - drag.x0) / CELL);
-    if (d !== drag.d) { drag = { ...drag, d }; dragged = true; }
+    const copy = !drag.resize && copyDrag(e);
+    if (d !== drag.d || copy !== drag.copy) { if (d !== drag.d) dragged = true; drag = { ...drag, d, copy }; }
   }
   function dragEnd(e: PointerEvent) {
     if (!drag || e.pointerId !== drag.id) return;
     const g = ghost;
-    const { track, start } = drag;
+    const { track, start, copy } = drag;
+    const b = blockAt(arr, track, start);
     drag = null;
     if (!g) return;
-    store.arrSet(track, start, g.start, g.bars);
+    cutBar = null;
+    if (copy && b) store.arrPlace({ ...b, start: g.start });
+    else store.arrSet(track, start, g.start, g.bars);
     sel = { track, start: g.start };
   }
   function cellClick(track: number, bar: number) {
@@ -251,22 +328,17 @@
     if (from === loopTo) {
       note = '';
       if (isDouble(from, e.timeStamp, e.clientX, e.clientY)) onPlayFrom(from);
-      else onSongFrom(from === songFrom && !playing ? null : from);
+      else {
+        const bar = from === songFrom && !playing ? null : from;
+        cutBar = bar;
+        onSongFrom(bar);
+      }
       return;
     }
     store.arrSetLoop(loopBetween(from, loopTo));
     // a loop is there to be heard from its start
     onSongFrom(null);
     note = '';
-  }
-
-  // --- recording Session launches onto the timeline ---
-  let recArr = $state(false);
-  $effect(() => { recArr = engine.recordingArrangement; });
-  function toggleRecArr() {
-    recArr = !recArr;
-    engine.setArrangementRecord(recArr);
-    if (recArr && project.mode === 'arrangement') store.setMode('session');
   }
 
   function toggleMode() {
@@ -276,7 +348,9 @@
   }
 </script>
 
-<section class="arr">
+<svelte:window onkeydown={key} />
+
+<section class="arr" bind:this={section}>
   <!-- one line, wrapping where the room runs out: how it plays, what gets placed, how it is shaped -->
   <div class="head">
     <button class="mode" class:sel={project.mode === 'arrangement'} aria-pressed={project.mode === 'arrangement'} disabled={!arr.length} onclick={toggleMode}>
@@ -332,7 +406,7 @@
         {/snippet}
       </Popover>
       <button class:on={erase} aria-pressed={erase} onclick={() => { erase = !erase; sel = null; }}>{tl('Erase')}</button>
-      <button class="recarr" class:on={recArr} aria-pressed={recArr} onclick={toggleRecArr}><Icon name="record" /> {tl('Record launches')}</button>
+      <button class="recarr" class:on={recArr} aria-pressed={recArr} onclick={onRecArr}><Icon name="record" /> {tl('Record launches')}</button>
       <button class="danger" disabled={!arr.length} onclick={() => { store.arrClear(); sel = null; notifyUndo(tl('Arrangement cleared'), store); }}>{tl('Clear')}</button>
     </div>
   </div>
@@ -385,7 +459,7 @@
           onclick={() => tapMark(bar)}>{#if m}<span>{m.label}</span>{/if}</button>
       {/each}
       {#each project.tracks as tr, track (track)}
-        <span class="name" style:--c="var(--clip-{tr.color})">{tr.name}</span>
+        <button class="name tr" class:cur={isDesktop() && track === selTrack} style:--c="var(--clip-{tr.color})" title={tr.name} onclick={() => onTrack(track)}>{tr.name}</button>
         {#each Array.from({ length: cols }, (_, i) => i) as bar (bar)}
           {@const b = blockAt(arr, track, bar)}
           <button
@@ -395,8 +469,9 @@
             class:last={b && blockEnd(b) - 1 === bar}
             class:cur={b && sel && sel.track === track && sel.start === b.start}
             class:ghost={inGhost(track, bar)}
-            class:dragging={!!drag && b && drag.track === track && drag.start === b.start}
+            class:dragging={!!drag && !drag.copy && b && drag.track === track && drag.start === b.start}
             class:grab={b && sel && sel.track === track && sel.start === b.start}
+            class:cut={cut?.track === track && cut.at === bar}
             class:now={bar === nowBar}
             class:wipe={inWipe(track, bar)}
             class:erasing={erase}
@@ -404,6 +479,7 @@
             style:--c="var(--clip-{tr.color})"
             aria-label={b ? tl('{name}, scene {n}, bar {bar}', { name: tr.name, n: b.scene + 1, bar: bar + 1 }) : tl('{name}, bar {bar}: empty', { name: tr.name, bar: bar + 1 })}
             onclick={() => cellClick(track, bar)}
+            ondblclick={() => { if (live && !erase && !b) tapCell(track, bar, true); }}
             onpointerdown={(e) => (erase ? wipeDown(e, track, bar) : dragStart(e, track, bar))}
             onpointermove={(e) => (erase ? wipeMove(e) : dragMove(e))}
             onpointerup={(e) => (erase ? wipeUp(e) : dragEnd(e))}
@@ -424,7 +500,7 @@
         <button type="button" onclick={() => (markBar = null)}>{tl('Cancel')}</button>
       </form>
     {:else if selBlock}
-      <output class="what">{project.tracks[selBlock.track].name} · {scene(selBlock.scene)} · {tl('bars {a}–{b}', { a: selBlock.start + 1, b: blockEnd(selBlock) })}</output>
+      <output class="what">{project.tracks[selBlock.track].name} · {scene(selBlock.scene)} · {tl('bars {a}–{b}', { a: selBlock.start + 1, b: blockEnd(selBlock) })}{#if selBlock.from}{' · '}{tl('from bar {n} of the clip', { n: (clipBar(selBlock, selBlock.start) % clipBars(project.patterns[selBlock.scene], selBlock.track)) + 1 })}{/if}</output>
       <div class="btns">
         <button aria-label={tl('Earlier scene')} onclick={() => store.arrSetScene(selBlock.track, selBlock.start, selBlock.scene - 1)} disabled={selBlock.scene <= 0}>{tl('Scene')} −</button>
         <button aria-label={tl('Later scene')} onclick={() => store.arrSetScene(selBlock.track, selBlock.start, selBlock.scene + 1)} disabled={selBlock.scene >= project.patterns.length - 1}>{tl('Scene')} +</button>
@@ -433,9 +509,11 @@
         <button aria-label={tl('Move earlier')} onclick={() => move(-1)} disabled={selBlock.start <= 0}><Icon name="left" /></button>
         <button aria-label={tl('Move later')} onclick={() => move(1)} disabled={blockEnd(selBlock) >= MAX_BARS}><Icon name="right" /></button>
         <button onclick={duplicate} disabled={blockEnd(selBlock) >= MAX_BARS}>{tl('Duplicate')}</button>
+        <button onclick={split} disabled={!cut} title={tl('Click the bar of a block where it should be cut: any but its first.')}>{tl('Split')}</button>
         <button class="danger" onclick={remove}>{tl('Delete')}</button>
       </div>
     {:else}
+      {#if live && !note}<p class="hint">{tl('Click an empty bar: Play starts there. Double-click it: the chosen scene’s clip goes there.')}</p>{/if}
       {#if note}<p class="hint">{note}</p>{/if}<Help article="arrangement" text={tl('Tap an empty bar to place the chosen scene’s clip there. Tap a block to edit it, then drag it to move or drag its right edge to stretch it. Tap a bar number to start from there, tap it twice to play at once, drag across the numbers to loop.')} />
     {/if}
   </div>
@@ -464,6 +542,8 @@
   .grid > * { background: var(--surface-1); }
   .corner, .name { position: sticky; left: 0; z-index: 1; }
   .name { display: flex; align-items: center; padding: 0 4px; height: var(--cell); font-size: var(--fs-label); border-left: 4px solid var(--c); overflow: hidden; white-space: nowrap; }
+  button.tr { min-height: 0; border-width: 0 0 0 4px; border-radius: 0; background: var(--surface-1); color: inherit; font-weight: 400; justify-content: flex-start; }
+  button.tr.cur { background: var(--surface-3); font-weight: 700; }
   .num { display: grid; place-items: center; height: 28px; color: var(--text-2); }
   .num { touch-action: none; cursor: col-resize; user-select: none; -webkit-user-select: none; }
   .num.loop { background: color-mix(in srgb, var(--on) 26%, var(--surface-1)); color: var(--text-1); }
@@ -496,9 +576,11 @@
   .cell.blk:not(.last) { margin-right: -1px; }
   .cell.now:not(.blk) { background: var(--surface-2); }
   .cell.now.blk { filter: brightness(1.25); }
+  /* where Ctrl+E cuts */
+  .cell.cut { background-image: repeating-linear-gradient(var(--on-track) 0 5px, transparent 5px 8px); background-size: 3px 100%; background-position: 4px 0; background-repeat: no-repeat; }
   .cell.cur { outline: 3px solid var(--on); outline-offset: -3px; z-index: 0; }
   .panel { min-height: 140px; display: flex; flex-direction: column; gap: 6px; }
   .what { font-size: var(--fs-body); }
-  .btns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .btns { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
   button:disabled { opacity: 0.4; }
 </style>

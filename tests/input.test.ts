@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { keyAction, noteTarget, notesFor, parseMidi, routeMidi, typing } from '../src/live/input';
+import { UK } from '../src/lang/uk';
+import { keyAction, noteTarget, notesFor, parseMidi, routeMidi, SHORTCUTS, typing } from '../src/live/input';
 import { defaultProject } from '../src/model';
 import { plainProject } from './fixtures';
 
@@ -18,9 +19,48 @@ describe('keyboard', () => {
     expect(key('KeyC')).toEqual({ type: 'capture' });
     expect(key('KeyC', { ctrlKey: true })).toBeNull(); // copy stays copy
     expect(key('Digit9')).toEqual({ type: 'pad', track: 8 });
-    expect(key('Digit0')).toBeNull();
+    expect(key('Digit0')).toEqual({ type: 'mute' });
     expect(key('KeyA', { altKey: true })).toBeNull();
-    expect(key('KeyS', { ctrlKey: true })).toBeNull(); // leave Ctrl+S to the browser
+    expect(key('KeyS', { ctrlKey: true })).toEqual({ type: 'save' }); // or the browser offers to save the page
+  });
+
+  const mode = (notes: boolean, live: boolean) => (code: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean }> = {}) =>
+    keyAction({ code, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...mods }, { notes, live });
+
+  it('letters are notes, and commands with Shift or when the notes are off', () => {
+    expect(key('KeyS')).toEqual({ type: 'note', semitone: 2 });
+    expect(key('KeyS', { shiftKey: true })).toEqual({ type: 'solo' });
+    expect(key('KeyO', { shiftKey: true })).toEqual({ type: 'metro' });
+    const off = mode(false, false);
+    expect(off('KeyS')).toEqual({ type: 'solo' });
+    expect(off('KeyO')).toEqual({ type: 'metro' });
+    expect(off('KeyA')).toBeNull();
+    expect(off('KeyZ')).toBeNull();
+    for (const k of [key, off]) {
+      expect(k('KeyM')).toEqual({ type: 'notekeys' });
+      expect(k('KeyB')).toEqual({ type: 'draw' });
+      expect(k('KeyR')).toEqual({ type: 'rec' });
+      expect(k('Digit0')).toEqual({ type: 'mute' });
+    }
+  });
+
+  it('takes keys from the browser only when they are Live’s', () => {
+    const live = mode(true, true);
+    const ctrl = { ctrlKey: true };
+    const both = { ctrlKey: true, shiftKey: true };
+    for (const [code, mods] of [['Tab', {}], ['F1', {}], ['F9', {}], ['F10', {}], ['KeyL', ctrl], ['KeyO', ctrl], ['KeyN', ctrl], ['KeyT', ctrl], ['Digit0', ctrl], ['KeyR', both], ['KeyT', both]] as const) {
+      expect(key(code, mods), code).toBeNull();
+      expect(live(code, mods), code).not.toBeNull();
+    }
+    expect(live('F3')).toEqual({ type: 'mute', track: 2 });
+    expect(live('Digit9', ctrl)).toEqual({ type: 'launchquant', steps: 16 });
+    expect(live('Tab', { shiftKey: true })).toBeNull(); // the way for the keyboard to reach the controls
+    expect(live('F5', ctrl)).toBeNull(); // a hard reload stays one
+    for (const code of ['KeyC', 'KeyV', 'KeyX', 'KeyD', 'KeyA', 'KeyW', 'KeyF']) expect(live(code, ctrl), code).toBeNull();
+  });
+
+  it('every shortcut on the sheet is written in both languages', () => {
+    for (const g of SHORTCUTS) for (const text of [g.title, ...g.list.map((k) => k.what)]) expect(text in UK, text).toBe(true);
   });
 
   it('only text fields are typed into: a slider, a list or a button leaves the keys to the app', () => {

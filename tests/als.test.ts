@@ -152,3 +152,23 @@ describe('live set', () => {
     expect(sampleFile(p, 0, 1)).toBe('01-Kick 02-a b.wav');
   });
 });
+
+describe('a split block', () => {
+  const clips = (p: Project) => [...liveSet(p, { song: new Map(), loops: new Map() }, 'X').matchAll(/<MidiClip Id="\d+" Time="(\d+)">.*?<\/MidiClip>/gs)]
+    .filter((m) => m[0].includes('CurrentEnd Value="8"') && m[1] === '4').map((m) => m[0]);
+  const split = (steps: Record<number, Partial<Step>>) => {
+    const p = withSteps(KICK, steps, 32);
+    p.patterns[0].length = 32;
+    p.arr = [{ track: KICK, scene: 0, start: 0, bars: 1 }, { track: KICK, scene: 0, start: 1, bars: 1, from: 1 }];
+    return p;
+  };
+  it('begins inside the loop', () => {
+    const [clip] = clips(split({ 0: {}, 20: {} }));
+    expect(clip).toContain('<StartRelative Value="4" />');
+    expect(clip).toContain('<LoopEnd Value="8" />');
+  });
+  it('writes out only its own bars when the clip cannot be a loop', () => {
+    const [clip] = clips(split({ 0: { cond: 'first' }, 20: {} }));
+    expect([...clip.matchAll(/MidiNoteEvent Time="([\d.]+)"/g)].map((m) => m[1])).toEqual(['1']);
+  });
+});

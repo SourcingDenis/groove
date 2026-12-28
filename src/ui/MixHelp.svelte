@@ -5,9 +5,13 @@
   import { Loudness, type Verdict } from '../engine/scope';
   import type { Store } from '../store/store';
   import Help from './Help.svelte';
+  import Balance from './Balance.svelte';
+  import type { Project } from '../model';
   import { autoMix, mixing } from './mixHelp.svelte';
 
-  let { store, engine, playing }: { store: Store; engine: Engine; playing: boolean } = $props();
+  let { project, store, engine, playing, onFill }: { project: Project; store: Store; engine: Engine; playing: boolean; onFill?: (track: number, scene: number) => void } = $props();
+
+  let checking = $state(false);
 
   let canvas: HTMLCanvasElement;
   const loud = new Loudness();
@@ -77,6 +81,7 @@
 <div class="mixhelp">
   <div class="row">
     <button class="go" disabled={mixing.busy} aria-busy={mixing.busy} onclick={() => autoMix(store)}>{mixing.busy ? tl('Listening…') : tl('Balance the mix')}</button>
+    <button class:sel={checking} aria-expanded={checking} onclick={() => (checking = !checking)}>{tl('What is missing')}</button>
     <canvas bind:this={canvas} aria-hidden="true"></canvas>
     <div class="num" title={tl('Loudness of the last three seconds')}><b>{say(now)}</b><small>LUFS</small></div>
     <div class="num" title={tl('Loudness since the start')}><b>{say(whole)}</b><small>{tl('whole')}</small></div>
@@ -84,6 +89,7 @@
   </div>
   <p class:bad={verdict === 'boom' || verdict === 'hot'} aria-live="polite">{verdict ? tl(WORDS[verdict]) : tl('Press ▶ to see how loud the mix is and whether the lows are in order.')}</p>
   {#if fresh}<p class="did">{fresh.join(' · ')}</p>{/if}
+  {#if checking}<Balance {project} {store} {onFill} />{/if}
 </div>
 
 <style>

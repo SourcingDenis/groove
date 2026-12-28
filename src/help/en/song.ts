@@ -80,6 +80,9 @@ export const song = {
       h('Let Groove do the first pass'),
       p('[[Balance the mix]] at the top of the mixer listens to every track alone and puts them in balance. It sets the faders, cuts lows that nobody needs, and lets the kick push the bass aside. The sounds themselves stay as they are, and a track that is already near its place is not touched.'),
       p('Below the button you see what it changed, track by track. One Undo takes all of it back. A fader pulled down to silence stays there. Then finish by ear:'),
+      h('See what is missing'),
+      p('[[What is missing]] beside it draws the scene on screen as five bars, from the sub to the highs. The frame on each is what is usual for the style you pick in [[Compare with]]. A bar above its frame is too much, one below is too little, and a tap on it says which track to turn down or up, or which part to write. The measurement leaves out the delay, the reverb and the master. It is a hint: a break is meant to be missing things.'),
+      p('Under the bars, [[Parts in each scene]] shows which scene has drums, bass, chords and melody. On a computer a tap on an empty place opens the generator for it.'),
       h('Balance in five minutes'),
       steps(
         'Pull all the faders down. Start the fullest scene.',

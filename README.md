@@ -333,6 +333,23 @@ polymetric part is seen leaving it. Each device starts, stops and switches its o
 scenes and, when there is an arrangement, plays the song from any part. The wires are the real routing (clock, the kick's side chain where a track is ducked, sound to
 the mixer), and a light runs along one on every hit (`engine.onHit`; not with reduced motion). A track without a clip waits as a button that opens the generator.
 
+**Mouse and keys** (`src/ui/feel.svelte.ts`, kept on the device; the switch is in Settings and on the shortcut sheet, Shift + ?, and is offered once).
+Keys are matched in `src/live/input.ts` (tested), which also holds the list the sheet shows.
+
+- *Groove*: a click draws a note and launches a clip. Keys that a browser has no use for work in both: letters are notes
+  until **M**, commands with Shift (S solo, O metronome); 0 mutes, B is the pencil, Ctrl/⌘ + S, U and `,`.
+- *As in Ableton Live*: a click selects, the triangle launches, a double click adds a note or a clip, a drag over an empty
+  part of the roll selects, a click on an empty bar sets where Play starts. Only here Groove takes keys away from the
+  browser (Tab, F1–F10, Ctrl/⌘ + R, L, O, 8, 9, 0…). Keys held for half a second are let go again, as in Live. Tab moves
+  the focus again as soon as the focus was moved with Shift + Tab. Ctrl/⌘ + N and T need the installed app.
+
+Arrows, Delete and copy / paste go to what was clicked last, the clips or the notes (`forClips`). Clips are dragged between
+slots, with Alt (in Live's feel Ctrl too) as a copy; a clip only lands on a track that can play it (`putClips`).
+
+Ctrl/⌘ + E (or **Split**) cuts an arrangement block at the bar clicked last, shown by a dashed line. The second half keeps
+`ArrBlock.from`, the bar of the clip it begins with, so a split does not change the sound; playing, the Board, endings and
+the Live export count from it (`clipBar`).
+
 A phone always gets the phone's interface (`isHandheld` in `src/ui/layout.ts`): the setting is hidden there and an old choice is
 ignored. It is known by its screen, so a browser with "Desktop site" on does not fool it; the page is still drawn tiny then, and
 `ShrunkNote.svelte` says where to turn that off.
