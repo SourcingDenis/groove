@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { MAKE_HASH } from './site/route';
   import { tl } from '../i18n.svelte';
   import type { Project } from '../model';
   import type { Library } from '../store/library';
@@ -29,6 +30,7 @@
 <Sheet title={tl('Project')} {onClose}>
   <button onclick={onAll}>{tl('All projects')}</button>
   <button onclick={onGuide}>{tl('Continue step by step')}</button>
+  <button onclick={() => (location.hash = MAKE_HASH)}>{tl('A track that writes itself')}</button>
   <ProjectsPanel {library} {project} version={libVersion} {onNew} />
   {#if store}
     {@const s = store}

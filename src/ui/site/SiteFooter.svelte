@@ -8,7 +8,7 @@
   import SignInCta from './SignInCta.svelte';
   import { features, stages } from './content';
   import { groups as helpGroups, ARTICLES } from '../../help';
-  import { APP_HASH, BEATS_HREF, DEVICES_HASH, featureHash, HELP_HASH, helpHash, HOW_HASH, howHash, START_HASH } from './route';
+  import { APP_HASH, BEATS_HREF, DEVICES_HASH, featureHash, HELP_HASH, helpHash, HOW_HASH, howHash, MAKE_HASH, PRIVACY_HASH, START_HASH } from './route';
 
   const REPO = 'https://github.com/SourcingDenis/groove';
   /** `onSame`: a link to the page that is already open changes no hash, so the site has to be told to scroll */
@@ -28,6 +28,11 @@
     <a href={START_HASH}>
       <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
       <span>{tl('Your first beat in five minutes')}</span>
+      <span class="go" aria-hidden="true">→</span>
+    </a>
+    <a href={MAKE_HASH}>
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 5h5v5H4zM10 9h5v5h-5zM16 13h4v5h-4z" /></svg>
+      <span>{tl('A track that writes itself')}</span>
       <span class="go" aria-hidden="true">→</span>
     </a>
   </div>
@@ -68,6 +73,7 @@
     <nav class="proj" aria-labelledby="ft-proj">
       <h2 id="ft-proj">{tl('Project')}</h2>
       <ul>
+        <li><a href={PRIVACY_HASH}>{tl('Privacy')}</a></li>
         <li><a href={DEVICES_HASH}>{tl('Devices for Ableton Live')}</a></li>
         <li><a href={REPO} target="_blank" rel="noopener">{tl('Source code on GitHub')} <span aria-hidden="true">↗</span></a></li>
         <li><a href="{REPO}/issues" target="_blank" rel="noopener">{tl('Report a problem')} <span aria-hidden="true">↗</span></a></li>

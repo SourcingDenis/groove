@@ -3,7 +3,7 @@
   import { features, stages } from './content';
   import { i18n } from '../../i18n.svelte';
   import { FEATURE_ARTICLES, loadArticles, type Articles } from '../../help';
-  import { APP_HASH, featureHash, helpHash } from './route';
+  import { APP_HASH, featureHash, helpHash, MAKE_HASH } from './route';
   import Glyph from './Glyph.svelte';
   import { signInFirst } from '../../connect/account.svelte';
   import { inApp } from './inapp';
@@ -41,7 +41,10 @@
       <p class="kicker">{stage.n} · {stage.title} · {stage.text}</p>
       <h1>{f.title}</h1>
       <p class="lead">{f.lead}</p>
-      <SignInCta />
+      <div class="ways">
+        <SignInCta />
+        {#if f.id === 'generate'}<a class="btn big" href={MAKE_HASH}>{tl('Try it right here')} →</a>{/if}
+      </div>
     </div>
     <div class="art"><Glyph id={f.id} big /></div>
   </header>
@@ -105,6 +108,7 @@
   .crumbs a:hover { text-decoration: underline; text-underline-offset: 4px; }
 
   .fhead { display: grid; gap: var(--s-8); padding: var(--s-6) 0 56px; animation: up .35s ease-out both; }
+  .ways { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s-3); }
   .kicker { margin: 0 0 var(--s-3); font: 600 var(--fs-caption) var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--c); }
   h1 { margin: 0; font: 700 clamp(32px, 5vw, 56px)/1.05 var(--font); letter-spacing: -0.03em; }
   .lead { margin: var(--s-6) 0 var(--s-8); font-size: var(--fs-value); line-height: 1.65; color: var(--text-2); max-width: 620px; }

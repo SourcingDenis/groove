@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { answer, measuring, statistics } from './consent.svelte';
   import { openHelp } from './help/state.svelte';
   import { i18n, setLang, tl } from '../i18n.svelte';
   import { SLOW_OUTPUT, type Engine } from '../engine/engine';
@@ -104,6 +105,15 @@
     <button data-tour="tour-again" onclick={() => { onClose(); onTour(); }}>{tl('Show the tour again')}</button>
     <a class="map" href="#/">{tl('What Groove can do')}</a>
   </div>
+
+  {#if measuring()}
+    <div class="card">
+      <h3>{tl('Statistics')}</h3>
+      <p>{statistics.answer === 'granted' ? tl('You allowed statistics cookies.') : tl('Statistics cookies are off.')}</p>
+      <button onclick={() => answer(statistics.answer === 'granted' ? 'denied' : 'granted')}>{statistics.answer === 'granted' ? tl('Turn off') : tl('Allow')}</button>
+      <a class="map" href="#/privacy">{tl('What is collected')}</a>
+    </div>
+  {/if}
 
   <!-- a phone always gets the phone's interface: nothing to choose there -->
   {#if !layout.handheld}

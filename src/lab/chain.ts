@@ -1,0 +1,202 @@
+/**
+ * The page that makes a track one press at a time (ui/site/MakePage.svelte): beat, bass, chords, melody, a variation
+ * of the melody, the song. The state holds the parts that were picked, so a press changes its own link and nothing
+ * else, and it is plain JSON, so it survives the way to a sign-in. The project is always built from it anew.
+ * Only sounds that are computed into buffers are used (engine/tones.ts): the page needs no engine of the app.
+ */
+import { emptyPattern, type Project, type Step } from '../model';
+import { macroDefaults } from '../presets';
+import { Store } from '../store/store';
+import type { TransformOp } from '../variation';
+import { sceneContext, type Role } from './build';
+import { tonalKey } from './corpus/phrase';
+import { develop, type Developed } from './develop';
+import { guideProject, planSong, roleTracks, takesFor, takeWrites } from './guide';
+import { newSeed } from './generate';
+import type { Part } from './critic';
+import { GENRES, type Genre } from './starter';
+
+export type LinkId = 'beat' | 'bass' | 'chords' | 'lead' | 'develop' | 'song';
+export const LINKS: LinkId[] = ['beat', 'bass', 'chords', 'lead', 'develop', 'song'];
+export type PageRole = Exclude<Role, 'bells'>;
+export const ROLES: PageRole[] = ['beat', 'bass', 'chords', 'lead'];
+export const isRoleLink = (l: LinkId): l is 'beat' | 'bass' | 'chords' | 'lead' => (ROLES as LinkId[]).includes(l);
+
+/** Styles of the page: the app's own, with instruments the page can play by itself. */
+export const CHAIN_STYLES: Record<string, { chord: string }> = {
+  house: { chord: 'harpx' }, techno: { chord: 'pizzx' }, lofi: { chord: 'guitarx' }, hiphop: { chord: 'guitarx' },
+};
+export const STYLE_IDS = Object.keys(CHAIN_STYLES);
+export const styleOf = (id: string): Genre => GENRES.find((g) => g.id === id)!;
+
+export const BARS = 2;
+
+export type ToolId = 'invert' | 'retrograde' | 'diminish' | 'augment' | 'octave' | 'kickbass' | 'linear';
+export const TOOLS: ToolId[] = ['invert', 'retrograde', 'diminish', 'augment', 'octave', 'kickbass', 'linear'];
+const TRANSFORM: Partial<Record<ToolId, TransformOp>> = { invert: 'invert', retrograde: 'retrograde', diminish: 'diminish', augment: 'augment', octave: 'octUp' };
+
+export interface Chain {
+  v: 1;
+  style: string;
+  /** links done, 0..LINKS.length */
+  depth: number;
+  parts: Partial<Record<Role, Part>>;
+  /** what the critic picked each part for (keys of TERM_LABELS) */
+  why: Partial<Record<Role, string[]>>;
+  /** the melody taken further, and which one plays */
+  variants: Developed[];
+  pick: number;
+  /** switched on, in the order they were */
+  tools: ToolId[];
+}
+
+export const emptyChain = (style = STYLE_IDS[0]): Chain => ({ v: 1, style, depth: 0, parts: {}, why: {}, variants: [], pick: 0, tools: [] });
+
+/** The style's project with nothing in it: the guide's, with page-playable sounds and no effects of the engine. */
+export function chainBase(style: string): Project {
+  const p = guideProject(styleOf(style));
+  for (const t of p.tracks) {
+    if (t.kind === 'bass') t.preset = 'pickx';
+    else if (t.kind === 'chord') t.preset = CHAIN_STYLES[style].chord;
+    else if (t.kind === 'lead') { t.preset = 'pluckx'; t.vol = -12; }
+    else if (t.kind === 'bell') t.preset = 'bellx';
+    if (t.kind === 'bass' || t.kind === 'chord' || t.kind === 'lead' || t.kind === 'bell') delete t.patch;
+    t.params = macroDefaults(t);
+    t.devices = [];
+    delete t.lfos;
+    t.duck = 0;
+    t.sendA = 0;
+    t.sendB = 0;
+    // a level of the style that was set for another instrument
+    if (t.kind === 'chord') t.vol = -8;
+  }
+  return p;
+}
+
+const trackOf = (p: Project, role: Role) => roleTracks(p, role)[0];
+
+/** Writes the parts of the roles named into scene 0. */
+function writeParts(store: Store, c: Chain, roles: Role[]) {
+  for (const role of roles) {
+    const part = c.parts[role];
+    if (part) store.setPhrase(0, BARS, takeWrites(store.get(), role, part));
+  }
+}
+
+/** A take of `role` fitted to the parts before and after it. */
+function take(c: Chain, role: Role, seed: number): { part: Part; why: string[] } | null {
+  const g = styleOf(c.style);
+  const store = new Store(chainBase(c.style));
+  writeParts(store, c, ROLES.filter((r) => r !== role));
+  const style = { beat: g.styles.drums, bass: g.styles.bass, chords: g.styles.chords, lead: g.styles.melody, bells: undefined }[role];
+  const best = takesFor(store.get(), role, 0, { mood: g.mood, bars: BARS, density: g.density, style: style ?? 'auto', seed }, null, 1).items[0];
+  return best ? { part: best.part, why: best.scored.good } : null;
+}
+
+/** Three ways on for the melody that is there. */
+function variantsOf(c: Chain, seed: number): Developed[] {
+  const store = new Store(chainBase(c.style));
+  writeParts(store, c, ROLES);
+  const p = store.get();
+  const t = trackOf(p, 'lead');
+  const pt = p.patterns[0];
+  if (!pt.has[t]) return [];
+  return develop({ row: pt.steps[t], n: BARS * 16, kind: 'lead', key: tonalKey(p.key), ctx: sceneContext(p, 0, BARS, [t]), distance: 'develop', count: 3, seed });
+}
+
+const withPart = (c: Chain, role: Role, seed: number): Chain => {
+  const got = take(c, role, seed);
+  if (!got) return c;
+  const next = { ...c, parts: { ...c.parts, [role]: got.part }, why: { ...c.why, [role]: got.why } };
+  // the variations are of the melody that was: make them again
+  return role === 'lead' && c.depth > LINKS.indexOf('develop') ? { ...next, variants: variantsOf(next, seed), pick: 0 } : next;
+};
+
+/** The next link. */
+export function advance(c: Chain, seed = newSeed()): Chain {
+  const link = LINKS[c.depth];
+  if (!link) return c;
+  let next = c;
+  if (isRoleLink(link)) next = withPart(c, link, seed);
+  else if (link === 'develop') next = { ...c, variants: variantsOf(c, seed), pick: 0 };
+  // a generator that found nothing must not leave a link marked done
+  if (link !== 'song' && next === c) return c;
+  return { ...next, depth: c.depth + 1 };
+}
+
+/** Another take of one link that is done. */
+export function reroll(c: Chain, link: LinkId, seed = newSeed()): Chain {
+  if (LINKS.indexOf(link) >= c.depth) return c;
+  if (isRoleLink(link)) return withPart(c, link, seed);
+  if (link === 'develop') return { ...c, variants: variantsOf(c, seed), pick: 0 };
+  return c;
+}
+
+/** The same chain in another style: every link that was done is made again. */
+export function restyle(c: Chain, style: string, seed = newSeed()): Chain {
+  let out = emptyChain(style);
+  while (out.depth < c.depth) {
+    const next = advance(out, seed + out.depth * 101);
+    if (next === out) break;
+    out = next;
+  }
+  return { ...out, tools: c.tools };
+}
+
+export const toggleTool = (c: Chain, id: ToolId): Chain => ({ ...c, tools: c.tools.includes(id) ? c.tools.filter((t) => t !== id) : [...c.tools, id] });
+
+export interface Built {
+  project: Project;
+  /** the scene that loops while the chain is being made */
+  loop: number;
+}
+
+/** `label`: the section names in the person's language; they become the project's own text. */
+export function buildChain(c: Chain, label: (en: string) => string = (s) => s): Built {
+  const store = new Store(chainBase(c.style));
+  writeParts(store, c, ROLES.filter((r) => LINKS.indexOf(r) < c.depth));
+  const lead = trackOf(store.get(), 'lead');
+  const drums = store.get().tracks.flatMap((t, i) => (t.kind === 'kick' || t.kind === 'snare' || t.kind === 'hat' ? [i] : []));
+  for (const id of c.tools) {
+    const op = TRANSFORM[id];
+    if (op) store.transformClip(lead, 0, op);
+    else if (id === 'kickbass') store.kickBass(0, trackOf(store.get(), 'beat'), trackOf(store.get(), 'bass'), 'duck');
+    else if (id === 'linear') store.linearDrums(0, drums, false);
+  }
+  const chosen = c.depth > LINKS.indexOf('develop') ? c.variants[c.pick] : undefined;
+  if (!chosen) return { project: store.get(), loop: 0 };
+
+  // the variation as a scene of its own, the tools applied to it as well
+  const p = structuredClone(store.get());
+  const pt = emptyPattern(p.patterns[1].name, p.tracks.length, p.patterns[0].length);
+  pt.steps = structuredClone(p.patterns[0].steps);
+  pt.has = [...p.patterns[0].has];
+  pt.trackLen = [...p.patterns[0].trackLen];
+  const row: Step[] = structuredClone(chosen.row);
+  pt.steps[lead] = Array.from({ length: pt.length }, (_, i) => row[i % (BARS * 16)] ?? pt.steps[lead][i]);
+  pt.trackLen[lead] = BARS * 16;
+  pt.has[lead] = true;
+  p.patterns[1] = pt;
+  const two = new Store(p);
+  for (const id of c.tools) {
+    const op = TRANSFORM[id];
+    if (op) two.transformClip(lead, 1, op);
+  }
+  if (c.depth <= LINKS.indexOf('song')) return { project: two.get(), loop: 1 };
+
+  const plan = planSong(two.get(), 0, 'short', 1, 1);
+  if (!plan) return { project: two.get(), loop: 1 };
+  // the later sections play the variation that was picked, not random changes
+  const src = two.get().patterns[1];
+  const rows = plan.rows.map((r) => ({ track: r.track, n: src.trackLen[r.track], row: src.steps[r.track] }));
+  two.arrSong({ ...plan, rows, marks: plan.marks.map((m) => ({ ...m, label: label(m.label) })) });
+  return { project: two.get(), loop: 1 };
+}
+
+/** A state read back from storage, or null. */
+export function readChain(x: unknown): Chain | null {
+  const c = x as Chain | null;
+  if (!c || c.v !== 1 || !CHAIN_STYLES[c.style] || !Number.isInteger(c.depth) || c.depth < 0 || c.depth > LINKS.length) return null;
+  if (!c.parts || !c.why || !Array.isArray(c.variants) || !Array.isArray(c.tools)) return null;
+  return { ...c, tools: c.tools.filter((t) => TOOLS.includes(t)) };
+}

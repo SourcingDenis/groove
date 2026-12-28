@@ -3,7 +3,11 @@
   import { tl } from '../i18n.svelte';
   import { account, signInFirst, signInWithGoogle } from '../connect/account.svelte';
   import { FEATURE_IDS, features } from './site/content';
-  import { APP_HASH, BEAT_HASH, beatsPath, parseRoute, SOUND_HASH, START_HASH, TAKE_HASH } from './site/route';
+  import { APP_HASH, BEAT_HASH, beatsPath, makePath, parseRoute, SOUND_HASH, START_HASH, TAKE_HASH, TRACK_HASH } from './site/route';
+  import { page } from '../analytics';
+  import { waitForSignIn } from './site/made';
+  import Consent from './Consent.svelte';
+  import PrivacyPage from './site/PrivacyPage.svelte';
   import { byEmail } from './site/email.svelte';
   import { inApp } from './site/inapp';
   import { celebrate, opensApp } from './site/confetti';
@@ -20,8 +24,9 @@
   const standalone = (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches)
     || (navigator as Navigator & { standalone?: boolean }).standalone === true;
   /** a page of the library of beats is an address of its own; any `#/…` link there leads to the site's root (its <base>) */
-  const library = beatsPath(location.pathname);
-  const read = () => library ?? parseRoute(location.hash, standalone, FEATURE_IDS, ARTICLE_IDS);
+  const own = beatsPath(location.pathname) ?? makePath(location.pathname);
+  // a `#/…` link on such a page leads to the site's root: only the bare address is the page's own
+  const read = () => own ?? parseRoute(location.hash, standalone, FEATURE_IDS, ARTICLE_IDS);
   let route = $state(read());
 
   /** Every link into the app goes through Google first; it comes back into the app (account.svelte.ts). Inside another app Google refuses: by email there. */
@@ -29,6 +34,7 @@
   let signInError = $state('');
   async function signIn(to: string) {
     if (leaving) return;
+    if (to === TRACK_HASH) waitForSignIn(); // also for the way by email
     if (inApp) { byEmail.to = to; byEmail.open = true; return; }
     leaving = true;
     signInError = await signInWithGoogle(to);
@@ -51,7 +57,7 @@
       // what was made on the start page opens at once: nobody signs in before hearing what for
       const beat = (e.target as Element).closest?.('a')?.getAttribute('href');
       if (beat && [BEAT_HASH, SOUND_HASH, TAKE_HASH].some((h) => beat.startsWith(h))) return celebrate(e, beat);
-      const to = [APP_HASH, START_HASH].find((h) => opensApp(e, h));
+      const to = [APP_HASH, START_HASH, TRACK_HASH].find((h) => opensApp(e, h));
       if (!to) return;
       if (signInFirst()) {
         e.preventDefault();
@@ -107,6 +113,17 @@
   }
   onMount(() => { if (route.name === 'how' && route.section) void toSection(); });
 
+  $effect(() => page(route.name));
+
+  // the page that makes a track, with the generator behind it: its own chunk
+  let MakePage = $state<Component | null>(null);
+  let makeFailed = $state(false);
+  function loadMake() {
+    makeFailed = false;
+    import('./site/MakePage.svelte').then((m) => (MakePage = m.default), () => (makeFailed = true));
+  }
+  $effect(() => { if (route.name === 'make' && !MakePage) loadMake(); });
+
   $effect(() => {
     const base = tl('Groove — groovebox for jamming');
     if (route.name === 'feature') {
@@ -115,6 +132,8 @@
       document.title = f ? `${f.title} · Groove` : base;
     } else if (route.name === 'show') document.title = `${tl('Visuals')} · Groove`;
     else if (route.name === 'how') document.title = `${tl('How it works')} · Groove`;
+    else if (route.name === 'privacy') document.title = `${tl('Privacy')} · Groove`;
+    else if (route.name === 'make') document.title = `${tl('Make a track in your browser')} · Groove`;
     else if (route.name === 'devices') document.title = `${tl('Devices for Ableton Live')} · Groove`;
     else if (route.name === 'help') { if (!route.id) document.title = `${tl('Knowledge base')} · Groove`; } // an article sets its own (HelpBrowser)
     else if (route.name !== 'beats') document.title = base; // a beat sets its own (BeatsPage)
@@ -135,6 +154,11 @@
       {#if BeatsPage}<BeatsPage slug={route.slug ?? null} />
       {:else if beatsFailed}<div class="loading" role="alert"><p>{tl('The beats did not load. Check the connection.')}</p><button onclick={loadBeats}>{tl('Try again')}</button></div>
       {:else}<div class="loading" role="status">Groove…</div>{/if}
+    {:else if route.name === 'privacy'}<PrivacyPage />
+    {:else if route.name === 'make'}
+      {#if MakePage}<MakePage />
+      {:else if makeFailed}<div class="loading" role="alert"><p>{tl('The page did not load. Check the connection.')}</p><button onclick={loadMake}>{tl('Try again')}</button></div>
+      {:else}<div class="loading" role="status">Groove…</div>{/if}
     {:else if route.name === 'help'}
       {#if HelpPage}<HelpPage id={route.id ?? null} />
       {:else if helpFailed}<div class="loading" role="alert"><p>{tl('The articles did not load. Check the connection.')}</p><button onclick={loadHelp}>{tl('Try again')}</button></div>
@@ -154,6 +178,8 @@
     {/if}
   </div>
 {/if}
+
+<Consent />
 
 <style>
   .error { position: fixed; z-index: 20; top: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: var(--s-3); width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; padding: var(--s-3); color: var(--text-1); background: var(--surface-2); border: 1px solid var(--danger); border-radius: var(--r-panel); }

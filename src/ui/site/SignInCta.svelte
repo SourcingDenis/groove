@@ -8,19 +8,27 @@
   import { signInFirst } from '../../connect/account.svelte';
   import { byEmail } from './email.svelte';
   import { inApp } from './inapp';
-  import { APP_HASH } from './route';
+  import { APP_HASH, TRACK_HASH } from './route';
+  import { waitForSignIn } from './made';
 
   /** `note`: with a line on what signing in is good for. `small`: for the header. `quiet`: another button is the main one on this screen */
-  let { note = false, small = false, quiet = false }: { note?: boolean; small?: boolean; quiet?: boolean } = $props();
+  /** `to`: where in the app it leads. `open`: what the plain link says */
+  let { note = false, small = false, quiet = false, to = APP_HASH, open }: { note?: boolean; small?: boolean; quiet?: boolean; to?: string; open?: string } = $props();
+
+  function mail() {
+    if (to === TRACK_HASH) waitForSignIn();
+    byEmail.to = to;
+    byEmail.open = true;
+  }
 </script>
 
 {#if signInFirst()}
   <span class="signin">
     {#if inApp}
-    <a class="btn" class:primary={!quiet} class:big={!small} href={APP_HASH}>{tl(small ? 'Sign in' : 'Sign in by email')}</a>
+    <a class="btn" class:primary={!quiet} class:big={!small} href={to}>{tl(small ? 'Sign in' : 'Sign in by email')}</a>
     {:else}
     <!-- colours and mark by Google's rules for this button -->
-    <a class="btn google" class:big={!small} class:small href={APP_HASH}>
+    <a class="btn google" class:big={!small} class:small href={to}>
       <svg viewBox="0 0 48 48" width={small ? 18 : 20} height={small ? 18 : 20} aria-hidden="true">
         <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
         <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
@@ -30,12 +38,12 @@
       <span class="long">{tl('Sign in with Google')}</span>
       {#if small}<span class="short">{tl('Sign in')}</span>{/if}
     </a>
-    {#if !small}<button class="mail" onclick={() => { byEmail.to = APP_HASH; byEmail.open = true; }}>{tl('or by email')}</button>{/if}
+    {#if !small}<button class="mail" onclick={mail}>{tl('or by email')}</button>{/if}
     {/if}
     {#if note}<span class="note">{tl('Free. Your beats on every device you sign in on.')}</span>{/if}
   </span>
 {:else}
-  <a class="btn" class:primary={!quiet} class:big={!small} href={APP_HASH}>{tl('Open Groove')}{small ? '' : ' →'}</a>
+  <a class="btn" class:primary={!quiet} class:big={!small} href={to}>{open ?? tl('Open Groove')}{small ? '' : ' →'}</a>
 {/if}
 
 <style>

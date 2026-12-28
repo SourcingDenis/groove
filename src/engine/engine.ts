@@ -1,4 +1,5 @@
 import * as Tone from 'tone';
+import { used } from '../analytics';
 import { isSampled, type MuteScene, type Project, type TrackKind } from '../model';
 import type { Store } from '../store/store';
 import { heardBeside } from '../history';
@@ -865,6 +866,7 @@ export class Engine {
    * that preset, of any kind, instead of the track's own sound.
    */
   async previewPhrase(parts: { track: number; hits: GenHit[]; sound?: { kind: TrackKind; preset: string } }[], bars: number, loop = true, inTime = false) {
+    used('generate', 'preview');
     // from one take to the next the clips stay silent
     if (!inTime) this.endPreviewLoop();
     const mine = ++this.previewId;
@@ -993,6 +995,7 @@ export class Engine {
    * track's own chain and mixer strip, plays one hit and is freed a few seconds later.
    */
   async auditionPatch(track: number, cfg: VoiceConfig, notes: number[], vel = 1) {
+    used('sound', 'audition');
     await this.ensureBuilt();
     const chain = this.chains[track];
     const t = this.heard().tracks[track];

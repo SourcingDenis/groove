@@ -54,8 +54,28 @@ export function beatPage(html: string, b: Beat | null, url = siteUrl()): string 
   return out.replace('<div id="app"></div>', () => `<div id="app">${body}</div>`);
 }
 
+/** `/make/`: the page that makes a track, with a title and words of its own. */
+export const isMake = (path: string) => /^\/?make\/(?:index\.html)?$/.test(path.split(/[?#]/)[0]);
+
+export function makeTrackPage(html: string, url = siteUrl()): string {
+  const title = 'Make a track in your browser: it writes itself';
+  const about = 'Press, and a beat appears. Press again for bass, chords, a melody and a whole song, and hear every step. Free, in the browser, no account needed to try.';
+  const set = (out: string, attr: 'name' | 'property', key: string, value: string) =>
+    out.replace(new RegExp(`(<meta ${attr}="${key}" content=")[^"]*`), (_, head: string) => head + esc(value));
+  let out = html
+    .replace(/<meta charset="UTF-8" \/>/, (m) => `${m}\n    <base href="../" />`)
+    .replace(/<title>[^<]*<\/title>/, () => `<title>${esc(title)} · Groove</title>`)
+    .replace(/(<link rel="canonical" href=")[^"]*/, (_, head: string) => `${head}${url}make/`)
+    .replace(/\s*<script type="application\/ld\+json">[\s\S]*?<\/script>/, '');
+  for (const k of ['description', 'twitter:description']) out = set(out, 'name', k, about);
+  out = set(out, 'property', 'og:description', about);
+  out = set(set(out, 'property', 'og:title', title), 'name', 'twitter:title', title);
+  out = set(out, 'property', 'og:url', `${url}make/`);
+  return out.replace('<div id="app"></div>', () => `<div id="app"><main><h1>${esc(title)}</h1><p>${esc(about)}</p></main></div>`);
+}
+
 export function sitemap(url = siteUrl()): string {
-  const all = ['', 'b/', ...BEATS.map((b) => `b/${b.slug}/`)];
+  const all = ['', 'make/', 'b/', ...BEATS.map((b) => `b/${b.slug}/`)];
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${all.map((p) => `  <url><loc>${url}${p}</loc></url>`).join('\n')}\n</urlset>\n`;
 }
 
@@ -66,6 +86,7 @@ export function beatPages(): Plugin {
     transformIndexHtml: {
       order: 'post',
       handler(html, ctx) {
+        if (ctx.server && ctx.originalUrl && isMake(ctx.originalUrl)) return makeTrackPage(html);
         const b = ctx.server && ctx.originalUrl ? beatAt(ctx.originalUrl) : undefined;
         return b === undefined ? html : beatPage(html, b);
       },
@@ -78,6 +99,8 @@ export function beatPages(): Plugin {
         mkdirSync(to, { recursive: true });
         writeFileSync(join(to, 'index.html'), beatPage(html, b));
       }
+      mkdirSync(join(dir, 'make'), { recursive: true });
+      writeFileSync(join(dir, 'make', 'index.html'), makeTrackPage(html));
       writeFileSync(join(dir, 'sitemap.xml'), sitemap());
       writeFileSync(join(dir, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${siteUrl()}sitemap.xml\n`);
     },

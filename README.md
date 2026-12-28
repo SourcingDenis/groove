@@ -24,6 +24,12 @@ The site opens on a **landing page** (`src/ui/site/`), not the app. The features
 
 **Devices for Ableton Live** (`#/devices`, linked in the footer): a showcase of five Max for Live devices, nothing to download yet. Texts are in `src/ui/site/devices.ts`, a picture per device in `src/ui/site/devices/<id>.webp`.
 
+## A track that writes itself
+
+`#/make` and the real page `/make/` (`src/ui/site/MakePage.svelte`): one button, six presses, heard all the while. Beat, bass, chords, melody (the app's generator and critic), three variations of the melody, then a 24-bar song. Each lane has a die for another take, there is one step of undo, and some of Develop's tools sit below. The logic is `src/lab/chain.ts` (tested): the state is plain JSON and the project is built from it anew. It uses only sounds that are computed into buffers, so the page plays it without Tone.js (`src/ui/site/chainplayer.ts`).
+
+The track is kept in the browser for a day (`src/ui/site/made.ts`). **Sign in** or **Open in Groove** takes it to `#/app/track`, where it becomes a new project. A link from a sign-in letter opened in a new tab of the same browser gets there too; a cancelled sign-in comes back to the page. Without accounts set up (below) there is no sign-in: the button says **Open in Groove**.
+
 ## Library of beats
 
 **48 beats to play and change**, four in each of twelve genres (`#/b`, published as `/b/`, linked in the site's header and footer). Each has a page of its own at `/b/<slug>/`: the cover, Play, every step of every instrument, what makes the genre, and **Open in Groove**, which makes a project of it without a sign-in (`#/app/b/<slug>`). It sounds there as on the page: `src/ui/site/beatplayer.ts` plays the app's own drums and struck or plucked notes from computed buffers, so Tone.js stays unloaded and only those sounds can be used in a beat.
@@ -228,6 +234,28 @@ Optional sign-in with **Google** or with an **email** (a one-time code or link, 
 - the untouched first project is not sent, nor are projects of another account used in the same browser. Own presets, ideas and settings are not synced.
 
 Anything else stored in the database needs Row Level Security too: the publishable key is open to everyone.
+
+## Analytics
+
+Google Analytics 4 (`src/analytics/`, tested). Nothing is loaded while `VITE_GA_ID` in `.env` is empty, on localhost or a local network, or in an automated browser. Consent Mode: no cookies until the person presses **Allow** (the answer can be changed in Settings and on `#/privacy`); advertising is never allowed. No email, user id, project name, note or shared beat is sent, and addresses are cleaned first.
+
+| Event | When | Parameters |
+|---|---|---|
+| `page_view` | a screen of the site or the app's address | route name |
+| `make_open`, `make_step`, `make_roll`, `make_tool`, `make_ready` | the make page | `from`, `step`, `link`, `style`, `action` |
+| `sign_up_start`, `sign_up`, `login`, `sign_up_error` | signing in; `sign_up` is a new account | `method`, `from`, `reason` |
+| `made_opened` | the made track opened in the app | `style` |
+| `feature_use` | a feature of the app, at most once in 30 s per action | `feature`, `action` |
+
+Edits of a project are counted by one wrapper over the store (`features.ts`); playing, screens, export, sharing, voice and MIDI say so themselves. The funnel: `make_open → make_step → make_ready → sign_up_start → sign_up → made_opened`.
+
+Set up once in [Google Analytics](https://analytics.google.com):
+
+1. Create a property and a **Web** data stream for `https://groovebox.online`; put its Measurement ID into `.env` as `VITE_GA_ID` and commit it (it is public).
+2. In the stream's **Enhanced measurement** switch off *Page changes based on browser history events* and *Form interactions*: the app sends its own page views, and Google must not pick up full addresses.
+3. **Data display → Custom definitions**: event-scoped dimensions `feature`, `action`, `step`, `link`, `style`, `from`, `method`.
+4. **Data display → Events**: mark `sign_up` as a key event (it appears after the first one arrives).
+5. **Data streams → Configure tag settings → List unwanted referrals**: `accounts.google.com` and the Supabase project's domain.
 
 ## Google Drive samples
 

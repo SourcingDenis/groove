@@ -68,6 +68,12 @@ export abstract class StepPlayer {
     return gate;
   }
 
+  /** Goes on from `step`: what is already written ahead still sounds. */
+  seek(step: number) {
+    this.at = step;
+    this.queue = [];
+  }
+
   get playing() { return this.timer !== undefined; }
 
   play() {
