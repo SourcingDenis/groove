@@ -143,7 +143,7 @@ function one() {
   return {
     plain: () => clip({ ...o, period: 1, events: [at('LOUDER', 4, 5, w)] }), swell: () => clip({ ...o, events: [at('LOUDER', 0, 5, w), swell(0)] }), stutter: () => clip({ ...o, period: 1, events: stutter(0) }),
     riser: () => clip({ ...o, events: riser(0) }), fall: () => clip({ ...o, period: 1, events: [at('LOUDER', 0, 14, fall)] }), boom: () => clip({ ...o, events: [at('LOUDER', 0, 26, boom)] }),
-    all: () => clip({ ...o, period: 4, events: [...riser(0).map((e) => ({ ...e, v: e.v * 0.8 })), swell(0), at('LOUDER', 32, 14, boom, 1.4), at('LOUDER', 48, 8, fall.slice(0, S(8)), 0.8), ...stutter(48).filter((e) => e.s >= 56)] }),
+    all: () => clip({ ...o, period: 4, events: [...riser(0).map((e) => ({ ...e, v: e.v * 2.3 })), { ...swell(0), v: 1 }, at('LOUDER', 32, 14, boom, 1.2), at('LOUDER', 48, 8, fall.slice(0, S(8)), 2.3), ...stutter(48).filter((e) => e.s >= 56).map((e) => ({ ...e, v: e.v * 2.6 }))] }),
   };
 }
 const SETS = { 'voc-hook': hook, 'voc-line': line, 'voc-chop': chop, 'voc-dark': dark, 'voc-word': one };

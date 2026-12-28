@@ -6,7 +6,7 @@ const CHAIN = ['VOICE', 'PITCH -4', 'WHISPER', 'DRIVE', 'ECHO'];
 const voice = (_, t) => t === 'Voice';
 export default () => lesson({
   beat: 'voc-dark', cover: ['How to make a', 'dark club', 'voice'], bottom: 960,
-  gains: (n) => (n === 'Voice' ? 1.5 : 0.72),
+  gains: (n, s) => (n === 'Voice' ? (s.kind === 'after' ? 0.75 : 1) * 1.5 : 0.72),
   lanes: [{ track: 'Voice', label: 'VOICE', color: C.amber, words: 90, grow: 1.4 }, { track: 'Kick', label: 'KICK', color: C.blue, grow: 0.9 }],
   sections: [
     { kind: 'hook', bars: 2, scene: 'Bed', voice: 'plain', from: 0, on: 1, title: ['How to make a', 'dark club', 'voice'], marks: { dark: C.amber }, note: 'This one belongs in an elevator.' },

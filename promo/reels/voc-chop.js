@@ -9,7 +9,7 @@ export default () => {
   const wave = Array.from({ length: N }, (_, i) => { let m = 0; for (let k = Math.floor((i / N) * x.length); k < ((i + 1) / N) * x.length; k++) m = Math.max(m, Math.abs(x[k] ?? 0)); return m; }), top = Math.max(...wave);
   return lesson({
     beat: 'voc-chop', cover: ['How to', 'chop a vocal'], top: 850,
-    gains: (n) => (n === 'Voice' ? 1.3 : 0.75),
+    gains: (n, s) => (n === 'Voice' ? (s.kind === 'after' ? 0.75 : 1) * 1.3 : 0.75),
     lanes: [{ track: 'Voice', label: 'VOICE', color: C.amber, words: 96, pitch: [54, 68], hues: HUES, grow: 2.4 }, { track: 'Kick', label: 'KICK', color: C.blue }],
     sections: [
       { kind: 'hook', bars: 2, scene: 'Bed', voice: 'plain', from: 0, title: ['How to', 'chop a vocal'], marks: { chop: C.amber }, note: 'One boring line, on repeat.' },

@@ -5,7 +5,7 @@ import { lesson } from './howto.js';
 const voice = (_, t) => t === 'Voice';
 export default () => lesson({
   beat: 'voc-line', cover: ['How to write a', 'catchy vocal', 'line'],
-  gains: (n) => (n === 'Voice' ? 1.35 : 0.75),
+  gains: (n, s) => (n === 'Voice' ? (s.kind === 'after' ? 0.75 : 1) * 1.35 : 0.75),
   lanes: [{ track: 'Voice', label: 'VOICE', color: C.amber, words: 90, grow: 1.7 }, { track: 'Kick', label: 'KICK', color: C.blue }, { track: 'Clap', label: 'CLAP', color: C.pink, grow: 0.9 }, { track: 'Bass', label: 'BASS', color: C.green, pitch: [27, 39], grow: 1.6 }],
   sections: [
     { kind: 'hook', bars: 2, scene: 'Bed', voice: 'long', from: 0, title: ['How to write a', 'catchy vocal', 'line'], marks: { catchy: C.amber }, note: 'Twelve words. Nobody will sing it.' },
