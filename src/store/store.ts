@@ -8,7 +8,7 @@ import { clampLen } from '../pianoroll';
 import type { Captured } from '../live/capture';
 import type { SongPlan } from '../lab/guide';
 import { requantize, timing } from '../quantize';
-import { arrBars, BAR_STEPS, barOfClip, blocksAt, cleanMarks, emptyScene, eraseRange, fillAll, layering, stopHit, stripDown, MAX_BARS, moveBlock, placeBlock, recordBar, removeBlock, resizeBlock, skeleton, validLoop, type FormId } from '../arrangement';
+import { arrBars, BAR_STEPS, barOfClip, blocksAt, cleanMarks, clipBar, emptyScene, eraseRange, fillAll, layering, stopHit, stripDown, MAX_BARS, moveBlock, placeBlock, recordBar, removeBlock, resizeBlock, skeleton, splitBlock, validLoop, type FormId } from '../arrangement';
 import type { SongEdit } from '../parts';
 import { keepPlace } from '../history';
 import { findParam, movePoint, removePoint, setPoint, snapT } from '../automation';
@@ -1309,6 +1309,14 @@ export class Store {
     this.edit((p) => { p.arr = resizeBlock(p.arr, track, start, bars); });
   }
 
+  /** Cuts the block of `track` in two at the start of bar `at`; the song sounds as before. False when there is nothing to cut. */
+  arrSplit(track: number, at: number): boolean {
+    const next = splitBlock(this.project.arr, track, at);
+    if (next === this.project.arr) return false;
+    this.edit((p) => { p.arr = splitBlock(p.arr, track, at); });
+    return true;
+  }
+
   /** Another scene's clip in the same block slot. */
   arrSetScene(track: number, start: number, scene: number) {
     if (!this.project.patterns[scene]) return;
@@ -1493,7 +1501,7 @@ export class Store {
       pt.length = BAR_STEPS;
       for (const b of playing) {
         const src = p.patterns[b.scene];
-        const bar = barOfClip(src.steps[b.track], src.trackLen[b.track] ?? src.length, at - 1 - b.start);
+        const bar = barOfClip(src.steps[b.track], src.trackLen[b.track] ?? src.length, clipBar(b, at - 1));
         pt.steps[b.track] = kind === 'stop' ? stopHit(bar, isMelodic(p.tracks[b.track].kind)) : bar;
         pt.trackLen[b.track] = BAR_STEPS;
         pt.has[b.track] = true;
@@ -1529,7 +1537,7 @@ export class Store {
       const rng = mulberry32(seed);
       for (const b of hit) {
         const src = p.patterns[b.scene];
-        const one = barOfClip(src.steps[b.track], src.trackLen[b.track] ?? src.length, bar - b.start);
+        const one = barOfClip(src.steps[b.track], src.trackLen[b.track] ?? src.length, clipBar(b, bar));
         pt.steps[b.track] = mutate(one, BAR_STEPS, 'any', rng, p.key, isMelodic(p.tracks[b.track].kind)).row;
         pt.trackLen[b.track] = BAR_STEPS;
         pt.has[b.track] = true;

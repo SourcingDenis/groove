@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { arrangementAt, arrBars, arrFromSong, blockAt, clipBars, loopBetween, MAX_BARS, moveBlock, placeBlock, recordBar, removeBlock, resizeBlock, validLoop } from '../src/arrangement';
-import { defaultProject, migrate, type ArrBlock } from '../src/model';
+import { arrangementAt, arrBars, arrFromSong, blockAt, clipBars, songAt, loopBetween, MAX_BARS, moveBlock, placeBlock, recordBar, removeBlock, resizeBlock, splitBlock, validLoop } from '../src/arrangement';
+import { defaultProject, emptyStep, migrate, type ArrBlock } from '../src/model';
 import { renderSeconds } from '../src/export/render';
 import { Store } from '../src/store/store';
 import { plainProject } from './fixtures';
@@ -71,6 +71,44 @@ describe('what the timeline plays', () => {
     const a = arrangementAt(arr, 3, total + 2);
     expect(a.bar).toBe(0);
     expect(a.tracks[0]).toEqual({ scene: 0, started: total });
+  });
+});
+
+describe('splitting a block', () => {
+  const pos = (arr: ArrBlock[], step: number, g = step) => { const t = songAt(arr, 1, g, step).tracks[0]; return [t.scene, g - t.started]; };
+  it('plays the same at every step, also when cut twice', () => {
+    const whole = [b(0, 1, 2, 7)];
+    const twice = splitBlock(splitBlock(whole, 0, 5), 0, 7);
+    expect(twice).toEqual([b(0, 1, 2, 3), { ...b(0, 1, 5, 2), from: 3 }, { ...b(0, 1, 7, 2), from: 5 }]);
+    for (let s = 32; s < 9 * 16; s++) expect(pos(twice, s, s + 1000)).toEqual(pos(whole, s, s + 1000));
+  });
+  it('a half keeps its part of the clip when it is moved', () => {
+    const arr = moveBlock(splitBlock([b(0, 0, 0, 4)], 0, 2), 0, 2, 6);
+    expect(pos(arr, 8 * 16)).toEqual([0, 32]);
+  });
+  it('leaves the timeline alone where there is nothing to cut', () => {
+    const arr = [b(0, 0, 2, 4)];
+    for (const [t, at] of [[0, 2], [0, 6], [0, 0], [1, 3]]) expect(splitBlock(arr, t, at)).toBe(arr);
+  });
+  it('is one undo step in the store, and none when it does nothing', () => {
+    const s = new Store(plainProject());
+    s.arrPlace(b(0, 0, 0, 4));
+    expect(s.arrSplit(0, 0)).toBe(false);
+    expect(s.arrSplit(0, 1)).toBe(true);
+    expect(s.get().arr).toHaveLength(2);
+    s.undo();
+    expect(s.get().arr).toEqual([b(0, 0, 0, 4)]);
+  });
+  it('an ending is made from the bar that is heard last', () => {
+    const p = plainProject();
+    p.patterns[0].length = 32;
+    p.patterns[0].trackLen[0] = 32;
+    p.patterns[0].steps[0] = Array.from({ length: 32 }, (_, i) => ({ ...emptyStep(), on: i === 20 }));
+    p.arr = splitBlock([b(0, 0, 0, 2)], 0, 1);
+    const s = new Store(p);
+    expect(s.arrEnding('loop')).toBe(2);
+    const end = blockAt(s.get().arr, 0, 2)!;
+    expect(s.get().patterns[end.scene].steps[0].findIndex((x) => x.on)).toBe(4);
   });
 });
 

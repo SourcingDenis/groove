@@ -293,6 +293,10 @@ Keys are matched in `src/live/input.ts` (tested), which also holds the list the 
 Arrows, Delete and copy / paste go to what was clicked last, the clips or the notes (`forClips`). Clips are dragged between
 slots, with Alt (in Live's feel Ctrl too) as a copy; a clip only lands on a track that can play it (`putClips`).
 
+Ctrl/⌘ + E (or **Split**) cuts an arrangement block at the bar clicked last, shown by a dashed line. The second half keeps
+`ArrBlock.from`, the bar of the clip it begins with, so a split does not change the sound; playing, the Board, endings and
+the Live export count from it (`clipBar`).
+
 A phone always gets the phone's interface (`isHandheld` in `src/ui/layout.ts`): the setting is hidden there and an old choice is
 ignored. It is known by its screen, so a browser with "Desktop site" on does not fool it; the page is still drawn tiny then, and
 `ShrunkNote.svelte` says where to turn that off.

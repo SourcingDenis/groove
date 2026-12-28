@@ -91,7 +91,7 @@ export const start = {
       table(
         ['Clips', 'A click selects, the triangle at the left of a clip launches, a double click on an empty slot makes a clip. Arrow keys and Enter work too. Drag a clip to move it, with Ctrl (on a Mac ⌥) to copy it.'],
         ['Piano roll', 'A double click adds a note, a drag over an empty place selects, **B** switches the pencil on and off.'],
-        ['[[Arrange]]', 'A click on an empty bar sets where Play starts, a double click places a clip.'],
+        ['[[Arrange]]', 'A click on an empty bar sets where Play starts, a double click places a clip. Click a bar inside a block and press Ctrl or ⌘ + E to split the block there.'],
         ['Tab', 'Between [[Create]] and [[Arrange]], as between Session and Arrangement'],
         ['F1 – F8, F9, F10', 'Mute tracks, record launches into the arrangement, go back to it'],
         ['Hold a key', 'B, S, Tab, F1 – F8 held for half a second work only until you let go'],

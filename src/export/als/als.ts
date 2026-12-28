@@ -55,7 +55,7 @@ export const liveGain = (db: number) => (db <= -60 ? 0.0003162277571 : Math.min(
 /** The scenes worth exporting: up to the last one that holds a clip. */
 export const sceneCount = (p: Project) => Math.max(1, p.patterns.reduce((n, pt, i) => (clipsOf(pt).some(Boolean) ? i + 1 : n), 0));
 
-interface Span { id: number; at: number; end: number; loopStart: number; loopEnd: number; loop: boolean; name: string; color: number; follow?: Follow | null; p: Project }
+interface Span { id: number; at: number; end: number; loopStart: number; loopEnd: number; loop: boolean; /** beats after `loopStart` where the clip begins */ skip?: number; name: string; color: number; follow?: Follow | null; p: Project }
 
 /** The part every clip starts with, notes and sound alike. */
 function clipHead(c: Span): string {
@@ -63,7 +63,7 @@ function clipHead(c: Span): string {
   const chance = f ? Math.round(Math.min(1, Math.max(0, f.chance)) * 100) : 100;
   return [
     v('LomId', 0), v('LomIdView', 0), v('CurrentStart', c.at), v('CurrentEnd', c.end),
-    '<Loop>', v('LoopStart', c.loopStart), v('LoopEnd', c.loopEnd), v('StartRelative', 0), v('LoopOn', c.loop), v('OutMarker', c.loopEnd), v('HiddenLoopStart', c.loopStart), v('HiddenLoopEnd', c.loopEnd), '</Loop>',
+    '<Loop>', v('LoopStart', c.loopStart), v('LoopEnd', c.loopEnd), v('StartRelative', c.skip ?? 0), v('LoopOn', c.loop), v('OutMarker', c.loopEnd), v('HiddenLoopStart', c.loopStart), v('HiddenLoopEnd', c.loopEnd), '</Loop>',
     v('Name', esc(c.name)), v('Annotation', ''), v('Color', c.color), v('LaunchMode', 0), v('LaunchQuantisation', 0),
     '<TimeSignature><TimeSignatures><RemoteableTimeSignature Id="0">', v('Numerator', 4), v('Denominator', 4), v('Time', 0), '</RemoteableTimeSignature></TimeSignatures></TimeSignature>',
     '<Envelopes><Envelopes/></Envelopes>',
@@ -133,7 +133,7 @@ export function liveSet(p: Project, audio: LiveAudio, folder: string): string {
   const tail = Math.ceil((TAIL * p.bpm) / 60);
   const tracks = p.tracks.map((t, i) => {
     const color = COLORS[t.color % COLORS.length] ?? COLORS[0];
-    const span = (id: number, scene: number, s: Pick<Span, 'at' | 'end' | 'loopStart' | 'loopEnd' | 'loop'>, follow?: Follow | null): Span => ({ id, ...s, name: p.patterns[scene].name, color, follow, p });
+    const span = (id: number, scene: number, s: Pick<Span, 'at' | 'end' | 'loopStart' | 'loopEnd' | 'loop' | 'skip'>, follow?: Follow | null): Span => ({ id, ...s, name: p.patterns[scene].name, color, follow, p });
     const has = p.patterns.slice(0, scenes).map((pt) => clipsOf(pt)[i]);
     const blocks = blocksOf(p, i);
 
@@ -147,8 +147,8 @@ export function liveSet(p: Project, audio: LiveAudio, folder: string): string {
       const len = b.bars * BAR;
       // a clip that starts differently from how it goes on cannot be a loop: every bar is written out
       const loop = hasIntro(p, i, b.scene) ? null : loopNotes(p, i, b.scene);
-      if (loop) return midiClip(span(k, b.scene, { at, end: at + len, loopStart: 0, loopEnd: loop.beats, loop: true }), loop.notes);
-      return midiClip(span(k, b.scene, { at, end: at + len, loopStart: 0, loopEnd: len, loop: false }), clipNotes(p, i, b.scene, 0, b.bars * BAR_STEPS));
+      if (loop) return midiClip(span(k, b.scene, { at, end: at + len, loopStart: 0, loopEnd: loop.beats, loop: true, skip: ((b.from ?? 0) * BAR) % loop.beats }), loop.notes);
+      return midiClip(span(k, b.scene, { at, end: at + len, loopStart: 0, loopEnd: len, loop: false }), clipNotes(p, i, b.scene, (b.from ?? 0) * BAR_STEPS, ((b.from ?? 0) + b.bars) * BAR_STEPS));
     });
     const midi = fill(midiTrackXml, {
       name: esc(`${t.name} MIDI`), note: esc(`Notes of ${t.name}. Add an instrument here, then turn off the audio track ${t.name}.`), color: String(color),

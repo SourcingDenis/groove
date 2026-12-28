@@ -11,7 +11,7 @@
   import type { ArrBlock, Project } from '../model';
   import type { Store } from '../store/store';
   import type { Engine, PlayPosition } from '../engine/engine';
-  import { arrBars, blockAt, blockEnd, clipBars, loopBetween, MAX_BARS, skeleton, validLoop, type FormId } from '../arrangement';
+  import { arrBars, blockAt, blockEnd, clipBar, clipBars, loopBetween, MAX_BARS, skeleton, validLoop, type FormId } from '../arrangement';
 
   interface Props {
     project: Project;
@@ -53,9 +53,25 @@
   const nowBar = $derived(playing && project.mode === 'arrangement' ? pos.bar : -1);
   const scene = (i: number) => `${i + 1} · ${project.patterns[i]?.name ?? ''}`;
 
+  // --- the cut: the bar clicked last, in a block or on the numbers; Ctrl+E splits the block there ---
+  let cutBar = $state<number | null>(null);
+  const cut = $derived.by(() => {
+    if (cutBar === null) return null;
+    const b = blockAt(arr, selBlock?.track ?? selTrack, cutBar);
+    return b && cutBar > b.start && (!selBlock || b === selBlock) ? { track: b.track, at: cutBar } : null;
+  });
+  function split() {
+    if (!cut) { note = tl('Click the bar of a block where it should be cut: any but its first.'); return; }
+    const { track, at } = cut;
+    if (!store.arrSplit(track, at)) return;
+    note = '';
+    sel = { track, start: at };
+  }
+
   function tapCell(track: number, bar: number, place = !live) {
     note = '';
     onTrack(track);
+    cutBar = bar;
     const b = blockAt(arr, track, bar);
     if (b) { sel = { track, start: b.start }; return; }
     if (!place) { sel = null; onSongFrom(bar); return; }
@@ -74,6 +90,7 @@
     const { track, start, bars } = selBlock;
     const to = Math.max(0, Math.min(MAX_BARS - bars, start + d));
     store.arrMove(track, start, d);
+    cutBar = null;
     sel = { track, start: to };
   }
 
@@ -106,6 +123,7 @@
       ? {
           KeyV: paste,
           ...(b ? { KeyC: copy, KeyX: () => { copy(); remove(); }, KeyD: duplicate } : {}),
+          ...(b || cut || live ? { KeyE: split } : {}),
           ...(live ? { KeyL: () => (b && !(loop && loop.start === b.start && loop.bars === b.bars) ? store.arrSetLoop({ start: b.start, bars: b.bars }) : onLoop()) } : {}),
         }
       : b
@@ -174,6 +192,7 @@
     const b = blockAt(arr, track, start);
     drag = null;
     if (!g) return;
+    cutBar = null;
     if (copy && b) store.arrPlace({ ...b, start: g.start });
     else store.arrSet(track, start, g.start, g.bars);
     sel = { track, start: g.start };
@@ -289,7 +308,11 @@
     if (from === loopTo) {
       note = '';
       if (isDouble(from, e.timeStamp, e.clientX, e.clientY)) onPlayFrom(from);
-      else onSongFrom(from === songFrom && !playing ? null : from);
+      else {
+        const bar = from === songFrom && !playing ? null : from;
+        cutBar = bar;
+        onSongFrom(bar);
+      }
       return;
     }
     store.arrSetLoop(loopBetween(from, loopTo));
@@ -387,6 +410,7 @@
             class:ghost={inGhost(track, bar)}
             class:dragging={!!drag && !drag.copy && b && drag.track === track && drag.start === b.start}
             class:grab={b && sel && sel.track === track && sel.start === b.start}
+            class:cut={cut?.track === track && cut.at === bar}
             class:now={bar === nowBar}
             class:wipe={inWipe(track, bar)}
             class:erasing={erase}
@@ -415,7 +439,7 @@
         <button type="button" onclick={() => (markBar = null)}>{tl('Cancel')}</button>
       </form>
     {:else if selBlock}
-      <output class="what">{project.tracks[selBlock.track].name} · {scene(selBlock.scene)} · {tl('bars {a}–{b}', { a: selBlock.start + 1, b: blockEnd(selBlock) })}</output>
+      <output class="what">{project.tracks[selBlock.track].name} · {scene(selBlock.scene)} · {tl('bars {a}–{b}', { a: selBlock.start + 1, b: blockEnd(selBlock) })}{#if selBlock.from}{' · '}{tl('from bar {n} of the clip', { n: (clipBar(selBlock, selBlock.start) % clipBars(project.patterns[selBlock.scene], selBlock.track)) + 1 })}{/if}</output>
       <div class="btns">
         <button aria-label={tl('Earlier scene')} onclick={() => store.arrSetScene(selBlock.track, selBlock.start, selBlock.scene - 1)} disabled={selBlock.scene <= 0}>{tl('Scene')} −</button>
         <button aria-label={tl('Later scene')} onclick={() => store.arrSetScene(selBlock.track, selBlock.start, selBlock.scene + 1)} disabled={selBlock.scene >= project.patterns.length - 1}>{tl('Scene')} +</button>
@@ -424,6 +448,7 @@
         <button aria-label={tl('Move earlier')} onclick={() => move(-1)} disabled={selBlock.start <= 0}><Icon name="left" /></button>
         <button aria-label={tl('Move later')} onclick={() => move(1)} disabled={blockEnd(selBlock) >= MAX_BARS}><Icon name="right" /></button>
         <button onclick={duplicate} disabled={blockEnd(selBlock) >= MAX_BARS}>{tl('Duplicate')}</button>
+        <button onclick={split} disabled={!cut} title={tl('Click the bar of a block where it should be cut: any but its first.')}>{tl('Split')}</button>
         <button class="danger" onclick={remove}>{tl('Delete')}</button>
       </div>
     {:else}
@@ -486,10 +511,12 @@
   .cell.blk:not(.last) { margin-right: -1px; }
   .cell.now:not(.blk) { background: var(--surface-2); }
   .cell.now.blk { filter: brightness(1.25); }
+  /* where Ctrl+E cuts */
+  .cell.cut { background-image: repeating-linear-gradient(var(--on-track) 0 5px, transparent 5px 8px); background-size: 3px 100%; background-position: 4px 0; background-repeat: no-repeat; }
   .cell.sel { outline: 3px solid var(--on); outline-offset: -3px; z-index: 0; }
   .panel { min-height: 140px; display: flex; flex-direction: column; gap: 6px; }
   .what { font-size: var(--fs-body); }
-  .btns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
   .hint { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
   button:disabled { opacity: 0.4; }
 </style>

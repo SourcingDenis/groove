@@ -1,4 +1,4 @@
-import { arrBars, BAR_STEPS, blockAt, songNext } from '../../arrangement';
+import { arrBars, BAR_STEPS, blockAt, clipBar, songNext } from '../../arrangement';
 import type { PlayPosition } from '../../engine/engine';
 import { audibleTracks, STOP, trackStep } from '../../engine/sequencer';
 import type { ArrLoop, Pattern, Project } from '../../model';
@@ -38,7 +38,7 @@ export function sectionsOf(p: Project, silence = 'Silence'): Sections {
         name: x.label ?? (x.scene < 0 ? silence : p.patterns[x.scene].name),
         energy: Array.from({ length: x.bars }, (_, i) => sum((t) => {
           const b = blockAt(p.arr, t, x.start + i);
-          return b ? weight(p, p.patterns[b.scene], t, (x.start + i - b.start) * BAR_STEPS) : 0;
+          return b ? weight(p, p.patterns[b.scene], t, clipBar(b, x.start + i) * BAR_STEPS) : 0;
         })),
       }))
     : p.patterns.flatMap((pt, scene) => {
@@ -98,7 +98,7 @@ export function ringsOf(p: Project, tracks: number[], ranges: [number, number][]
       if (playing && d < 0) return now && now.clip !== null && now.pos + d >= 0 ? [now.clip, now.pos + d] : null;
       const over = step + d >= BAR_STEPS;
       const b = blockAt(p.arr, t, over ? nextBar : bar);
-      return b ? [b.scene, ((over ? nextBar : bar) - b.start) * BAR_STEPS + ((step + d) % BAR_STEPS)] : null;
+      return b ? [b.scene, clipBar(b, over ? nextBar : bar) * BAR_STEPS + ((step + d) % BAR_STEPS)] : null;
     }
     if (!playing) return d >= 0 ? [p.current, d] : null;
     if (!now) return null;

@@ -5,6 +5,8 @@ export const BAR_STEPS = 16;
 export const MAX_BARS = 64;
 
 export const blockEnd = (b: ArrBlock) => b.start + b.bars;
+/** Bars the block's clip has run by song bar `bar`, counted from the clip's beginning. */
+export const clipBar = (b: ArrBlock, bar: number) => bar - b.start + (b.from ?? 0);
 
 /** Length of the arrangement in bars (the end of the last block). 0 when empty. */
 export function arrBars(arr: ArrBlock[]): number {
@@ -62,6 +64,17 @@ export function removeBlock(arr: ArrBlock[], track: number, start: number): ArrB
   return arr.filter((b) => !(b.track === track && b.start === start));
 }
 
+/**
+ * Splits the block that covers bar `at` in two at the start of that bar. The second half goes on in the clip where the
+ * first one stops, so the song sounds as before. The same array when there is nothing to split.
+ */
+export function splitBlock(arr: ArrBlock[], track: number, at: number): ArrBlock[] {
+  const b = blockAt(arr, track, at);
+  if (!b || at <= b.start) return arr;
+  const head = at - b.start;
+  return sorted([...arr.filter((x) => x !== b), { ...b, bars: head }, { ...b, start: at, bars: b.bars - head, from: clipBar(b, at) }]);
+}
+
 /** Drops blocks whose scene no longer exists or holds no clip for the track. */
 export function validBlocks(arr: ArrBlock[], patterns: Pattern[]): ArrBlock[] {
   return arr.filter((b) => !!patterns[b.scene]);
@@ -108,7 +121,8 @@ export const loopBetween = (a: number, b: number): ArrLoop => ({ start: Math.min
 /**
  * What the timeline plays at global step `g`. The arrangement loops over its own length, or over `loop`
  * when one is set. A clip restarts at the beginning of its block, so `started` is the block's first step
- * in the current pass (before the loop's start when the loop begins inside the block).
+ * in the current pass (before the loop's start when the loop begins inside the block). A block split off another begins
+ * inside its clip: `started` is earlier by the bars it skips.
  */
 export function arrangementAt(arr: ArrBlock[], trackCount: number, g: number, loop?: ArrLoop | null): ArrangementState {
   const lp = validLoop(loop);
@@ -126,7 +140,7 @@ export function songAt(arr: ArrBlock[], trackCount: number, g: number, pos: numb
     bar,
     tracks: Array.from({ length: trackCount }, (_, track) => {
       const b = blockAt(arr, track, bar);
-      return b ? { scene: b.scene, started: g - pos + b.start * BAR_STEPS } : { scene: null, started: 0 };
+      return b ? { scene: b.scene, started: g - pos - clipBar(b, 0) * BAR_STEPS } : { scene: null, started: 0 };
     }),
   };
 }
@@ -278,7 +292,7 @@ export function cleanMarks(marks: Mark[]): Mark[] {
 export const blocksAt = (arr: ArrBlock[], bar: number): ArrBlock[] => arr.filter((b) => bar >= b.start && bar < blockEnd(b));
 
 /**
- * The 16 steps a clip plays in the `k`-th bar of its block: it starts with the block and loops on its own
+ * The 16 steps a clip plays in the `k`-th bar since its beginning (`clipBar`): it loops on its own
  * length `n`, so a 3-bar clip or a 12-step one comes out right.
  */
 export function barOfClip(row: Step[], n: number, k: number): Step[] {
