@@ -156,7 +156,7 @@
       const critics = [...kept, ...r.picks.map((x) => ({ ...x, tracks: tracksOf(x.role) }))];
       c = { id: ++counter, scene: true, bars, seed, parts, critics, note: tl('Scene · {mood} · {key} · {bars} · seed {seed}', { mood: moodLabel, key: keyText(), bars: barsText(bars), seed }) };
     } else {
-      // the critic hears 120 takes from this seed, and as many from the phrase library, and keeps the one that fits the scene, the mood and your taste
+      // the critic hears 120 takes from this seed, as many from the phrase library and, for a line, as many walked from counted habits, and keeps the one that fits the scene, the mood and your taste
       const role = nowRole;
       const tracks = role === 'beat' ? genTracks(project, selected) : [selected];
       const ctx = sceneContext(project, project.current, bars, tracks);

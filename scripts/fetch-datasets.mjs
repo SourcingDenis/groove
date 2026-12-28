@@ -1,7 +1,8 @@
 // Downloads the open datasets the learn-*.mjs scripts read. They stay outside the repository and never ship.
 //   node scripts/fetch-datasets.mjs [folder]     (default: GROOVE_DATA, or groove-datasets in the temporary folder)
 // Groove MIDI Dataset (Google Magenta), CC BY 4.0: https://magenta.tensorflow.org/datasets/groove
-// PDMX (Long, Novack et al.), CC BY 4.0: https://zenodo.org/records/15571083
+// Lakh MIDI Dataset, clean_midi (Colin Raffel), CC BY 4.0: https://colinraffel.com/projects/lmd/
+// The licence covers the collection, not the songs in it: only counts are taken from them (learn-lakh.mjs).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, mkdirSync } from 'node:fs';
@@ -10,8 +11,7 @@ import { dataDir } from './lib/data.mjs';
 
 const FILES = [
   { dir: 'gmd', name: 'gmd.zip', url: 'https://storage.googleapis.com/magentadata/datasets/groove/groove-v1.0.0-midionly.zip', sha256: '651cbc524ffb891be1a3e46d89dc82a1cecb09a57c748c7b45b844c4841dcc1e' },
-  { dir: 'pdmx', name: 'PDMX.csv', url: 'https://zenodo.org/records/15571083/files/PDMX.csv?download=1', md5: '30392ccf38bb63ce70e7afae70f9c88c' },
-  { dir: 'pdmx', name: 'mid.tar.gz', url: 'https://zenodo.org/records/15571083/files/mid.tar.gz?download=1', md5: 'd920a21b2fcd99a56d9c381b39debbb2' },
+  { dir: 'lakh', name: 'clean_midi.tar.gz', url: 'http://hog.ee.columbia.edu/craffel/lmd/clean_midi.tar.gz', sha256: 'de1bb64cbc0cf35545a05b5c3e786aa6890cfa144edffc4b827ff41bf8c33dc5' },
 ];
 
 const hashOf = (path, algorithm) => new Promise((done, fail) => {

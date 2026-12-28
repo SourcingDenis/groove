@@ -1,6 +1,6 @@
 import type { EarTable } from '../ear';
 
-/** Made by scripts/train-critic.mjs from the phrase library and PDMX's counts. Do not edit by hand. */
+/** Made by scripts/train-critic.mjs from the phrase library and Lakh's counts. Do not edit by hand. */
 export const TABLE: EarTable = {
  "move": [
   [ -4.7851, -4.7851, -4.7851, -4.7851, -1.7596, -2.383, -2.383, -2.8376, -4.7851 ],
@@ -32,78 +32,78 @@ export const TABLE: EarTable = {
  ],
  "root": [ -6.8704, -4.5484, -3.1699, -3.8704, -3.5484, -2.1155, -4.8704, -2.9635, -3.5484, -3.7004, -4.063, -3.8704 ],
  "drum": {
-  "kick": [ 0.9841, 0.0079, 0.0635, 0.2381, 0.3889, 0.0397, 0.1667, 0.1905, 0.4206, 0.0238, 0.4921, 0.0794, 0.4286, 0.0952, 0.0714, 0.0238 ],
-  "snare": [ 0.0556, 0.0079, 0.0873, 0.2619, 0.5794, 0.0556, 0.2857, 0.2698, 0.1825, 0.1587, 0.254, 0.127, 0.6905, 0.1667, 0.3016, 0.3254 ],
-  "hat": [ 0.9365, 0.4524, 0.9127, 0.6111, 0.873, 0.4603, 0.9444, 0.5556, 0.9286, 0.4683, 0.9206, 0.5794, 0.881, 0.4841, 0.9683, 0.6111 ]
+  "kick": [ 0.9339, 0.0108, 0.0883, 0.1789, 0.3406, 0.0325, 0.2127, 0.1537, 0.5024, 0.0261, 0.4099, 0.0697, 0.3685, 0.0726, 0.1247, 0.0312 ],
+  "snare": [ 0.0728, 0.0132, 0.0818, 0.1861, 0.6235, 0.046, 0.2214, 0.2009, 0.1758, 0.1238, 0.2026, 0.1012, 0.7005, 0.1263, 0.2406, 0.2401 ],
+  "hat": [ 0.8493, 0.3455, 0.814, 0.4572, 0.8186, 0.3491, 0.8347, 0.4209, 0.8488, 0.3573, 0.8182, 0.4336, 0.8197, 0.366, 0.8476, 0.4555 ]
  },
  "model": {
   "beat": {
    "w": {
-    "backbeat": -0.1831,
-    "kickSync": -0.8623,
-    "turn": 1.6829,
-    "ear.expect": 9.9956,
-    "ear.rhyme": 2.4187,
-    "ear.touch": 6.4181
+    "backbeat": 0.2249,
+    "kickSync": -0.5398,
+    "turn": 1.3333,
+    "ear.expect": 8.6201,
+    "ear.rhyme": 2.8053,
+    "ear.touch": 6.7515
    },
-   "mid": 11.8263,
-   "width": 1.8961
+   "mid": 10.6317,
+   "width": 2.5244
   },
   "bass": {
    "w": {
-    "movement": -1.4008,
-    "repeat": 0.6671,
-    "downbeat": 1.4639,
-    "ear.expect": 12.1299,
-    "ear.place": 8.0528,
-    "ear.settle": 0.4144,
+    "movement": -1.4655,
+    "repeat": 2.2266,
+    "downbeat": 1.7003,
+    "ear.expect": 4.916,
+    "ear.place": 4.8994,
+    "ear.settle": 0.2811,
     "ear.peak": 0,
-    "ear.turns": 1.5667,
-    "ear.rhyme": 4.3479,
-    "ear.fresh": 3.5467,
-    "ear.close": -0.3546,
-    "ear.rhythm": 3.0602
+    "ear.turns": 2.1679,
+    "ear.rhyme": 5.0165,
+    "ear.fresh": 0.9565,
+    "ear.close": -0.0575,
+    "ear.rhythm": 3.4461
    },
-   "mid": 20.0657,
-   "width": 1.7562
+   "mid": 13.2202,
+   "width": 2.3127
   },
   "lead": {
    "w": {
-    "chordFit": 2.1532,
-    "movement": 1.5128,
-    "leaps": 1.2136,
-    "motif": -1.4541,
-    "ending": -1.3962,
-    "ear.expect": 11.231,
-    "ear.place": 7.5499,
-    "ear.settle": 0.5391,
-    "ear.peak": 1.3415,
-    "ear.turns": 1.3572,
-    "ear.rhyme": 4.1587,
-    "ear.fresh": 1.8709,
-    "ear.close": 0.3424,
-    "ear.rhythm": 4.3802
+    "chordFit": 0.7032,
+    "movement": -0.3469,
+    "leaps": -0.2595,
+    "motif": -1.1391,
+    "ending": -0.5072,
+    "ear.expect": 7.1522,
+    "ear.place": 4.5594,
+    "ear.settle": 0.6227,
+    "ear.peak": 2.6225,
+    "ear.turns": 1.746,
+    "ear.rhyme": 4.9794,
+    "ear.fresh": -0.196,
+    "ear.close": 0.3307,
+    "ear.rhythm": 4.3022
    },
-   "mid": 19.7486,
-   "width": 1.7381
+   "mid": 13.0116,
+   "width": 2.5115
   },
   "bells": {
    "w": {
-    "chordFit": 2.0669,
-    "movement": 2.2899,
-    "motif": -1.4298,
-    "ear.expect": 11.4824,
-    "ear.place": 7.2879,
-    "ear.settle": 0.7058,
-    "ear.peak": 1.5733,
-    "ear.turns": 1.2674,
-    "ear.rhyme": 4.4582,
-    "ear.fresh": 2.1259,
-    "ear.close": 0.675,
-    "ear.rhythm": 4.3799
+    "chordFit": 0.7385,
+    "movement": -0.3573,
+    "motif": -1.1463,
+    "ear.expect": 7.2212,
+    "ear.place": 4.4332,
+    "ear.settle": 0.6652,
+    "ear.peak": 2.6299,
+    "ear.turns": 1.7418,
+    "ear.rhyme": 5.0766,
+    "ear.fresh": -0.14,
+    "ear.close": 0.3443,
+    "ear.rhythm": 4.3049
    },
-   "mid": 21.552,
-   "width": 1.7895
+   "mid": 13.4159,
+   "width": 2.5199
   }
  }
 };

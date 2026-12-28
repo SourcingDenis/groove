@@ -23,7 +23,7 @@ function ofMood<T extends { moods: string }>(all: T[], mood: string, rng: Rng): 
 }
 
 /** The chord of each bar where the scene has one to follow: its own chords, or those found under a melody or over a bass. */
-function chordsOf(o: PartOptions, ctx: SceneContext): { root: number; pcs: number[] }[] | null {
+export function chordsOf(o: PartOptions, ctx: SceneContext): { root: number; pcs: number[] }[] | null {
   if (ctx.chords?.some((c) => c.length)) {
     let last = ctx.chords.find((c) => c.length)!;
     return Array.from({ length: o.bars }, (_, b) => { const c = ctx.chords![b % ctx.chords!.length]; if (c.length) last = c; return { root: pc(Math.min(...last)), pcs: [...new Set(last.map(pc))] }; });

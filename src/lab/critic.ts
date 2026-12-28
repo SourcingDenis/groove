@@ -4,6 +4,7 @@ import type { DrumHits, GenHit, MoodId } from './generate';
 import { beatEar, chordEar, EAR_BEAT, EAR_CHORDS, EAR_LINE, earScore, lineEar, type EarTable } from './ear';
 import { gatherBeat, plainHits } from './kit';
 import { seededPart } from './seeds';
+import { walkPart } from './walk';
 
 /**
  * A critic for every part of a track (beat, bass, chords, lead, bells), in the spirit of the acid critic: many
@@ -528,18 +529,23 @@ export interface RankedPart { seed: number; part: Part; features: Features; scor
  * Make `count` takes of a part (seeds from `o.seed` on), and as many from the phrase library (seeds.ts), score each in the scene and return the best `keep` that
  * are not alike, best first. Deterministic: the same options give the same takes.
  */
+/** How far behind the best a walked line may be and still be offered. */
+const NEAR = 0.2;
+
 export function rankPart(role: Role, o: PartOptions, ctx: SceneContext, taste?: PartTaste | null, count = 120, keep = 6): RankedPart[] {
   const c: CriticContext = { role, ctx, key: o.key, mood: o.mood, bars: o.bars, density: o.density };
   const all: RankedPart[] = [];
+  const walked = new Set<RankedPart>();
   for (let i = 0; i < count; i++) {
     const seed = (o.seed + i * 7919) % 1_000_000;
     const takes: (Part | null)[] = [buildPart(role, { ...o, seed }, ctx)];
-    // a shape asked for by name is the generator's; otherwise as many takes start from the phrase library
-    if (o.style === 'auto') takes.push(seededPart(role, { ...o, seed }, ctx));
-    for (const part of takes) {
+    // a shape asked for by name is the generator's; otherwise as many takes start from the phrase library, and as many lines are walked from counted habits
+    if (o.style === 'auto') takes.push(seededPart(role, { ...o, seed }, ctx), walkPart(role, { ...o, seed }, ctx));
+    for (const [from, part] of takes.entries()) {
       if (!part || (isDrums(part) ? !part.kick.length && !part.snare.length && !part.hat.length : !part.length)) continue;
       const features = partFeatures(role, part, ctx, o.key, o.bars);
       all.push({ seed, part, features, scored: scorePart(c, features, taste) });
+      if (from === 2) walked.add(all[all.length - 1]);
     }
   }
   all.sort((a, b) => b.scored.score - a.scored.score || a.seed - b.seed);
@@ -548,6 +554,13 @@ export function rankPart(role: Role, o: PartOptions, ctx: SceneContext, taste?: 
     if (out.length >= keep) break;
     // drum sets share their skeleton more often: only near copies are left out
     if (out.every((x) => likeness(x.part, r.part) < (role === 'beat' ? 0.85 : 0.6))) out.push(r);
+  }
+  // when no line walked from counted habits won a place on its own, the best of them takes the last one if it is not far
+  // behind, so that what the songs of the count do can still be heard through Another
+  if (out.length > 1 && !out.some((x) => walked.has(x))) {
+    const rest = out.slice(0, out.length < keep ? out.length : keep - 1);
+    const next = all.find((r) => walked.has(r) && r.scored.score >= out[0].scored.score - NEAR && rest.every((x) => likeness(x.part, r.part) < 0.6));
+    if (next) return [...rest, next].sort((a, b) => b.scored.score - a.scored.score || a.seed - b.seed);
   }
   return out;
 }
