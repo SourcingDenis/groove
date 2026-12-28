@@ -49,7 +49,7 @@ export const song = {
       h('Sketch: a timer against perfectionism'),
       p('[[Sketch]] in the top bar runs for 10, 20 or 45 minutes. In that time nothing can be deleted. You go only forward, and judge when the time is up.'),
       h('A whole track at once'),
-      p('[[Ready-made tracks]] above the timeline offers several forms made from the clips you have, each at least two minutes long: instruments come in and drop out, and a track with a second clip plays it later on. Tap one to lay it out and hear it; [[Other variants]] rolls new ones. It replaces what was on the timeline, and Undo brings that back.'),
+      p('[[Ready-made tracks]] above the timeline offers several forms made from the clips you have, each at least two minutes long: instruments come in and drop out, and a track with a second clip plays it later on. Every 4 bars something is added, taken away or swapped. Tap one to lay it out and hear it; [[Other variants]] rolls new ones. It replaces what was on the timeline, and Undo brings that back.'),
       h('Example: 48 bars from two scenes'),
       p('Scene 1 is the full loop, scene 2 the quiet one, and there is the build from [Automation](automation).'),
       table(
