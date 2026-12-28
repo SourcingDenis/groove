@@ -18,7 +18,7 @@
 
 <style>
   .page { max-width: 1200px; margin: 0 auto; padding: 0 var(--pad) 96px; }
-  .crumbs { padding: var(--s-4) 0; font: 13px var(--mono); }
+  .crumbs { padding: var(--s-4) 0; font: var(--fs-label) var(--font); }
   .crumbs a { color: var(--text-1); text-decoration: none; }
-  .crumbs a:hover { color: var(--accent); }
+  .crumbs a:hover { text-decoration: underline; }
 </style>

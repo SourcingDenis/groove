@@ -262,25 +262,22 @@
 
 <style>
   .acid { display: flex; flex-direction: column; gap: 8px; padding: 6px 0; }
-  .seg { display: flex; gap: 4px; flex-wrap: wrap; }
-  .seg button { flex: 1; min-width: 0; min-height: var(--ctl); }
+  .seg { flex-wrap: wrap; }
   .seg.small button { font-size: var(--fs-label); }
-  .seg .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
-  .go { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .go { background: var(--on); color: var(--on-text); }
   .inc { display: flex; gap: 8px; align-items: center; font-size: var(--fs-body); color: var(--text-2); min-height: var(--ctl); }
   .note { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
   .note.on { color: var(--on); }
   .picks { display: flex; flex-direction: column; gap: 4px; }
-  .pick { display: grid; grid-template-columns: 48px 1fr; gap: 0 8px; text-align: left; padding: 6px 8px; min-height: var(--ctl); }
+  .pick { display: grid; grid-template-columns: 48px 1fr; gap: 0 8px; text-align: left; padding: 6px 8px; }
   .pick b { grid-row: span 2; align-self: center; font-size: var(--fs-value); }
   .pick .why { font-size: var(--fs-label); }
   .pick .meta { font-size: var(--fs-label); color: var(--text-2); }
-  .pick.sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
   .pick.sel .meta { color: inherit; opacity: 0.8; }
-  .strip { display: grid; gap: 1px; height: 22px; padding: 4px; border: 1px solid var(--border); border-radius: var(--r-ctl); background: var(--surface-2); }
-  .strip span { background: var(--surface-1, var(--border)); border-radius: 1px; }
-  .strip span.beat { background: var(--border); }
-  .strip span.on { background: var(--accent); }
-  .strip span.acc { box-shadow: 0 -3px 0 var(--on, var(--accent)); }
-  .strip span.sld { border-left: 2px solid var(--on-accent, #fff); }
+  .strip { display: grid; gap: 1px; height: 22px; padding: 4px; border-radius: var(--r-ctl); background: var(--well); }
+  .strip span { background: var(--surface-1); border-radius: 1px; }
+  .strip span.beat { background: var(--surface-3); }
+  .strip span.on { background: var(--c, var(--text-1)); }
+  .strip span.acc { box-shadow: 0 -3px 0 var(--on); }
+  .strip span.sld { border-left: 2px solid var(--on-track); }
 </style>

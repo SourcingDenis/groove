@@ -8,6 +8,7 @@
   import Icon from '../Icon.svelte';
   import KindIcon from './KindIcon.svelte';
   import { colLabel } from './names';
+  import { trackColor } from '../color';
 
   interface Props {
     project: Project;
@@ -46,7 +47,7 @@
     const len = clipLen(project, c, s);
     return ((st.pos % len) + 1) / len;
   }
-  const color = (c: Column) => `var(--clip-${c.color % 14})`;
+  const color = trackColor;
 
   /** the clip tapped last: it says what a second tap does ("Edit ›") and gets a ⋯ that opens what a hold opens */
   let touched = $state<{ id: string; s: number } | null>(null);
@@ -216,10 +217,7 @@
   .stopall:disabled { color: var(--text-3); }
   .stopall.pending { animation: blink .5s steps(2, jump-none) infinite; }
   @media (prefers-reduced-motion: reduce) { .stopall.pending { animation: none; background: var(--surface-3, var(--surface-2)); } }
-  .scene {
-    flex: 0 0 var(--row); height: var(--row); width: 44px; padding: 0; border: 0; border-radius: 0; background: var(--surface-2); border-bottom: 1px solid var(--surface-0);
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--text-2); font-size: var(--fs-label);
-  }
+  .scene { flex: 0 0 var(--row); height: var(--row); width: 44px; padding: 0; border: 0; border-radius: 0; border-bottom: 1px solid var(--surface-0); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--text-2); font-size: var(--fs-label); }
   .scene .n { font-variant-numeric: tabular-nums; font-weight: 600; }
   .scene.used { color: var(--text-1); }
   .scene.cur { box-shadow: inset 0 0 0 2px var(--text-1); }
@@ -230,7 +228,7 @@
   /* the six drums of a kit fit a phone side by side: a hit needs less room than a melody */
   .col.drum { width: clamp(50px, calc((100vw - 44px) / 6), 80px); }
   .drum .head { padding: 0; }
-  .drum .nm { white-space: normal; text-align: center; line-height: 1.1; font-size: 11px; letter-spacing: -.02em; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
+  .drum .nm { white-space: normal; text-align: center; line-height: 1.1; font-size: var(--fs-caption); letter-spacing: -.02em; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
   .drum .edit { left: 2px; right: 2px; transform: none; padding: 2px 0; text-align: center; font-size: var(--fs-caption); }
   .head {
     position: sticky; top: 0; z-index: 2; height: var(--head); border: 0; border-radius: 0; background: var(--surface-1); padding: 0 4px;
@@ -238,18 +236,14 @@
   }
   .nm { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-label); color: var(--text-2); }
   .slot { position: relative; flex: 0 0 var(--row); height: var(--row); }
-  .cell {
-    position: relative; display: block; width: 100%; height: 100%; border: 0; border-radius: 0; padding: 0; overflow: hidden;
-    background: var(--surface-2); border-bottom: 1px solid var(--surface-0); color: var(--text-3);
-    touch-action: pan-x pan-y; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none;
-  }
+  .cell { position: relative; display: block; width: 100%; height: 100%; border: 0; border-radius: 0; padding: 0; overflow: hidden; border-bottom: 1px solid var(--surface-0); color: var(--text-3); touch-action: pan-x pan-y; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
   .cell.has { background: color-mix(in srgb, var(--c) 62%, var(--surface-1)); }
   .cell.live { background: var(--c); }
   .cell.picked { box-shadow: inset 0 0 0 3px var(--text-1); }
   .cell.queued { animation: blink .5s steps(2, jump-none) infinite; }
   @media (prefers-reduced-motion: reduce) { .cell.queued { animation: none; box-shadow: inset 0 0 0 3px var(--c); } }
   @keyframes blink { 50% { filter: brightness(1.35); } }
-  .plus { font-size: 28px; font-weight: 300; line-height: 1; }
+  .plus { font-size: var(--fs-big); font-weight: 300; line-height: 1; }
   .thumb { position: absolute; inset: 14% 4%; width: 92%; height: 72%; }
   .thumb rect { fill: rgba(0, 0, 0, .55); }
   .prog { position: absolute; left: 0; bottom: 0; height: 4px; background: rgba(0, 0, 0, .55); }
@@ -260,16 +254,16 @@
   /* a drum's cell is as narrow as the ⋯: the ⋯ keeps to the top, so the middle still opens the clip */
   .drum .more { width: 100%; height: 40px; min-height: 0; justify-items: end; padding: 0 4px; }
   @media (orientation: landscape) and (max-height: 500px) { .drum .more { height: 34px; } }
-  .more span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: rgba(0, 0, 0, .72); color: #fff; font-size: 18px; line-height: 1; padding-bottom: 4px; }
+  .more span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: rgba(0, 0, 0, .72); color: #fff; font-size: var(--fs-value); line-height: 1; padding-bottom: 4px; }
 
   .add {
     flex: 0 0 auto; width: 92px; display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 10px;
     padding: 8px; background: var(--surface-1); position: relative; align-self: stretch;
   }
   .add-t { position: absolute; top: 8px; left: 0; right: 0; text-align: center; font-size: var(--fs-label); color: var(--text-2); line-height: 1.2; }
-  .add button, .synth > button { display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 76px; width: 100%; padding: 8px 0; background: var(--surface-2); border-color: transparent; color: var(--text-2); font-size: var(--fs-label); }
+  .add button, .synth > button { display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 76px; width: 100%; padding: 8px 0; color: var(--text-2); font-size: var(--fs-label); }
   .synth { position: relative; }
-  .pop { position: absolute; right: calc(100% + 6px); top: 0; display: flex; flex-direction: column; gap: 4px; padding: 4px; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-ctl); z-index: 5; min-width: 120px; }
+  .pop { position: absolute; right: calc(100% + 6px); top: 0; display: flex; flex-direction: column; gap: 4px; padding: 4px; background: var(--surface-1); border-radius: var(--r-ctl); z-index: 5; min-width: 120px; }
   .pop.two { display: grid; grid-template-columns: 1fr 1fr; min-width: 224px; }
-  .pop button { min-height: var(--ctl); flex-direction: row; justify-content: flex-start; padding: 0 12px; font-size: var(--fs-body); color: var(--text-1); }
+  .pop button { flex-direction: row; justify-content: flex-start; padding: 0 12px; color: var(--text-1); }
 </style>

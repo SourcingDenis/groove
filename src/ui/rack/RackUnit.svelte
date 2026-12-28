@@ -107,8 +107,8 @@
     {/each}
   </div>
   <div class="ms">
-    <button class="m" class:on={muted} aria-pressed={muted} aria-label={tl('Mute {name}', { name: label })} title={tl('Mute {name}', { name: label })} onclick={mute}>M</button>
-    <button class="s" class:on={solo} aria-pressed={solo} aria-label={tl('Solo {name}', { name: label })} title={tl('Solo {name}', { name: label })} onclick={soloed}>S</button>
+    <button class:on={muted} aria-pressed={muted} aria-label={tl('Mute {name}', { name: label })} title={tl('Mute {name}', { name: label })} onclick={mute}>M</button>
+    <button class:on={solo} aria-pressed={solo} aria-label={tl('Solo {name}', { name: label })} title={tl('Solo {name}', { name: label })} onclick={soloed}>S</button>
     <button aria-label={`${tl('Edit')}: ${label}`} title={tl('Edit')} onclick={() => onEdit((lanes.find((l) => clipsIn(project, { ...unit, tracks: [l.track] })[lead.scene]) ?? lead).track, lead.scene)}><Icon name="pencil" size={14} /></button>
   </div>
 </section>
@@ -121,15 +121,13 @@
   .lamp { width: 10px; height: 10px; margin-left: auto; flex: none; border-radius: 50%; background: var(--c); opacity: .18; }
   select, .sample { width: 100%; min-height: 22px; font-size: var(--fs-caption); }
   .sample { line-height: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
-  .next { color: var(--accent); font-weight: 700; }
+  .next { color: var(--now); font-weight: 700; }
   .now { font-weight: 700; }
 
-  .run { align-self: center; justify-self: center; width: 48px; height: 48px; padding: 0; display: grid; place-items: center; border-radius: 50%; border-color: var(--c); color: var(--c); }
+  .run { align-self: center; justify-self: center; width: 48px; height: 48px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--c) 28%, var(--key)); color: var(--text-1); }
   .run.on { background: var(--c); color: var(--on-track); }
 
   .knobs { display: flex; align-items: center; justify-content: flex-start; }
   .ms { display: flex; flex-direction: column; justify-content: center; gap: 2px; }
   .ms button { min-height: 22px; min-width: 24px; padding: 0; font-size: var(--fs-caption); font-weight: 700; }
-  .m.on { background: var(--mute); color: var(--on-mute); }
-  .s.on { background: var(--solo); color: var(--on-solo); }
 </style>

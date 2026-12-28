@@ -40,11 +40,11 @@
 </div>
 
 <style>
-  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 10px; display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+  .card { background: var(--surface-1); border-radius: var(--r-panel); padding: 10px; display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
   h3 { display: flex; align-items: center; gap: 4px; margin: 0; font-size: var(--fs-body); }
   p { margin: 0; font-size: var(--fs-body); color: var(--text-2); }
   a { color: var(--text-1); font-size: var(--fs-body); }
   label { display: flex; gap: 8px; align-items: center; font-size: var(--fs-body); min-height: var(--ctl); }
   .shift { justify-content: space-between; }
-  .shift input { width: 90px; min-height: var(--ctl); font: inherit; color: var(--text-1); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); padding: 0 8px; }
+  .shift input { width: 90px; padding: 0 8px; }
 </style>

@@ -5,23 +5,21 @@
 // Pass --svg-only to skip it. The beat is the landing page's own (src/ui/site/story/beat.ts), the logo is src/ui/logo.ts.
 // A preview is often 300 px wide: a few large shapes and one line of small text, nothing finer.
 import { createRequire } from 'node:module';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { markSvg } from '../src/ui/logo.ts';
 import { TRACKS } from '../src/ui/site/story/beat.ts';
+import { NOW as AMBER, TEXT as INK, TRACK_COLORS } from '../src/visual/palette.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const W = 1200;
 const H = 630;
 
 // the dark theme's tokens (src/ui/app.css)
-const BG = '#141414';
-const INK = '#f2f2f2';
-const SOFT = '#b4b4b4';
-const AMBER = '#ffb400';
-const COLOURS = ['#5cb8ff', '#ff9f5a', '#7ddc7a', '#c79bff', '#d9b38c', '#4de0d0'];
-const MONO = "'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
+const BG = '#111214';
+const SOFT = '#adb0b7';
+const WORDS = "'Onest', system-ui, sans-serif";
 
 const M = 64; // margin
 const GRID = { y: 330, w: W - 2 * M, h: H - 330 - 52, gap: 8 };
@@ -37,7 +35,7 @@ function grid() {
     for (let s = 0; s < 16; s++) {
       const hit = t.hits.includes(s);
       const box = `x="${(M + s * COL).toFixed(2)}" y="${(GRID.y + r * ROW).toFixed(2)}" width="${(COL - GRID.gap).toFixed(2)}" height="${(ROW - GRID.gap).toFixed(2)}" rx="7"`;
-      o.push(`<rect ${box} fill="${hit ? COLOURS[t.c] : s % 4 === 0 ? '#303030' : '#232323'}"/>`);
+      o.push(`<rect ${box} fill="${hit ? TRACK_COLORS[t.c] : s % 4 === 0 ? '#33363b' : '#26282c'}"/>`);
       if (hit && s === NOW) o.push(`<rect ${box} fill="#fff" opacity=".55"/>`);
     }
   });
@@ -45,7 +43,7 @@ function grid() {
 }
 const headX = M + NOW * COL - GRID.gap / 2;
 
-const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="${MONO}">
+const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="${WORDS}">
 <title>Groove — make beats and jam live, right in the browser</title>
 <defs>
   <radialGradient id="warm" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(180 60) scale(760 420)"><stop offset="0" stop-color="${AMBER}" stop-opacity=".2"/><stop offset="1" stop-color="${AMBER}" stop-opacity="0"/></radialGradient>
@@ -71,7 +69,9 @@ if (!process.argv.includes('--svg-only')) {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
-    await page.setContent(`<!doctype html><body style="margin:0;background:${BG}">${svg}</body>`);
+    const onest = readFileSync(join(root, 'node_modules/@fontsource-variable/onest/files/onest-latin-wght-normal.woff2')).toString('base64');
+    await page.setContent(`<!doctype html><style>@font-face{font-family:Onest;font-weight:100 900;src:url(data:font/woff2;base64,${onest})}</style><body style="margin:0;background:${BG}">${svg}</body>`);
+    await page.evaluate(() => document.fonts.load('700 76px Onest'));
     const png = await page.screenshot({ type: 'png', clip: { x: 0, y: 0, width: W, height: H } });
     writeFileSync(join(root, 'public', 'og-image.png'), png);
     console.log(`public/og-image.png  ${png.length} bytes`);

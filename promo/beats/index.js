@@ -1,6 +1,7 @@
 import { T, drum, notes, ramp, project } from './lib.js';
 import { acidBass, bed, clip, compose } from './patterns.js';
 import { BASS, LEAD, BELL, PAD, RISE } from './sounds.js';
+import { HOWTO } from './howto.js';
 
 const M = 'minor';
 const FOUR = [0, 4, 8, 12];
@@ -277,4 +278,5 @@ function firstlight() {
 export const BEATS = {
   undertow: { title: 'Undertow', make: undertow }, redline: { title: 'Red Line', make: redline }, papermoon: { title: 'Paper Moon', make: papermoon },
   deepwell: { title: 'Deep Well', make: deepwell }, glassteeth: { title: 'Glass Teeth', make: glassteeth }, firstlight: { title: 'First Light', make: firstlight },
+  ...HOWTO,
 };

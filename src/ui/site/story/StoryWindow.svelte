@@ -86,7 +86,7 @@
   .win { container-type: inline-size; overflow: hidden; color: var(--text-1); background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 24px 64px rgba(0, 0, 0, .35); user-select: none; -webkit-user-select: none; }
   .top { display: flex; align-items: center; gap: var(--s-2); height: 40px; padding: 0 var(--s-3); border-bottom: 1px solid var(--divider); font-size: 13px; }
   .name { padding: 2px 8px; border: 1px solid var(--divider); border-radius: 4px; color: var(--text-2); font-size: 12px; white-space: nowrap; }
-  .tr { margin: 0 auto; display: flex; align-items: center; gap: var(--s-3); font: 600 13px var(--mono); }
+  .tr { margin: 0 auto; display: flex; align-items: center; gap: var(--s-3); font: 600 13px var(--font); }
   .pos { min-width: 4ch; }
   .bpm { color: var(--text-2); }
   .rec { color: var(--text-3); transition: color .3s ease; }
@@ -95,7 +95,7 @@
   .rail { background: var(--surface-1); flex: 0 0 68px; display: flex; flex-direction: column; gap: 4px; padding: 6px 4px; border-right: 1px solid var(--divider); }
   .rail span { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--text-2); border-radius: 4px; transition: background .3s ease, color .3s ease, box-shadow .3s ease; }
   .rail small { max-width: 60px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; }
-  .rail .sel { color: var(--text-1); background: var(--surface-2); box-shadow: inset 3px 0 0 var(--selected); }
+  .rail .sel { color: var(--text-1); background: var(--surface-2); box-shadow: inset 3px 0 0 var(--on); }
   svg { flex: 1; min-width: 0; width: 100%; height: auto; display: block; padding: 10px; background: var(--surface-0); }
   /* a small window has no room for the views: the drawing gets it all */
   @container (max-width: 460px) { .rail { display: none; } .top { height: 34px; } svg { padding: 8px; } }
@@ -105,35 +105,35 @@
   .dash { fill: none; stroke: var(--c); stroke-width: 2; stroke-dasharray: 4 3; }
   .hit { fill: var(--on); }
   /* the scenes' shared ink */
-  svg :global(.nm) { font: 600 11.5px var(--mono); fill: var(--text-2); }
+  svg :global(.nm) { font: 600 11.5px var(--font); fill: var(--text-2); }
   @container (max-width: 460px) { svg :global(.nm) { font-size: 14px; } }
-  svg :global(.num) { font: 700 14px var(--mono); fill: var(--text-1); }
-  svg :global(.lbl) { font: 600 13px var(--mono); fill: var(--text-1); }
-  svg :global(.lbl.lit) { fill: var(--accent); }
-  svg :global(.big) { font: 700 24px var(--mono); fill: var(--accent); }
-  svg :global(.padname) { font: 700 13px var(--mono); fill: var(--on-track); }
+  svg :global(.num) { font: 700 14px var(--font); fill: var(--text-1); }
+  svg :global(.lbl) { font: 600 13px var(--font); fill: var(--text-1); }
+  svg :global(.lbl.lit) { fill: var(--now); }
+  svg :global(.big) { font: 700 24px var(--font); fill: var(--now); }
+  svg :global(.padname) { font: 700 13px var(--font); fill: var(--on-track); }
   svg :global(.plus) { font: 400 18px var(--font); fill: var(--text-3); }
   svg :global(.cell) { fill: var(--surface-2); }
   svg :global(.cell.beat) { fill: var(--surface-3); }
   svg :global(.lane) { fill: var(--surface-2); opacity: .55; }
   svg :global(.panel) { fill: var(--surface-1); stroke: var(--divider); stroke-width: 1.5; }
-  svg :global(.panel.hot) { stroke: var(--accent); }
+  svg :global(.panel.hot) { stroke: var(--now); }
   svg :global(.slot) { fill: none; stroke: var(--border); stroke-width: 1.5; stroke-dasharray: 5 4; }
-  svg :global(.slot.hot) { stroke: var(--accent); stroke-dasharray: none; }
-  svg :global(.mark) { fill: var(--surface-2); stroke: var(--accent); stroke-width: 1.5; }
+  svg :global(.slot.hot) { stroke: var(--now); stroke-dasharray: none; }
+  svg :global(.mark) { fill: var(--surface-2); stroke: var(--now); stroke-width: 1.5; }
   svg :global(.rail) { fill: var(--surface-3); }
   svg :global(.canvas) { fill: var(--surface-1); stroke: var(--divider); }
   svg :global(.line) { stroke: var(--divider); stroke-width: 1; }
   svg :global(.wire) { fill: none; stroke: var(--text-2); stroke-width: 2; }
-  svg :global(.wait) { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 6 4; }
+  svg :global(.wait) { fill: none; stroke: var(--now); stroke-width: 2.5; stroke-dasharray: 6 4; }
   svg :global(.ghost) { fill: var(--text-3); }
   svg :global(.ink2) { fill: var(--text-2); }
-  svg :global(.acc) { fill: var(--accent); }
+  svg :global(.acc) { fill: var(--now); }
   svg :global(.vel) { fill: var(--track-3); opacity: .55; }
   svg :global(.cap) { fill: var(--on); stroke: var(--surface-0); stroke-width: 1.5; }
   svg :global(.dial) { fill: none; stroke: var(--surface-3); stroke-width: 6; stroke-linecap: round; }
-  svg :global(.turn) { fill: none; stroke: var(--accent); stroke-width: 6; stroke-linecap: round; }
+  svg :global(.turn) { fill: none; stroke: var(--now); stroke-width: 6; stroke-linecap: round; }
   svg :global(.needle) { stroke: var(--text-1); stroke-width: 3; stroke-linecap: round; }
   svg :global(.heart) { fill: var(--on-track); }
-  svg :global(.ring) { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+  svg :global(.ring) { fill: none; stroke: var(--now); stroke-width: 1.5; }
 </style>

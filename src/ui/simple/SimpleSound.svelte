@@ -14,6 +14,7 @@
   import { applyUserSound } from '../ownsound';
   import { notify } from '../toast.svelte';
   import KindIcon from './KindIcon.svelte';
+  import { trackColor } from '../color';
 
   interface Props {
     project: Project;
@@ -114,9 +115,9 @@
   let list: HTMLUListElement | undefined = $state();
   $effect(() => {
     void first;
-    if (tab === 'presets' || tab === 'kits') list?.querySelector('.sel')?.scrollIntoView?.({ block: 'center' });
+    if (tab === 'presets' || tab === 'kits') list?.querySelector('.cur')?.scrollIntoView?.({ block: 'center' });
   });
-  const color = $derived(`var(--clip-${(tab === 'kits' ? col.color : project.tracks[first].color) % 14})`);
+  const color = $derived(trackColor(tab === 'kits' ? col : project.tracks[first]));
 
   // --- knobs: the sound's macros and the track's mix ---
   interface K { id: string; label: string; value: number; min: number; max: number; step: number; reset: number; origin?: number; format: (v: number) => string; set: (v: number) => void }
@@ -152,26 +153,26 @@
     <div class="drums" role="group" aria-label={tl('Drums')}>
       {#each col.tracks as t (t)}
         {@const on = tab !== 'kits' && t === first}
-        <button class:sel={on} aria-pressed={on} style:--c={`var(--clip-${project.tracks[t].color % 14})`} onclick={() => choose(t)}>
+        <button class:cur={on} aria-pressed={on} style:--c={trackColor(project.tracks[t])} onclick={() => choose(t)}>
           <KindIcon kind={project.tracks[t].kind} preset={project.tracks[t].preset} size={20} /><small>{tl(project.tracks[t].name)}</small>
         </button>
       {/each}
     </div>
   {/if}
   <div class="tabs" role="tablist" aria-label={tl('Sound')}>
-    <button role="tab" aria-selected={tab === 'presets'} class:sel={tab === 'presets'} onclick={() => (tab = 'presets')}>
+    <button role="tab" aria-selected={tab === 'presets'} class:cur={tab === 'presets'} onclick={() => (tab = 'presets')}>
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg>{tl('Presets')}
     </button>
-    <button role="tab" aria-selected={tab === 'knobs'} class:sel={tab === 'knobs'} onclick={() => (tab = 'knobs')}>
+    <button role="tab" aria-selected={tab === 'knobs'} class:cur={tab === 'knobs'} onclick={() => (tab = 'knobs')}>
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7 18.5a8 8 0 1 1 10 0M12 12l3-4" /></svg>{tl('Knobs')}
     </button>
     {#if synth}
-      <button role="tab" aria-selected={tab === 'synth'} class:sel={tab === 'synth'} onclick={() => (tab = 'synth')}>
+      <button role="tab" aria-selected={tab === 'synth'} class:cur={tab === 'synth'} onclick={() => (tab = 'synth')}>
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 12c2.5-9 5-9 7.5 0s5 9 7.5 0 2-4 3-5" /></svg>{tl('Synth')}
       </button>
     {/if}
     {#if drum}
-      <button role="tab" aria-selected={tab === 'kits'} class:sel={tab === 'kits'} onclick={() => (tab = 'kits')}><KindIcon kind="beat" size={20} />{tl('Kits')}</button>
+      <button role="tab" aria-selected={tab === 'kits'} class:cur={tab === 'kits'} onclick={() => (tab = 'kits')}><KindIcon kind="beat" size={20} />{tl('Kits')}</button>
     {/if}
   </div>
 
@@ -197,7 +198,7 @@
   <ul class="list" bind:this={list} aria-label={tab === 'kits' ? tl('Drum kits') : tl('Sounds')}>
     {#each items as i (i.id)}
       <li>
-        <button class:sel={isSel(i)} aria-pressed={isSel(i)} onclick={() => pick(i)}>
+        <button class:cur={isSel(i)} aria-pressed={isSel(i)} onclick={() => pick(i)}>
           <KindIcon kind={tab === 'kits' ? 'beat' : kind} preset={i.id} size={22} />
           <span>{i.name}</span>
           {#if i.user}<small>{tl('Mine')}</small>{/if}
@@ -223,15 +224,15 @@
   .sound { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
   .drums { flex: 0 0 auto; display: flex; overflow-x: auto; scrollbar-width: none; background: var(--surface-1); border-bottom: 1px solid var(--surface-0); }
   .drums button { flex: 1 0 54px; min-width: 0; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0 2px; border: 0; border-radius: 0; background: transparent; color: var(--c); }
-  .drums small { max-width: 100%; font-size: 11px; line-height: 1.05; letter-spacing: -.02em; text-align: center; color: var(--text-2); }
-  .drums .sel { background: var(--surface-3); }
-  .drums .sel small { color: var(--text-1); font-weight: 600; }
+  .drums small { max-width: 100%; font-size: var(--fs-caption); line-height: 1.05; letter-spacing: -.02em; text-align: center; color: var(--text-2); }
+  .drums .cur { background: var(--surface-3); }
+  .drums .cur small { color: var(--text-1); font-weight: 600; }
   .tabs { display: flex; flex: 0 0 auto; background: var(--surface-1); border-bottom: 1px solid var(--surface-0); }
   .tabs button { flex: 1; min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 0; background: transparent; color: var(--text-2); }
   .tabs button + button { border-left: 1px solid var(--surface-0); }
-  .tabs button.sel { color: var(--c); background: var(--surface-0); }
+  .tabs button.cur { color: var(--c); background: var(--surface-0); }
   .tabs svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-  .knobs { flex: 1 1 0; overflow: auto; min-height: 120px; background: #000; padding: 12px 6px; display: flex; flex-direction: column; gap: 10px; }
+  .knobs { flex: 1 1 0; overflow: auto; min-height: 120px; background: var(--canvas); padding: 12px 6px; display: flex; flex-direction: column; gap: 10px; }
   /* the panel is long: it scrolls, and the pads give it the room of two rows */
   .synth { flex: 1 1 0; overflow: auto; min-height: 120px; padding: 8px; }
   .sound:has(.synth) .pads:not(.few) .pad:nth-last-child(n + 9) { display: none; }
@@ -239,19 +240,19 @@
   /* four tabs on a narrow phone: words only */
   @media (max-width: 480px) { .tabs:has(> :nth-child(4)) :global(svg) { display: none; } }
   .kgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 4px; }
-  .knobs .more { margin-top: auto; min-height: 44px; background: transparent; border-color: transparent; color: var(--text-2); }
+  .knobs .more { margin-top: auto; min-height: 44px; background: transparent; color: var(--text-2); }
   .search { display: flex; align-items: center; gap: 8px; padding: 0 14px; min-height: 52px; background: var(--surface-1); border-bottom: 1px solid var(--surface-0); color: var(--text-2); }
   .search svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-  .search input { flex: 1; min-height: 44px; border: 0; background: transparent; color: var(--text-1); font: inherit; font-size: var(--fs-title); outline: none; user-select: text; -webkit-user-select: text; }
+  .search input { flex: 1; min-height: 44px; border: 0; background: transparent; font-size: var(--fs-title); outline: none; user-select: text; -webkit-user-select: text; }
   .list { list-style: none; margin: 0; padding: 0; flex: 1 1 0; overflow: auto; min-height: 120px; }
   .list button { width: 100%; min-height: 60px; display: flex; align-items: center; gap: 14px; padding: 0 18px; border: 0; border-radius: 0; border-bottom: 1px solid var(--surface-1); background: var(--surface-0); color: var(--text-1); font-size: var(--fs-title); text-align: left; }
   .list button span { flex: 1; }
   .list button small { color: var(--text-2); font-size: var(--fs-caption); }
-  .list button.sel { color: var(--c); background: var(--surface-1); font-weight: 600; }
-  .list .more { color: var(--text-2); font-size: var(--fs-body); justify-content: center; }
+  .list button.cur { color: var(--c); background: var(--surface-1); font-weight: 600; }
+  .list .more { color: var(--text-2); justify-content: center; }
   .none { padding: 18px; color: var(--text-2); }
   .pads { flex: 0 0 auto; display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 2px; background: var(--surface-0); padding: 2px 0 0; }
-  .pad { aspect-ratio: 1 / 0.7; border: 0; border-radius: 0; background: var(--surface-2); color: var(--text-2); font-size: var(--fs-label); touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+  .pad { aspect-ratio: 1 / 0.7; border: 0; border-radius: 0; color: var(--text-2); font-size: var(--fs-label); touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
   .few .pad { aspect-ratio: auto; min-height: 120px; }
   .pad.lit, .pad:active { background: var(--c); color: var(--on-track); }
   /* a short screen gives the room to the knobs and the list: the two lower rows of pads stay */

@@ -69,21 +69,16 @@
 <style>
   .lfos { display: flex; flex-direction: column; gap: 6px; }
   .lbl { display: flex; align-items: center; gap: 4px; font-size: var(--fs-body); color: var(--text-2); }
-  .card { display: flex; flex-direction: column; gap: 4px; padding: 4px 8px 8px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); }
+  .card { display: flex; flex-direction: column; gap: 4px; padding: 4px 8px 8px; background: var(--surface-2); border-radius: var(--r-ctl); }
   .card.off svg, .card.off output { opacity: .5; }
   .head { display: flex; gap: 4px; }
   .head select { flex: 1; min-width: 0; }
-  .head button { min-width: var(--ctl); padding: 0 2px; }
-  select { min-height: var(--ctl); }
-  .on.active { background: var(--on); color: var(--on-text); border-color: var(--on); }
-  .seg { display: flex; gap: 2px; }
-  .seg button { flex: 1; min-width: 0; padding: 0; min-height: var(--ctl); display: grid; place-items: center; }
+  .head button { padding: 0 2px; }
+  .on.active { background: var(--on); color: var(--on-text); }
+  .seg button { padding: 0; display: grid; place-items: center; }
   .seg svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
-  .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
   .row { display: grid; grid-template-columns: 6.5em 1fr; align-items: center; gap: 8px; min-height: var(--ctl); }
   .row.three { grid-template-columns: 6.5em 1fr 4.6em; }
   .name { font-size: var(--fs-body); color: var(--text-2); }
   output { font-size: var(--fs-body); text-align: right; font-variant-numeric: tabular-nums; }
-  input[type='range'] { width: 100%; height: var(--ctl); margin: 0; accent-color: var(--accent); touch-action: pan-y; }
-  .add { min-height: var(--ctl); }
 </style>

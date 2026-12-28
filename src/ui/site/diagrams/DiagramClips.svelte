@@ -55,21 +55,21 @@
 
 <style>
   svg { width: 100%; height: auto; display: block; }
-  .nm { font: 600 10px var(--mono); fill: var(--text-2); letter-spacing: .06em; text-transform: uppercase; }
-  .num { font: 700 12px var(--mono); fill: var(--text-2); }
+  .nm { font: 600 10px var(--font); fill: var(--text-2); letter-spacing: .06em; text-transform: uppercase; }
+  .num { font: 700 12px var(--font); fill: var(--text-2); }
   .scene { fill: var(--surface-2); stroke: var(--divider); stroke-width: 1.5; transition: fill .25s ease, stroke .25s ease; }
-  .scene.hot { stroke: var(--accent); }
+  .scene.hot { stroke: var(--now); }
   .tri { fill: var(--text-3); }
   g.pressed { transform-box: fill-box; }
-  g.pressed .scene { fill: color-mix(in srgb, var(--accent) 35%, var(--surface-2)); }
+  g.pressed .scene { fill: color-mix(in srgb, var(--now) 35%, var(--surface-2)); }
   .body { fill: var(--surface-2); transition: fill .2s ease; }
   .clip.play .body { fill: var(--c); }
   .clip.queued .body { fill: var(--c); }
-  .ring { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 5 4; }
+  .ring { fill: none; stroke: var(--now); stroke-width: 2; stroke-dasharray: 5 4; }
   .play { fill: rgba(0, 0, 0, .55); }
   .prog { fill: rgba(0, 0, 0, .4); }
-  .sub { font: 500 10px var(--mono); fill: var(--text-2); }
+  .sub { font: 500 10px var(--font); fill: var(--text-2); }
   .track { fill: var(--surface-2); }
-  .fillbar { fill: var(--accent); }
+  .fillbar { fill: var(--now); }
   .beat { stroke: var(--surface-0); stroke-width: 2; }
 </style>

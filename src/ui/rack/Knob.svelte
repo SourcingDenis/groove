@@ -75,7 +75,7 @@
   .cap { width: 36px; height: 36px; border-radius: 50%; cursor: ns-resize; touch-action: none; }
   svg { display: block; width: 100%; height: 100%; }
   path { fill: none; stroke-width: 2.5; stroke-linecap: round; }
-  .scale { stroke: var(--surface-0); }
+  .scale { stroke: var(--well); }
   .arc { stroke: var(--c, var(--on)); }
   circle { fill: var(--surface-3); stroke: var(--divider); }
   .hand { stroke: var(--text-1); }

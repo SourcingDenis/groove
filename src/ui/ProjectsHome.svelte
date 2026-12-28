@@ -136,25 +136,24 @@
 <style>
   .home { max-width: 640px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; gap: 10px; padding: calc(8px + env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom)); }
   header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  h1 { margin: 0 auto 0 0; font-size: 24px; }
-  .acc { min-height: var(--ctl); display: inline-flex; align-items: center; gap: 6px; }
+  h1 { margin: 0 auto 0 0; font-size: var(--fs-display); }
+  .acc { display: inline-flex; align-items: center; gap: 6px; }
   h2 { margin: 8px 0 0; font-size: var(--fs-body); color: var(--text-2); }
   .other { display: flex; flex-wrap: wrap; gap: 6px; }
   .other button { flex: 1; min-height: 44px; }
   .new small { color: inherit; font-weight: 400; font-size: var(--fs-label); }
-  .new { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 8px 12px; min-height: 64px; font-size: var(--fs-value); font-weight: 700; background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .new { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 8px 12px; min-height: 64px; font-size: var(--fs-value); font-weight: 700; background: var(--on); color: var(--on-text); }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-  li { display: flex; align-items: stretch; gap: 4px; padding: 4px; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); }
-  li.last { border-color: var(--accent); }
-  .open { flex: 1; min-width: 0; min-height: 56px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; text-align: left; background: transparent; border-color: transparent; padding: 4px 8px; }
+  li { display: flex; align-items: stretch; gap: 4px; padding: 4px; background: var(--surface-1); border-radius: var(--r-panel); }
+  li.last { background: var(--surface-2); --key: var(--surface-3); }
+  .open { flex: 1; min-width: 0; min-height: 56px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; text-align: left; background: transparent; padding: 4px 8px; }
   .nm { font-size: var(--fs-value); font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dt { font-size: var(--fs-label); color: var(--text-2); }
-  .tag { font-size: var(--fs-caption); color: var(--accent); }
-  .ic { min-width: var(--ctl); min-height: var(--ctl); display: inline-flex; align-items: center; justify-content: center; background: transparent; border-color: transparent; align-self: center; }
-  input { flex: 1; min-width: 0; min-height: var(--ctl); font: inherit; color: var(--text-1); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); padding: 0 10px; user-select: text; -webkit-user-select: text; }
+  .tag { font-size: var(--fs-caption); color: var(--text-1); font-weight: 600; }
+  .ic { align-self: center; background: transparent; }
+  input { flex: 1; min-width: 0; padding: 0 10px; user-select: text; -webkit-user-select: text; }
   .dim { padding: 12px; color: var(--text-2); }
   .styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; }
   .styles button { min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 12px; }
-  small { color: var(--text-3); font-size: var(--fs-caption); }
-  .err { margin: 0; color: var(--danger); }
+  small { color: var(--text-2); font-size: var(--fs-caption); }
 </style>

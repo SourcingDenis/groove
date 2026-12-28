@@ -16,7 +16,7 @@
     color?: string;
     onChange: (v: number) => void;
   }
-  let { label, value, min, max, step = 0.01, reset, origin = min, format, color = 'var(--accent)', onChange }: Props = $props();
+  let { label, value, min, max, step = 0.01, reset, origin = min, format, color = 'var(--text-1)', onChange }: Props = $props();
 
   const SWEEP = 270;
   const R = 26;
@@ -95,10 +95,9 @@
   .knob { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
   .lbl { font-size: var(--fs-label); color: var(--text-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dial { position: relative; width: 72px; height: 72px; touch-action: none; cursor: ns-resize; border-radius: 50%; }
-  .dial:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   svg { width: 100%; height: 100%; fill: none; stroke-linecap: round; }
   .t { stroke: var(--surface-3); stroke-width: 6; }
   .f { stroke: var(--k); stroke-width: 6; }
   .bubble { position: fixed; z-index: 30; transform: translate(-50%, -100%); padding: 4px 12px; border-radius: 999px; background: var(--on); color: var(--on-text); font-size: var(--fs-value); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
-  .val { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; pointer-events: none; }
+  .val { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: var(--fs-caption); color: var(--text-2); font-variant-numeric: tabular-nums; pointer-events: none; }
 </style>

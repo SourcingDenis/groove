@@ -46,15 +46,15 @@
 <style>
   svg { width: 100%; height: auto; display: block; }
   .wire { stroke: var(--divider); stroke-width: 2; }
-  .wire.hot { stroke: var(--accent); }
+  .wire.hot { stroke: var(--now); }
   .box { fill: var(--surface-2); stroke: var(--divider); stroke-width: 1.5; }
-  g.on .box { stroke: var(--accent); fill: color-mix(in srgb, var(--accent) calc(var(--l) * 16%), var(--surface-2)); }
+  g.on .box { stroke: var(--now); fill: color-mix(in srgb, var(--now) calc(var(--l) * 16%), var(--surface-2)); }
   .cell { fill: var(--surface-1); } .cell.hit { fill: var(--track-0); }
   .wave { fill: none; stroke: var(--track-2); stroke-width: 2.5; stroke-linejoin: round; }
   .knob { fill: var(--surface-1); stroke: var(--track-5); stroke-width: 2; } .tick { stroke: var(--track-5); stroke-width: 2.5; stroke-linecap: round; }
   .slot { stroke: var(--surface-1); stroke-width: 4; stroke-linecap: round; } .cap { fill: var(--track-6); }
-  .spk { fill: var(--text-2); } .arc { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; }
-  .pulse { fill: var(--accent); filter: drop-shadow(0 0 6px var(--accent)); }
-  .nm { font: 700 12px var(--mono); fill: var(--text-1); letter-spacing: .04em; }
-  .sub { font: 500 9.5px var(--mono); fill: var(--text-3); }
+  .spk { fill: var(--text-2); } .arc { fill: none; stroke: var(--now); stroke-width: 2.5; stroke-linecap: round; }
+  .pulse { fill: var(--now); filter: drop-shadow(0 0 6px var(--now)); }
+  .nm { font: 700 12px var(--font); fill: var(--text-1); letter-spacing: .04em; }
+  .sub { font: 500 9.5px var(--font); fill: var(--text-3); }
 </style>

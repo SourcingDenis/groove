@@ -35,7 +35,7 @@
 <style>
   h3 { margin: 0; font-size: var(--fs-body); }
   p { margin: 0; font-size: var(--fs-body); color: var(--text-2); }
-  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 10px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+  .card { background: var(--surface-1); border-radius: var(--r-panel); padding: 10px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
   .note { min-height: 18px; color: var(--on); }
-  .url { min-height: var(--ctl); width: 100%; font: inherit; font-size: var(--fs-body); color: var(--text-1); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); padding: 0 10px; user-select: text; -webkit-user-select: text; }
+  .url { width: 100%; padding: 0 10px; user-select: text; -webkit-user-select: text; }
 </style>

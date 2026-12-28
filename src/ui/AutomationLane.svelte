@@ -220,23 +220,23 @@
   header { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
   .pick { display: grid; gap: 2px; flex: 1 1 180px; min-width: 0; }
   .cap { display: flex; align-items: center; gap: 4px; font-size: var(--fs-label); color: var(--text-2); }
-  select { min-height: var(--ctl); font-size: var(--fs-title); background: var(--surface-2); color: var(--text-1); border: 1px solid var(--border); border-radius: var(--r-ctl); padding: 0 8px; width: 100%; }
+  select { width: 100%; }
   .pages { display: flex; gap: 4px; }
-  .pages button, .btns button { min-height: var(--ctl); min-width: var(--ctl); font-size: var(--fs-body); background: var(--surface-2); color: var(--text-1); border: 1px solid var(--border); border-radius: var(--r-ctl); }
-  .pages button.on { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
-  .area { position: relative; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); touch-action: none; overflow: hidden; user-select: none; outline-offset: 2px; }
+  .pages button, .btns button { color: var(--text-1); }
+  .pages button.on { background: var(--on); color: var(--on-text); }
+  .area { position: relative; background: var(--surface-2); border-radius: var(--r-ctl); touch-action: none; overflow: hidden; user-select: none; outline-offset: 2px; }
   .area.off { opacity: 0.6; }
   svg { display: block; position: absolute; inset: 0; pointer-events: none; }
   line { stroke: var(--surface-3); stroke-width: 1; }
   line.beat { stroke: var(--border); }
-  line.play { stroke: var(--accent); stroke-width: 2; }
-  polyline { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; }
-  circle { fill: var(--accent); stroke: var(--surface-0); stroke-width: 2; }
-  circle.sel { fill: var(--on); stroke: var(--accent); }
+  line.play { stroke: var(--now); stroke-width: 2; }
+  polyline { fill: none; stroke: var(--c, var(--text-1)); stroke-width: 2.5; stroke-linejoin: round; }
+  circle { fill: var(--c, var(--text-1)); stroke: var(--surface-0); stroke-width: 2; }
+  circle.sel { fill: var(--on); stroke: var(--c, var(--text-2)); }
   .end { position: absolute; right: 6px; font-size: var(--fs-label); color: var(--text-2); pointer-events: none; }
   .end.top { top: 2px; }
   .end.bottom { bottom: 2px; }
-  .hint { position: absolute; inset: 0; display: grid; place-items: center; font-size: var(--fs-body); color: var(--text-2); pointer-events: none; }
+  .hint { position: absolute; inset: 0; display: grid; place-items: center; font-size: var(--fs-body); pointer-events: none; }
   .panel { display: grid; gap: 4px; min-height: 160px; align-content: start; }
   .val { font-size: var(--fs-body); min-height: 20px; color: var(--text-1); font-variant-numeric: tabular-nums; }
   .btns { display: flex; gap: 8px; }

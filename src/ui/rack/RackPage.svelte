@@ -198,52 +198,52 @@
   .rack {
     container-type: inline-size; position: relative; width: 100%; min-width: 912px; max-width: 1560px; margin: 0 auto; padding: 8px 72px 8px 48px; display: flex; flex-direction: column; gap: 4px;
     background:
-      radial-gradient(circle at 12px 8px, var(--surface-0) 3px, transparent 3.5px) 48px 0 / 24px 16px repeat-y,
-      radial-gradient(circle at 12px 8px, var(--surface-0) 3px, transparent 3.5px) calc(100% - 72px) 0 / 24px 16px repeat-y,
+      radial-gradient(circle at 12px 8px, var(--well) 3px, transparent 3.5px) 48px 0 / 24px 16px repeat-y,
+      radial-gradient(circle at 12px 8px, var(--well) 3px, transparent 3.5px) calc(100% - 72px) 0 / 24px 16px repeat-y,
       linear-gradient(var(--surface-3), var(--surface-3)) 48px 0 / 24px 100% no-repeat,
       linear-gradient(var(--surface-3), var(--surface-3)) calc(100% - 72px) 0 / 24px 100% no-repeat,
-      var(--surface-0);
+      var(--well);
     border: 1px solid var(--divider); border-radius: var(--r-panel);
   }
   .rack :global(.unit) {
     position: relative; display: grid; align-items: stretch; gap: 10px; padding: 7px 34px;
     grid-template-columns: 136px 52px 64px minmax(200px, 1fr) 160px 192px 26px; --knob: 64px;
-    border: 1px solid var(--divider); border-top-color: var(--border); border-radius: 3px; box-shadow: 0 2px 4px #0006;
+    border: 1px solid var(--divider); border-radius: 3px; box-shadow: 0 2px 4px #0006;
   }
   .clock, .mixer { background: var(--surface-2); }
   /* four screws; the jacks sit between them */
   .rack :global(.unit)::before, .rack :global(.unit)::after {
     content: ''; position: absolute; top: 5px; bottom: 5px; width: 8px; pointer-events: none;
-    background: radial-gradient(circle, var(--surface-0) 1px, var(--border) 1.5px 3.5px, transparent 4px) top / 8px 8px no-repeat, radial-gradient(circle, var(--surface-0) 1px, var(--border) 1.5px 3.5px, transparent 4px) bottom / 8px 8px no-repeat;
+    background: radial-gradient(circle, var(--well) 1px, var(--text-3) 1.5px 3.5px, transparent 4px) top / 8px 8px no-repeat, radial-gradient(circle, var(--well) 1px, var(--text-3) 1.5px 3.5px, transparent 4px) bottom / 8px 8px no-repeat;
   }
   .rack :global(.unit)::before { left: 20px; }
   .rack :global(.unit)::after { right: 20px; }
 
-  .rack :global(.lcd) { display: flex; justify-content: space-between; align-items: center; gap: 6px; min-width: 0; padding: 0 6px; height: 20px; border-radius: 3px; background: var(--surface-0); box-shadow: inset 0 0 0 1px var(--divider); font: var(--fs-caption)/20px var(--mono); white-space: nowrap; overflow: hidden; }
+  .rack :global(.lcd) { display: flex; justify-content: space-between; align-items: center; gap: 6px; min-width: 0; padding: 0 6px; height: 20px; border-radius: 3px; background: var(--well); box-shadow: inset 0 0 0 1px var(--divider); font: var(--fs-caption)/20px var(--mono); white-space: nowrap; overflow: hidden; }
   .rack :global(.bank) { display: grid; grid-template-columns: repeat(8, 1fr); grid-auto-rows: minmax(22px, 30px); align-content: center; gap: 2px; }
-  .rack :global(.bank button) { min-width: 0; min-height: 0; padding: 0; border-color: var(--c, var(--border)); font-size: var(--fs-caption); }
-  .rack :global(.bank button:disabled) { background: none; border-color: var(--divider); }
+  .rack :global(.bank button) { min-width: 0; min-height: 0; padding: 0; background: color-mix(in srgb, var(--c, var(--text-2)) 30%, var(--key)); font-size: var(--fs-caption); }
+  .rack :global(.bank button:disabled) { background: none; }
   .rack :global(.bank button.armed) { box-shadow: inset 0 -3px 0 var(--c, var(--on)); }
-  .rack :global(.bank button.on) { background: var(--c, var(--selected)); color: var(--on-track); }
-  .clock .bank button.on { color: var(--on-selected); }
-  .rack :global(.wait) { outline: 2px solid var(--accent); outline-offset: 1px; animation: wait .5s steps(2) infinite; }
+  .rack :global(.bank button.on) { background: var(--c, var(--on)); color: var(--on-track); }
+  .clock .bank button.on { color: var(--on-text); }
+  .rack :global(.wait) { outline: 2px solid var(--now); outline-offset: 1px; animation: wait .5s steps(2) infinite; }
   @keyframes -global-wait { 50% { outline-color: transparent; } }
 
   .plate { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; }
   .lcd.big { height: 36px; }
   .lcd.big b { font-size: var(--fs-display); }
   .what { overflow: hidden; text-overflow: ellipsis; }
-  .next { color: var(--accent); font-weight: 700; }
-  .go { align-self: center; justify-self: center; width: 52px; height: 52px; padding: 0; display: grid; place-items: center; background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .next { color: var(--now); font-weight: 700; }
+  .go { align-self: center; justify-self: center; width: 52px; height: 52px; padding: 0; display: grid; place-items: center; background: var(--on); color: var(--on-text); }
   .run { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; }
   .lights { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); height: 22px; }
-  .lights i { margin: 0 1px; border-radius: 2px; background: var(--surface-0); font: var(--fs-caption)/22px var(--mono); text-align: center; color: var(--text-2); }
-  .lights i.beat { box-shadow: inset 0 0 0 1px var(--border); }
-  .lights i.now { background: var(--on); color: var(--on-text); }
+  .lights i { margin: 0 1px; border-radius: 2px; background: var(--well); font: var(--fs-caption)/22px var(--mono); text-align: center; color: var(--text-2); }
+  .lights i.beat { box-shadow: inset 0 0 0 1px var(--text-3); }
+  .lights i.now { background: var(--now); color: var(--on-now); }
   .song { position: relative; display: flex; gap: 1px; }
-  .song button { flex: 1 1 0; min-width: 0; min-height: 24px; padding: 0 3px; font-size: var(--fs-caption); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-color: var(--divider); }
-  .song button.on { background: var(--selected); color: var(--on-selected); }
-  .at { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--on); pointer-events: none; }
+  .song button { flex: 1 1 0; min-width: 0; min-height: 24px; padding: 0 3px; font-size: var(--fs-caption); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .song button.on { background: var(--on); color: var(--on-text); }
+  .at { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--now); pointer-events: none; }
   .side { grid-column: 6 / -1; display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 4px 8px; font-size: var(--fs-caption); color: var(--text-2); }
   .side label { display: flex; align-items: center; gap: 6px; }
 
@@ -252,19 +252,19 @@
   .strips { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 16px; }
   .strip { min-width: 0; font-size: var(--fs-caption); }
   .strip span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .meter { height: 8px; border-radius: 2px; background: var(--surface-0); overflow: hidden; }
-  .meter i { display: block; height: 100%; clip-path: inset(0 100% 0 0); background: linear-gradient(90deg, var(--meter-ok) 80%, var(--meter-warn) 90%, var(--meter-clip)); }
+  .meter { height: 8px; border-radius: 2px; background: var(--well); overflow: hidden; }
+  .meter i { display: block; height: 100%; clip-path: inset(0 100% 0 0); background: linear-gradient(90deg, var(--c, var(--text-2)) 0% 66%, var(--text-1) 66% 75%, var(--record) 75%); }
 
   .blank { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 34px; border: 1px dashed var(--border); border-radius: 3px; background: var(--surface-1); color: var(--text-2); }
-  .blank button { color: var(--text-1); border-color: var(--c); }
+  .blank button { color: var(--text-1); background: color-mix(in srgb, var(--c) 30%, var(--key)); }
 
   .wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
   .wires path { fill: none; stroke-linecap: round; }
   .shade { stroke: #0007; stroke-width: 6; transform: translate(0, 2px); }
-  .cord { stroke: color-mix(in srgb, var(--w) 75%, var(--surface-0)); stroke-width: 4; }
-  .dim .cord { stroke: color-mix(in srgb, var(--w) 38%, var(--surface-0)); }
+  .cord { stroke: color-mix(in srgb, var(--w) 75%, var(--well)); stroke-width: 4; }
+  .dim .cord { stroke: color-mix(in srgb, var(--w) 38%, var(--well)); }
   .pulse { stroke: var(--on); stroke-width: 4; stroke-dasharray: 6 200; opacity: 0; }
-  circle { fill: var(--surface-0); stroke: var(--w); stroke-width: 3; }
+  circle { fill: var(--well); stroke: var(--w); stroke-width: 3; }
   /* a small screen: the displays give way first, then everything draws in a little */
   @container (max-width: 980px) {
     .rack :global(.unit) { gap: 6px; grid-template-columns: 120px 48px 56px minmax(120px, 1fr) 142px 132px 24px; --knob: 44px; }

@@ -15,3 +15,14 @@ promo/reels/make.sh draw                                       # sound, frames, 
 ```
 
 `six` takes its sound from the WAVs of all six beats. `reels/takes.cjs` writes `takes.json`, the real takes shown in `keep`. Post texts: `captions.md`.
+
+The "how to" reels (`how-bass`, `how-drums`, `how-sidechain`, `how-swing`, `how-drop`) teach one thing each. Their beats are written by hand in `beats/howto.js`, a scene per step of the lesson, and `reels/howto.js` draws the drum machine from the same steps.
+
+```sh
+node promo/beats/render.cjs how-bass                           # how-swing also needs how-robot, the same drums without a feel
+promo/reels/stems.sh how-bass                                  # the stems its score asks for
+promo/reels/make.sh how-bass
+node promo/reels/rec.cjs how-bass cover 655                    # the picture for the profile, in promo/out/frames/how-bass
+```
+
+The voice reels (`voc-hook`, `voc-line`, `voc-chop`, `voc-dark`, `voc-word`) are lessons too, made with the same commands. What they say is in `beats/voice.js`: two recorded voices (`assets/voices`, cut and tuned by its `make.py`) through Groove's own vocal effects, eight bars per clip. `stems.sh` renders the clips that are missing; after a change to `beats/voice.js` run `node promo/voice.cjs voc-hook` again.

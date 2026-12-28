@@ -207,7 +207,7 @@
 </script>
 
 <section class="wave">
-  <div class="modes" role="group" aria-label={tl('Wave pad')}>
+  <div class="seg" role="group" aria-label={tl('Wave pad')}>
     {#each MODES as m (m.id)}<button class:sel={mode === m.id} aria-pressed={mode === m.id} onclick={() => (mode = m.id)}>{tl(m.label)}</button>{/each}
   </div>
   <div class="pad">
@@ -228,16 +228,12 @@
 
 <style>
   .wave { display: flex; flex-direction: column; gap: 6px; }
-  .modes { display: flex; padding: 2px; border-radius: var(--r-ctl); background: var(--surface-0); border: 1px solid var(--divider); }
-  .modes button { flex: 1 1 auto; min-width: 0; border: 0; background: transparent; color: var(--text-2); padding: 0 6px; }
-  .modes button.sel { background: var(--c); color: var(--on-track); font-weight: 600; }
   .pad { position: relative; }
   /* the outline colour is only read by the picture, for its thin lines */
-  canvas { display: block; width: 100%; height: clamp(190px, 58cqw, 300px); color: var(--c); outline: 0 solid var(--text-2); background: var(--canvas); border: 1px solid var(--divider); border-radius: var(--r-ctl); touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+  canvas { display: block; width: 100%; height: clamp(190px, 58cqw, 300px); color: var(--c); outline: 0 solid var(--text-2); background: var(--canvas); border-radius: var(--r-ctl); touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
   .pull { cursor: ns-resize; }
   .live { position: absolute; left: 8px; bottom: 4px; padding: 0 4px; border-radius: 4px; background: color-mix(in srgb, var(--canvas) 75%, transparent); color: var(--text-2); pointer-events: none; font-size: var(--fs-caption); }
   .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .foot button { flex: 0 1 auto; padding: 0 10px; }
-  .foot .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
-  .hint { flex: 1 1 140px; color: var(--text-2); }
+  .hint { flex: 1 1 140px; }
 </style>

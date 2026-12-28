@@ -52,19 +52,19 @@
   .gutter button { flex: 1 1 0; min-height: 16px; min-width: 0; padding: 0 2px; border: 0; background: none; font-size: var(--fs-caption); line-height: 16px; text-align: right; color: var(--text-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .gutter button:hover { background: var(--surface-3); }
   .gutter button.off { color: var(--text-2); text-decoration: line-through; }
-  .screen { position: relative; min-width: 0; min-height: 64px; border-radius: 3px; background: var(--surface-0); box-shadow: inset 0 0 0 1px var(--divider); overflow: hidden; }
+  .screen { position: relative; min-width: 0; min-height: 64px; border-radius: 3px; background: var(--well); box-shadow: inset 0 0 0 1px var(--divider); overflow: hidden; }
   .screen.kit { display: flex; flex-direction: column; gap: 2px; padding: 3px 0; }
   .row { flex: 1 1 0; min-height: 16px; display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); }
   i { margin: 0 1px; border-radius: 2px; background: var(--surface-2); }
   i.beat { background: var(--surface-3); }
   i.none { background: none; }
-  i.now { background: color-mix(in srgb, var(--on) 40%, var(--surface-2)); }
+  i.now { background: color-mix(in srgb, var(--now) 45%, var(--surface-2)); }
   i.hit { background: color-mix(in srgb, var(--c) calc(35% + var(--v) * 50%), var(--surface-1)); }
-  i.hit.now { background: var(--on); }
+  i.hit.now { background: var(--now); }
   .mute i.hit { opacity: .35; }
   .grid { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, var(--divider) 0 1px, transparent 1px 25%); }
   .past { position: absolute; top: 0; bottom: 0; right: 0; background: var(--surface-2); }
-  .head { position: absolute; top: 0; bottom: 0; width: 6.25%; background: color-mix(in srgb, var(--on) 28%, transparent); }
-  b { position: absolute; margin-left: 1px; border-radius: 2px; background: color-mix(in srgb, var(--c) calc(35% + var(--v) * 50%), var(--surface-0)); }
-  b.on { background: var(--on); }
+  .head { position: absolute; top: 0; bottom: 0; width: 6.25%; background: color-mix(in srgb, var(--now) 30%, transparent); }
+  b { position: absolute; margin-left: 1px; border-radius: 2px; background: color-mix(in srgb, var(--c) calc(35% + var(--v) * 50%), var(--well)); }
+  b.on { background: var(--now); }
 </style>

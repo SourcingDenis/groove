@@ -14,6 +14,7 @@
   import { MAX_TRACKS } from '../tracks';
   import { banks, bankTrack } from './chopper.svelte';
   import Icon from './Icon.svelte';
+  import { theme } from './theme.svelte';
 
   /** Sixteen small sounds out of one recording: hear them, crop them, and weave them into the beat that plays (lab/chopper.ts). */
   interface Props {
@@ -214,6 +215,7 @@
   const GRIPS: { id: 'from' | 'to'; label: string }[] = [{ id: 'from', label: 'Start of the crop' }, { id: 'to', label: 'End of the crop' }];
 
   $effect(() => {
+    void theme.now;
     const { a, b } = view;
     const w = width, h = canvas?.clientHeight ?? 0;
     if (!canvas || !w) return;
@@ -229,8 +231,7 @@
       return m;
     });
     const top = Math.max(...v, 1e-6);
-    // the drawing area is dark in both themes
-    g.fillStyle = '#b4b4b4';
+    g.fillStyle = getComputedStyle(canvas).getPropertyValue('--text-2').trim();
     v.forEach((m, i) => { const tall = Math.max(2, (m / top) * h * 0.92); g.fillRect(i * 5 + 1, (h - tall) / 2, 3, tall); });
   });
 
@@ -296,10 +297,8 @@
   .chopper { display: flex; flex-direction: column; gap: var(--s-3); min-width: 0; }
   .r0 { --hue: var(--track-1); } .r1 { --hue: var(--track-0); } .r2 { --hue: var(--track-3); } .r3 { --hue: var(--track-2); }
   .sub, .err { margin: 0; font-size: var(--fs-body); text-align: center; color: var(--text-2); }
-  .err { color: var(--danger); }
 
   .wave { position: relative; height: clamp(90px, 16vh, 150px); background: var(--canvas); border-radius: var(--r-panel); overflow: hidden; touch-action: pan-y; cursor: pointer; }
-  .wave.r0 { --hue: #ff9f5a; } .wave.r1 { --hue: #5cb8ff; } .wave.r2 { --hue: #c79bff; } .wave.r3 { --hue: #7ddc7a; }
   canvas { position: absolute; inset: var(--s-2) 0; width: 100%; height: calc(100% - 2 * var(--s-2)); pointer-events: none; }
   .body { position: absolute; top: 0; bottom: 0; height: auto; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0; background: color-mix(in srgb, var(--hue) 45%, transparent); cursor: grab; touch-action: none; }
   .body:active { cursor: grabbing; }
@@ -314,7 +313,6 @@
   .tools { display: flex; align-items: center; gap: var(--s-3); min-width: 0; }
   .fx { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
   .fx button { flex: none; min-height: max(32px, var(--ctl)); padding: 0 var(--s-3); }
-  .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
   .pitch { flex: none; display: flex; align-items: center; gap: 4px; }
   .pitch button { width: max(36px, var(--ctl)); min-height: max(32px, var(--ctl)); padding: 0; display: grid; place-items: center; }
   output { min-width: 34px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -336,13 +334,12 @@
   .acts { flex: none; width: 44px; display: flex; flex-direction: column; }
   .acts button { flex: 1; min-height: 0; padding: 0; display: grid; place-items: center; border: 0; border-radius: 0; background: color-mix(in srgb, var(--hue) 16%, var(--surface-1)); }
   .acts button + button { border-top: 1px solid var(--divider); }
-  .add { font-size: 26px; font-weight: 700; }
+  .add { font-size: var(--fs-big); font-weight: 700; }
 
   .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--s-2); }
   .bar button { min-height: max(40px, var(--ctl)); padding: 0 var(--s-3); display: inline-flex; align-items: center; gap: 6px; }
-  .bar .go { width: 56px; height: 56px; padding: 0; justify-content: center; border-radius: 50%; background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-  .bar .go.on { background: var(--on); color: var(--on-text); border-color: var(--on); }
-  .bar .three { font-weight: 700; border: 2px solid var(--accent); }
+  .bar .go { width: 56px; height: 56px; padding: 0; justify-content: center; border-radius: 50%; background: var(--on); color: var(--on-text); }
+  .bar .three { font-weight: 700; }
 
   @media (max-width: 599px) {
     .chopper { gap: var(--s-2); }
@@ -355,7 +352,7 @@
     svg { height: 18px; }
     .acts { width: 100%; height: 36px; flex-direction: row; }
     .acts button + button { border-top: 0; border-left: 1px solid var(--divider); }
-    .add { font-size: 22px; }
+    .add { font-size: var(--fs-display); }
     /* the shell has Play of its own */
     .bar .go { display: none; }
     .bar { gap: 6px; }

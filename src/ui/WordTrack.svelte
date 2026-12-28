@@ -20,6 +20,7 @@
   import { bankTrack } from './chopper.svelte';
   import Icon from './Icon.svelte';
   import { flow, roleOfSample, wordData } from './word.svelte';
+  import { theme } from './theme.svelte';
 
   /** One word becomes a track: say it, and it plays at once as a loop made of it; then parts go in and out and are rolled again. */
   interface Props {
@@ -364,6 +365,7 @@
   }
   $effect(() => {
     void width;
+    void theme.now;
     const t = take, { from, to } = flow, { a, b } = view;
     if (!canvas || !t) return;
     const { g, w, h, role } = sheet(canvas);
@@ -493,36 +495,32 @@
   h2 { margin: 0; font-size: var(--fs-display); }
   .back { display: inline-flex; align-items: center; gap: 4px; flex: none; }
   .sub { margin: 0; color: var(--text-2); font-size: var(--fs-body); text-align: center; }
-  .err { margin: 0; color: var(--danger); font-size: var(--fs-body); text-align: center; }
+  .err { text-align: center; }
   .row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--s-2); }
   .row button, .btn { min-height: max(36px, var(--ctl)); padding: 0 var(--s-3); display: inline-flex; align-items: center; gap: 6px; }
-  .btn { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); cursor: pointer; }
   .stage { display: flex; flex-direction: column; align-items: center; gap: var(--s-4); padding: var(--s-6) 0; }
   .say { margin: 0; font-size: clamp(24px, 5vw, 40px); font-weight: 700; text-align: center; line-height: 1.15; }
-  .rec { width: 160px; height: 160px; border-radius: 50%; padding: 0; display: grid; place-items: center; background: var(--surface-1); border: 4px solid var(--record); color: var(--record); }
-  .rec.on { background: var(--record); color: var(--on-record); animation: pulse 1.2s ease-in-out infinite; }
+  .rec { width: 160px; height: 160px; border-radius: 50%; padding: 0; display: grid; place-items: center; color: var(--danger); }
+  .rec.on { animation: pulse 1.2s ease-in-out infinite; }
   @keyframes pulse { 50% { box-shadow: 0 0 0 18px color-mix(in srgb, var(--record) 22%, transparent); } }
   .live { width: 100%; height: 96px; visibility: hidden; }
   .live.show { visibility: visible; }
   .top { display: flex; align-items: center; gap: var(--s-3); }
-  .go { width: 72px; height: 72px; flex: none; border-radius: 50%; padding: 0; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-  .go.on { background: var(--on); color: var(--on-text); border-color: var(--on); }
+  .go { width: 72px; height: 72px; flex: none; border-radius: 50%; padding: 0; display: grid; place-items: center; background: var(--on); color: var(--on-text); }
   .wave { position: relative; flex: 1; min-width: 0; height: 96px; background: var(--canvas); border-radius: var(--r-panel); touch-action: pan-y; }
   .wave canvas { position: absolute; inset: var(--s-2) 0; width: 100%; height: calc(100% - 2 * var(--s-2)); }
-  /* the drawing area is dark in both themes, and so are the colours on it */
-  .wave, .live { --track-1: #ff9f5a; --text-3: #6f6f6f; }
   .line { position: absolute; top: 0; bottom: 0; width: 44px; min-width: 44px; margin-left: -22px; padding: 0; background: none; border: 0; border-radius: 0; cursor: ew-resize; touch-action: none; }
-  .line::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 4px; margin-left: -2px; border-radius: 2px; background: #fff; }
-  .line.held::before { box-shadow: 0 0 12px #fff; }
-  .said input { width: 130px; min-height: max(36px, var(--ctl)); padding: 0 var(--s-2); font: inherit; font-weight: 700; color: var(--text-1); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); }
+  .line::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--text-1); }
+  .line.held::before { box-shadow: 0 0 12px var(--text-1); }
+  .said input { width: 130px; min-height: max(36px, var(--ctl)); padding: 0 var(--s-2); font-weight: 700; }
 
   .parts { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-2); }
   .card { --hue: var(--track-1); --lit: 0; display: flex; min-width: 0; border-radius: 12px; border: 2px solid var(--hue); overflow: hidden; background: color-mix(in srgb, var(--hue) calc(14% + 50% * var(--lit)), var(--surface-1)); }
-  .card.off { border-color: var(--divider); background: var(--surface-1); }
+  .card.off { background: var(--surface-1); }
   .card.off :is(.cname, .lane) { opacity: .55; }
   .face { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: stretch; gap: 4px; min-width: 0; min-height: 92px; padding: var(--s-2) var(--s-3); text-align: left; background: none; border: 0; border-radius: 0; opacity: 1; }
   .cname { font-weight: 700; font-size: var(--fs-title); }
-  .hint { color: var(--text-2); font-size: var(--fs-label); line-height: 1.25; }
+  .hint { line-height: 1.25; }
   .dice { flex: none; width: 52px; padding: 0; display: grid; place-items: center; background: none; border: 0; border-left: 1px solid var(--divider); border-radius: 0; }
   .lane { display: grid; grid-template-columns: repeat(16, 1fr); gap: 2px; margin-top: 4px; }
   .lane i { height: 8px; border-radius: 2px; background: color-mix(in srgb, var(--text-1) 16%, transparent); }
@@ -535,10 +533,9 @@
   .left { justify-content: flex-start; }
   .styles { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
   .styles button { flex: none; min-height: max(32px, var(--ctl)); padding: 0 var(--s-3); }
-  .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
   .end { display: flex; gap: var(--s-2); }
   .edit { display: inline-flex; align-items: center; gap: 6px; padding: 0 var(--s-3); }
-  .main { flex: 1; min-height: 60px; padding: 0 var(--s-4); display: flex; align-items: center; justify-content: center; gap: var(--s-2); font-size: var(--fs-value); font-weight: 700; background: var(--accent); color: var(--on-accent); border-color: var(--accent); border-radius: 12px; }
+  .main { flex: 1; min-height: 60px; padding: 0 var(--s-4); display: flex; align-items: center; justify-content: center; gap: var(--s-2); font-size: var(--fs-value); font-weight: 700; background: var(--on); color: var(--on-text); border-radius: 12px; }
 
   @media (max-width: 899px) { .parts { grid-template-columns: 1fr 1fr; } }
   @media (max-width: 599px) {

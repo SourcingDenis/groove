@@ -34,7 +34,9 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 /** The rows that make the stripes, from the middle out: the drums in the beat's order, then the lines. */
 export const striped = (b: Beat) => lanes(b).slice(0, STRIPES);
 
-/** The whole card. `font`: a CSS font-family; the letters are monospaced, so their width is known. */
+/** how wide a letter of Martian Mono is, in its own size */
+const ADVANCE = 0.75;
+/** The whole card. `font`: a CSS font-family that is Martian Mono: its letters are all of one width, so the name can be fitted. */
 export function coverSvg(b: Beat, font = 'var(--mono)'): string {
   const p = PALETTES[b.genre];
   const col = COVER_W / stepsOf(b);
@@ -48,7 +50,7 @@ export function coverSvg(b: Beat, font = 'var(--mono)'): string {
     return `<path fill="${mix(p.bg, p.stripes[i], 0.24)}" d="${band(top)}${band(bottom)}"/><path fill="${p.stripes[i]}" d="${blocks(top)}${blocks(bottom)}"/>`;
   }).join('');
   const name = b.name.toUpperCase();
-  const px = Math.min(150, (COVER_W - 2 * M) / (name.length * 0.6));
+  const px = Math.min(150, (COVER_W - 2 * M) / (name.length * ADVANCE));
   const text = (x: number, y: number, size: number, s: string, extra = '') => `<text x="${x}" y="${y}" font-size="${n(size)}" fill="${p.ink}" ${extra}>${esc(s)}</text>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${COVER_W} ${COVER_H}" font-family="${font}" font-weight="800" aria-hidden="true">`
     + `<rect width="${COVER_W}" height="${COVER_H}" fill="${p.bg}"/>${stripes}`

@@ -134,6 +134,4 @@
   .play small { font-size: var(--fs-label); color: inherit; opacity: 0.8; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .heart { min-width: 0; font-size: var(--fs-value); }
   .heart.on { color: var(--on); }
-  .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
-  .primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 </style>

@@ -80,36 +80,29 @@
   }
   header { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 0 var(--s-4); }
   .brand { display: inline-flex; align-items: center; gap: var(--s-2); font-weight: 700; font-size: var(--fs-value); letter-spacing: -0.02em; }
-  .lang { min-width: var(--ctl); min-height: var(--ctl); padding: 0 var(--s-3); background: transparent; border-color: var(--border); color: var(--text-1); font-weight: 600; font-size: var(--fs-body); }
+  .lang { padding: 0 var(--s-3); background: transparent; color: var(--text-1); font-weight: 600; }
   .body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 var(--s-4) var(--s-3); display: flex; flex-direction: column; gap: var(--s-2); }
   h1 { margin: 0 0 var(--s-1); font-size: var(--fs-display); line-height: 1.2; font-weight: 700; outline: none; }
   .sechead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s-3); margin-bottom: var(--s-2); }
   h2 { margin: 0; font-size: var(--fs-title); font-weight: 600; }
   .sub { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
   .styles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); }
-  .style {
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; padding: 6px var(--s-1);
-    background: var(--surface-2); border-color: transparent; color: var(--text-1); text-align: center; line-height: 1.15;
-  }
+  .style { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; padding: 6px var(--s-1); color: var(--text-1); text-align: center; line-height: 1.15; }
   .style b { font-size: var(--fs-body); font-weight: 600; overflow-wrap: break-word; hyphens: auto; max-width: 100%; }
   .style small { font-size: var(--fs-caption); color: var(--text-2); font-variant-numeric: tabular-nums; }
-  .style.busy { background: var(--accent); color: var(--on-accent); }
+  .style.busy { background: var(--on); color: var(--on-text); }
   .style.busy small { color: inherit; }
-  .card {
-    display: flex; align-items: center; gap: var(--s-3); min-height: 60px; padding: var(--s-2) var(--s-3); text-align: left;
-    background: var(--surface-1); border-color: var(--divider); border-radius: var(--r-panel); color: var(--text-1);
-  }
-  .ico { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: var(--surface-2); color: var(--accent); }
+  .card { display: flex; align-items: center; gap: var(--s-3); min-height: 60px; padding: var(--s-2) var(--s-3); text-align: left; background: var(--surface-1); border-radius: var(--r-panel); color: var(--text-1); }
+  .ico { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: var(--surface-3); color: var(--text-1); }
   .txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .txt b { font-size: var(--fs-title); font-weight: 600; }
   .txt small { font-size: var(--fs-label); color: var(--text-2); }
   footer { flex: 0 0 auto; display: flex; justify-content: space-between; gap: var(--s-2); padding: var(--s-1) var(--s-3) var(--s-2); border-top: 1px solid var(--divider); }
-  .link { min-height: 48px; padding: 0 var(--s-3); background: transparent; border-color: transparent; color: var(--text-2); font-size: var(--fs-title); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+  .link { min-height: 48px; padding: 0 var(--s-3); background: transparent; color: var(--text-2); font-size: var(--fs-title); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
   button:disabled { opacity: .55; }
   .style.busy:disabled { opacity: 1; }
   @media (max-width: 359px) {
     .style b { font-size: var(--fs-label); }
-    .link { font-size: var(--fs-body); }
   }
   /* sideways: six styles to a row and the two other answers side by side, so it still needs no scrolling */
   @media (orientation: landscape) and (max-height: 500px) {

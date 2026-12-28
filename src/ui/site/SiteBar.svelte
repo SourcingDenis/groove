@@ -76,20 +76,20 @@
   .glass.on { opacity: 1; transform: none; pointer-events: auto; }
   /* at rest it is a line of the footer: as wide as the page, lying on it */
   .glass.docked { flex-grow: 1; box-shadow: inset 0 1px 1px rgba(255, 255, 255, .25), inset 0 -1px 1px rgba(255, 255, 255, .08); }
-  .free { flex: 1 1 0; width: 0; margin: 0; overflow: hidden; font-size: 14px; color: var(--text-2); opacity: 0; transition: opacity .15s ease; }
+  .free { flex: 1 1 0; width: 0; margin: 0; overflow: hidden; font-size: var(--fs-body); color: var(--text-2); opacity: 0; transition: opacity .15s ease; }
   .docked .free { opacity: 1; transition: opacity .35s ease .2s; }
   @media (max-width: 699px) { .free { display: none; } }
   .glass .lang { background: rgba(255, 255, 255, .08); border-color: transparent; border-radius: 999px; }
   .glass .end :global(.btn) { border-radius: 999px; }
-  @media (max-width: 350px) { .float { padding: 0 var(--s-2); } .glass { gap: 6px; padding-left: 10px; } .glass .end { gap: 6px; } .glass .end :global(.btn) { padding: 0 10px; font-size: 13px; } .glass .brand { font-size: 16px; } }
+  @media (max-width: 350px) { .float { padding: 0 var(--s-2); } .glass { gap: 6px; padding-left: 10px; } .glass .end { gap: 6px; } .glass .end :global(.btn) { padding: 0 10px; font-size: var(--fs-label); } .glass .brand { font-size: var(--fs-title); } }
   @media (prefers-reduced-transparency: reduce) { .glass { background: var(--surface-1); } }
   @media (prefers-reduced-motion: reduce) { .glass, .free { transition: none; } }
 
-  .brand { display: flex; align-items: center; gap: var(--s-2); color: var(--text-1); text-decoration: none; font: 700 18px var(--mono); letter-spacing: -0.02em; }
+  .brand { display: flex; align-items: center; gap: var(--s-2); color: var(--text-1); text-decoration: none; font: 700 var(--fs-value) var(--font); }
   .brand :global(.logo) { border-radius: 6px; }
   .end { display: flex; align-items: center; gap: var(--s-2); }
-  .beats { padding: 10px var(--s-2); font: 600 14px var(--font); color: var(--text-1); text-decoration: none; }
-  .beats:hover { color: var(--accent); }
+  .beats { padding: 10px var(--s-2); font: 600 var(--fs-body) var(--font); color: var(--text-1); text-decoration: none; }
+  .beats:hover { text-decoration: underline; text-underline-offset: 4px; }
   @media (max-width: 480px) { .beats { display: none; } }
-  .lang { min-height: 40px; min-width: 44px; padding: 0 var(--s-2); font: 600 13px var(--mono); }
+  .lang { min-height: 40px; min-width: 44px; padding: 0 var(--s-2); font: 600 var(--fs-label) var(--font); }
 </style>
