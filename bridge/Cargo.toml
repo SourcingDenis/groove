@@ -10,6 +10,12 @@ publish = false
 rusty_link = "0.4.9"
 serde_json = "1"
 tungstenite = "0.30"
+# the controller: its secret, and the code a phone scans
+getrandom = "0.4"
+qrcode = { version = "0.15", default-features = false, features = ["svg"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+coremidi = "0.9.2"
 
 [profile.release]
 strip = true

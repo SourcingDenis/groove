@@ -7,8 +7,10 @@
     link: Link;
     /** bumped whenever the Link state changes */
     version: number;
+    /** a mouse and a keyboard: Groove Link can run on this device. A phone only learns what it does for it. */
+    computer: boolean;
   }
-  let { link, version }: Props = $props();
+  let { link, version, computer }: Props = $props();
 
   // `version` is read so this re-renders on every change (the Link object is not reactive)
   const st = $derived.by(() => {
@@ -18,6 +20,11 @@
 </script>
 
 <div class="card">
+  {#if !computer}
+    <h3>{tl('Ableton Live')}<Help article="controller" /></h3>
+    <p>{tl('This phone can be a controller for Ableton Live: pads, keys, knobs and scenes. On the Mac, download Groove Link and open it, then scan the code it shows with this phone’s camera.')}</p>
+    <a href={LINK_DOWNLOAD} target="_blank" rel="noopener">{tl('Download Groove Link')}</a>
+  {:else}
   <h3>{tl('Ableton Link')}<Help article="perform" /></h3>
   {#if st.status === 'on'}
     <p role="status">{st.peers ? tl('Playing in time with other apps: {n}', { n: st.peers }) : tl('Connected. No other Link app yet: turn on Link in Ableton Live.')}</p>
@@ -37,6 +44,11 @@
     {/if}
     <a href={LINK_DOWNLOAD} target="_blank" rel="noopener">{tl('Download Groove Link')}</a>
   {/if}
+  <div class="pad">
+    <p>{tl('On a Mac, Groove Link also makes your iPhone a controller for Live.')}</p>
+    <Help article="controller" />
+  </div>
+  {/if}
 </div>
 
 <style>
@@ -47,4 +59,5 @@
   label { display: flex; gap: 8px; align-items: center; font-size: var(--fs-body); min-height: var(--ctl); }
   .shift { justify-content: space-between; }
   .shift input { width: 90px; padding: 0 8px; }
+  .pad { display: flex; align-items: center; gap: 4px; padding-top: 8px; border-top: 1px solid var(--divider); }
 </style>

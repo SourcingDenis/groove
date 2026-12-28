@@ -1,10 +1,30 @@
-# Groove Link (bridge/): the program that lets Groove join an Ableton Link session.
-# Built for every change to it; on the default branch the files go to the "link-bridge" release Groove links to.
+# Groove Link (bridge/): the program that lets Groove join an Ableton Link session, and on a Mac makes a phone a controller for
+# Live. Built for every change to it or to the controller page inside it; on the default branch the files go to the "link-bridge"
+# release Groove links to.
 name: Groove Link
 
 on:
   push:
-    paths: ['bridge/**', '.github/workflows/bridge.yml']
+    paths:
+      - 'bridge/**'
+      - '.github/workflows/bridge.yml'
+      # the controller page, and what of Groove it is built from
+      - 'src/pad/**'
+      - 'vite.pad.config.ts'
+      - 'package-lock.json'
+      - 'src/i18n.svelte.ts'
+      - 'src/notes.ts'
+      - 'src/live/link.ts'
+      - 'src/live/pads.ts'
+      - 'src/ui/app.css'
+      - 'src/ui/fonts.css'
+      - 'src/ui/range.ts'
+      - 'src/ui/touch.svelte.ts'
+      - 'src/ui/Icon.svelte'
+      - 'src/ui/XYPad.svelte'
+      - 'src/ui/simple/Knob.svelte'
+      - 'src/ui/surface/Keys.svelte'
+      - 'src/ui/surface/PadGrid.svelte'
   workflow_dispatch:
 
 permissions:
@@ -31,8 +51,16 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       MACOSX_DEPLOYMENT_TARGET: '11.0'
+      # a program without its controller page is not to be released
+      GROOVE_PAD_REQUIRED: '1'
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci && npm run build:pad
+        working-directory: .
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: cargo test --locked
       - if: matrix.name == 'mac'

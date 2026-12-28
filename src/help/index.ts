@@ -54,7 +54,8 @@ export const ARTICLES = [
   { id: 'arrangement', group: 'song', where: ['Arrange'], phone: ['Song'], next: ['mixer', 'projects', 'develop'] },
   { id: 'mixer', group: 'song', where: ['Mix'], phone: ['Mix'], next: ['effects', 'projects', 'arrangement'] },
 
-  { id: 'perform', group: 'play', where: ['Perform'], phone: ['Pads'], next: ['clips', 'arrangement', 'projects'] },
+  { id: 'perform', group: 'play', where: ['Perform'], phone: ['Pads'], next: ['clips', 'arrangement', 'controller'] },
+  { id: 'controller', group: 'play', where: ['Settings', 'Ableton Link'], phone: ['⋯', 'Settings', 'Ableton Live'], next: ['perform', 'clips', 'projects'] },
   { id: 'projects', group: 'play', where: ['Projects'], phone: ['⋯', 'Share and export'], next: ['first-beat', 'ideas', 'arrangement'] },
 ] as const satisfies readonly ArticleMeta[];
 

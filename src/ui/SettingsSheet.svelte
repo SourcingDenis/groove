@@ -73,10 +73,7 @@
     <MidiPanel {midi} version={midiVersion} {project} />
   {/if}
 
-  <!-- the program it needs runs on a computer -->
-  {#if finePointer}
-    <LinkPanel {link} version={linkVersion} />
-  {/if}
+  <LinkPanel {link} version={linkVersion} computer={finePointer} />
 
   {#if finePointer}
     <div class="card">

@@ -1,7 +1,15 @@
-//! Groove Link: a browser cannot speak Ableton Link (UDP multicast), so this small program does it for Groove.
-//! It joins the Link session of the local network and talks to the page over a WebSocket on this computer only.
+//! Groove Link: what a browser cannot do for Groove, this small program does.
+//! - A browser cannot speak Ableton Link (UDP multicast): the program joins the Link session of the local network and talks to
+//!   Groove over a WebSocket on this computer only.
+//! - On a Mac it is also a controller for Live: it serves a page to a phone on the same network and passes what is played on it
+//!   to a MIDI port of its own (`pad.rs`, `midi.rs`).
+//!
 //! The messages are described in README.md.
 
+mod midi;
+mod pad;
+
+use midi::Midi;
 use rusty_link::{AblLink, SessionState};
 use serde_json::{json, Value};
 use std::io::ErrorKind;
@@ -228,33 +236,87 @@ fn client(bridge: &Bridge, stream: TcpStream) -> Result<(), Error> {
     end
 }
 
-const USAGE: &str = "groove-link [--port N] [--allow ORIGIN]...
+const USAGE: &str = "groove-link [--port N] [--allow ORIGIN]... [--pad-port N] [--iac | --print-midi] [--no-pad] [--no-open]
 
-  --port N        port to listen on (17420; Groove expects that one)
-  --allow ORIGIN  one more page that may connect, e.g. https://groove.example.com";
+  --port N        port Groove connects to on this computer (17420; Groove expects that one)
+  --allow ORIGIN  one more page that may connect, e.g. https://groove.example.com
 
-fn options() -> Result<(u16, Vec<String>), String> {
-    let mut port = PORT;
-    let mut allowed = Vec::new();
-    let mut args = std::env::args().skip(1);
+The controller for Live on a phone (a Mac):
+  --pad-port N    port the phone connects to (17421)
+  --iac           send into the IAC bus of macOS, for a Live that does not list the “Groove” port
+  --print-midi    print the notes instead of sending them, to try the page anywhere
+  --no-pad        no controller
+  --no-open       do not open the page with the code";
+
+/// Where the controller's notes go.
+#[derive(Debug, PartialEq, Eq)]
+enum Output {
+    Port,
+    Iac,
+    Print,
+}
+
+#[derive(Debug)]
+struct Options {
+    port: u16,
+    allowed: Vec<String>,
+    pad_port: u16,
+    /// None: no controller
+    output: Option<Output>,
+    open: bool,
+}
+
+fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
+    // only a Mac gets a port Live can see
+    let output = cfg!(target_os = "macos").then_some(Output::Port);
+    let mut o = Options { port: PORT, allowed: Vec::new(), pad_port: pad::PORT, output, open: true };
+    let number = |v: Option<String>, name: &str| v.and_then(|p| p.parse().ok()).ok_or(format!("{name} needs a number"));
     while let Some(a) = args.next() {
         match a.as_str() {
-            "--port" => port = args.next().and_then(|p| p.parse().ok()).ok_or("--port needs a number")?,
-            "--allow" => allowed.push(args.next().ok_or("--allow needs an address")?.trim_end_matches('/').to_string()),
+            "--port" => o.port = number(args.next(), "--port")?,
+            "--allow" => o.allowed.push(args.next().ok_or("--allow needs an address")?.trim_end_matches('/').to_string()),
+            "--pad-port" => o.pad_port = number(args.next(), "--pad-port")?,
+            "--iac" => o.output = Some(Output::Iac),
+            "--print-midi" => o.output = Some(Output::Print),
+            "--no-pad" => o.output = None,
+            "--no-open" => o.open = false,
             _ => return Err(USAGE.into()),
         }
     }
-    Ok((port, allowed))
+    Ok(o)
+}
+
+/// The controller beside the Link bridge. Its failing leaves Link working.
+fn controller(bridge: Arc<Bridge>, output: Output, port: u16, open: bool) -> Result<(), String> {
+    let midi = match output {
+        Output::Port => midi::port("Groove")?,
+        Output::Iac => midi::iac()?,
+        Output::Print => Midi::printer(),
+    };
+    let listener = pad::listen(port).map_err(|e| format!("port {port} is not free ({e})"))?;
+    let key = pad::secret(pad::key_file().as_deref())?;
+    let pad = Arc::new(pad::Pad::new(bridge, midi, key, port));
+    println!("Controller for Live on a phone: scan the code at http://localhost:{port}/ or open {}", pad.url());
+    std::thread::spawn(move || pad::serve(pad, listener));
+    if open && cfg!(target_os = "macos") {
+        let _ = std::process::Command::new("open").arg(format!("http://localhost:{port}/")).status();
+    }
+    Ok(())
 }
 
 fn run() -> Result<(), String> {
-    let (port, allowed) = options()?;
+    let Options { port, allowed, pad_port, output, open } = options(std::env::args().skip(1))?;
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port))
         .map_err(|e| format!("Port {port} is not free ({e}). Is Groove Link already running?"))?;
     let link = AblLink::new(120.0);
     link.enable_start_stop_sync(true);
     let bridge = Arc::new(Bridge { link, pages: Mutex::new(0), allowed });
     println!("Groove Link is running. In Groove: Settings > Ableton Link > Connect. Close this window to stop.");
+    if let Some(output) = output {
+        if let Err(e) = controller(bridge.clone(), output, pad_port, open) {
+            println!("No controller for Live: {e}");
+        }
+    }
     for stream in listener.incoming().flatten() {
         let bridge = bridge.clone();
         std::thread::spawn(move || {
@@ -288,6 +350,18 @@ mod tests {
         for no in ["https://evil.com", "http://groovebox.online", "https://groovebox.online.evil.com", "https://sourcingdenis.github.io.evil.com", "http://localhost.evil.com", "http://localhost:80.evil.com", "http://evil.com:5173", "null", ""] {
             assert!(!origin_allowed(no, &extra), "{no}");
         }
+    }
+
+    #[test]
+    fn the_controller_is_chosen_by_flags() {
+        let parse = |args: &[&str]| options(args.iter().map(|a| a.to_string()));
+        assert_eq!(parse(&["--print-midi", "--pad-port", "5000"]).unwrap().pad_port, 5000);
+        assert_eq!(parse(&["--print-midi"]).unwrap().output, Some(Output::Print));
+        assert_eq!(parse(&["--iac", "--no-open"]).unwrap().output, Some(Output::Iac));
+        assert_eq!(parse(&["--no-pad"]).unwrap().output, None);
+        assert_eq!(parse(&[]).unwrap().output.is_some(), cfg!(target_os = "macos"));
+        assert!(parse(&["--pad-port"]).is_err());
+        assert!(parse(&["--nonsense"]).is_err());
     }
 
     #[test]
