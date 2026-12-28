@@ -4,9 +4,9 @@ import type { Project } from '../../model';
 import type { VisualSignal } from '../signal';
 import { placeIn, rangesOf, ringsOf, ringTracks, sectionsOf, type Ahead, type Note, type Ring, type Sections } from './data';
 import { look } from './camera';
-import { loadFont } from './font';
 import { between, ease, layout, planOf, SHAPES, type Places, type Plan, type Rect, type ShapeId } from './layout';
-import { COLUMNS, corners, drawFoot, drawGlobe, drawKnot, drawRelief, drawRings, drawSong, drawTunnel, drawWave, INK, knot, landscape, shot } from './shapes';
+import { COLUMNS, corners, DIGITS, drawFoot, drawGlobe, drawKnot, drawRelief, drawRings, drawSong, drawTunnel, drawWave, INK, knot, landscape, shot, WORDS } from './shapes';
+import { TRACK_COLORS } from '../palette';
 
 export interface BoardView {
   project: Project;
@@ -91,11 +91,12 @@ export class Board {
   private section = -2;
 
   constructor(private canvas: HTMLCanvasElement, private o: BoardOptions) {
-    loadFont();
     this.c = canvas.getContext('2d', { alpha: false })!;
     this.ro = new ResizeObserver(() => { this.resize(); if (!this.raf) return; this.draw(performance.now(), 0); });
     this.ro.observe(canvas);
     this.resize();
+    // a canvas does not ask for a font by itself: until it is here, a frame is drawn in the system's
+    for (const f of [WORDS, DIGITS]) void document.fonts?.load(`600 16px ${f}`, 'AЯ').catch(() => {});
   }
 
   private resize() {
@@ -264,6 +265,8 @@ export class Board {
     const slide = v.playing ? Math.min(1, (now - this.rowAt) / ROW_MS) : 0;
     const notes = {
       rings: this.rings,
+      names: this.tracks.map((t) => v.project.tracks[t].name),
+      colors: this.tracks.map((t) => TRACK_COLORS[v.project.tracks[t].color % TRACK_COLORS.length]),
       phase: phase % 16,
       playing: v.playing,
       heard: (i: number, s: number) => {
@@ -277,7 +280,7 @@ export class Board {
       flash: (i: number) => (this.o.still ? 0 : Math.exp(-(now - (this.struck.get(this.tracks[i]) ?? -Infinity)) / 180) * Math.min(1, depth)),
     };
     const draw: Record<ShapeId, (r: Rect) => void> = {
-      rings: (r) => drawRings(c, r, { ...notes, names: this.tracks.map((t) => v.project.tracks[t].name), kick }),
+      rings: (r) => drawRings(c, r, { ...notes, kick }),
       relief: (r) => drawRelief(c, r, this.rows, slide, DEPTH, v.playing, 0.7 + 0.3 * depth),
       knot: (r) => drawKnot(c, r, this.knots, (this.spin / 128) * Math.PI * 2 + 0.6, sig.level),
       tunnel: (r) => drawTunnel(c, r, notes),

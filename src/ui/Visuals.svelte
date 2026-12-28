@@ -212,7 +212,7 @@
     </div>
     {/if}
     <Slider label={tl('Intensity')} value={look.intensity} reset={1} min={0} max={1.5} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => { look.intensity = v; save(); }} />
-    <p class="hint">{board ? tl('It draws your track: what plays now is red. Press a part to go to it on the next bar.') : mode === 'webgl' ? tl('Rendering with WebGL') : tl('Simple mode (no WebGL on this device)')}{scale < 1 ? ` · ${tl('resolution lowered to keep it smooth')}` : ''}</p>
+    <p class="hint">{board ? tl('It draws your track: a note lights up in its track’s colour. Press a part to go to it on the next bar.') : mode === 'webgl' ? tl('Rendering with WebGL') : tl('Simple mode (no WebGL on this device)')}{scale < 1 ? ` · ${tl('resolution lowered to keep it smooth')}` : ''}</p>
     <Help text={tl('Flashes are kept slow and soft on purpose. Pausing the tab pauses the picture.')} />
   </div>
 </section>
@@ -220,22 +220,20 @@
 <style>
   /* not .page: the desktop lays that one out as the grid of Perform */
   .visuals { display: flex; flex-direction: column; gap: 6px; min-height: 0; flex: 1; }
-  .stage { position: relative; height: clamp(260px, 56vh, 640px); flex: 1 1 auto; min-height: 240px; background: #040408; border: 1px solid var(--border); border-radius: var(--r-panel); overflow: hidden; }
+  .stage { position: relative; height: clamp(260px, 56vh, 640px); flex: 1 1 auto; min-height: 240px; background: #040408; border-radius: var(--r-panel); overflow: hidden; }
   /* laid over the page on an iPhone: clear of the notch and the home bar, black behind them */
   .stage.full { position: fixed; inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); z-index: 70; border: 0; border-radius: 0; height: auto; box-shadow: 0 0 0 120px #050505; }
-  .stage.board { background: #050505; }
+  .stage.board { background: #060607; }
   .stage.asleep.full { cursor: none; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .idle { position: absolute; left: 0; right: 0; bottom: 12px; margin: 0; text-align: center; font-size: var(--fs-body); color: #fff; opacity: .7; pointer-events: none; }
   .gone { opacity: 0; pointer-events: none; }
-  .fs { transition: opacity .3s; position: absolute; top: 8px; right: 8px; background: rgba(0, 0, 0, .45); border-color: rgba(255, 255, 255, .25); color: #fff; }
+  .fs { transition: opacity .3s; position: absolute; top: 8px; right: 8px; background: rgba(0, 0, 0, .45); color: #fff; }
   .dice { right: 56px; }
   /* the page's own message is behind the full screen */
   .stage.full :global(.toasts) { position: absolute; top: 60px; bottom: auto; }
   @media (max-height: 500px) { .stage.full :global(.toasts) { top: 8px; justify-content: flex-start; } }
-  .panel { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .panel { background: var(--surface-1); border-radius: var(--r-panel); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .chips { flex-wrap: wrap; gap: 6px; }
   .chips button { flex: 1; }
-  .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
-  .hint { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
 </style>

@@ -18,7 +18,7 @@
 
 <style>
   /* sized by the page's width: it has to be readable on the shrunken page */
-  .note { position: fixed; z-index: 60; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 3vw; padding: 3vw; background: var(--accent); color: #111; font-size: min(3.8vw, 6vh); line-height: 1.3; }
+  .note { position: fixed; z-index: 60; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 3vw; padding: 3vw; background: var(--on); color: var(--on-text); font-size: min(3.8vw, 6vh); line-height: 1.3; }
   span { flex: 1; }
   button { flex: none; min-width: 14vw; min-height: 11vw; border: 0; border-radius: 2vw; background: #111; color: #fff; font-size: inherit; }
 </style>

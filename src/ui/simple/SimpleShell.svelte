@@ -36,6 +36,7 @@
   import SimpleGen from './SimpleGen.svelte';
   import { gen, type Ghost } from './gen.svelte';
   import { ROLE_KIND, roleOf, type Role } from '../../lab/build';
+  import { trackColor } from '../color';
 
   interface Props {
     project: Project;
@@ -320,7 +321,7 @@
   // the kit alone fills the tabs: the open one is kept in sight
   let tabsEl: HTMLDivElement | undefined = $state();
   $effect(() => {
-    if (top.kind === 'clip' && top.col) tabsEl?.querySelector('.sel')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+    if (top.kind === 'clip' && top.col) tabsEl?.querySelector('.cur')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
   });
 
   let more = $state(false);
@@ -349,7 +350,7 @@
   const songHintOn = $derived(p.hints && rowsFilled.length >= 2 && !p.project.arr.length && seen(PHONE_HINTS.grid.id) && !seen(PHONE_HINTS.song.id));
 
   const colName = colLabel;
-  const color = (c: Column) => `var(--clip-${c.color % 14})`;
+  const color = trackColor;
   const recording = $derived(p.recNotes || p.recSet);
 </script>
 
@@ -383,7 +384,7 @@
       <button class="ic" onclick={back} aria-label={tl('Back')}><Icon name="left" size={20} /></button>
       <div class="tabs" role="tablist" aria-label={tl('Clips of this scene')} bind:this={tabsEl}>
         {#each cols as c (c.id)}
-          <button role="tab" aria-selected={c.id === top.col} class:sel={c.id === top.col} style:color={color(c)}
+          <button role="tab" aria-selected={c.id === top.col} class:cur={c.id === top.col} style:color={color(c)}
             onclick={() => swap({ kind: 'clip', col: c.id, scene })}>{colName(c)}</button>
         {/each}
       </div>
@@ -511,7 +512,7 @@
         {:else if top.page === 'tracks'}
           <ul class="tracks">
             {#each p.project.tracks as t, i}
-              <li style:--c={`var(--clip-${t.color % 14})`}>
+              <li style:--c={trackColor(t)}>
                 <i class="dot" aria-hidden="true"></i>
                 <input value={t.name} aria-label={tl('Track name')} onchange={(e) => p.store.renameTrack(i, e.currentTarget.value)} />
                 {#if isDrum(t.kind)}<small>{tl('Drum')}</small>{/if}
@@ -566,7 +567,7 @@
     {/if}
     <div class="colors" role="group" aria-label={tl('Colour')}>
       {#each Array.from({ length: 8 }, (_, i) => i) as ci}
-        <button style:background={`var(--clip-${ci})`} class:sel={c.color % 8 === ci && c.color < CLIP_COLORS} aria-label={tl('Colour {n}', { n: ci + 1 })} onclick={() => recolor(ci)}></button>
+        <button style:background={`var(--clip-${ci})`} class:cur={c.color % 8 === ci && c.color < CLIP_COLORS} aria-label={tl('Colour {n}', { n: ci + 1 })} onclick={() => recolor(ci)}></button>
       {/each}
     </div>
     <button class="mi danger" onclick={remove}><Icon name="close" /> {tl('Delete clip')}</button>
@@ -598,21 +599,20 @@
   }
   header.home { flex-wrap: wrap; }
   .sides { flex: 1 0 100%; display: flex; gap: 8px; padding: 0 6px 8px; }
-  .seg { flex: 1 1 auto; display: flex; padding: 2px; border-radius: var(--r-ctl); background: var(--surface-0); }
-  .seg button { flex: 1 1 0; min-height: 40px; border: 0; background: transparent; color: var(--text-2); font-size: var(--fs-title); }
-  .seg button.sel { background: var(--surface-3); color: var(--text-1); font-weight: 600; }
+  .seg { flex: 1 1 auto; }
+  .seg button { min-height: 40px; font-size: var(--fs-title); }
   .songm { flex: 0 0 auto; min-height: 44px; }
   .fold { flex: 0 0 auto; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; }
   .fold svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   /* three buttons in a row on the narrowest phones: the arrows alone */
   @media (max-width: 350px) { .fold:has(+ .songm) span { display: none; } .fold:has(+ .songm) { min-width: 44px; justify-content: center; } }
-  .ic { min-width: 48px; min-height: 48px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: transparent; border-color: transparent; font-size: 22px; color: var(--text-2); }
-  .title { flex: 1 1 auto; min-width: 0; text-align: center; font-size: var(--fs-title); font-weight: 600; color: var(--text-1); background: transparent; border-color: transparent; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .done { background: transparent; border-color: transparent; color: var(--text-1); font-size: var(--fs-title); padding: 0 10px; }
+  .ic { min-width: 48px; min-height: 48px; background: transparent; font-size: var(--fs-display); color: var(--text-2); }
+  .title { flex: 1 1 auto; min-width: 0; text-align: center; font-size: var(--fs-title); font-weight: 600; color: var(--text-1); background: transparent; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .done { background: transparent; color: var(--text-1); font-size: var(--fs-title); padding: 0 10px; }
   .tabs { flex: 1 1 auto; min-width: 0; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
   .tabs::-webkit-scrollbar { display: none; }
   .tabs button { flex: 0 0 auto; background: transparent; border: 0; border-radius: 0; font-size: var(--fs-title); padding: 0 10px; min-height: 48px; opacity: .55; scroll-snap-align: center; }
-  .tabs button.sel { opacity: 1; font-weight: 600; box-shadow: inset 0 -2px 0 currentColor; }
+  .tabs button.cur { opacity: 1; font-weight: 600; box-shadow: inset 0 -2px 0 currentColor; }
   main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
   .hintbar { flex: 0 0 auto; padding: 0 8px; background: var(--surface-0); }
   .edit { display: contents; }
@@ -623,50 +623,46 @@
   }
   .mid { flex: 1 1 auto; display: flex; justify-content: center; min-width: 0; }
   .mid { gap: 8px; align-items: center; }
-  .bpm-ro { color: var(--text-2); font-size: var(--fs-label); font-variant-numeric: tabular-nums; background: transparent; border-color: transparent; }
+  .bpm-ro { color: var(--text-2); font-size: var(--fs-label); background: transparent; }
   .ic.cur { color: var(--text-1); }
   .mx { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; }
-  .gen { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface-1)); border-radius: 999px; padding: 0 16px; }
-  .gen.on { background: var(--accent); color: var(--on-accent); }
-  .rec { display: inline-flex; align-items: center; gap: 8px; color: var(--record); background: transparent; border-color: var(--record); border-radius: 999px; }
+  .gen { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 0 16px; }
+  .gen.on { background: var(--on); color: var(--on-text); }
+  .rec { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; }
   .rec i { width: 10px; height: 10px; border-radius: 50%; background: var(--record); }
-  .play { width: 60px; height: 60px; border-radius: 50%; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-2); border-color: transparent; color: var(--text-1); }
+  .play { width: 60px; height: 60px; border-radius: 50%; padding: 0; display: inline-flex; align-items: center; justify-content: center; color: var(--text-1); }
   .play.on { background: var(--on); color: var(--on-text); }
 
   /* never squeezed by a tall panel below: the page scrolls instead (a button would otherwise clip its own text) */
-  .card { flex: 0 0 auto; background: var(--surface-1); border: 1px solid var(--divider); border-radius: var(--r-panel); padding: 12px; display: flex; flex-direction: column; gap: 8px; align-items: stretch; color: var(--text-1); text-align: left; }
+  .card { flex: 0 0 auto; background: var(--surface-1); border-radius: var(--r-panel); padding: 12px; display: flex; flex-direction: column; gap: 8px; align-items: stretch; color: var(--text-1); text-align: left; }
   .card.toggle { flex-direction: row; align-items: center; justify-content: center; font-size: var(--fs-title); min-height: 56px; }
   .card.on { background: var(--on); color: var(--on-text); }
   .card.item small { color: var(--text-2); font-size: var(--fs-label); }
   .card.item.on small { color: inherit; }
-  .card.primary { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface-1)); }
   .sect { margin-top: 8px; }
   .lbl { font-size: var(--fs-label); color: var(--text-2); }
   .bpm { display: flex; gap: 6px; }
   .bpm button { min-width: 72px; min-height: 64px; font-size: var(--fs-value); }
-  .bpm input { flex: 1; min-width: 0; text-align: center; font: inherit; font-size: 36px; font-weight: 600; color: var(--text-1); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); user-select: text; -webkit-user-select: text; }
-  .tap { min-height: 56px; font-size: var(--fs-title); touch-action: manipulation; }
+  .bpm input { flex: 1; min-width: 0; text-align: center; font-size: var(--fs-giant); font-weight: 600; user-select: text; -webkit-user-select: text; }
+  .tap { min-height: 56px; font-size: var(--fs-title); }
   .roots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
   .roots button { min-width: 0; min-height: 48px; padding: 0; font-size: var(--fs-title); }
   .scales { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -4px; padding: 0 4px; }
   .scales::-webkit-scrollbar { display: none; }
   .scales button { flex: 0 0 auto; }
-  .roots .sel, .scales .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
-  input[type='range'] { width: 100%; accent-color: var(--accent); min-height: var(--ctl); margin: 0; }
   .tracks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
   .tracks li { display: flex; align-items: center; gap: 6px; background: var(--surface-1); border-radius: var(--r-ctl); padding: 4px 4px 4px 12px; }
   .tracks .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--c); flex: 0 0 auto; }
-  .tracks input { flex: 1; min-width: 0; min-height: var(--ctl); font: inherit; color: var(--text-1); background: transparent; border: 0; user-select: text; -webkit-user-select: text; }
+  .tracks input { flex: 1; min-width: 0; background: transparent; border: 0; user-select: text; -webkit-user-select: text; }
   .tracks small { color: var(--text-2); font-size: var(--fs-caption); }
-  .tracks button { min-width: var(--ctl); padding: 0; }
-  .danger { color: var(--danger); }
+  .tracks button { padding: 0; }
 
   .mi { display: flex; align-items: center; gap: 10px; justify-content: flex-start; min-height: 52px; font-size: var(--fs-title); text-align: left; }
   .mi.big { flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 14px; }
   .mi.big small { color: var(--text-2); font-size: var(--fs-label); }
   .colors { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; padding: 4px 0; }
-  .colors button { aspect-ratio: 1; min-height: 0; padding: 0; border-radius: 50%; border: 2px solid transparent; }
-  .colors button.sel { border-color: var(--text-1); }
+  .colors button { aspect-ratio: 1; min-width: 0; min-height: 0; padding: 0; border-radius: 50%; }
+  .colors button.cur { box-shadow: inset 0 0 0 3px var(--surface-1), 0 0 0 2px var(--text-1); }
 
   /* A phone turned sideways is wide and about 400 px tall: the footer becomes a column at the right, the header is slimmer,
      and the screen's height goes to the grid and the piano roll. */

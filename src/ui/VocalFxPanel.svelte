@@ -14,6 +14,7 @@
   import type { Store } from '../store/store';
   import type { Project } from '../model';
   import Slider from './Slider.svelte';
+  import { theme } from './theme.svelte';
 
   interface Props {
     project: Project;
@@ -169,6 +170,7 @@
   };
 
   $effect(() => {
+    void theme.now;
     const src = source;
     const ctx = canvas.getContext('2d')!;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -179,7 +181,7 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
     if (!src) return;
-    const ink = getComputedStyle(canvas).getPropertyValue('--text-1').trim() || '#f2f2f2';
+    const ink = getComputedStyle(canvas).getPropertyValue('--text-1').trim();
     const buckets = Math.floor(w / 2);
     const fake = { getChannelData: () => src.samples, length: src.samples.length } as unknown as AudioBuffer;
     const pk = peaks(fake, buckets);
@@ -199,7 +201,7 @@
       {tl('Load')}
       <input type="file" accept="audio/*" onchange={pick} disabled={!!busy || recording} hidden />
     </label>
-    <button class:rec={recording} onclick={toggleRec} disabled={!!busy}>{#if recording}<Icon name="stop" /> {tl('Stop')}{:else}<Icon name="record" /> {tl('Record')}{/if}</button>
+    <button class="rec" class:on={recording} onclick={toggleRec} disabled={!!busy}>{#if recording}<Icon name="stop" /> {tl('Stop')}{:else}<Icon name="record" /> {tl('Record')}{/if}</button>
   </div>
   <p class="name">{source ? `${source.name} · ${(source.samples.length / source.sr).toFixed(1)} s` : tl('No vocal yet')}{#if busy} · {busy}{/if}</p>
   <canvas bind:this={canvas} aria-label={tl('Vocal waveform')}></canvas>
@@ -245,22 +247,17 @@
 <style>
   .fx { display: flex; flex-direction: column; gap: 6px; }
   .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-  .btn { display: inline-flex; align-items: center; min-height: var(--ctl); padding: 0 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); cursor: pointer; }
   .btn.off { opacity: .5; }
   .lbl { font-size: var(--fs-body); color: var(--text-2); }
-  .hint { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
   .name { margin: 0; font-size: var(--fs-body); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .err { margin: 0; font-size: var(--fs-body); color: var(--danger); }
-  canvas { width: 100%; height: 64px; background: var(--canvas); border: 1px solid var(--border); border-radius: var(--r-ctl); }
+  canvas { width: 100%; height: 64px; background: var(--canvas); border-radius: var(--r-ctl); }
   .group { display: flex; flex-direction: column; gap: 6px; }
   .opts { display: flex; flex-wrap: wrap; gap: 4px; }
   .opts button { flex: 1; min-width: 72px; }
-  .card { border: 1px solid var(--border); border-radius: var(--r-ctl); padding: 4px 8px; display: flex; flex-direction: column; gap: 2px; }
-  .card.on { border-color: var(--selected); }
+  .card { border-radius: var(--r-ctl); padding: 4px 8px; display: flex; flex-direction: column; gap: 2px; }
+  .card.on { box-shadow: inset 0 0 0 1px var(--on); }
   .head { display: flex; align-items: center; gap: 8px; justify-content: flex-start; border: 0; background: none; padding: 0; text-align: left; }
   .dot { width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--text-2); }
-  .on .dot { background: var(--selected); border-color: var(--selected); }
+  .on .dot { background: var(--on); }
   .three { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-  .rec { color: var(--record); border-color: var(--record); }
-  .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
 </style>

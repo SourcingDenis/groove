@@ -240,6 +240,21 @@ src/ui/               Svelte components
 tests/                vitest
 ```
 
+## Look
+
+One idea: the body is neutral, and **colour is sound**. Only a track has a colour. `src/ui/app.css` is the home of it: the tokens, the keys, `.seg`, `.chips`, `.panel` and the fields. A component adds its layout, not a look of its own.
+
+| State | How it looks |
+|---|---|
+| Chosen or switched on | A light fill with dark letters (`--on`): `.sel`, `.on`, and the one `.primary` of a screen |
+| The track sounds | Its full colour (`--track-0…7`, `trackColor()` in `src/ui/color.ts`) |
+| A clip is there but silent | The same colour at 30 % |
+| This step or bar, a clip that waits | Amber (`--now`); it blinks while it waits |
+| Recording, deleting | Red (`--record`, `--danger`) |
+| Mute and solo | The key is lit and the tracks nobody hears go dim |
+
+An edge belongs to fields only. Letters are **Onest**, digits and short marks are **Martian Mono**, both from npm (`src/ui/fonts.css`, Latin and Cyrillic) and under the SIL Open Font License (`public/licenses/`), so they work offline and nothing is asked from another server. Sizes come from the scale `--fs-*`, never under 12 px. `tests/tokens.test.ts` holds the contrast, how far the track colours are from each other (for colour-blind eyes too) and the scale. Drawings that stay dark in the light theme take their colours from `src/visual/palette.ts`.
+
 ## Design notes
 
 - One transport callback per 16th note reads the live project and triggers every audible track. It never touches the DOM; the playhead is updated through `Tone.Draw`.
@@ -274,11 +289,18 @@ MIDI note out, automation lanes on the arrangement, sharing sampler audio.
 
 Wide screens with a mouse (≥1024 px, `hover: hover`, `pointer: fine`) get a separate desktop shell
 (`src/ui/desktop/DesktopShell.svelte`) instead of the phone layout: a top bar with the transport, a left rail
-(Session / Mixer / Live / More), the clip grid in the main area, a resizable editor dock below it
+(Ideas / Create / Rack / Arrange / Mix / Perform), the clip grid in the main area, a resizable editor dock below it
 (step grid or piano roll plus automation, the dock height is remembered), and a right inspector with the
 sound panels (presets, Evolve, Voice, devices, sampler). Clicking a clip launches it and shows it in the dock;
 right-click opens the clip menu. The phone layout is untouched; both share one store and engine, and the
 panes are the same components. Override the choice in Settings → Advanced → Layout (Auto / Desktop / Mobile).
+
+**Rack** (in the rail of the desktop shell only; `src/ui/rack/`) shows the parts of the beat as devices wired together: a clock on top, the drums as one
+machine, a device per bass, chord, lead, bell and sampler track that holds a clip, and the mixer below. What a device is and shows is worked out in
+`src/rack.ts` (pure, tested in `tests/rack.test.ts`). Every display is one bar of 16 steps in the same place, so the playheads of the rack stand in one line and a
+polymetric part is seen leaving it. Each device starts, stops and switches its own clips through the same launches as the clip grid; the clock launches
+scenes and, when there is an arrangement, plays the song from any part. The wires are the real routing (clock, the kick's side chain where a track is ducked, sound to
+the mixer), and a light runs along one on every hit (`engine.onHit`; not with reduced motion). A track without a clip waits as a button that opens the generator.
 
 A phone always gets the phone's interface (`isHandheld` in `src/ui/layout.ts`): the setting is hidden there and an old choice is
 ignored. It is known by its screen, so a browser with "Desktop site" on does not fool it; the page is still drawn tiny then, and
@@ -294,14 +316,14 @@ in `src/visual/shaders.ts` (Kaleido, Bloom) with four palettes and an intensity 
 Without WebGL it falls back to a plain Canvas2D version, it pauses when the tab is hidden, lowers its own
 resolution when frames get slow, and keeps envelopes on a bounded slope (≤ 3 flashes/s, soft) for photosensitive viewers.
 
-**Board** (`src/visual/board/`, the scene that opens first; Canvas 2D) draws the track itself in black, grey and red, and red is only
-what sounds now. Six shapes take turns in the large place, when the part changes or every eight bars. Two are drawn from the notes: **rings** (a ring per
+**Board** (`src/visual/board/`, the scene that opens first; Canvas 2D) draws the track itself: a ring takes its track's colour, faint where a
+note waits and full while it sounds, and amber is only this moment. Six shapes take turns in the large place, when the part changes or every eight bars. Two are drawn from the notes: **rings** (a ring per
 track, a turn per bar, a stroke per note, so a track with a length of its own drifts against the others) and the **tunnel** (the same notes on the walls,
 heard as they pass the frame). Four come from the master: the **wave**, the **relief** of its spectrum, the **globe** (the same rows once round, lows
 at the bottom) and the **knot** (every point is the sound now, a little ago and a little before that). The song stands under them with the energy of
 every bar, or the scenes in Session. `data.ts` works out what is drawn, `layout.ts` where (every seed is a layout of its own: **Another layout**) and
 `camera.ts` how close (it goes in to a shape between two changes and is back before the next; the song never moves, as it is pressed), all pure and
-tested in `tests/board.test.ts`; `shapes.ts` draws, `board.ts` runs the frames. The type is JetBrains Mono (SIL OFL 1.1, `font/OFL.txt`). With reduced
+tested in `tests/board.test.ts`; `shapes.ts` draws, `board.ts` runs the frames. With reduced
 motion there is no camera, no tunnel, and the shapes stay where they are.
 It is played too (`src/ui/BoardControls.svelte`): a tap on a part goes there on the next bar, **Hold the part** loops it, and FILL, Darker and Break
 (no kick, no bass) work while held. All this lives in the engine's `stage` (`src/live/stage.ts`) for as long as the music plays: the project, its loop

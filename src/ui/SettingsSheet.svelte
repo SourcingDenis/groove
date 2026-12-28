@@ -6,7 +6,7 @@
   import { install, isIos, onPwa, type PwaState } from '../pwa/pwa';
   import { SHORTCUTS } from '../live/input';
   import { layout, setLayoutPref } from './layout.svelte';
-  import { applyTheme, loadTheme, type Theme } from './theme';
+  import { applyTheme, theme } from './theme.svelte';
   import { ACCOUNTS } from '../connect/account.svelte';
   import AccountPanel from './AccountPanel.svelte';
   import LinkPanel from './LinkPanel.svelte';
@@ -21,11 +21,6 @@
 
   let pwa = $state<PwaState>({ update: false, canInstall: false, installed: false });
   $effect(() => onPwa((s) => (pwa = s)));
-  let theme = $state<Theme>(loadTheme());
-  function setTheme(t: Theme) {
-    theme = t;
-    applyTheme(t);
-  }
   // measured by the browser, and only once sound has been running
   let delay = $state(0);
   $effect(() => {
@@ -58,8 +53,8 @@
   <div class="card">
     <h3>{tl('Appearance')}</h3>
     <div class="seg2" role="group" aria-label={tl('Theme')}>
-      <button class:sel={theme === 'dark'} aria-pressed={theme === 'dark'} onclick={() => setTheme('dark')}>{tl('Dark')}</button>
-      <button class:sel={theme === 'light'} aria-pressed={theme === 'light'} onclick={() => setTheme('light')}>{tl('Light')}</button>
+      <button class:sel={theme.now === 'dark'} aria-pressed={theme.now === 'dark'} onclick={() => applyTheme('dark')}>{tl('Dark')}</button>
+      <button class:sel={theme.now === 'light'} aria-pressed={theme.now === 'light'} onclick={() => applyTheme('light')}>{tl('Light')}</button>
     </div>
   </div>
 
@@ -131,18 +126,14 @@
 </Sheet>
 
 <style>
-  .map { color: var(--accent); font-size: var(--fs-body); padding: var(--s-2) 0; }
+  .map { color: var(--text-1); font-size: var(--fs-body); padding: var(--s-2) 0; }
   h3 { margin: 0; font-size: var(--fs-body); }
   p { margin: 0; font-size: var(--fs-body); color: var(--text-2); }
-  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); padding: 10px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
-  summary { min-height: var(--ctl); display: flex; align-items: center; cursor: pointer; font-size: var(--fs-body); color: var(--text-2); }
-  summary::before { content: '▸'; margin-right: 6px; }
-  details[open] summary::before { content: '▾'; }
+  .card { background: var(--surface-1); border-radius: var(--r-panel); padding: 10px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
   details h3, details p { margin-bottom: 8px; }
   dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: var(--fs-body); }
   dt { font-variant-numeric: tabular-nums; color: var(--text-1); }
   dd { margin: 0; color: var(--text-2); }
   .seg2 { display: flex; gap: 4px; flex-wrap: wrap; }
   .seg2 button { min-width: 96px; }
-  .seg2 .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
 </style>

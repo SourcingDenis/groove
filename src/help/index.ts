@@ -36,6 +36,7 @@ export const ARTICLES = [
   { id: 'drum-machine', group: 'generate', where: ['Create', 'Steps', 'Generate', 'Drum machine: a groove with variations'], phone: ['Clips', 'Edit ›', 'Generate', 'Drum machine'], next: ['generate', 'mixer', 'arrangement'] },
 
   { id: 'clips', group: 'clips', where: ['Create', 'Clips'], phone: ['Clips'], next: ['steps', 'arrangement', 'generate'] },
+  { id: 'rack', group: 'clips', where: ['Rack'], phone: [], next: ['clips', 'arrangement', 'mixer'] },
   { id: 'steps', group: 'clips', where: ['Create', 'Steps', 'Step'], phone: ['Clips', 'Edit ›'], next: ['piano-roll', 'polymeter', 'automation'] },
   { id: 'piano-roll', group: 'clips', where: ['Create', 'Steps', 'Roll'], phone: ['Clips', 'Edit ›'], next: ['steps', 'develop', 'automation'] },
   { id: 'polymeter', group: 'clips', where: ['Create', 'Steps', 'Tools'], phone: [], next: ['steps', 'develop', 'shapes'] },
@@ -83,7 +84,7 @@ export function groups(): { id: GroupId; title: string; text: string }[] {
 export const FEATURE_ARTICLES: Record<string, ArticleId[]> = {
   generate: ['generate', 'moods', 'shapes', 'generate-all', 'generate-phone', 'drum-machine', 'acid', 'guide'],
   voice: ['voice', 'vocal-fx', 'speech', 'ideas'],
-  clips: ['clips', 'first-beat'],
+  clips: ['clips', 'rack', 'first-beat'],
   steps: ['steps', 'piano-roll', 'polymeter', 'automation', 'develop'],
   sound: ['presets', 'synth', 'sampler', 'sound-words', 'effects', 'lfo', 'evolve'],
   arrange: ['arrangement'],

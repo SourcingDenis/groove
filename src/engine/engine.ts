@@ -515,16 +515,18 @@ export class Engine {
     if (!this.running) {
       // nothing is playing: starting a clip starts the transport on it
       if (q === STOP) return;
-      this.pending = { track: t, scene: q };
-      void this.play('none');
+      // several at once (the drums as one column): they start together, from one Play
+      const starting = this.pending.size > 0;
+      this.pending.set(t, q);
+      if (!starting) void this.play('none').finally(() => this.pending.clear());
       return;
     }
     this.launch = this.ensureLaunch().map((l, k) => (k === t ? { ...l, queued: q } : l));
     this.announce();
   }
 
-  /** a clip launched while stopped: it becomes the only playing clip on the first tick */
-  private pending: { track: number; scene: number } | null = null;
+  /** clips launched while stopped, track -> scene: on the first tick they are the only ones playing */
+  private readonly pending = new Map<number, number>();
 
   private ensureLaunch(): TrackLaunch[] {
     const n = this.heard().tracks.length;
@@ -560,18 +562,15 @@ export class Engine {
       this.songShape = this.shapeOf(project);
       this.launch = songAt(project.arr, project.tracks.length, 0, this.songPos).tracks.map((t) => ({ clip: t.scene, started: t.started, queued: null }));
       this.lastScene = this.launch.find((l) => l.clip !== null)?.clip ?? project.arr[0].scene;
-      this.pending = null;
+      this.pending.clear();
       return;
     }
     const scene = arrOn ? project.arr[0].scene : project.current;
     this.lastScene = scene;
     const has = clipsOf(project.patterns[scene]);
     this.launch = project.tracks.map((_, i) => ({ clip: from === 'current' && has[i] ? scene : null, started: 0, queued: null }));
-    if (from === 'none' && this.pending) {
-      const { track, scene: sc } = this.pending;
-      this.launch[track] = { clip: null, started: 0, queued: sc };
-    }
-    this.pending = null;
+    if (from === 'none') for (const [track, sc] of this.pending) if (this.launch[track]) this.launch[track] = { clip: null, started: 0, queued: sc };
+    this.pending.clear();
   }
 
   /** Seconds between the audio clock and the ear, as the browser measures it: a few ms on a wire, 0.15-0.3 over Bluetooth. */
@@ -1660,7 +1659,8 @@ export class Engine {
       this.draw(() => {
         // drawn late on a slow output: Stop may have come in between
         if (!this.running || this.run !== run) return;
-        this.onPosition(at);
+        // a launch asked for after this step was worked out must not go off the screen for a moment
+        this.onPosition({ ...at, tracks: tracks.map((t, i) => ({ ...t, queued: t.queued ?? this.launch[i]?.queued ?? null })) });
         if (arrOn && this.heard().current !== at.pattern) this.store.selectPattern(at.pattern);
       }, time);
     }

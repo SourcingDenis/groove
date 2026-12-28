@@ -1,19 +1,21 @@
 import type { Note, Ring, Sections } from './data';
 import { TRAIL } from './data';
 import { cells, cellTop, type Rect } from './layout';
+import { NOW, TEXT } from '../palette';
 
-/** The drawing itself. Greys are what is there; red is only what sounds now, and only ever a thin or small thing. */
-export const INK = { back: '#050505', line: '#2b2a2a', dim: '#5c5a59', grey: '#9b9897', white: '#f3f0ee', red: '#ff2b1c', ember: '#5e130d' };
-const MONO = "'Groove Mono', ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace";
+/** The drawing itself. A track is its colour: faint where a note waits, full while it sounds. Amber is this moment, and only ever a thin or small thing. */
+export const INK = { back: '#060607', line: '#26282c', dim: '#5b5f68', grey: '#9a9ea7', white: TEXT, now: NOW, ember: '#3d2c04', part: '#141518' };
+/** names in the letters of the interface, counters in its digits */
+export const WORDS = "'Onest', system-ui, sans-serif", DIGITS = "'Martian Mono', ui-monospace, monospace";
 const TAU = Math.PI * 2;
 type C = CanvasRenderingContext2D;
 
-export const font = (c: C, px: number, weight = 500) => { c.font = `${weight} ${Math.round(px * 10) / 10}px ${MONO}`; };
+export const font = (c: C, px: number, weight = 500, family = WORDS) => { c.font = `${weight} ${Math.round(px * 10) / 10}px ${family}`; };
 /** the text as large as `px`, or smaller until it fits */
-function fit(c: C, text: string, px: number, width: number, weight: number) {
-  font(c, px, weight);
+function fit(c: C, text: string, px: number, width: number, weight: number, family = WORDS) {
+  font(c, px, weight, family);
   const w = c.measureText(text).width;
-  if (w > width) font(c, Math.max(9, (px * width) / w), weight);
+  if (w > width) font(c, Math.max(9, (px * width) / w), weight, family);
 }
 
 /** short corners instead of a frame */
@@ -31,10 +33,12 @@ export function corners(c: C, r: Rect) {
 export interface RingsView {
   rings: Ring[];
   names: string[];
+  /** the track's colour, for every ring */
+  colors: string[];
   /** steps into the bar, with the fraction */
   phase: number;
   playing: boolean;
-  /** what slot `s` of ring `i` last played: how red it still is (0..1), and how many steps of it have sounded */
+  /** what slot `s` of ring `i` last played: how lit it still is (0..1), and how many steps of it have sounded */
   heard: (i: number, s: number) => { note: Note | null; heat: number; steps: number } | null;
   /** the last hit of ring `i`, 0..1 */
   flash: (i: number) => number;
@@ -80,7 +84,7 @@ export function drawRings(c: C, r: Rect, v: RingsView) {
     if (flash > 0.02) {
       // a hit sends one thin line round its ring
       c.globalAlpha = flash * 0.8;
-      c.strokeStyle = INK.red;
+      c.strokeStyle = v.colors[i];
       c.beginPath(); c.arc(cx, cy, from + band / 2, 0, TAU); c.stroke();
       c.globalAlpha = 1;
     }
@@ -95,13 +99,12 @@ export function drawRings(c: C, r: Rect, v: RingsView) {
       const a0 = angle(k) + 0.012;
       const a1 = angle(k + Math.min(16, Math.max(0.55, s.len - 0.25)));
       const behind = v.playing ? (v.phase - k + 16) % 16 : 99;
-      c.globalAlpha = ring.on ? (behind < TRAIL ? 0.35 : 0.45 + 0.55 * s.vel) : 0.14;
-      c.strokeStyle = INK.grey;
+      c.globalAlpha = ring.on ? (behind < TRAIL ? 0.22 : 0.26 + 0.24 * s.vel) : 0.1;
+      c.strokeStyle = v.colors[i];
       c.lineWidth = thick;
       c.beginPath(); c.arc(cx, cy, at, a0, a1); c.stroke();
       if (heat > 0.02) {
         c.globalAlpha = heat;
-        c.strokeStyle = INK.red;
         c.lineWidth = thick + band * 0.22 * heat;
         c.beginPath(); c.arc(cx, cy, at, a0, Math.min(a1, angle(k + Math.max(0.55, h!.steps)))); c.stroke();
       }
@@ -115,14 +118,14 @@ export function drawRings(c: C, r: Rect, v: RingsView) {
   // the playhead
   if (v.playing) {
     const a = angle(v.phase);
-    c.strokeStyle = INK.white;
+    c.strokeStyle = INK.now;
     c.lineWidth = 1.5;
     c.beginPath(); c.moveTo(cx + Math.cos(a) * hole, cy + Math.sin(a) * hole); c.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); c.stroke();
-    c.fillStyle = INK.red;
+    c.fillStyle = INK.now;
     c.beginPath(); c.arc(cx + Math.cos(a) * R, cy + Math.sin(a) * R, Math.max(2.5, R * 0.012), 0, TAU); c.fill();
   }
   // the heart: the kick
-  c.strokeStyle = v.kick > 0.05 ? INK.red : INK.dim;
+  c.strokeStyle = v.kick > 0.05 ? INK.white : INK.dim;
   c.lineWidth = 1 + 3 * v.kick;
   c.beginPath(); c.arc(cx, cy, hole * (0.45 + 0.4 * v.kick), 0, TAU); c.stroke();
 
@@ -130,16 +133,16 @@ export function drawRings(c: C, r: Rect, v: RingsView) {
   if (band >= 16) {
     c.textAlign = 'left';
     c.textBaseline = 'middle';
-    font(c, Math.min(13, band * 0.42));
+    font(c, Math.min(14, band * 0.58));
     v.rings.forEach((ring, i) => {
       const y = cy - (hole + i * band + band / 2);
-      const text = v.names[i].toUpperCase();
+      const text = v.names[i];
       const w = c.measureText(text).width;
       c.fillStyle = INK.back;
       c.globalAlpha = 0.75;
       c.fillRect(cx - w - 12, y - band * 0.3, w + 8, band * 0.6);
       c.globalAlpha = 1;
-      c.fillStyle = v.flash(i) > 0.4 ? INK.white : ring.on ? INK.grey : INK.dim;
+      c.fillStyle = v.flash(i) > 0.4 ? INK.white : ring.on ? v.colors[i] : INK.dim;
       c.fillText(text, cx - w - 8, y);
     });
   }
@@ -164,7 +167,7 @@ export function drawWave(c: C, r: Rect, past: Float32Array[], level: number) {
   for (let p = past.length - 1; p >= 0; p--) {
     const now = p === 0;
     const w = past[p];
-    c.strokeStyle = now && level > 0.03 ? INK.red : INK.grey;
+    c.strokeStyle = now && level > 0.03 ? INK.white : INK.grey;
     c.globalAlpha = now ? 1 : 0.4 * (1 - p / past.length);
     c.lineWidth = now ? Math.max(1.5, r.h / 220) : 1;
     c.beginPath();
@@ -219,7 +222,7 @@ export function drawRelief(c: C, r: Rect, rows: Float32Array[], slide: number, d
     c.globalAlpha = 1;
     c.fillStyle = INK.back;
     c.fill();
-    c.strokeStyle = front ? INK.red : INK.white;
+    c.strokeStyle = front ? INK.now : INK.white;
     c.globalAlpha = front ? 1 : 0.08 + 0.62 * near ** 1.5;
     c.lineWidth = front ? 1.8 : 1;
     c.stroke();
@@ -229,6 +232,8 @@ export function drawRelief(c: C, r: Rect, rows: Float32Array[], slide: number, d
 
 export interface TunnelView {
   rings: Ring[];
+  /** the track's colour, for every lane */
+  colors: string[];
   phase: number;
   playing: boolean;
   heard: RingsView['heard'];
@@ -293,23 +298,24 @@ export function drawTunnel(c: C, r: Rect, v: TunnelView) {
         if (end > d) {
           plate(u0, u1, d, end);
           c.globalAlpha = (ring.on ? 0.25 + 0.75 * note.vel : 0.15) * (d < 0 ? 0.25 : 0.4 + 0.6 * near(d)) * Math.min(1, (FAR - d) * 1.5);
-          c.fillStyle = '#2a2828';
+          c.fillStyle = INK.part;
           c.fill();
-          c.strokeStyle = INK.grey;
+          c.strokeStyle = v.colors[i];
           c.lineWidth = 1;
           c.stroke();
         }
       }
       const sung = h?.note ?? note;
       if (hot && sung) {
-        // red while it sounds: thin edges, and inside no more than an ember
+        // its colour in full while it sounds: thin edges, and inside no more than a tint
         const [u0, u1] = lane(sung);
         const from = Math.max(-6, -h!.steps);
         plate(u0, u1, from, Math.max(from + 0.6, Math.min(FAR, sung.len - 0.3 - h!.steps)));
-        c.globalAlpha = h!.heat;
-        c.fillStyle = INK.ember;
+        c.globalAlpha = h!.heat * 0.25;
+        c.fillStyle = v.colors[i];
         c.fill();
-        c.strokeStyle = INK.red;
+        c.globalAlpha = h!.heat;
+        c.strokeStyle = v.colors[i];
         c.lineWidth = 2;
         c.stroke();
       }
@@ -324,7 +330,7 @@ export function drawTunnel(c: C, r: Rect, v: TunnelView) {
     const flash = v.flash(i);
     if (flash < 0.02) return;
     c.globalAlpha = flash;
-    c.strokeStyle = INK.red;
+    c.strokeStyle = v.colors[i];
     c.lineWidth = 4;
     c.beginPath(); line(along(i / n, (i + 1) / n), 0, true); c.stroke();
   });
@@ -362,7 +368,7 @@ export function drawGlobe(c: C, r: Rect, rows: Float32Array[], slide: number, pl
     const front = k === 0 && playing;
     c.beginPath();
     pts.forEach(([x, y], i) => { if (i) c.lineTo(cx + x * R, cy + y * R); else c.moveTo(cx + x * R, cy + y * R); });
-    c.strokeStyle = front ? INK.red : INK.white;
+    c.strokeStyle = front ? INK.now : INK.white;
     c.globalAlpha = front ? 1 : (z > 0 ? 0.3 + 0.35 * z : 0.12) * (1 - (0.6 * k) / n);
     c.lineWidth = front ? 2 : 1;
     c.stroke();
@@ -414,7 +420,7 @@ export function drawKnot(c: C, r: Rect, past: Float32Array[], turn: number, leve
       const k = R / (1 - z * 0.25);
       if (i) c.lineTo(cx + x * k, cy + y * k); else c.moveTo(cx + x * k, cy + y * k);
     }
-    c.strokeStyle = now && level > 0.03 ? INK.red : INK.grey;
+    c.strokeStyle = now && level > 0.03 ? INK.white : INK.grey;
     c.globalAlpha = now ? 1 : 0.55 * (1 - p / past.length);
     c.lineWidth = now ? Math.max(1.4, R / 260) : 1;
     c.stroke();
@@ -446,16 +452,16 @@ export function drawSong(c: C, r: Rect, v: SongView) {
     const right = Math.min(r.w * 0.42, 420);
     c.textAlign = 'left';
     c.fillStyle = INK.white;
-    fit(c, cur.name.toUpperCase(), head * 0.86, r.w - right - 16, 300);
-    c.fillText(cur.name.toUpperCase(), r.x, top - head * 0.2);
+    fit(c, cur.name, head * 0.86, r.w - right - 16, 600);
+    c.fillText(cur.name, r.x, top - head * 0.2);
     c.textAlign = 'right';
     const count = `${v.text.bar} ${v.bar + 1}/${cur.bars}`;
-    c.fillStyle = v.playing ? INK.red : INK.grey;
-    fit(c, count, Math.min(22, head * 0.36), right, 600);
+    c.fillStyle = v.playing ? INK.now : INK.grey;
+    fit(c, count, Math.min(20, head * 0.33), right, 600, DIGITS);
     c.fillText(count, r.x + r.w, r.y + head * 0.38);
     const to = items[v.next];
     if (to) {
-      const line = `${v.text.next} ${to.name.toUpperCase()}`;
+      const line = `${v.text.next} ${to.name}`;
       c.fillStyle = INK.grey;
       fit(c, line, Math.min(16, head * 0.27), right, 500);
       c.fillText(line, r.x + r.w, r.y + head * 0.76);
@@ -473,7 +479,7 @@ export function drawSong(c: C, r: Rect, v: SongView) {
     c.moveTo(x, top + h);
     s.energy.forEach((e, i) => { c.lineTo(x + i * step, y(e)); c.lineTo(x + (i + 1) * step, y(e)); });
     c.lineTo(x + w, top + h);
-    c.fillStyle = on && v.playing ? INK.ember : '#151414';
+    c.fillStyle = on && v.playing ? INK.ember : INK.part;
     c.fill();
     c.strokeStyle = on ? INK.white : INK.dim;
     c.lineWidth = 1;
@@ -482,11 +488,11 @@ export function drawSong(c: C, r: Rect, v: SongView) {
       c.textAlign = 'left';
       c.fillStyle = INK.grey;
       const px = Math.min(16, Math.max(11, h * 0.12));
-      fit(c, s.name.toUpperCase(), px, w - 4, 500);
-      c.fillText(s.name.toUpperCase(), x + 2, top + px - 1);
+      fit(c, s.name, px, w - 4, 500);
+      c.fillText(s.name, x + 2, top + px - 1);
     }
     if (on && v.held) {
-      c.strokeStyle = INK.red;
+      c.strokeStyle = INK.white;
       c.lineWidth = 2;
       c.beginPath();
       c.moveTo(x + 8, top + 1); c.lineTo(x + 1, top + 1); c.lineTo(x + 1, top + h - 1); c.lineTo(x + 8, top + h - 1);
@@ -495,14 +501,14 @@ export function drawSong(c: C, r: Rect, v: SongView) {
     }
     if (cell.i === v.queued) {
       c.globalAlpha = 0.35 + 0.65 * v.pulse;
-      c.strokeStyle = INK.white;
+      c.strokeStyle = INK.now;
       c.lineWidth = 2;
       c.strokeRect(x + 1, top + 1, w - 2, h - 2);
       c.globalAlpha = 1;
     }
     if (on && v.playing) {
       const px = x + (w * (v.bar + v.phase / 16)) / s.bars;
-      c.fillStyle = INK.red;
+      c.fillStyle = INK.now;
       c.fillRect(px - 1, top - 2, 2, h + 4);
     }
   }

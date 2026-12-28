@@ -26,7 +26,7 @@
 
 <style>
   p { margin: 0; font-size: var(--fs-body); color: var(--text-2); }
-  a { color: var(--accent); }
+  a { color: inherit; }
   form { display: grid; grid-template-columns: 1fr auto; gap: 4px; width: 100%; }
-  input { min-width: 0; min-height: var(--ctl); font: inherit; color: var(--text-1); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); padding: 0 10px; user-select: text; -webkit-user-select: text; }
+  input { min-width: 0; padding: 0 10px; user-select: text; -webkit-user-select: text; }
 </style>

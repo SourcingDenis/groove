@@ -124,23 +124,19 @@
 </div>
 
 <style>
-  /* the Board has colours of its own, the same in the light theme */
-  .controls { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity .3s; }
+  /* the Board stays dark in the light theme, and so do the keys on it */
+  .controls { --key: #26282c; --on: #ececee; --on-text: #111214; --text-1: #ececee; position: absolute; inset: 0; color: var(--text-1); opacity: 0; pointer-events: none; transition: opacity .3s; }
   .controls.shown { opacity: 1; }
   .controls.shown button { pointer-events: auto; }
-  button { border-radius: 0; background: transparent; border-color: transparent; color: #f3f0ee; min-width: 0; }
-  button:focus-visible { outline: 2px solid #f3f0ee; outline-offset: 1px; }
-  .part { position: absolute; padding: 0; min-height: 0; }
-  .part:hover { background: rgba(255, 255, 255, .08); border-color: #9b9897; }
-  .row { position: absolute; bottom: 6px; display: flex; gap: 4px; background: #050505; }
-  .act { flex: 1 1 auto; min-height: 44px; padding: 0 6px; border-color: #5c5a59; background: #050505; font: 600 13px/1.1 'Groove Mono', var(--mono); text-transform: uppercase; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .part { position: absolute; min-width: 0; min-height: 0; padding: 0; border-radius: 0; background: transparent; }
+  .part:hover { background: rgba(255, 255, 255, .08); }
+  .row { position: absolute; bottom: 6px; display: flex; gap: 4px; }
+  .act { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 0 6px; font-weight: 600; line-height: 1.1; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   .row .act { min-width: 44px; }
-  .tight .act { font-size: 11px; padding: 0 2px; }
+  .tight .act { font-size: var(--fs-label); padding: 0 2px; }
   .write { touch-action: manipulation; }
   .apart { margin-left: 16px; }
   .more { flex: 0 0 44px; touch-action: manipulation; }
   .play { flex: 0 0 52px; touch-action: manipulation; }
-  .act:hover:not(:disabled) { border-color: #f3f0ee; }
-  .act.on { background: #ff2b1c; border-color: #ff2b1c; color: #000; }
   @media (prefers-reduced-motion: reduce) { .controls { transition: none; } }
 </style>

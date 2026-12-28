@@ -20,6 +20,7 @@
   import Icon from '../Icon.svelte';
   import KindIcon from './KindIcon.svelte';
   import { DENSITY, gen, type Ghost } from './gen.svelte';
+  import { trackColor } from '../color';
 
   interface Props {
     project: Project;
@@ -291,7 +292,7 @@
     {#each order as r, i (r)}
       {@const c = colOf(r)}
       <button class="step" class:cur={r === role} class:done={filled[r]} aria-current={r === role ? 'step' : undefined} disabled={!c && !canAdd}
-        style:--c={c ? `var(--clip-${c.color % 14})` : 'var(--text-3)'} onclick={() => r !== role && goto(r)}>
+        style:--c={c ? trackColor(c) : 'var(--text-3)'} onclick={() => r !== role && goto(r)}>
         <span class="dot">{#if filled[r]}✓{:else}{i + 1}{/if}</span>
         <KindIcon kind={ROLE_KIND[r]} size={16} />
         <span class="nm">{tl(ROLE_LABEL[r])}</span>
@@ -414,39 +415,35 @@
   .gen { flex: 0 0 auto; display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; background: var(--surface-1); border-top: 1px solid var(--surface-0); }
   .steps { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
   .steps::-webkit-scrollbar { display: none; }
-  .step { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; padding: 0 6px; font-size: var(--fs-caption); background: transparent; border-color: transparent; color: var(--text-2); }
+  .step { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; padding: 0 6px; font-size: var(--fs-caption); background: transparent; color: var(--text-2); }
   .step.cur { color: var(--text-1); background: var(--surface-2); box-shadow: inset 0 -2px 0 var(--c); }
-  .step .dot { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; font-size: 11px; border: 1px solid currentColor; }
+  .step .dot { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; font-size: var(--fs-caption); border: 1px solid currentColor; }
   .step.done .dot { background: var(--c); border-color: var(--c); color: var(--surface-0); }
   .step :global(svg) { color: var(--c); }
   @media (max-width: 380px) { .step .nm, .act .roll .t { display: none; } }
-  .order { flex: 0 0 auto; min-height: 44px; padding: 0 10px; margin-left: 4px; font-size: var(--fs-caption); white-space: nowrap; background: var(--surface-2); border-color: transparent; color: var(--text-2); }
+  .order { flex: 0 0 auto; min-height: 44px; padding: 0 10px; margin-left: 4px; font-size: var(--fs-caption); white-space: nowrap; color: var(--text-2); }
   .order:disabled { opacity: 1; }
   .roll { white-space: nowrap; }
-  .approx { font-size: 20px; line-height: 1; }
-  .piece { align-self: flex-start; min-height: 44px; padding: 0 12px; font-size: var(--fs-label); background: color-mix(in srgb, var(--accent) 18%, var(--surface-2)); border-color: transparent; }
+  .approx { font-size: var(--fs-value); line-height: 1; }
+  .piece { align-self: flex-start; min-height: 44px; padding: 0 12px; font-size: var(--fs-label); background: color-mix(in srgb, var(--c) 24%, var(--surface-2)); }
   @media (max-height: 600px) { .tip { display: none; } }
-  .sum { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px; font-size: var(--fs-label); background: var(--surface-2); border-color: transparent; }
+  .sum { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px; font-size: var(--fs-label); }
   .sum span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tune { display: flex; flex-direction: column; gap: 4px; }
-  .chips { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
-  .chips::-webkit-scrollbar { display: none; }
-  .chips button { flex: 0 0 auto; min-height: 44px; padding: 0 12px; border-radius: 999px; font-size: var(--fs-label); background: var(--surface-2); border-color: transparent; }
+  .chips button { min-height: 44px; padding: 0 12px; border-radius: 999px; font-size: var(--fs-label); }
   .opts { display: flex; gap: 6px; }
   .opts select { flex: 1 1 40%; min-width: 0; min-height: 44px; font-size: var(--fs-label); }
-  .seg { flex: 1 1 60%; display: flex; gap: 2px; }
-  .seg button { flex: 1; min-height: 44px; padding: 0 6px; font-size: var(--fs-label); background: var(--surface-2); border-color: transparent; }
-  .sel { background: var(--selected) !important; color: var(--on-selected); }
+  .seg { flex: 1 1 60%; }
+  .seg button { min-height: 44px; padding: 0 6px; font-size: var(--fs-label); }
   .act { display: flex; gap: 4px; align-items: center; }
-  .ic { min-width: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-2); border-color: transparent; }
+  .ic { min-width: 44px; min-height: 44px; }
   .ic.on { background: var(--on); color: var(--on-text); }
-  .roll { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 12px; background: var(--surface-2); border-color: transparent; }
-  .roll.wide { flex: 1; color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface-1)); }
-  .keep { margin-left: auto; min-height: 44px; padding: 0 16px; background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; white-space: nowrap; }
+  .roll { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 12px; }
+  .roll.wide { flex: 1; }
+  .keep { margin-left: auto; min-height: 44px; padding: 0 16px; background: var(--on); color: var(--on-text); font-weight: 600; white-space: nowrap; }
   /* two rows of tools and the top of the next; the rest scrolls, so the roll above keeps its place */
   .which { display: flex; overflow-x: auto; scrollbar-width: none; gap: 4px; padding-bottom: 6px; }
   .which button { flex: 0 0 auto; min-height: 44px; padding: 0 10px; font-size: var(--fs-label); }
-  .which .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
   .develop { max-height: max(108px, 17dvh); overflow-y: auto; overscroll-behavior: contain; }
   .cap { margin: 0; font-size: var(--fs-label); color: var(--text-2); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
 </style>

@@ -12,6 +12,8 @@
   import { saveSample } from '../store/persist';
   import { canCut, cutNear, cutsOf, MIN_SLICE, sliceAt, sliceOf } from '../slices';
   import { notify, notifyUndo } from './toast.svelte';
+  import { trackColor } from './color';
+  import { theme } from './theme.svelte';
 
   interface Props {
     track: Track;
@@ -156,6 +158,7 @@
 
   $effect(() => {
     void sampleVersion;
+    void theme.now;
     const cuts = cutsOf(track);
     const [from, to] = sliceAt(track, slice);
     const held = drag?.cut ?? hover;
@@ -170,19 +173,19 @@
     ctx.clearRect(0, 0, w, h);
     if (!buf) return;
     const css = getComputedStyle(canvas);
-    const accent = css.getPropertyValue('--accent').trim() || '#ffb400';
-    const ink = css.getPropertyValue('--text-1').trim() || '#f2f2f2';
+    const wave = css.getPropertyValue('--c').trim();
+    const ink = css.getPropertyValue('--text-1').trim();
     ctx.globalAlpha = 0.18;
-    ctx.fillStyle = accent;
+    ctx.fillStyle = ink;
     ctx.fillRect(from * w, 0, (to - from) * w, h);
     const pk = peaks(buf, Math.floor(w / 2));
     ctx.globalAlpha = 1;
-    ctx.fillStyle = ink;
+    ctx.fillStyle = wave;
     pk.forEach((v, i) => {
       const bar = Math.max(1, v * h);
       ctx.fillRect(i * 2, (h - bar) / 2, 1.2, bar);
     });
-    ctx.fillStyle = accent;
+    ctx.fillStyle = ink;
     cuts.forEach((c, i) => {
       const x = c * w;
       ctx.fillRect(x - (i === held ? 1.5 : 0.5), 0, i === held ? 3 : 1, h);
@@ -198,13 +201,13 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<section class:over ondragover={dragOver} ondragleave={() => (over = false)} ondrop={drop}>
+<section class:over style:--c={trackColor(track)} ondragover={dragOver} ondragleave={() => (over = false)} ondrop={drop}>
   <div class="row">
     <label class="btn" class:off={busy}>
       {tl('Load')}
       <input type="file" accept="audio/*" onchange={pick} disabled={busy || recording} hidden />
     </label>
-    <button class:rec={recording} onclick={toggleRec} disabled={busy}>{#if recording}<Icon name="stop" /> {tl('Stop')}{:else}<Icon name="record" /> {tl('Record')}{/if}</button>
+    <button class="rec" class:on={recording} onclick={toggleRec} disabled={busy}>{#if recording}<Icon name="stop" /> {tl('Stop')}{:else}<Icon name="record" /> {tl('Record')}{/if}</button>
     {#if DRIVE_CLIENT_ID}<button onclick={() => (drive = true)} disabled={busy || recording}><Icon name="folder" /> Google Drive</button>{/if}
     {#if track.sample}<button class="danger" onclick={remove} disabled={busy || recording}>{tl('Remove sample')}</button>{/if}
   </div>
@@ -244,19 +247,14 @@
 
 <style>
   section { display: flex; flex-direction: column; gap: 8px; }
-  section.over { outline: 2px dashed var(--accent); outline-offset: 4px; }
+  section.over { outline: 2px dashed var(--text-1); outline-offset: 4px; }
   .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-  .btn { display: inline-flex; align-items: center; min-height: var(--ctl); padding: 0 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); cursor: pointer; }
   .btn.off { opacity: .5; }
   .lbl { color: var(--text-2); font-size: var(--fs-body); margin-right: 4px; }
   .name { margin: 0; font-size: var(--fs-body); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .err { margin: 0; font-size: var(--fs-body); color: var(--danger); }
-  canvas { width: 100%; height: 80px; background: var(--canvas); border: 1px solid var(--border); border-radius: var(--r-ctl); touch-action: pan-y; }
+  canvas { width: 100%; height: 80px; background: var(--canvas); border-radius: var(--r-ctl); touch-action: pan-y; }
   .grab { cursor: ew-resize; }
-  .danger { color: var(--danger); }
   .slices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
   .slices.wide { grid-template-columns: repeat(8, 1fr); }
   .slices button { min-width: 0; padding: 0; }
-  .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
-  .rec { color: var(--record); border-color: var(--record); }
 </style>

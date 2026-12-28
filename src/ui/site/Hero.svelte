@@ -114,7 +114,7 @@
     const v = (name: string) => css.getPropertyValue(name).trim();
     const LETTERS = [0, 1, 2, 4, 5, 3].map((c) => v(`--track-${c}`));
     const TRACK = ROWS.map((r) => v(`--track-${r.c}`));
-    const INK = v('--text-1'), ACCENT = v('--accent');
+    const INK = v('--text-1'), ACCENT = v('--now');
 
     let w = 0, h = 0;
     let back = wall(1, 1);
@@ -258,7 +258,7 @@
     <span class="brand"><Logo size={28} /><span>Groove</span></span>
     <div class="end">
       <button class="lang" onclick={() => setLang(i18n.lang === 'uk' ? 'en' : 'uk')} aria-label={tl('Switch language')}>{i18n.lang === 'uk' ? 'EN' : 'UA'}</button>
-      <SignInCta small />
+      <SignInCta small quiet />
     </div>
   </div>
 
@@ -308,12 +308,10 @@
   .hero > :not(canvas) { position: relative; }
 
   .top { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); width: 100%; max-width: 1200px; padding: max(var(--s-3), env(safe-area-inset-top)) 0 0; }
-  .brand { display: flex; align-items: center; gap: var(--s-2); font: 700 18px var(--mono); letter-spacing: -0.02em; }
+  .brand { display: flex; align-items: center; gap: var(--s-2); font: 700 var(--fs-value) var(--font); }
   .brand :global(.logo) { border-radius: 6px; }
   .end { display: flex; align-items: center; gap: var(--s-2); }
-  .lang { min-height: 40px; min-width: 44px; padding: 0 var(--s-2); font: 600 13px var(--mono); }
-  /* the way in for who has beats here already: one loud button on the screen is enough */
-  .hero .top :global(.btn.primary) { color: var(--text-1); background: var(--surface-2); border-color: var(--border); }
+  .lang { min-height: 40px; min-width: 44px; padding: 0 var(--s-2); font: 600 var(--fs-label) var(--font); }
 
   .mid { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: var(--s-4); width: 100%; max-width: 960px; text-align: center; }
   h1 { margin: 0; font-size: clamp(28px, 5.2vw, 60px); line-height: 1.05; letter-spacing: -0.03em; font-weight: 800; text-wrap: balance; }
@@ -322,7 +320,7 @@
   .board { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); width: 100%; margin: var(--s-3) 0; }
   .names, .pads { display: grid; grid-template-rows: repeat(4, 1fr); gap: var(--gap); }
   .board { --gap: 8px; }
-  .names { font: 600 13px var(--mono); color: var(--text-2); text-align: left; transition: opacity .3s ease; }
+  .names { font: 600 var(--fs-label) var(--font); color: var(--text-2); text-align: left; transition: opacity .3s ease; }
   .names span { align-self: center; }
   .pads { grid-template-columns: repeat(var(--n), 1fr); }
   .pad { min-width: 0; min-height: 0; width: 100%; height: clamp(32px, 6.4svh, 52px); padding: 0; border: 0; border-radius: 7px; background: color-mix(in srgb, var(--text-1) 9%, var(--surface-0)); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: background .12s ease, transform .18s ease, box-shadow .18s ease; }
@@ -339,17 +337,17 @@
   .cta .btn { white-space: nowrap; }
   .play { min-width: 140px; }
   .play svg { flex: none; fill: currentColor; }
-  .note { margin: 0; font-size: 14px; color: var(--text-2); }
-  .down { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 44px; padding: 0 var(--s-4); font: 600 13px var(--mono); color: var(--text-1); background: none; border: 0; }
-  .down svg { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; animation: nudge 1.4s ease-in-out infinite; }
+  .note { margin: 0; font-size: var(--fs-body); color: var(--text-2); }
+  .down { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 44px; padding: 0 var(--s-4); font: 600 var(--fs-label) var(--font); color: var(--text-1); background: none; border: 0; }
+  .down svg { fill: none; stroke: var(--now); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; animation: nudge 1.4s ease-in-out infinite; }
 
   @media (max-width: 640px) {
     .board { --gap: 6px; gap: var(--s-2); }
-    .names { font-size: 11px; }
+    .names { font-size: var(--fs-caption); }
     .cta { width: 100%; gap: var(--s-2); }
-    .cta .btn.big { flex: 1 1 auto; min-width: 0; padding: 0 var(--s-3); font-size: 15px; }
+    .cta .btn.big { flex: 1 1 auto; min-width: 0; padding: 0 var(--s-3); font-size: var(--fs-title); }
   }
-  @media (max-width: 370px) { .cta .btn.big { padding: 0 var(--s-2); gap: 6px; font-size: 13px; } .note { font-size: 12px; } }
+  @media (max-width: 370px) { .cta .btn.big { padding: 0 var(--s-2); gap: 6px; font-size: var(--fs-label); } .note { font-size: var(--fs-caption); } }
   @media (max-height: 640px) { .mid { gap: var(--s-2); } .board { margin: var(--s-1) 0; } h1 { font-size: clamp(24px, 4vw, 40px); } .cta .btn.big { min-height: 44px; } }
   /* a phone on its side: the pads and the buttons fit, the explanation gives way */
   @media (max-height: 460px) { .lead, .note { display: none; } .hero { gap: var(--s-1); padding-bottom: 0; } .board { --gap: 5px; } .top { padding-top: var(--s-1); } .down { min-height: 36px; } }

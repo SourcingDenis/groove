@@ -187,25 +187,22 @@
 
 <style>
   .own, form { display: flex; flex-direction: column; gap: 6px; }
-  .own { border: 1px solid var(--accent); border-radius: var(--r-ctl); padding: 8px; }
+  .own { border-radius: var(--r-ctl); padding: 8px; background: var(--surface-2); --key: var(--surface-3); }
   .line { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-body); }
   .name small { display: block; color: var(--text-2); }
   p { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
-  .err { color: var(--danger, #ff6b6b); font-size: var(--fs-body); }
-  .fold { border: 1px solid var(--border); border-radius: var(--r-ctl); padding: 0 8px; }
+  .fold { border-radius: var(--r-ctl); padding: 0 8px; }
   .fold[open] { padding-bottom: 8px; }
   .fold[open] > :global(* + *) { margin-top: 6px; }
-  summary { min-height: var(--ctl); display: flex; align-items: center; font-size: var(--fs-body); cursor: pointer; }
-  textarea { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; color: var(--text-1); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-ctl); padding: 8px 10px; user-select: text; -webkit-user-select: text; }
+  textarea { width: 100%; box-sizing: border-box; resize: vertical; padding: 8px 10px; user-select: text; -webkit-user-select: text; }
   .opts { display: flex; gap: 4px; }
   .opts button { flex: 1; }
   .opts .primary { flex: 3; }
   .take { display: grid; grid-template-columns: var(--ctl) 1fr auto auto; gap: 4px; align-items: center; }
   .hear { padding: 0; }
-  .btn { display: flex; align-items: center; justify-content: center; min-height: var(--ctl); border: 1px solid var(--border); border-radius: var(--r-ctl); background: var(--surface-2); font-size: var(--fs-body); cursor: pointer; }
+  .btn { display: flex; }
   .btn.off { opacity: 0.5; }
   .foot { display: flex; align-items: center; justify-content: space-between; }
   .link { background: none; border: 0; color: var(--text-2); font-size: var(--fs-label); }
-  .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }
 </style>

@@ -14,14 +14,14 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'public', 'b');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-const font = readFileSync(join(root, 'promo/assets/jetbrains-mono-latin-800-normal.woff2')).toString('base64');
+const font = readFileSync(join(root, 'node_modules/@fontsource-variable/martian-mono/files/martian-mono-latin-wght-normal.woff2')).toString('base64');
 const { chromium } = createRequire(import.meta.url)('playwright');
 const browser = await chromium.launch();
 const made = {};
 let bytes = 0;
 try {
   const page = await browser.newPage({ viewport: { width: COVER_W, height: COVER_H }, deviceScaleFactor: 1 });
-  await page.setContent(`<!doctype html><style>@font-face{font-family:Cover;font-weight:800;src:url(data:font/woff2;base64,${font})}body{margin:0}svg{display:block}</style><body></body>`);
+  await page.setContent(`<!doctype html><style>@font-face{font-family:Cover;font-weight:100 800;src:url(data:font/woff2;base64,${font})}body{margin:0}svg{display:block}</style><body></body>`);
   await page.evaluate(() => document.fonts.load('800 40px Cover'));
   for (const b of BEATS) {
     const svg = coverSvg(b, 'Cover');

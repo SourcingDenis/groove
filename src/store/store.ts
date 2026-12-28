@@ -1023,6 +1023,13 @@ export class Store {
     this.paramHook?.(track, key, value);
   }
 
+  /** One fader over several tracks (the drums): one undo step however many it moves. */
+  setVols(vols: { track: number; vol: number }[]) {
+    if (!vols.length) return;
+    this.editShallow((p) => { for (const v of vols) p.tracks[v.track].vol = v.vol; }, this.knobKey(`${vols.map((v) => v.track).join('+')}:vol`));
+    for (const v of vols) this.paramHook?.(v.track, 'vol', v.vol);
+  }
+
   /** Switch a track to a built-in preset; its macros reset to the preset's starting values. */
   setPreset(track: number, presetId: string) {
     this.edit((p) => {

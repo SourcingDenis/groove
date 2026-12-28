@@ -90,52 +90,52 @@
 </article>
 
 <style>
-  article { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); max-width: 720px; font-size: 16px; line-height: 1.6; overflow-wrap: break-word; }
+  article { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); max-width: 720px; font-size: var(--fs-title); line-height: 1.6; overflow-wrap: break-word; }
   h1, h2, h3, p, ol, ul, dl, dd { margin: 0; }
   h1:focus, h2:focus { outline: none; }
-  h1 { font: 700 clamp(26px, 5cqi, 40px)/1.12 var(--mono); letter-spacing: -0.02em; text-wrap: balance; }
-  h2 { margin-top: var(--s-6); font: 700 21px/1.25 var(--mono); scroll-margin-top: 80px; }
-  h3 { font: 700 18px var(--mono); }
-  h2.small { margin: 0 0 var(--s-2); font-size: 17px; }
-  .lead { font-size: 18px; color: var(--text-2); }
+  h1 { font: 700 clamp(28px, 5cqi, 40px)/1.12 var(--font); letter-spacing: -0.02em; text-wrap: balance; }
+  h2 { margin-top: var(--s-6); font: 700 var(--fs-display)/1.25 var(--font); scroll-margin-top: 80px; }
+  h3 { font: 700 var(--fs-value) var(--font); }
+  h2.small { margin: 0 0 var(--s-2); font-size: var(--fs-title); }
+  .lead { font-size: var(--fs-value); color: var(--text-2); }
 
-  .begin { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--s-4); font-weight: 600; color: var(--on-accent); background: var(--accent); border-radius: 6px; text-decoration: none; }
+  .begin { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--s-4); font-weight: 600; color: var(--on-text); background: var(--on); border-radius: 6px; text-decoration: none; }
 
-  .ways { display: grid; gap: 4px var(--s-4); padding: var(--s-4); background: var(--surface-1); border: 1px solid var(--divider); border-radius: 8px; font-size: 14px; }
+  .ways { display: grid; gap: 4px var(--s-4); padding: var(--s-4); background: var(--surface-1); border-radius: 8px; font-size: var(--fs-body); }
   .ways dt { color: var(--text-2); }
   .ways dd { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-bottom: var(--s-2); }
   .ways dd:last-child { margin-bottom: 0; }
   .chip { padding: 2px 8px; font-weight: 600; background: var(--surface-3); border-radius: 4px; }
   .sep { color: var(--text-2); }
 
-  .toc { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; }
+  .toc { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--fs-body); }
   .toc span { color: var(--text-2); margin-right: 4px; }
-  .toc button { min-height: 32px; padding: 2px 10px; font-size: 14px; text-align: left; background: transparent; border: 1px solid var(--divider); border-radius: 16px; color: var(--text-1); }
-  .toc button:hover { border-color: var(--accent); }
+  .toc button { min-height: 32px; padding: 2px 10px; text-align: left; background: transparent; border-radius: 16px; color: var(--text-1); }
+  .toc button:hover { background: var(--surface-2); }
 
   ol { padding: 0; list-style: none; counter-reset: s; display: grid; gap: var(--s-3); }
   ol li { counter-increment: s; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: var(--s-3); }
-  ol li::before { content: counter(s); display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font: 700 13px var(--mono); }
+  ol li::before { content: counter(s); display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--on); color: var(--on-text); font: 700 var(--fs-caption) var(--mono); }
   ul { padding-left: 20px; display: grid; gap: var(--s-2); }
-  ul li::marker { color: var(--accent); }
+  ul li::marker { color: var(--text-2); }
 
   .rows { border-top: 1px solid var(--divider); }
   .rows > div { display: grid; gap: 2px var(--s-4); padding: 10px 0; border-bottom: 1px solid var(--divider); }
   .rows dt { font-weight: 600; }
-  .rows dt small { display: block; font-weight: 400; font-size: 13px; line-height: 1.45; color: var(--text-2); }
-  .hint { display: block; color: var(--text-2); }
+  .rows dt small { display: block; font-weight: 400; font-size: var(--fs-label); line-height: 1.45; color: var(--text-2); }
+  .hint { display: block; }
   @container help (min-width: 560px) {
     .rows > div { grid-template-columns: minmax(0, 13em) minmax(0, 1fr); }
     .ways { grid-template-columns: auto minmax(0, 1fr); }
     .ways dd { margin: 0; }
   }
 
-  .device { display: grid; gap: var(--s-2); padding: var(--s-4); background: var(--surface-1); border: 1px solid var(--divider); border-radius: 8px; }
-  .tip { padding: var(--s-3) var(--s-4); background: color-mix(in srgb, var(--accent) 12%, var(--surface-0)); border-radius: 8px; }
+  .device { display: grid; gap: var(--s-2); padding: var(--s-4); background: var(--surface-1); border-radius: 8px; }
+  .tip { padding: var(--s-3) var(--s-4); background: var(--surface-1); border-left: 3px solid var(--now); border-radius: 0 8px 8px 0; }
   .fix { margin-top: var(--s-4); }
   details { border-top: 1px solid var(--divider); }
   details:last-child { border-bottom: 1px solid var(--divider); }
   summary { padding: 10px 0; min-height: 24px; font-weight: 600; cursor: pointer; }
-  summary:hover { color: var(--accent); }
+  summary:hover { color: var(--text-1); }
   details p { padding: 0 0 var(--s-3) 18px; }
 </style>
