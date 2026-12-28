@@ -17,7 +17,7 @@
   import MixHelp from './MixHelp.svelte';
   import { trackColor } from './color';
 
-  let { project, store, engine, playing, selTrack = -1, onTrack }: { project: Project; store: Store; engine: Engine; playing: boolean; /** the track the keys act on */ selTrack?: number; onTrack?: (track: number) => void } = $props();
+  let { project, store, engine, playing, selTrack = -1, onTrack, onFill }: { project: Project; store: Store; engine: Engine; playing: boolean; /** the track the keys act on */ selTrack?: number; onTrack?: (track: number) => void; onFill?: (track: number, scene: number) => void } = $props();
   let pumping = $state(false);
 
   let levels = $state<number[]>([]);
@@ -78,7 +78,7 @@
     </div>
   {/if}
 
-  <MixHelp {store} {engine} {playing} />
+  <MixHelp {project} {store} {engine} {playing} {onFill} />
 
   <div class="board" style:--n={cols.length}>
     {#each cols as i}
