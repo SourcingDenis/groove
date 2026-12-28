@@ -1,5 +1,5 @@
 import * as Tone from 'tone';
-import { isSampled, type MuteScene, type Project } from '../model';
+import { isSampled, type MuteScene, type Project, type TrackKind } from '../model';
 import type { Store } from '../store/store';
 import { heardBeside } from '../history';
 import { setupContext, unlock } from './context';
@@ -15,7 +15,7 @@ import { Strip } from './strip';
 import { createVoice, sampled, type Voice } from './instruments';
 import { clampPatch } from '../lab/genome';
 import { Scope, type ScopeRead } from './scope';
-import { getPreset, ringSeconds, type VoiceConfig } from '../presets';
+import { getPreset, presetParams, ringSeconds, type VoiceConfig } from '../presets';
 import { getSample } from './samples';
 import { pumpPoints } from '../pump';
 import { Stage } from '../live/stage';
@@ -832,11 +832,19 @@ export class Engine {
   /** audio time from which only the preview is heard; null = no preview */
   private soloFrom: number | null = null;
   private previewId = 0;
+  /** sounds a preview brings along: one per track, plugged into its chain in place of the track's own */
+  private guests = new Map<number, { key: string; voice: Voice; ring: number }>();
   /** the loop being heard: where it began, its tempo, and up to when its hits are already on the audio clock */
   private previewLoop: { origin: number; bpm: number; sent: number } | null = null;
   /** moves the preview's hits that are still to come to the project's tempo and swing */
   private retimePreview: ((bpm: number, swing: number) => void) | null = null;
   get previewing() { return this.previewTimer !== null; }
+  /** steps since the preview's loop began, not wrapped; null before its first sound and when there is none */
+  get previewPos(): number | null {
+    if (!this.previewLoop) return null;
+    const at = (Tone.immediate() - this.previewLoop.origin) / (60 / this.previewLoop.bpm / 4);
+    return at < 0 ? null : at;
+  }
   /** Steps since the loop being previewed began, as heard now; null while nothing is previewed. The caller wraps it to the loop's length. */
   previewStep(): number | null {
     const l = this.previewLoop;
@@ -853,9 +861,10 @@ export class Engine {
    * in time, when it stops. The project is not touched. Hits are handed to the audio clock a fraction of a
    * second ahead, so stopping cuts the sound within that. While the transport runs, the preview starts on
    * the next beat. With `inTime` the loop that is already heard goes on without a break and only its content changes:
-   * parts accepted one by one keep playing while the next one is tried over them.
+   * parts accepted one by one keep playing while the next one is tried over them. A part with a `sound` is heard with
+   * that preset, of any kind, instead of the track's own sound.
    */
-  async previewPhrase(parts: { track: number; hits: GenHit[] }[], bars: number, loop = true, inTime = false) {
+  async previewPhrase(parts: { track: number; hits: GenHit[]; sound?: { kind: TrackKind; preset: string } }[], bars: number, loop = true, inTime = false) {
     // from one take to the next the clips stay silent
     if (!inTime) this.endPreviewLoop();
     const mine = ++this.previewId;
@@ -868,7 +877,7 @@ export class Engine {
     if (this.previewTimer !== null) clearInterval(this.previewTimer);
     this.previewTimer = null;
     let passSec = bars * 16 * (60 / bpm / 4);
-    const lanes = parts.filter((p) => this.voices[p.track]).map((p) => ({ track: p.track, hits: p.hits, events: previewTimes(p.hits, bpm, swing), next: 0 }));
+    const lanes = parts.filter((p) => this.voices[p.track]).map((p) => ({ track: p.track, voice: p.sound && this.guest(p.track, p.sound), hits: p.hits, events: previewTimes(p.hits, bpm, swing), next: 0 }));
     // pass through the phrase, so steps that play only on some passes (a:b) or by chance sound like they will in the clip
     let pass = 0;
     if (!lanes.length) { this.stopPreview(); return; }
@@ -887,6 +896,7 @@ export class Engine {
     this.soloFrom ??= start;
     this.previewTracks = lanes.map((l) => l.track);
     for (const t of before) if (!this.previewTracks.includes(t)) this.voices[t]?.releaseHeld?.(Tone.now());
+    for (const t of [...this.guests.keys()]) if (!lanes.some((l) => l.track === t && l.voice)) this.dismiss(t);
     const state = { origin: going?.origin ?? start, bpm, sent: Math.max(going?.sent ?? 0, start) };
     this.previewLoop = state;
     let swung = swing;
@@ -912,7 +922,7 @@ export class Engine {
           if (e.prob !== undefined && Math.random() >= e.prob) continue;
           const at = Math.max(start + e.time, Tone.immediate() + 0.005);
           try {
-            this.voices[lane.track]?.trigger(at, e.vel, e.notes, { slide: e.slide, gate: e.gate });
+            (lane.voice ?? this.voices[lane.track])?.trigger(at, e.vel, e.notes, { slide: e.slide, gate: e.gate });
             this.sink?.note({ track: lane.track, notes: e.notes, vel: e.vel, time: at, len: e.gate ?? 60 / state.bpm / 4 });
             if (!this.offline) this.draw(() => this.onHit(lane.track, e.vel), at);
           } catch (err) {
@@ -944,11 +954,35 @@ export class Engine {
     this.previewId++;
   }
 
+  /** The voice of a sound brought along for a preview on this track; the same one while the sound stays the same. */
+  private guest(track: number, sound: { kind: TrackKind; preset: string }): Voice {
+    const key = `${sound.kind}|${sound.preset}`;
+    const was = this.guests.get(track);
+    if (was?.key === key) return was.voice;
+    if (was) this.dismiss(track);
+    const preset = getPreset(sound.kind, sound.preset);
+    const voice = createVoice(sound.kind, preset.config, () => ({ buffer: null, slices: 0 }));
+    voice.node.connect(this.chains[track].entry);
+    voice.setParams(presetParams(preset));
+    this.guests.set(track, { key, voice, ring: ringSeconds(preset.config) });
+    return voice;
+  }
+
+  /** It is let go, rings out and is freed. */
+  private dismiss(track: number) {
+    const g = this.guests.get(track);
+    if (!g) return;
+    this.guests.delete(track);
+    g.voice.releaseHeld?.(Tone.now());
+    setTimeout(() => g.voice.dispose(), Math.max(1.5, g.ring + 0.5) * 1000);
+  }
+
   private endPreviewLoop() {
     if (this.previewTimer !== null) clearInterval(this.previewTimer);
     this.previewTimer = null;
     const now = Tone.now();
     for (const t of this.previewTracks) this.voices[t]?.releaseHeld?.(now);
+    for (const t of [...this.guests.keys()]) this.dismiss(t);
     this.previewTracks = [];
     this.previewLoop = null;
     this.retimePreview = null;
@@ -1228,6 +1262,8 @@ export class Engine {
     this.scopeTap = undefined;
     this.voices.forEach((v) => v.dispose());
     this.liveVoices.forEach((v) => v?.dispose());
+    this.guests.forEach((g) => g.voice.dispose());
+    this.guests.clear();
     [...this.channels, ...this.gates, ...this.inputs, ...this.swells, ...this.lfos.flat().flatMap((l) => [l.wave, l.depth]), ...this.sendA, ...this.sendB, ...this.peakTaps, ...this.meters, ...this.nodes].forEach((n) => n.dispose());
     if (this.built) { this.bus.dispose(); this.reverb.dispose(); }
     this.chains.forEach((c) => this.disposeChain(c));

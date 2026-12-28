@@ -8,7 +8,7 @@
   import { dbToFader, faderToDb, formatDb, snapDb } from '../../mixer';
   import Knob from './Knob.svelte';
   import SynthPanel from '../SynthPanel.svelte';
-  import { KITS, macroDefaults, PRESETS, type UserPreset } from '../../presets';
+  import { KITS, macroDefaults, shelvesOf, type UserPreset } from '../../presets';
   import { drumTracks, isDrum, noteLabel, padNotes, type Column } from '../../simple';
   import type { Store } from '../../store/store';
   import { applyUserSound } from '../ownsound';
@@ -49,13 +49,13 @@
   const synth = $derived(kind !== 'sampler' && !isSampled(project.tracks[first]));
   $effect(() => { if (tab === 'synth' && !synth) tab = 'knobs'; });
 
-  interface Item { id: string; name: string; user?: UserPreset }
+  interface Item { id: string; name: string; shelf?: string; user?: UserPreset }
   const items = $derived.by<Item[]>(() => {
     const base: Item[] = tab === 'kits'
       ? KITS.map((k) => ({ id: k.id, name: k.name }))
-      : [...PRESETS[kind].map((p) => ({ id: p.id, name: p.name })), ...userPresets.filter((u) => u.kind === kind).map((u) => ({ id: `u:${u.id}`, name: u.name, user: u }))];
+      : [...shelvesOf(kind).flatMap((s) => s.presets.map((p) => ({ id: p.id, name: p.name, shelf: s.label && tl(s.label) }))), ...userPresets.filter((u) => u.kind === kind).map((u) => ({ id: `u:${u.id}`, name: u.name, shelf: tl('Mine'), user: u }))];
     const q = query.trim().toLowerCase();
-    return q ? base.filter((i) => i.name.toLowerCase().includes(q)) : base;
+    return q ? base.filter((i) => `${i.name} ${i.shelf ?? ''}`.toLowerCase().includes(q)) : base;
   });
   /** the kit every drum of it is on; '' when they differ */
   const kitNow = $derived.by(() => {
@@ -196,7 +196,8 @@
   </label>
 
   <ul class="list" bind:this={list} aria-label={tab === 'kits' ? tl('Drum kits') : tl('Sounds')}>
-    {#each items as i (i.id)}
+    {#each items as i, n (i.id)}
+      {#if i.shelf && i.shelf !== items[n - 1]?.shelf}<li class="shelf">{i.shelf}</li>{/if}
       <li>
         <button class:cur={isSel(i)} aria-pressed={isSel(i)} onclick={() => pick(i)}>
           <KindIcon kind={tab === 'kits' ? 'beat' : kind} preset={i.id} size={22} />
@@ -250,6 +251,7 @@
   .list button small { color: var(--text-2); font-size: var(--fs-caption); }
   .list button.cur { color: var(--c); background: var(--surface-1); font-weight: 600; }
   .list .more { color: var(--text-2); justify-content: center; }
+  .shelf { padding: 14px 18px 6px; color: var(--text-2); font-size: var(--fs-label); background: var(--surface-0); }
   .none { padding: 18px; color: var(--text-2); }
   .pads { flex: 0 0 auto; display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 2px; background: var(--surface-0); padding: 2px 0 0; }
   .pad { aspect-ratio: 1 / 0.7; border: 0; border-radius: 0; color: var(--text-2); font-size: var(--fs-label); touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }

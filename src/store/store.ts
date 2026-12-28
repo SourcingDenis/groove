@@ -327,6 +327,19 @@ export class Store {
     this.edit((p) => this.phrase(p, scene, bars, writes, clear));
   }
 
+  /** A phrase on a track with the given sound, in one undo step. `track` = the number of tracks adds one, named after the sound. */
+  setPhraseAs(scene: number, bars: number, track: number, hits: PhraseWrite['hits'], sound: { kind: Exclude<TrackKind, 'sampler'>; preset: string }) {
+    const fresh = track === this.project.tracks.length;
+    if (!LENGTHS.includes(bars * 16) || !this.project.patterns[scene] || (fresh ? track >= MAX_TRACKS : this.project.tracks[track]?.kind !== sound.kind)) return;
+    this.edit((p) => {
+      const preset = getPreset(sound.kind, sound.preset);
+      if (fresh) { addTrack(p, sound.kind); p.tracks[track].name = uniqueName(p, preset.name); }
+      const t = p.tracks[track];
+      if (fresh || t.preset !== preset.id) { t.preset = preset.id; t.params = presetParams(preset); }
+      this.phrase(p, scene, bars, [{ track, hits }], []);
+    });
+  }
+
   /** Several phrases, each into its own scene, as one undo step: a beat and its variations. */
   setPhrases(list: { scene: number; bars: number; writes: PhraseWrite[] }[]) {
     const ok = list.filter((x) => LENGTHS.includes(x.bars * 16) && this.project.patterns[x.scene]);

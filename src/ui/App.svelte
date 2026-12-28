@@ -1058,6 +1058,10 @@
 
 {#snippet ideasPane()}
     <IdeasPage {project} {store} {engine} {library} {pos} {playing} onToggle={toggle} onLoaded={() => sampleVersion++}
+      onMuse={() => {
+        if (desktop) { section = 'muse'; visuals = false; } else shell?.goPage('muse');
+        void tick().then(() => window.scrollTo(0, 0));
+      }}
       onSong={() => {
         if (desktop) { section = 'arrange'; visuals = false; } else shell?.showSong();
         window.scrollTo(0, 0);
