@@ -133,7 +133,7 @@
         <button class="play" class:on onclick={() => toggle(c)} aria-label={`${on ? tl('Stop') : tl('Play')}: ${tl(c.title)}`}><Icon name={on ? 'stop' : 'play'} size={18} /></button>
         <div class="meta">
           <strong>{tl(c.title)}</strong>
-          <span class="sub">{[[tl(c.composer), c.opus].filter(Boolean).join(', '), keyName(c, s), barsText(s.bars), tl(KIND_LABEL[s.kind])].join(' · ')}</span>
+          <span class="sub">{[[c.composer && tl(c.composer), c.opus].filter(Boolean).join(', '), keyName(c, s), barsText(s.bars), tl(KIND_LABEL[s.kind])].filter(Boolean).join(' · ')}</span>
         </div>
       </div>
       <Score events={s.events} bars={s.bars} fifths={s.fifths} now={on ? now : -1} label={tl('The notes of “{name}”', { name: tl(c.title) })} />
