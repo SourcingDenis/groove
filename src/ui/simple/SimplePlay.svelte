@@ -172,6 +172,8 @@
   .xy { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
   .top .seg { flex: 1 1 auto; }
   .seg > button { min-height: 40px; }
+  /* four words beside the octave keys: each takes the width it needs */
+  .top .seg > button { flex: 1 1 auto; padding: 0 4px; }
   .octs { flex: 0 0 auto; display: flex; gap: 6px; }
   .oct { flex: 0 0 44px; font-size: var(--fs-display); }
   .tilt .seg { flex: 1 1 auto; }

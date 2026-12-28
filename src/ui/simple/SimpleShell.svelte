@@ -710,7 +710,7 @@
             {#each p.project.tracks as t, i}
               <li style:--c={trackColor(t)}>
                 <i class="dot" aria-hidden="true"></i>
-                <input value={t.name} aria-label={tl('Track name')} onchange={(e) => p.store.renameTrack(i, e.currentTarget.value)} />
+                <input value={tl(t.name)} aria-label={tl('Track name')} onchange={(e) => p.store.renameTrack(i, e.currentTarget.value)} />
                 {#if isDrum(t.kind)}<small>{tl('Drum')}</small>{/if}
                 <button onclick={() => p.store.moveTrack(i, i - 1)} disabled={i === 0} aria-label={tl('Move up')}><Icon name="arrow-up" size={16} /></button>
                 <button onclick={() => p.store.moveTrack(i, i + 1)} disabled={i === p.project.tracks.length - 1} aria-label={tl('Move down')}><Icon name="arrow-down" size={16} /></button>
@@ -909,6 +909,8 @@
   }
   .strip button { flex: 1 1 0; min-width: 0; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 4px; white-space: nowrap; overflow: hidden; }
   .strip .end { flex: 0 0 44px; }
+  /* on the narrowest phones the words say it alone */
+  @media (max-width: 359px) { .strip button:not(.end) :global(svg) { display: none; } }
   /* what floats at the bottom lifts the messages */
   :global(body:has(.simple .strip)) { --tray: 56px; }
 
@@ -933,7 +935,7 @@
   .card.toggle { flex-direction: row; align-items: center; justify-content: center; font-size: var(--fs-title); min-height: 56px; }
   .card.on { background: var(--on); color: var(--on-text); }
   .card.item small { color: var(--text-2); font-size: var(--fs-label); }
-  .card.item.on small { color: inherit; }
+  .card.item:is(.on, .primary) small { color: inherit; }
   .sect { margin-top: 8px; }
   .lbl { font-size: var(--fs-label); color: var(--text-2); }
   .bpm { display: flex; gap: 6px; }
@@ -949,6 +951,8 @@
   .tracks li { display: flex; align-items: center; gap: 6px; background: var(--surface-1); border-radius: var(--r-ctl); padding: 4px 4px 4px 12px; }
   .tracks .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--c); flex: 0 0 auto; }
   .tracks input { flex: 1; min-width: 0; background: transparent; border: 0; user-select: text; -webkit-user-select: text; }
+  .tracks input { text-overflow: ellipsis; }
+  @media (max-width: 379px) { .tracks small { display: none; } }
   .tracks small { color: var(--text-2); font-size: var(--fs-caption); }
   .tracks button { padding: 0; }
 
@@ -956,7 +960,7 @@
   .mi.big { flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 14px; }
   .mi.big small { color: var(--text-2); font-size: var(--fs-label); }
   .adds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  .adds button { min-width: 0; min-height: 48px; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .adds button { min-width: 0; min-height: 48px; padding: 0 4px; line-height: 1.15; overflow-wrap: break-word; }
   .picks button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; color: var(--c); }
   .picks span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-label); color: var(--text-1); }
   .picks .cur { box-shadow: inset 0 0 0 2px var(--text-1); }

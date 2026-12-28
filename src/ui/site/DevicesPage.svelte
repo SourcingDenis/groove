@@ -54,7 +54,8 @@
 <style>
   .page { max-width: 1080px; margin: 0 auto; padding: 0 var(--pad) 96px; }
   .crumbs { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; padding: var(--s-4) 0; font: var(--fs-label) var(--font); color: var(--text-2); }
-  .crumbs a { color: var(--text-1); text-decoration: none; }
+  /* a finger needs more than the line of text */
+  .crumbs a { padding: 14px 0; margin: -14px 0; color: var(--text-1); text-decoration: none; }
   .crumbs a:hover { text-decoration: underline; text-underline-offset: 4px; }
 
   header { padding: var(--s-6) 0 56px; }

@@ -141,6 +141,8 @@
   .open { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; min-width: 0; }
   .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dt { color: var(--text-2); font-size: var(--fs-caption); white-space: nowrap; }
+  /* on a phone the name gets the row, the date goes under it */
+  @media (max-width: 599px) { .open { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; padding-block: 4px; } .nm { max-width: 100%; } }
   .cur .open { font-weight: 600; box-shadow: inset 3px 0 0 var(--on); }
   .name-in, .url { flex: 1; padding: 0 10px; }
   .url { user-select: text; -webkit-user-select: text; }

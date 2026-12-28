@@ -91,6 +91,8 @@
   .end { display: flex; align-items: center; gap: var(--s-2); }
   .beats { padding: 10px var(--s-2); font: 600 var(--fs-body) var(--font); color: var(--text-1); text-decoration: none; }
   .beats:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .end :global(.btn) { white-space: nowrap; }
+  @media (max-width: 350px) { .bar { gap: var(--s-2); } .bar .end :global(.btn) { padding: 0 10px; font-size: var(--fs-label); } }
   @media (max-width: 480px) { .beats { display: none; } }
   .lang { min-height: 40px; min-width: 44px; padding: 0 var(--s-2); font: 600 var(--fs-label) var(--font); }
 </style>

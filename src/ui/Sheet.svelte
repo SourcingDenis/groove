@@ -65,6 +65,8 @@
   header { display: flex; align-items: center; justify-content: space-between; padding: 6px 6px 6px 14px; background: var(--surface-1); border-bottom: 1px solid var(--border); flex: 0 0 auto; }
   h2 { margin: 0; font-size: var(--fs-value); }
   .body { overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+  /* a long list scrolls: its keys are not squeezed until they cut their own words */
+  .body > :global(button) { flex-shrink: 0; }
 
   /* phones (the rule of src/ui/layout.ts PHONE_QUERY): a bottom sheet, with a grabber, clear of the home bar */
   @media (max-width: 599px), (max-height: 500px) and (pointer: coarse) {

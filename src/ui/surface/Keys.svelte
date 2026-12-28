@@ -52,13 +52,13 @@
   const place = (row: PianoKey[], i: number) => (row.slice(0, i).filter((k) => !k.black).length / row.filter((k) => !k.black).length) * 100;
 </script>
 
-<svelte:window onpointerup={lift} onpointercancel={lift} />
+<svelte:window onpointerup={lift} onpointercancel={lift} onblur={() => { for (const f of [...fingers.keys()]) lift(new PointerEvent('pointercancel', { pointerId: f })); }} />
 
 <div class="keys" role="group" aria-label={label} style:--c={color}>
   {#each [...octaves].reverse() as row}
     <!-- the row listens for all its keys, so that a finger can slide -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="row" onpointerdown={down} onpointermove={move} oncontextmenu={(e) => e.preventDefault()}>
+    <div class="row" style:--whites={row.filter((k) => !k.black).length} onpointerdown={down} onpointermove={move} oncontextmenu={(e) => e.preventDefault()}>
       {#each row as k, i (k.note)}
         <button class={k.black ? 'black' : 'white'} class:out={!k.fits} class:tonic={k.tonic} class:lit={lit[k.note] > 0} data-note={k.note}
           style:left={k.black ? `${place(row, i)}%` : undefined} style:--v={lit[k.note] || undefined}
@@ -75,7 +75,7 @@
   .white { flex: 1 1 0; background: color-mix(in srgb, var(--c) 30%, var(--surface-2)); color: var(--text-1); }
   .white.tonic { background: color-mix(in srgb, var(--c) 52%, var(--surface-2)); }
   .white.out { background: var(--surface-1); color: var(--text-2); }
-  .black { position: absolute; top: 0; z-index: 1; width: 44px; margin-left: -22px; height: 58%; border-radius: 0 0 8px 8px; background: color-mix(in srgb, var(--c) 34%, var(--key-black)); box-shadow: 0 0 0 3px var(--surface-0); }
+  .black { position: absolute; top: 0; z-index: 1; width: min(44px, 80% / var(--whites)); transform: translateX(-50%); height: 58%; border-radius: 0 0 8px 8px; background: color-mix(in srgb, var(--c) 34%, var(--key-black)); box-shadow: 0 0 0 3px var(--surface-0); }
   .black.tonic { background: color-mix(in srgb, var(--c) 62%, var(--key-black)); }
   .black.out { background: var(--key-black); }
   .white.lit, .black.lit { background: color-mix(in srgb, var(--c) calc(var(--v) * 100%), var(--surface-0)); color: var(--on-track); filter: none; }

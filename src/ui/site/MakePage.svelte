@@ -387,6 +387,6 @@
 
   /* a short screen: the words step aside for the instrument */
   @media (max-height: 700px) { header p { display: none; } header { padding-top: var(--s-2); } #stage { gap: var(--s-2); } .picks button { min-height: var(--ctl); padding-block: var(--s-1); } .picks small { -webkit-line-clamp: 1; line-clamp: 1; } .why { min-height: 20px; margin-bottom: var(--s-1); } .side, .go { height: 48px; min-height: 48px; } }
-  @media (max-width: 380px) { .rail { gap: 2px; } }
+  @media (max-width: 380px) { .rail { gap: 2px; } .go { padding-inline: var(--s-2); font-size: var(--fs-title); } }
   @media (prefers-reduced-motion: reduce) { .rail i, .go { transition: none; } }
 </style>

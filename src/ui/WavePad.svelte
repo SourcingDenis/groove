@@ -228,6 +228,7 @@
 
 <style>
   .wave { display: flex; flex-direction: column; gap: 6px; }
+  .seg > button { flex: 1 1 auto; padding: 0 4px; }
   .pad { position: relative; }
   /* the outline colour is only read by the picture, for its thin lines */
   canvas { display: block; width: 100%; height: clamp(190px, 58cqw, 300px); color: var(--c); outline: 0 solid var(--text-2); background: var(--canvas); border-radius: var(--r-ctl); touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }

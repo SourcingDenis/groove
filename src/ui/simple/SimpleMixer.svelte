@@ -37,13 +37,13 @@
   const unheard = (c: Column) => columnMuted(project, c) || (soloing && !c.tracks.some((t) => project.tracks[t].solo));
 
   /** the folded drums keep their balance, also over a trip to the bottom: there it cannot be read from the faders any more */
-  let balance: { id: string; of: number[] } | null = null;
+  const balances = new Map<string, number[]>();
   function hold(c: Column) {
-    if (columnVol(project, c) > FADER_MIN || balance?.id !== c.id) balance = { id: c.id, of: balanceOf(c.tracks.map((t) => project.tracks[t].vol), FADER_MIN) };
+    if (columnVol(project, c) > FADER_MIN || balances.get(c.id)?.length !== c.tracks.length) balances.set(c.id, balanceOf(c.tracks.map((t) => project.tracks[t].vol), FADER_MIN));
   }
   function setVol(c: Column, db: number) {
-    if (balance?.id !== c.id) hold(c);
-    store.setVols(atLevel(balance!.of, db, FADER_MIN).map((vol, i) => ({ track: c.tracks[i], vol })));
+    if (balances.get(c.id)?.length !== c.tracks.length) hold(c);
+    store.setVols(atLevel(balances.get(c.id)!, db, FADER_MIN).map((vol, i) => ({ track: c.tracks[i], vol })));
   }
   function mute(c: Column) {
     const to = !columnMuted(project, c);
@@ -55,23 +55,31 @@
   }
 
   // the fader moves with the finger from where it was (no jump on touch); a double-tap returns it to 0 dB
-  let drag: { c: Column; y: number; f: number; h: number } | null = null;
+  // each finger holds its own fader
+  const drags = new Map<number, { c: Column; y: number; f: number; h: number; moved: boolean }>();
   let lastTap = { id: '', at: 0 };
   function down(e: PointerEvent, c: Column) {
     const el = e.currentTarget as HTMLElement;
     el.setPointerCapture(e.pointerId);
     hold(c);
     const now = performance.now();
-    if (lastTap.id === c.id && now - lastTap.at < 300) { setVol(c, 0); drag = null; lastTap = { id: '', at: 0 }; return; }
+    if (lastTap.id === c.id && now - lastTap.at < 300) { setVol(c, 0); lastTap = { id: '', at: 0 }; return; }
     lastTap = { id: c.id, at: now };
-    drag = { c, y: e.clientY, f: dbToFader(columnVol(project, c)), h: el.getBoundingClientRect().height };
+    drags.set(e.pointerId, { c, y: e.clientY, f: dbToFader(columnVol(project, c)), h: el.getBoundingClientRect().height, moved: false });
   }
   function move(e: PointerEvent) {
+    const drag = drags.get(e.pointerId);
     if (!drag) return;
+    if (!drag.moved) {
+      if (Math.abs(e.clientY - drag.y) < 4) return;
+      // two quick pulls are not a double tap
+      drag.moved = true;
+      if (lastTap.id === drag.c.id) lastTap = { id: '', at: 0 };
+    }
     const f = drag.f + (drag.y - e.clientY) / drag.h;
     setVol(drag.c, snapDb(faderToDb(f)));
   }
-  function up() { drag = null; }
+  function up(e: PointerEvent) { drags.delete(e.pointerId); }
   function key(e: KeyboardEvent, c: Column) {
     const dir = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0;
     if (!dir) return;
@@ -130,9 +138,9 @@
 <style>
   .mixer { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
   .cols { flex: 1 1 auto; display: flex; overflow-x: auto; min-height: 0; }
-  .col { flex: 1 0 max(88px, 25vw); display: flex; flex-direction: column; border-right: 1px solid var(--surface-0); min-width: 0; }
+  .col { flex: 1 0 72px; display: flex; flex-direction: column; border-right: 1px solid var(--surface-0); min-width: 0; }
   /* more than fit: the next one peeks in, like on the clip grid */
-  .many .col { flex-basis: clamp(88px, calc(100vw / 3.6), 128px); }
+  .many .col { flex-basis: clamp(88px, calc(100% / 3.6), 128px); }
   .head { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 4px 2px; background: var(--surface-1); }
   .head small { font-size: var(--fs-caption); color: var(--text-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .msrow { flex: 0 0 auto; display: flex; gap: 1px; border-top: 1px solid var(--surface-0); }
@@ -148,6 +156,7 @@
   .meter { position: absolute; left: 50%; bottom: 0; width: 6px; margin-left: -3px; background: rgba(255, 255, 255, .55); border-radius: 3px 3px 0 0; transition: height 60ms linear; }
   /* white on a dark pill: legible over the fill, over the empty track and in both themes */
   .db { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 2px 8px; border-radius: 999px; background: rgba(0, 0, 0, .72); color: #fff; white-space: nowrap; font-family: var(--mono); font-size: var(--fs-caption); letter-spacing: -.02em; pointer-events: none; }
+  @media (max-width: 359px) { .db { padding: 2px 5px; } }
   .extra { flex: 0 0 auto; display: flex; flex-direction: column; }
   .auto { font-weight: 600; }
   .more { flex: 0 0 auto; min-height: 44px; border: 0; border-radius: 0; border-top: 1px solid var(--surface-0); background: var(--surface-1); color: var(--text-2); }

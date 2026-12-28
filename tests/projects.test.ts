@@ -1,9 +1,9 @@
 import 'fake-indexeddb/auto';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultProject, hit } from '../src/model';
 import { compact, decodeShare, encodeShare, expand, fileName, fromFile, SHARE_PREFIX, shareUrl, toFile } from '../src/projects';
 import {
-  createProject, deleteProject, listProjects, openCurrent, openProject, renameProject, saveProject, saveProjectTo,
+  autosave, createProject, deleteProject, listProjects, openCurrent, openProject, renameProject, saveProject, saveProjectTo,
 } from '../src/store/persist';
 
 function busyProject() {
@@ -110,5 +110,55 @@ describe('saved projects', () => {
     await deleteProject(first!.meta.id);
     expect((await listProjects()).length).toBe(1);
     expect((await openCurrent())?.meta.name).toBe('Renamed');
+  });
+});
+
+describe('a page closed right after a change', () => {
+  const store = new Map<string, string>();
+  const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
+  beforeEach(() => { store.clear(); vi.stubGlobal('localStorage', storage); });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  /** changes the tempo and leaves; what is in localStorage at that very moment is what a killed page keeps */
+  async function change(id: string, bpm: number) {
+    let tell = (_: ReturnType<typeof defaultProject>) => {};
+    const saver = autosave((fn) => { tell = fn; return () => {}; }, () => id);
+    tell({ ...defaultProject(), bpm });
+    const done = saver.leave();
+    const kept = new Map(store);
+    await done;
+    return kept;
+  }
+
+  it('writes the change down at once, and forgets it when the database has it', async () => {
+    const meta = await createProject('Leaving', defaultProject());
+    const kept = await change(meta!.id, 91);
+    expect(kept.size).toBe(1);
+    expect(store.size).toBe(0);
+    expect((await openCurrent())?.project.bpm).toBe(91);
+  });
+
+  it('brings back a change that never reached the database, once', async () => {
+    const meta = await createProject('Killed', defaultProject());
+    const kept = await change(meta!.id, 92);
+    // the page died before the write: the database is as it was, a second ago
+    await saveProjectTo(meta!.id, { ...defaultProject(), bpm: 100 });
+    for (const [k, v] of kept) store.set(k, JSON.stringify({ ...JSON.parse(v), at: Date.now() + 1000 }));
+    const opened = await openCurrent();
+    expect(opened?.project.bpm).toBe(92);
+    expect(opened?.meta.name).toBe('Killed');
+    expect(store.size).toBe(0);
+  });
+
+  it('never puts an old change over a newer save, and survives a broken one', async () => {
+    const meta = await createProject('Newer', defaultProject());
+    const kept = await change(meta!.id, 93);
+    for (const [k, v] of kept) store.set(k, JSON.stringify({ ...JSON.parse(v), at: 1 }));
+    await saveProjectTo(meta!.id, { ...defaultProject(), bpm: 101 });
+    expect((await openCurrent())?.project.bpm).toBe(101);
+    for (const k of kept.keys()) store.set(k, '{broken');
+    expect((await openCurrent())?.project.bpm).toBe(101);
+    expect(store.size).toBe(0);
+    await deleteProject(meta!.id);
   });
 });

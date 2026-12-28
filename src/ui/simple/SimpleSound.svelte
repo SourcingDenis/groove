@@ -88,8 +88,9 @@
     return Array.from({ length: 16 }, (_, i) => { const notes = padNotes(project, first, i); return { track: first, notes, label: notes.length ? noteLabel(notes[0]) : '' }; });
   });
   // bottom-left is the lowest, like a pad controller
+  const upward = $derived(!drum && pads.length > 4);
   const ordered = $derived.by(() => {
-    if (drum || pads.length <= 4) return pads;
+    if (!upward) return pads;
     const rows: Pad[][] = [];
     for (let i = 0; i < pads.length; i += 4) rows.push(pads.slice(i, i + 4));
     return rows.reverse().flat();
@@ -212,7 +213,7 @@
   </ul>
   {/if}
 
-  <div class="pads" class:few={pads.length <= 4} class:low={tab === 'knobs' || tab === 'synth' || kind !== 'sampler'} style:--n={drum && [5, 6, 9].includes(pads.length) ? 3 : Math.min(4, pads.length)}>
+  <div class="pads" class:few={pads.length <= 4} class:upward class:low={tab === 'knobs' || tab === 'synth' || kind !== 'sampler'} style:--n={drum && [5, 6, 9].includes(pads.length) ? 3 : Math.min(4, pads.length)} style:--wide={Math.min(8, pads.length)}>
     {#each ordered as p, i}
       <button class="pad" class:lit={lit === i} onpointerdown={(e) => press(e, p, i)} onpointerleave={lift} oncontextmenu={(e) => e.preventDefault()} onclick={(e) => { if (e.detail === 0) hit(p, i); }} aria-label={p.label || tl('Pad {n}', { n: i + 1 })}>
         {#if p.label}<span>{p.label}</span>{/if}
@@ -275,7 +276,10 @@
     .tabs button, .search { min-height: 44px; }
     .list button { min-height: 52px; }
     .pads { max-height: 62px; overflow: hidden; }
-    .pads:not(.few) { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+    .pads:not(.few) { grid-template-columns: repeat(var(--wide), minmax(0, 1fr)); }
+    /* two rows become one: the lower row, which comes last, stands first, so the notes still go up from the left */
+    .upward .pad:nth-last-child(-n + 4) { order: -1; }
+    .upward .pad:nth-last-child(n + 9) { display: none; }
     .pad, .few .pad { aspect-ratio: auto; min-height: 0; height: 60px; }
   }
 </style>
