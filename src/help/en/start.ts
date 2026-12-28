@@ -41,7 +41,7 @@ export const start = {
   screens: {
     title: 'Where everything is',
     summary: 'The five views on a computer and a tablet, the three screens of a phone, and the top bar.',
-    keywords: 'interface map layout navigation tabs menu desktop tablet mobile shortcuts keyboard keys hotkeys',
+    keywords: 'interface map layout navigation tabs menu desktop tablet mobile shortcuts keyboard keys hotkeys ableton live daw session',
     blocks: [
       h('Computer and tablet: five views'),
       table(
@@ -85,6 +85,18 @@ export const start = {
         ['Shift + drag', 'Fine movement of a knob, a slider or a fader'],
         ['Double-click', 'The knob, slider or fader goes back to its default'],
       ),
+      p('This is the core of it. The **?** in the top bar of the computer layout (or Shift + ?) shows every shortcut, for clips, notes and the arrangement too. While letters play notes, a command letter needs Shift: Shift + S is solo, Shift + O the metronome. **M** turns the notes off, and then plain letters are commands.'),
+      h('If you come from Ableton Live'),
+      p('Settings → [[Mouse and keys]] → [[As in Ableton Live]], on a computer. The project stays the same, only your hands change:'),
+      table(
+        ['Clips', 'A click selects, the triangle at the left of a clip launches, a double click on an empty slot makes a clip. Arrow keys and Enter work too. Drag a clip to move it, with Ctrl (on a Mac ⌥) to copy it.'],
+        ['Piano roll', 'A double click adds a note, a drag over an empty place selects, **B** switches the pencil on and off.'],
+        ['[[Arrange]]', 'A click on an empty bar sets where Play starts, a double click places a clip.'],
+        ['Tab', 'Between [[Create]] and [[Arrange]], as between Session and Arrangement'],
+        ['F1 – F8, F9, F10', 'Mute tracks, record launches into the arrangement, go back to it'],
+        ['Hold a key', 'B, S, Tab, F1 – F8 held for half a second work only until you let go'],
+      ),
+      tip('A browser tab keeps Ctrl or ⌘ + N, T and W to itself. In the installed app N and T reach Groove: Settings → [[App]].'),
       tip('Settings → [[Advanced]] → [[Layout]] can force the computer layout on a tablet, or the touch layout on a laptop. A phone always shows the phone interface.'),
     ],
   },

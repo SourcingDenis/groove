@@ -12,6 +12,7 @@
   import { barsText, tl } from '../i18n.svelte';
   import { onMount, type Snippet, untrack } from 'svelte';
   import { keysFree, usesArrows } from './keys';
+  import { copyDrag, feel, forClips } from './feel.svelte';
   import { notify, notifyUndo } from './toast.svelte';
   import type { Store } from '../store/store';
   import { noteName } from '../notes';
@@ -128,7 +129,7 @@
 
   function mouseDown(e: PointerEvent, t: number, s: number): MouseGesture | undefined {
     const base = raw(t);
-    const begun = { base, copy: e.altKey, key: newKey(), moved: false, n: 0 };
+    const begun = { base, copy: copyDrag(e), key: newKey(), moved: false, n: 0 };
     if (e.button === 2) {
       const m: MouseGesture = { ...begun, kind: 'rub', sel: [] };
       rub(m, t, s);
@@ -172,7 +173,7 @@
   /** Listens on the window, as the piano roll does: no click into the grid is needed first. */
   function key(e: KeyboardEvent) {
     const el = e.target as HTMLElement | null;
-    if (!keysFree(e, section) || e.altKey) return;
+    if (!keysFree(e, section) || forClips(e) || e.altKey) return;
     const mod = e.ctrlKey || e.metaKey;
     if (e.shiftKey) return;
     const t = picked && chosen.length ? picked.t : Math.min(touched ?? tt, tracks.length - 1);
@@ -188,7 +189,7 @@
     };
     const copy = () => {
       const hits = copyHits(raw(t), n, sel);
-      if (hits) copied = { kind: tracks[t].kind, hits };
+      if (hits) { copied = { kind: tracks[t].kind, hits }; feel.copied = 'notes'; }
     };
     const put = (c: { kind: TrackKind; hits: Hits }, at: number) => {
       const own = (k: TrackKind) => (k === 'sampler' ? 'slices' : MELODIC(k) ? 'notes' : 'drum');
@@ -212,7 +213,7 @@
         : {};
     if (e.code.startsWith('Arrow') && usesArrows(el)) return;
     const fn = keys[e.code];
-    if (fn) { e.preventDefault(); fn(); }
+    if (fn) { e.preventDefault(); feel.pane = 'editor'; fn(); }
   }
 
   function down(e: PointerEvent, t: number, s: number) {

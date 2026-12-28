@@ -15,7 +15,7 @@
   import Slider from './Slider.svelte';
   import MixHelp from './MixHelp.svelte';
 
-  let { project, store, engine, playing }: { project: Project; store: Store; engine: Engine; playing: boolean } = $props();
+  let { project, store, engine, playing, selTrack = -1, onTrack }: { project: Project; store: Store; engine: Engine; playing: boolean; /** the track the keys act on */ selTrack?: number; onTrack?: (track: number) => void } = $props();
   let pumping = $state(false);
 
   let levels = $state<number[]>([]);
@@ -81,7 +81,8 @@
     {#each cols as i}
       {@const t = project.tracks[i]}
       <div class="strip" style:--c={color(i)}>
-        <span class="name" title={t.name}>{t.name}</span>
+        {#if onTrack}<button class="name pick" class:sel={i === selTrack} aria-pressed={i === selTrack} title={t.name} onclick={() => onTrack(i)}>{t.name}</button>
+        {:else}<span class="name" title={t.name}>{t.name}</span>{/if}
         {@render peak(peaks[i], t.name)}
         <Fader height={dense ? 'fill' : 200} peak={peaks[i]?.line} label={tl('Volume {name}', { name: t.name })} value={t.vol} level={levels[i] ?? 0} color={color(i)} onChange={(v) => store.setMix(i, 'vol', v)} />
         <button class="db" aria-label={tl('{name}: reset to 0 dB', { name: t.name })} onclick={() => store.setMix(i, 'vol', 0)}>{formatDb(t.vol)}</button>
@@ -136,6 +137,8 @@
   .strip:first-child { border-top-left-radius: max(0px, calc(var(--r-panel) - 3px)); }
   .master { border-top-color: var(--text-1); border-top-right-radius: max(0px, calc(var(--r-panel) - 3px)); }
   .name { font-size: var(--fs-label); line-height: 20px; height: 20px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  button.pick { min-height: 20px; padding: 0 4px; border: 0; border-radius: var(--r-cell); background: transparent; color: inherit; font-weight: 400; }
+  button.pick.sel { background: color-mix(in srgb, var(--c) 55%, var(--surface-2)); color: var(--text-1); font-weight: 700; }
   .db { min-height: var(--ctl); padding: 0; font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
   .peak { min-height: 24px; padding: 0; border-color: transparent; background: transparent; font-size: var(--fs-label); color: var(--text-2); font-variant-numeric: tabular-nums; }
   .peak.over { background: var(--meter-clip); color: #000; font-weight: 700; }

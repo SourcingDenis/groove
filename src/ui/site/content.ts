@@ -300,5 +300,6 @@ export function shortcuts(): [string, string][] {
     ['1 – 9', tl('Hit the pad of track 1–9')],
     ['R', tl('Record')],
     ['Ctrl / ⌘ + Z', tl('Undo (add Shift to redo)')],
+    ['Shift + ?', tl('All the shortcuts, and the keys of Ableton Live')],
   ];
 }

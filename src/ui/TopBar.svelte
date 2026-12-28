@@ -20,6 +20,10 @@
     musicKey: Key;
     loopOn: boolean;
     metro: boolean;
+    /** letters of the computer keyboard play notes; left out where there is no keyboard to speak of */
+    noteKeys?: boolean;
+    onNoteKeys?: () => void;
+    onKeys?: () => void;
     canUndo: boolean;
     canRedo: boolean;
     /** notes being recorded into the pattern */
@@ -113,6 +117,7 @@
     {#if p.count !== null}<span class="count in" role="timer" aria-label={tl('Count-in {n}', { n: p.count })}>{p.count}</span>{:else}<span class="count" role="timer" aria-label={tl('Bar and beat')}>{counter}</span>{/if}
     <button class="tg x" class:on={p.loopOn} aria-pressed={p.loopOn} onclick={p.onLoop} aria-label={tl('Loop')} title={tl('Loop')}><Icon name="loop" size={18} /></button>
     <button class="tg x" class:on={p.metro} aria-pressed={p.metro} onclick={p.onMetro} aria-label={tl('Metronome')} title={tl('Metronome')}><Icon name="metronome" size={18} /></button>
+    {#if p.onNoteKeys}<button class="tg x" class:on={p.noteKeys} aria-pressed={p.noteKeys} onclick={p.onNoteKeys} aria-label={tl('Letters play notes')} title={tl('Letters play notes (M). Off, they are commands: S solo, O metronome.')}><Icon name="keys" size={18} /></button>{/if}
     {#if !p.docked}
     <div class="bpm">
       <button class="x" onclick={() => p.onBpm(p.bpm - 1)} aria-label={tl('Slower')}>−</button>
@@ -149,6 +154,7 @@
     <button onclick={p.onUndo} use:longhold={{ start: p.onHold, end: p.onLetGo }} disabled={!p.canUndo} aria-label={tl('Undo')} title={tl('Undo. Hold to hear the beat without the last change')}><Icon name="undo" size={18} /></button>
     <button class="x" onclick={p.onRedo} disabled={!p.canRedo} aria-label={tl('Redo')}><Icon name="redo" size={18} /></button>
     <button class="x" onclick={p.onHistory} aria-haspopup="dialog" aria-label={tl('History')} title={tl('History')}><Icon name="history" size={18} /></button>
+    {#if p.onKeys}<button class="x" onclick={p.onKeys} aria-haspopup="dialog" aria-label={tl('Keyboard shortcuts')} title={tl('Keyboard shortcuts (Shift + ?)')}><Icon name="help" size={18} /></button>{/if}
     <button class="x" data-tour="settings" onclick={p.onSettings} aria-haspopup="dialog" aria-label={tl('Settings')}><Icon name="settings" size={18} /></button>
     <button class="more" class:on={more} data-tour-alt="settings" aria-expanded={more} aria-label={tl('More controls')} onclick={() => (more = !more)}>⋯</button>
   </div>

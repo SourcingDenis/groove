@@ -4,7 +4,7 @@
   import { SLOW_OUTPUT, type Engine } from '../engine/engine';
   import type { Project } from '../model';
   import { install, isIos, onPwa, type PwaState } from '../pwa/pwa';
-  import { SHORTCUTS } from '../live/input';
+  import FeelSwitch from './FeelSwitch.svelte';
   import { layout, setLayoutPref } from './layout.svelte';
   import { applyTheme, loadTheme, type Theme } from './theme';
   import { ACCOUNTS } from '../connect/account.svelte';
@@ -16,8 +16,8 @@
   import type { Link } from '../live/link';
   import { Midi } from '../live/midi';
 
-  interface Props { project: Project; engine: Engine; midi: Midi; midiVersion: number; link: Link; linkVersion: number; onTour: () => void; onClose: () => void }
-  let { project, engine, midi, midiVersion, link, linkVersion, onTour, onClose }: Props = $props();
+  interface Props { project: Project; engine: Engine; midi: Midi; midiVersion: number; link: Link; linkVersion: number; onTour: () => void; onKeys: () => void; onClose: () => void }
+  let { project, engine, midi, midiVersion, link, linkVersion, onTour, onKeys, onClose }: Props = $props();
 
   let pwa = $state<PwaState>({ update: false, canInstall: false, installed: false });
   $effect(() => onPwa((s) => (pwa = s)));
@@ -85,12 +85,9 @@
 
   {#if finePointer}
     <div class="card">
-      <h3>{tl('Computer keyboard')}</h3>
-      <dl>
-        {#each SHORTCUTS as [k, what]}
-          <dt>{tl(k)}</dt><dd>{tl(what)}</dd>
-        {/each}
-      </dl>
+      <h3>{tl('Mouse and keys')}</h3>
+      <FeelSwitch />
+      <button onclick={onKeys}>{tl('Keyboard shortcuts')}</button>
     </div>
   {/if}
 
@@ -139,9 +136,6 @@
   summary::before { content: '▸'; margin-right: 6px; }
   details[open] summary::before { content: '▾'; }
   details h3, details p { margin-bottom: 8px; }
-  dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: var(--fs-body); }
-  dt { font-variant-numeric: tabular-nums; color: var(--text-1); }
-  dd { margin: 0; color: var(--text-2); }
   .seg2 { display: flex; gap: 4px; flex-wrap: wrap; }
   .seg2 button { min-width: 96px; }
   .seg2 .sel { background: var(--selected); color: var(--on-selected); border-color: var(--selected); }

@@ -17,7 +17,7 @@ import type { Pump } from '../pump';
 import { canAddLfo, cleanLfo, defaultLfo } from '../lfo';
 import { contrasts, kickBass, linearDrums, mutate, splitLine, transform, type SplitMode, type TransformOp } from '../variation';
 import { mulberry32 } from '../lab/generate';
-import { type ArpMode, type ArrBlock, type ArrLoop, type Mark, type DeviceKind, type Follow, isMelodic, isPoly, type Key, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, hit, LENGTHS, type Lfo, type Project, type SoundParams, type Step, type StepLocks, type Track } from '../model';
+import { type ArpMode, type ArrBlock, type ArrLoop, type Mark, type DeviceKind, type Envelope, type Follow, isMelodic, isPoly, type Key, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, hit, LENGTHS, type Lfo, type Project, type SoundParams, type Step, type StepLocks, type Track, type TrackKind } from '../model';
 
 type Listener = (p: Project) => void;
 const MAX_CLIP = Math.max(...LENGTHS);
@@ -39,6 +39,11 @@ const fitRow = (row: Step[], len: number): Step[] => Array.from({ length: len },
 const HISTORY_LIMIT = 100;
 /** Edits with the same key inside this window share one undo entry (slider drags). */
 const COALESCE_MS = 700;
+
+/** A clip taken out of its slot: it can be put into another one, also after its own was emptied. */
+export interface ClipCopy { track: number; kind: TrackKind; length: number; trackLen: number; steps: Step[]; auto: Envelope[]; follow: Follow | null }
+/** What a clip's steps hold: slices, notes or plain hits. A clip only makes sense on a track of its own group. */
+const clipGroup = (k: TrackKind) => (k === 'sampler' ? 'slices' : isMelodic(k) ? 'notes' : 'drum');
 
 /** A sample to play as an instrument. */
 export interface OwnSound { id: string; name: string; root?: number; loop?: boolean }
@@ -621,6 +626,67 @@ export class Store {
       dst.auto = (dst.auto ?? []).filter((e) => !tracks.includes(e.track)).concat(structuredClone((src.auto ?? []).filter((e) => tracks.includes(e.track))));
     });
     return to;
+  }
+
+  takeClip(track: number, scene: number): ClipCopy | null {
+    const pt = this.project.patterns[scene];
+    const t = this.project.tracks[track];
+    if (!t || !pt?.has[track]) return null;
+    return structuredClone({
+      track, kind: t.kind, length: pt.length, trackLen: pt.trackLen[track], steps: pt.steps[track],
+      auto: (pt.auto ?? []).filter((e) => e.track === track), follow: pt.follow?.[track] ?? null,
+    });
+  }
+
+  /** Whether the clip can stand on this track: drums on drums, notes on melodic tracks, slices on samplers. */
+  clipFits(c: ClipCopy, track: number): boolean {
+    const t = this.project.tracks[track];
+    return !!t && clipGroup(t.kind) === clipGroup(c.kind);
+  }
+
+  /**
+   * Puts clips into slots, over what is there, and empties the slots in `from` first (a move): one undo step.
+   * Nothing happens unless every clip fits its track.
+   */
+  putClips(list: { clip: ClipCopy; track: number; scene: number }[], from: { track: number; scene: number }[] = []): boolean {
+    if (!list.length || list.some((x) => !this.project.patterns[x.scene] || !this.clipFits(x.clip, x.track))) return false;
+    // in a sketch session nothing is lost: a move takes a clip away, and a paste may cover one
+    const covers = list.some((x) => this.project.patterns[x.scene].has[x.track]);
+    if ((from.length || covers) && this.sketching()) return false;
+    this.edit((p) => {
+      const clear = (track: number, scene: number) => {
+        const pt = p.patterns[scene];
+        pt.has[track] = false;
+        pt.steps[track] = Array.from({ length: pt.length }, emptyStep);
+        pt.trackLen[track] = pt.length;
+        if (pt.auto) pt.auto = pt.auto.filter((e) => e.track !== track);
+        if (pt.follow) pt.follow[track] = null;
+      };
+      for (const x of from) clear(x.track, x.scene);
+      for (const { clip, track, scene } of list) {
+        const pt = p.patterns[scene];
+        clear(track, scene);
+        growTo(pt, clip.trackLen);
+        pt.has[track] = true;
+        pt.steps[track] = fitRow(structuredClone(clip.steps), pt.length);
+        pt.trackLen[track] = Math.min(clip.trackLen, pt.length);
+        // a curve of a device belongs to the track that has the device
+        const auto = clip.auto.filter((e) => track === clip.track || !/^[a-z]:/.test(e.param)).map((e) => ({ ...structuredClone(e), track }));
+        if (auto.length) pt.auto = [...(pt.auto ?? []), ...auto];
+        if (clip.follow) (pt.follow ??= p.tracks.map(() => null))[track] = { ...clip.follow };
+      }
+    });
+    return true;
+  }
+
+  /** The clips that play (a scene per track, null = silent) as a scene of their own: the first empty one after the current. Returns it, or -1. */
+  captureScene(playing: (number | null)[]): number {
+    const { patterns, current } = this.project;
+    const clips = playing.flatMap((s, track) => { const clip = s === null ? null : this.takeClip(track, s); return clip ? [{ clip, track }] : []; });
+    if (!clips.length) return -1;
+    const scene = patterns.map((_, k) => (current + 1 + k) % patterns.length).find((i) => patterns[i].has.every((h) => !h)) ?? -1;
+    if (scene < 0) return -1;
+    return this.putClips(clips.map((x) => ({ ...x, scene }))) ? scene : -1;
   }
 
   /** Loop length of the clips of `tracks` in `scene` (16 / 32 / 64 / 128); the scene grows to fit, other tracks keep theirs. */

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { tl } from '../../i18n.svelte';
+  import { feel } from '../feel.svelte';
   import Nav, { type ViewId } from '../Nav.svelte';
 
   interface Props {
@@ -58,7 +59,8 @@
   <Nav {view} {onView} fixed={false} />
 
   <div class="center" bind:this={root}>
-    <section class="main" class:perform={view === 'perform'} aria-label={tl('Main view')}>
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <section class="main" onpointerdowncapture={() => { if (create) feel.pane = 'clips'; }} class:perform={view === 'perform'} aria-label={tl('Main view')}>
       {#if view === 'ideas'}{@render ideasPane()}
       {:else if view === 'create'}{@render createPane()}
       {:else if view === 'arrange'}{@render arrangePane()}
@@ -80,7 +82,8 @@
         onpointerdown={drag}
         onkeydown={splitKey}
       ></div>
-      <section class="dock" aria-label={tl('Editor')}>
+      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+      <section class="dock" onpointerdowncapture={() => (feel.pane = 'editor')} aria-label={tl('Editor')}>
         <div class="dock-body">
           {@render stepsPane()}
         </div>

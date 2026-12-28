@@ -17,6 +17,7 @@
   import { DEFAULT_NOTES, isPoly, type Project, type Step } from '../model';
   import { isBlackKey, noteName } from '../notes';
   import { keysFree, usesArrows } from './keys';
+  import { copyDrag, feel, forClips, setDraw } from './feel.svelte';
   import { addNote, clampLen, clippedByLoop, edgePull, gridLevel, HIGHEST, LOWEST, nearestRow, noteAt, type NoteRect, rects, rowsFor, rulerLabel, soundingLen } from '../pianoroll';
   import { frameRows } from '../simple';
   import { clampVel, copyNotes, drawVel, has, inBox, moveNotes, type Note, pasteNotes, removeNotes, resizeNotes, scaleVel, stepsOf, toggle } from '../rolledit';
@@ -52,7 +53,9 @@
   /** a mouse needs less room than a finger: lower rows, and steps as wide as lets the clip fill the window */
   const dense = $derived(isDesktop());
   let viewW = $state(0);
-  const CELL = $derived(dense && viewW ? Math.max(28, Math.min(72, Math.floor((viewW - KEYS_W) / total))) : 44);
+  /** 1: as much of the clip as fits; + and − or Ctrl + wheel change it */
+  let zoom = $state(1);
+  const CELL = $derived(dense && viewW ? Math.max(8, Math.min(120, Math.round(Math.max(28, Math.min(72, Math.floor((viewW - KEYS_W) / total))) * zoom))) : 44);
   const ROW = $derived(dense ? 22 : 44);
   const LANE_H = $derived(dense ? 48 : 60);
   const rulerSteps = $derived(Array.from({ length: total }, (_, i) => i));
@@ -78,6 +81,10 @@
   let sel = $state.raw<Note[]>([]);
   /** taps and drags select instead of drawing (a mouse can also hold Shift) */
   let selecting = $state(false);
+  /** the pencil: a click draws. Without it a click selects, a drag draws a box and a double click adds, as in Live. Fingers always draw. */
+  const pencil = $derived(!dense || feel.draw);
+  /** the step last clicked without the pencil: pasted notes go there */
+  let marker = $state<number | null>(null);
   let box = $state<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   /** while notes are dragged the rows stay as they were, or an off-key row would vanish from under the pointer */
   let heldPitches = $state.raw<number[] | null>(null);
@@ -92,13 +99,14 @@
     if (shownTrack === track) return;
     shownTrack = track;
     sel = [];
+    marker = null;
     void tick().then(() => reveal());
   });
   // another scene: other notes (`project` is a new object after every edit, so the number itself is compared)
   const scene = $derived(project.current);
   $effect(() => {
     void scene;
-    untrack(() => (sel = []));
+    untrack(() => { sel = []; marker = null; });
     // its notes may lie elsewhere; a clip still empty leaves the view alone
     void tick().then(() => { if (bars.length) reveal(true); });
   });
@@ -190,6 +198,16 @@
     if (selecting || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
     const { x, y } = at(e, surface);
     const hit = noteAt(raw(), trackLen, Math.floor(x), rows[Math.floor(y)] ?? -1);
+    if (!pencil && !hit) {
+      const step = Math.floor(x);
+      const pitch = rows[Math.floor(y)];
+      if (pitch === undefined || step < 0 || step >= trackLen) return;
+      const row = raw();
+      store.setRow(track, row.map((s, i) => (i === step ? addNote(row, step, pitch, clampLen(lastLen, step, trackLen), poly) : s)), `roll:${++gestures}`);
+      sel = [{ step, pitch }];
+      void engine.audition(track, [pitch]);
+      return;
+    }
     if (!hit || (fresh && e.timeStamp - fresh.at < DOUBLE_MS && has([fresh.note], hit))) return;
     sel = [{ step: hit.step, pitch: hit.pitch }];
     removeSelected();
@@ -214,16 +232,23 @@
     const base = raw();
     const begun = { base, baseSel: sel, x, y, moved: false, wasSelected: false, adding, copy: false, ladder: ladder(), dx: 0, dy: 0, key: `roll:${++gestures}` };
     const hit = noteAt(base, trackLen, step, pitch);
+    // Live's pencil rubs out the notes it is pressed on
+    if (hit && feel.live && feel.draw && dense && e.pointerType === 'mouse' && !adding && !e.altKey) {
+      rub = { key: begun.key, n: 0 };
+      rubAt(e);
+      return;
+    }
     if (hit) {
       const note = { step: hit.step, pitch: hit.pitch };
       const was = has(sel, note);
       if (!was) sel = adding ? [...sel, note] : [note];
       const size = x > hit.step + hit.len - gripOf(hit, e.pointerType === 'mouse');
-      drag = { ...begun, kind: size ? 'size' : 'move', baseSel: sel, note, wasSelected: was, copy: e.altKey && !size };
+      drag = { ...begun, kind: size ? 'size' : 'move', baseSel: sel, note, wasSelected: was, copy: copyDrag(e) && !size };
       hover = size ? 'ew-resize' : 'grabbing';
       heldPitches = bars.map((b) => b.pitch);
       void engine.audition(track, [hit.pitch]);
-    } else if (adding) {
+    } else if (adding || (!pencil && e.pointerType === 'mouse')) {
+      if (!adding) { sel = []; begun.baseSel = []; marker = step; }
       drag = { ...begun, kind: 'box', note: { step, pitch } };
     } else {
       const len = clampLen(lastLen, step, trackLen);
@@ -388,7 +413,7 @@
   }
   function copySelected() {
     const f = copyNotes(raw(), selBars, trackLen);
-    if (f) clipboard = f;
+    if (f) { clipboard = f; feel.copied = 'notes'; }
     return f;
   }
   function insert(f: Fragment, to: number) {
@@ -411,7 +436,7 @@
   function paste() {
     if (!clipboard) return;
     const here = copyNotes(raw(), selBars, trackLen);
-    insert(clipboard, here ? here.from + here.span : clipboard.from);
+    insert(clipboard, here ? here.from + here.span : marker ?? clipboard.from);
   }
   function duplicate() {
     const f = copyNotes(raw(), selBars, trackLen);
@@ -433,6 +458,33 @@
     sel = to.sel;
     if (dUp && to.sel.length === 1) void engine.audition(track, [to.sel[0].pitch]);
   }
+  /** A whole octave, or not at all: at the edge of the keyboard the notes stay. */
+  function shiftOctave(d: 1 | -1) {
+    if (!selBar || selBars.some((b) => b.pitch + d * 12 > HIGHEST || b.pitch + d * 12 < LOWEST)) return;
+    const to = moveNotes(raw(), selBars, 0, d * 12, { ladder: rowsFor(project.key, false, LOWEST, HIGHEST), poly, trackLen });
+    store.setRow(track, to.row, 'rollshift');
+    sel = to.sel;
+    const pitches = to.sel.map((n) => n.pitch);
+    void tick().then(() => { scroller.scrollTop = frameRows(pitches.map((p) => nearestRow(rows, p)), ROW, seen, scroller.scrollTop); });
+    if (sel.length === 1) void engine.audition(track, [sel[0].pitch]);
+  }
+  const louder = (d: number) => store.setRow(track, scaleVel(raw(), stepsOf(selBars), clampVel(topVel + d)), 'rollvel');
+  /** The step at `px` from the left edge of the notes stays where it is. */
+  function zoomBy(k: number, px = (scroller.clientWidth - KEYS_W) / 2) {
+    const at = (scroller.scrollLeft + px) / CELL;
+    zoom = Math.max(0.25, Math.min(4, zoom * k));
+    void tick().then(() => (scroller.scrollLeft = at * CELL - px));
+  }
+  $effect(() => {
+    if (!dense) return;
+    const wheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault(); // the browser would zoom the page
+      zoomBy(Math.exp(-e.deltaY / 300), Math.max(0, e.clientX - scroller.getBoundingClientRect().left - KEYS_W));
+    };
+    scroller.addEventListener('wheel', wheel, { passive: false });
+    return () => scroller.removeEventListener('wheel', wheel);
+  });
   /** Sets something on every selected step. */
   const patch = (p: Partial<Step>, key = `roll:${++gestures}`) => {
     const steps = stepsOf(selBars);
@@ -442,22 +494,22 @@
   /** Listens on the window: the keys work without a click into the roll first, as long as nothing else on screen wants them. */
   function key(e: KeyboardEvent) {
     const el = e.target as HTMLElement | null;
-    if (!keysFree(e, section)) return;
+    if (!keysFree(e, section) || forClips(e)) return;
     const mod = e.ctrlKey || e.metaKey;
     // letters by position, so they work on any layout
     const keys: Record<string, () => void> = mod
-      ? { KeyA: selectAll, KeyV: paste, ...(selBar ? { KeyC: () => void copySelected(), KeyX: () => { if (copySelected()) removeSelected(); }, KeyD: duplicate } : {}) }
-      : selBar
+      ? { KeyA: selectAll, KeyV: paste, ...(selBar ? { KeyC: () => void copySelected(), KeyX: () => { if (copySelected()) removeSelected(); }, KeyD: duplicate, ArrowUp: () => louder(0.05), ArrowDown: () => louder(-0.05) } : {}) }
+      : { ...(dense ? { Equal: () => zoomBy(1.25), NumpadAdd: () => zoomBy(1.25), Minus: () => zoomBy(0.8), NumpadSubtract: () => zoomBy(0.8) } : {}), ...(selBar
         ? {
-            ArrowUp: () => shift(0, 1), ArrowDown: () => shift(0, -1),
+            ArrowUp: () => (e.shiftKey ? shiftOctave(1) : shift(0, 1)), ArrowDown: () => (e.shiftKey ? shiftOctave(-1) : shift(0, -1)),
             ArrowLeft: () => (e.shiftKey ? setLen(-1) : shift(-1, 0)), ArrowRight: () => (e.shiftKey ? setLen(1) : shift(1, 0)),
             Delete: removeSelected, Backspace: removeSelected, Escape: () => (sel = []),
           }
-        : {};
+        : {}) };
     if (e.altKey || (mod && e.shiftKey)) return;
     if (e.code.startsWith('Arrow') && usesArrows(el)) return;
     const fn = keys[e.code];
-    if (fn) { e.preventDefault(); fn(); }
+    if (fn) { e.preventDefault(); feel.pane = 'editor'; fn(); }
   }
 
   const octave = (d: number) => scrollToPitch(Math.max(LOWEST, Math.min(HIGHEST, middle() + d * 12)));
@@ -506,6 +558,7 @@
     <button onclick={() => octave(-1)} aria-label={tl('Octave down')}>−8va</button>
     <button onclick={() => octave(1)} aria-label={tl('Octave up')}>+8va</button>
     <button class:sel={fold} aria-pressed={fold} onclick={toggleFold}>{tl('Scale')}</button>
+    {#if dense}<button class:sel={feel.draw} aria-pressed={feel.draw} aria-label={tl('Draw mode')} title={tl('Draw mode (B). On: a click draws. Off: a click selects, a double click adds a note.')} onclick={() => setDraw(!feel.draw)}><Icon name="pencil" /></button>{/if}
     <button class:sel={selecting} aria-pressed={selecting} onclick={() => (selecting = !selecting)} title={tl('Drag a box around notes to select them. With a mouse: hold Shift.')}>{tl('Select')}</button>
     {#if !dense}
       <button onclick={() => page(-1)} aria-label={tl('Back through steps')}><Icon name="left" /></button>
@@ -547,7 +600,7 @@
         style:width={`${trackLen * CELL}px`}
         style:height={`${rows.length * ROW}px`}
         style:--cell={`${CELL}px`}
-        style:cursor={hover || undefined}
+        style:cursor={hover || (pencil ? undefined : 'default')}
         ondblclick={double}
         onpointerdown={down}
         onpointermove={move}
@@ -558,6 +611,7 @@
         {#each rows as p, r}
           <i class="lane" class:black={isBlackKey(p)} class:tonic={tonic(p)} class:c={p % 12 === 0} style:top={`${r * ROW}px`} style:height={`${ROW}px`}></i>
         {/each}
+        {#if marker !== null && !pencil && marker < trackLen}<i class="marker" style:left={`${marker * CELL}px`}></i>{/if}
         {#if head >= 0}<i class="play" style:left={`${head * CELL}px`} style:width={`${CELL}px`}></i>{/if}
         {#each bars as b (`${b.step}:${b.pitch}`)}
           {#if rowOf(b.pitch) >= 0}
@@ -597,7 +651,7 @@
   </div>
 
   <div class="note-bar" aria-label={tl('Selected note')}>
-    <span class="what">{many ? tl('Notes selected: {n}', { n: selBars.length }) : selBar ? `${noteName(selBar.pitch)} · ${tl('step {n}', { n: selBar.step + 1 })} · ${selBar.len}` : tl('Tap a cell to add a note')}</span>
+    <span class="what">{many ? tl('Notes selected: {n}', { n: selBars.length }) : selBar ? `${noteName(selBar.pitch)} · ${tl('step {n}', { n: selBar.step + 1 })} · ${selBar.len}` : pencil ? tl('Tap a cell to add a note') : tl('Double-click to add a note, drag to select')}</span>
     <div class="btns">
       <button disabled={!selBar} onclick={() => setLen(-1)} aria-label={tl('Shorter note')}>{tl('Len −')}</button>
       <button disabled={!selBar} onclick={() => setLen(1)} aria-label={tl('Longer note')}>{tl('Len +')}</button>
@@ -621,7 +675,7 @@
         </div>
       {/if}
     </div>
-    <Help article="piano-roll" text={dense ? tl('Click — note · drag a note — move it · drag its right edge — length · right click, double click or Delete — delete. Shift + drag — several notes at once · Alt + drag — a copy. The bars below are volume: drag across them to draw.') : tl('Tap — note · drag a note — move it · drag its right edge — length · tap the selected note again — delete. Shift + drag or Select — several notes at once · Alt + drag — a copy. The bars below are volume: drag across them to draw.')} />
+    <Help article="piano-roll" text={!pencil ? tl('Double click — note, or delete one · click — select · drag over an empty place — select several · drag a note — move it · drag its right edge — length · B — draw mode. The bars below are volume: drag across them to draw.') : dense ? tl('Click — note · drag a note — move it · drag its right edge — length · right click, double click or Delete — delete. Shift + drag — several notes at once · Alt + drag — a copy. The bars below are volume: drag across them to draw.') : tl('Tap — note · drag a note — move it · drag its right edge — length · tap the selected note again — delete. Shift + drag or Select — several notes at once · Alt + drag — a copy. The bars below are volume: drag across them to draw.')} />
   </div>
 </section>
 
@@ -660,6 +714,7 @@
   .lane.black { background: rgba(0, 0, 0, .18); }
   .lane.c { border-bottom: 1px solid var(--text-3); }
   .lane.tonic { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .marker { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px dashed var(--text-1); pointer-events: none; }
   .play { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--accent) 16%, transparent); border-left: 2px solid var(--accent); box-sizing: border-box; pointer-events: none; }
   .note { position: absolute; box-sizing: border-box; border-radius: var(--r-cell); border: 1px solid rgba(0, 0, 0, .35); box-shadow: inset 3px 0 0 rgba(255, 255, 255, .9); color: var(--on-track); font-size: var(--fs-label); font-style: normal; line-height: 1; padding: 4px 4px 4px 7px; overflow: hidden; pointer-events: none; }
   .note.sel { outline: 2px solid var(--text-1); outline-offset: 1px; z-index: 1; overflow: visible; }
