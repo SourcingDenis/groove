@@ -584,7 +584,7 @@ export class Engine {
       this.songShape = this.shapeOf(project);
       this.launch = songAt(project.arr, project.tracks.length, 0, this.songPos).tracks.map((t) => ({ clip: t.scene, started: t.started, queued: null }));
       this.lastScene = this.launch.find((l) => l.clip !== null)?.clip ?? project.arr[0].scene;
-      this.pending.clear();
+      this.pending = null;
       return;
     }
     const scene = arrOn ? project.arr[0].scene : project.current;

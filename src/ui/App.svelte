@@ -101,6 +101,9 @@
     onHit: (fn) => { hitListeners.add(fn); return () => void hitListeners.delete(fn); },
   };
   publishStage(visualStage);
+  // the rack lights up on every hit for as long as it is on screen
+  let rackStop: (() => void) | null = null;
+  const rackHits = (fn: ((track: number, vel: number) => void) | null) => { rackStop?.(); rackStop = fn ? visualStage.onHit(fn) : null; };
   store.paramHook = (t, p, v) => performer.move(t, p, v);
   store.takeKey = () => performer.takeKey();
   const library = new Library(store);
@@ -935,13 +938,13 @@
 {#snippet musePane()}
     <MusePage {project} {store} {engine} onShowClips={() => {
       if (!desktop) shell?.home();
-      else { section = 'create'; pane = 'clips'; visuals = false; }
+      else { section = 'create'; visuals = false; }
       window.scrollTo(0, 0);
     }} />
 {/snippet}
 
 {#snippet rackPane()}
-    <RackPage {project} {store} {engine} {pos} {playing} {queued} onHits={(fn) => (boardHit = fn)} onToggle={() => void toggle()} onPlayFrom={(b) => void playFrom(b)} onMix={() => (section = 'mix')}
+    <RackPage {project} {store} {engine} {pos} {playing} {queued} onHits={rackHits} onToggle={() => void toggle()} onPlayFrom={(b) => void playFrom(b)} onMix={() => (section = 'mix')}
       onEdit={(t, s) => { section = 'create'; editClip(t, s); }}
       onAdd={(t) => {
         pickTrack(t);
