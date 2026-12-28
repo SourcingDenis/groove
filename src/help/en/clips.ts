@@ -249,6 +249,8 @@ export const clips = {
         ['[[Linear drums]]', 'Only one drum at a time. The groove gets dry and funky.'],
         ['[[Split melody]]', 'Shares one line between two instruments: every other note, in pairs, high and low, or half-bar phrases.'],
       ),
+      h('Scatter slices'),
+      p('On an audio track, [[Scatter slices]] writes running 16ths that jump between the slices of the sample. Some steps play only by chance or on every other pass, so the loop keeps changing. Cut the sample into slices first, and press again for another roll.'),
       h('Freeze'),
       p('[[Freeze to audio]] renders the clip with its sound and effects onto a new sampler track and mutes the original. It has two uses: to stop tweaking and move on, or to slice your own synth line like a sample.'),
       tip('Give the variations [follow actions](clips) with [[Other]] and the track will choose between them by itself.'),

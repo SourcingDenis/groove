@@ -447,6 +447,33 @@ export function contrasts(row: Step[], n: number, count: number, rng: () => numb
   return out;
 }
 
+// --- slices ---
+
+/** The passes of the loop on which some of the scattered slices play: the first of two, the second, the last of four. */
+const PASSES: [number, number][] = [[1, 2], [2, 2], [4, 4]];
+
+/**
+ * Running 16ths over all the slices of a sample, a different slice on each: the bar opens on the first one,
+ * beats are accented, and some of the steps between play only by chance, on some passes or in a roll, so the
+ * loop is not the same twice.
+ */
+export function scatterSlices(slices: number, n: number, rng: () => number): Step[] {
+  let last = -1;
+  return Array.from({ length: n }, (_, i) => {
+    let slice = 0;
+    if (i % 16) do slice = Math.floor(rng() * slices); while (slice === last && slices > 1);
+    last = slice;
+    const beat = i % 4 === 0;
+    const s: Step = { ...emptyStep(), on: true, notes: [slice], vel: beat ? 1 : i % 2 ? 0.45 : 0.7 };
+    if (beat) return s;
+    const r = rng();
+    if (r < 0.2) s.prob = 0.6;
+    else if (r < 0.35) s.every = [...pick(rng, PASSES)];
+    else if (r < 0.43) s.ratchet = 2;
+    return s;
+  });
+}
+
 // --- lines across tracks ---
 
 /**

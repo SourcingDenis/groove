@@ -28,6 +28,8 @@ export const generate = {
       h('Who chooses the take'),
       p('One press does not make one part. Groove writes **120** and a critic keeps the best: does the bass meet the kick, do long melody notes sit on the chord, is there room for the others. The line “Picked for…” says why this one won.'),
       p('The critic learns from you without any buttons. A part that you keep teaches it what you like; one that you replace or delete teaches it the opposite. This stays in your browser.'),
+      h('Jam: keep the good bars'),
+      p('On a computer, a take longer than one bar has [[Keep bars]] under it. Mark the bars you like and press [[Roll the other bars]]: the kept ones stay, the rest are written anew over the same beat. Repeat until the whole line is good.'),
       h('In what order to build'),
       list(
         '**From the rhythm:** drums → bass → chords → melody → bells. Right for anything you dance to.',

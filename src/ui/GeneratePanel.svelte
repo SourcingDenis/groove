@@ -5,6 +5,7 @@
   import { barsText, tl } from '../i18n.svelte';
   import { MOOD_DEFS, MOODS, newSeed, STYLES, stepsOn, type DrumHits, type GenHit, type MoodId, type PartKind } from '../lab/generate';
   import { pickScene } from '../lab/scene';
+  import { rollKept } from '../lab/similar';
   import { pitchClassName, SCALES } from '../notes';
   import type { Project } from '../model';
   import type { Engine } from '../engine/engine';
@@ -82,6 +83,8 @@
   let locked = $state<Record<PartKind, boolean>>({ chords: false, bass: false, melody: false, drums: false });
   let counter = 0;
   let machine = $state(false);
+  // bars of the take on screen that rolling leaves alone
+  let kept = $state<number[]>([]);
 
   const style = $derived(styleOf[kind]);
   const writes = $derived(cand ? cand.parts.map((p) => ({ track: p.track, hits: p.hits })) : []);
@@ -104,8 +107,14 @@
 
   /** Builds a candidate from the clip's kick and chords and starts hearing it; nothing is written yet. */
   function make(scene: boolean, roll: boolean) {
-    // rolling past a take the critic picked tells it a little; a locked line is not rolled past
-    if (roll) for (const x of cand?.critics ?? []) {
+    const nowRole: Role = kind === 'drums' ? 'beat' : kind === 'bass' ? 'bass' : kind === 'chords' ? 'chords' : track.kind === 'bell' ? 'bells' : 'lead';
+    // the take whose kept bars go on into the next one
+    const from = roll && !scene && kept.length && cand && !cand.scene && cand.bars === bars && cand.critics[0]?.role === nowRole
+      && cand.parts.every((p) => (nowRole === 'beat' ? p.kind === 'drums' : p.track === selected)) ? cand : null;
+    if (from && kept.length >= bars) { note = tl('Every bar is kept: free one to roll it.'); return; }
+    if (!from) kept = [];
+    // rolling past a take the critic picked tells it a little; a locked line is not rolled past, nor one with kept bars
+    if (roll && !from) for (const x of cand?.critics ?? []) {
       if (x.taught || (cand!.scene && scene && locked[KIND_OF[x.role]])) continue;
       passedOver(x.role, x.features);
       x.taught = true;
@@ -148,10 +157,13 @@
       c = { id: ++counter, scene: true, bars, seed, parts, critics, note: tl('Scene · {mood} · {key} · {bars} · seed {seed}', { mood: moodLabel, key: keyText(), bars: barsText(bars), seed }) };
     } else {
       // the critic hears 120 takes from this seed and keeps the one that fits the scene, the mood and your taste
-      const role: Role = kind === 'drums' ? 'beat' : kind === 'bass' ? 'bass' : kind === 'chords' ? 'chords' : track.kind === 'bell' ? 'bells' : 'lead';
+      const role = nowRole;
       const tracks = role === 'beat' ? genTracks(project, selected) : [selected];
       const ctx = sceneContext(project, project.current, bars, tracks);
-      const best = rankPart(role, { key, mood, bars, density, seed, style }, ctx, tasteOf(role), 120, 1)[0];
+      const o = { key, mood, bars, density, seed, style };
+      const best = from
+        ? rollKept({ role, source: $state.snapshot(from.critics[0].part) as CPart, o, ctx, taste: tasteOf(role), kept: [...kept], count: 120, keep: 1 })[0]
+        : rankPart(role, o, ctx, tasteOf(role), 120, 1)[0];
       if (!best) { note = tl('Nothing to write for this track.'); return; }
       const why = best.scored.good.length ? ` · ${tl('Picked for: {why}', { why: best.scored.good.map((g) => tl(TERM_LABELS[g])).join(', ') })}` : '';
       const critic = { role, tracks, part: best.part, features: best.features };
@@ -215,6 +227,7 @@
     engine.joinScene(tracks, scene);
     note = tl('Written to a new clip in scene {n}. Undo removes it.', { n: scene + 1 });
     cand = null;
+    kept = [];
   }
 
   // one part after another: the next one this scene lacks and the project has an instrument for
@@ -310,6 +323,15 @@
           {/each}
         </div>
       {/if}
+      {#if !cand.scene && cand.bars > 1}
+        <div class="seg bars" role="group" aria-label={tl('Keep bars')}>
+          <span class="who">{tl('Keep bars')}</span>
+          {#each Array.from({ length: cand.bars }, (_, b) => b) as b}
+            <button class:sel={kept.includes(b)} aria-pressed={kept.includes(b)} onclick={() => (kept = kept.includes(b) ? kept.filter((x) => x !== b) : [...kept, b])}>{b + 1}</button>
+          {/each}
+        </div>
+        {#if kept.length}<button onclick={() => make(false, true)}><Icon name="dice" /> {tl('Roll the other bars')}</button>{/if}
+      {/if}
       <div class="seg">
         <button onclick={() => (previewing ? stop() : void play())}>{#if previewing}<Icon name="stop" /> {tl('Stop')}{:else}<Icon name="play" /> {tl('Preview')}{/if}</button>
         <button class="go" onclick={use}>{target >= 0 && target !== project.current ? tl('Use in scene {n}', { n: target + 1 }) : tl('Use')}</button>
@@ -320,7 +342,7 @@
   {#if history.length > 1}
     <div class="hist" role="group" aria-label={tl('Earlier tries')}>
       {#each history as h (h.id)}
-        <button class:sel={cand?.id === h.id} aria-pressed={cand?.id === h.id} onclick={() => show(h)}><Icon name={h.scene ? 'diamond' : 'diamond-open'} size={12} /> {h.seed}</button>
+        <button class:sel={cand?.id === h.id} aria-pressed={cand?.id === h.id} onclick={() => { kept = []; show(h); }}><Icon name={h.scene ? 'diamond' : 'diamond-open'} size={12} /> {h.seed}</button>
       {/each}
     </div>
   {/if}
@@ -358,6 +380,8 @@
   .note { color: var(--on); }
   .seg { flex-wrap: wrap; }
   .rhythms button { flex: 1 1 auto; }
+  .bars .who { align-self: center; width: auto; padding: 0 6px; }
+  .bars button { flex: 1; min-width: 0; padding: 0; }
   .inc select { flex: 1; min-width: 0; }
   .moods button { flex: 1 1 30%; }
   .go { background: var(--on); color: var(--on-text); }
