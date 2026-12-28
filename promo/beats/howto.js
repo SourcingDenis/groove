@@ -96,8 +96,51 @@ function drop() {
   } });
 }
 
+// ---------------------------------------------------------------- beds for the voices (beats/voice.js)
+const eightBars = (roots, line) => notes(Array.from({ length: 8 }, (_, b) => line.map(([s, up, l = 1, v = 0.85]) => [b * 16 + s, roots[b % roots.length] + up, l, v])).flat());
+const pads = (chords) => notes(Array.from({ length: 8 }, (_, b) => [b * 16, chords[b % chords.length], 15, 0.7]));
+const bedHat = drum(['..o...o...o...o.'], even);
+// A minor, F, C, G: the bass and the pad play what the vocoder sings
+function vocHook() {
+  const line = [[2, 0, 1, 0.9], [3, 0, 1, 0.6], [6, 0], [7, 12, 1, 0.6], [10, 0], [11, 0, 1, 0.6], [14, 12, 1, 0.8]], hat = drum(['x-o-x-o-x-o-x-o-'], even);
+  return project({ bpm: 124, key: key(9), pump: { shape: 'pump' }, song, tracks: [K(), C(), H(), O(), B({ duck: 0.5 }), T('Pad', 'chord', 'padx', { patch: PAD.choir, mix: -3, duck: 0.8, sendB: 0.3, color: 5 })], sections: {
+    Bed: { Kick: kick, Hat: bedHat }, Bass: { Kick: kick, Hat: bedHat, Bass: eightBars([33], line) },
+    Drop: { Kick: kick, Clap: clap, Hat: hat, Open: open, Bass: eightBars([33, 29, 36, 31], line), Pad: pads([[57, 60, 64], [53, 57, 60], [55, 60, 64], [55, 59, 62]]) },
+  } });
+}
+function vocLine() {
+  const E = 28, hat = drum(['x-o-x-o-x-o-x-o-'], even), conga = drum(['...o..x....o..x.'], even);
+  // the bass answers in the half of the bar that the words leave
+  const bass = riff([[2, E, 1, 0.8], [10, E, 1, 0.95], [11, E, 1, 0.6], [12, E + 3, 1, 0.8], [14, E, 1, 0.9], [15, E - 2 + 12, 1, 0.7]]);
+  return project({ bpm: 126, key: key(4), pump: { shape: 'tight' }, song, tracks: [K(), C(), H(), O(), P(), B()], sections: {
+    Bed: { Kick: kick, Hat: bedHat }, Groove: { Kick: kick, Clap: clap, Hat: hat, Bass: bass }, Drop: { Kick: kick, Clap: clap, Hat: hat, Open: open, Conga: conga, Bass: bass },
+  } });
+}
+function vocChop() {
+  const A = 33, hat = drum(['x-xox-xox-xox-xo'], even), bass = riff([[0, A, 1, 0.7], [3, A], [6, A + 3], [8, A, 1, 0.7], [11, A], [14, A - 2]]);
+  const stab = riff([[4, [57, 60, 64, 67], 1, 0.7], [11, [57, 60, 64, 67], 1, 0.8], [20, [53, 57, 60, 64], 1, 0.7], [27, [55, 59, 62, 65], 1, 0.8]], 2);
+  return project({ bpm: 128, swing: 0.12, key: key(9), pump: { shape: 'pump' }, song, tracks: [K(), C(), H(), O(), B({ duck: 0.55 }), S({ mix: -1 })], sections: {
+    Bed: { Kick: kick, Hat: bedHat }, Drop: { Kick: kick, Clap: clap, Hat: hat, Open: open, Bass: bass, Stab: stab },
+  } });
+}
+function vocDark() {
+  const F = 29, hat = drum(['..x...x...x...x.'], even), perc = drum(['...o..o....o..-.', '...o..o...-o..oo'], even), ride = drum(['x.x.x.x.x.x.x.x.'], even);
+  const low = riff([1, 2, 3, 5, 6, 7, 9, 10, 11, 13, 14, 15].map((s) => [s, F, 1, s % 4 === 2 ? 0.95 : 0.65]));
+  return project({ bpm: 130, key: key(5), pump: { shape: 'tight' }, song, tracks: [K({}), C(), H(), P({ mix: -4 }), T('Ride', 'hat', 'ridex', { mix: -4, duck: 0.4, color: 2 }), T('Bass', 'bass', 'subx', { patch: BASS.well, duck: 0.6, color: 4 })], sections: {
+    Bed: { Kick: kick, Hat: hat }, Low: { Kick: kick, Hat: hat, Bass: low }, Drop: { Kick: kick, Clap: clap, Hat: hat, Conga: perc, Ride: ride, Bass: low },
+  } });
+}
+function vocWord() {
+  const G = 31, hat = drum(['x-o-x-o-x-o-x-o-'], even), bass = riff([[2, G], [3, G, 1, 0.6], [6, G], [7, G, 1, 0.6], [10, G + 3], [11, G, 1, 0.6], [14, G - 2], [15, G, 1, 0.6]]);
+  const stab = riff([[3, [55, 58, 62], 1, 0.8], [10, [55, 58, 62], 1, 0.6]]);
+  return project({ bpm: 130, key: key(7), pump: { shape: 'pump' }, song, tracks: [K(), C(), H(), O(), B({ duck: 0.5 }), S()], sections: {
+    Bed: { Kick: kick, Hat: bedHat }, Drop: { Kick: kick, Clap: clap, Hat: hat, Open: open, Bass: bass, Stab: stab },
+  } });
+}
+
 const of = (title, make) => ({ title, make: () => ({ report: [], ...make() }) });
 export const HOWTO = {
   'how-bass': of('Rolling bassline', bass), 'how-drums': of('Drums that change', drums), 'how-sidechain': of('Kick and bass', sidechain),
   'how-robot': of('Straight drums', () => swing(0)), 'how-swing': of('Swung drums', () => swing(0.33)), 'how-drop': of('Loop to drop', drop),
+  'voc-hook': of('Vocoder hook', vocHook), 'voc-line': of('Vocal line', vocLine), 'voc-chop': of('Vocal chop', vocChop), 'voc-dark': of('Dark voice', vocDark), 'voc-word': of('One word', vocWord),
 };

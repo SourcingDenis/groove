@@ -159,3 +159,88 @@
 > Follow for more tips and tricks.
 >
 > #techhouse #arrangement #musicproduction #producertips #beatmaking
+
+# Серия «Voice and FX»
+
+Голос во всех пяти роликах сделан синтезом речи Groove, эффекты тоже из Groove.
+
+## 22.01: «How to make a vocoder hook»
+Файл `voc-hook.mp4`, обложка `voc-hook-cover.jpg`. 124 BPM.
+
+> A flat voice plus one synth chord. That is a vocoder hook.
+>
+> 1. Say the line on one note
+> 2. Put every word on the grid
+> 3. Let a chord sing it (vocoder)
+> 4. Change the chord every bar: Am, F, C, G
+>
+> Which words would your robot say?
+>
+> Follow for more tips and tricks.
+>
+> #vocoder #techhouse #vocals #musicproduction #producertips
+
+## 25.01: «How to write a catchy vocal line»
+Файл `voc-line.mp4`, обложка `voc-line-cover.jpg`. 126 BPM.
+
+> The best club vocals are three words long.
+>
+> 1. Cut the line down to 3 words
+> 2. Start after the kick, on step 3
+> 3. Leave a gap and let the bass answer
+> 4. Say it 3 times, change the 4th
+>
+> Write your three words in the comments.
+>
+> Follow for more tips and tricks.
+>
+> #techhouse #vocals #songwriting #musicproduction #producertips
+
+## 27.01: «How to chop a vocal»
+Файл `voc-chop.mp4`, обложка `voc-chop-cover.jpg`. 128 BPM.
+
+> "Turn it up" is a boring line. Until you cut it.
+>
+> 1. Cut it into 3 pieces, one per word
+> 2. Change the order: UP, UP, TURN, UP
+> 3. Repeat the first sound of TURN 4 times
+> 4. Move pieces up and down: +5, -5, +7
+>
+> Do you chop by hand or let a sampler do it?
+>
+> Follow for more tips and tricks.
+>
+> #vocalchops #sampling #techhouse #musicproduction #producertips
+
+## 29.01: «How to make a dark club voice»
+Файл `voc-dark.mp4`, обложка `voc-dark-cover.jpg`. 130 BPM.
+
+> From elevator to basement in four steps.
+>
+> 1. Pitch the voice down 4 semitones
+> 2. Whisper the same words quietly under it
+> 3. Drive it until it bites
+> 4. Echo only the last word
+>
+> What should the voice say at 3 in the morning?
+>
+> Follow for more tips and tricks.
+>
+> #techno #vocals #sounddesign #musicproduction #producertips
+
+## 01.02: «One word, 5 sound effects»
+Файл `voc-word.mp4`, обложка `voc-word-cover.jpg`. 130 BPM.
+
+> You do not need an FX pack. You need one word.
+>
+> 1. Swell: big reverb, then reverse it
+> 2. Stutter: repeat the start, faster and faster
+> 3. Riser: the same repeats, pitched up
+> 4. Fall: slow it down like a tape
+> 5. Impact: pitch down 10, drive, big reverb
+>
+> Which one goes into your next track?
+>
+> Follow for more tips and tricks.
+>
+> #sounddesign #soundeffects #techno #musicproduction #producertips
