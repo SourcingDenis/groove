@@ -52,6 +52,8 @@ export class Midi {
   learning: string | null = null;
   /** last moved knob, for the screen */
   lastCC = '';
+  /** Ports that bring back what goes into Live, by name: Groove Link's own, which Groove does not listen to. */
+  echo: (name: string) => boolean = (name) => name === 'Groove';
   onChange: (() => void) | null = null;
 
   private access: MIDIAccess | null = null;
@@ -81,9 +83,9 @@ export class Midi {
       this.access = access;
       const attach = () => {
         const ins = [...access.inputs.values()];
-        this.inputs = ins.map((i) => i.name ?? 'MIDI');
+        this.inputs = ins.map((i) => i.name ?? 'MIDI').filter((n) => !this.echo(n));
         this.outputs = [...access.outputs.values()].map((o) => ({ id: o.id, name: o.name ?? 'MIDI' }));
-        for (const input of ins) input.onmidimessage = (ev) => { if (ev.data) this.handle(ev.data, ev.timeStamp); };
+        for (const input of ins) input.onmidimessage = (ev) => { if (ev.data && !this.echo(input.name ?? '')) this.handle(ev.data, ev.timeStamp); };
         this.changed();
       };
       attach();

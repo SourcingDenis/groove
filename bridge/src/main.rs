@@ -3,19 +3,23 @@
 //!   Groove over a WebSocket on this computer only.
 //! - On a Mac it is also a controller for Live: it serves a page to a phone on the same network and passes what is played on it
 //!   to a MIDI port of its own (`pad.rs`, `midi.rs`), and shows Live's clips with the help of a script in Live (`live.rs`).
+//! - Into the same port it plays Groove's own notes, sent ahead of time over the WebSocket (`play.rs`).
 //!
 //! The messages are described in README.md.
 
 mod live;
 mod midi;
 mod pad;
+mod play;
 
-use midi::Midi;
+use midi::{How, Midi};
+use play::Player;
 use rusty_link::{AblLink, SessionState};
 use serde_json::{json, Value};
 use std::io::ErrorKind;
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use tungstenite::handshake::server::{ErrorResponse, Request, Response};
@@ -37,6 +41,8 @@ struct Bridge {
     /// Pages connected now. The lock also keeps read-modify-write of the session in one piece.
     pages: Mutex<usize>,
     allowed: Vec<String>,
+    /// plays Groove's notes; None without a MIDI port
+    player: Option<Arc<Player>>,
 }
 
 impl Bridge {
@@ -126,9 +132,9 @@ impl Snapshot {
         self.bpm != old.bpm || self.peers != old.peers || self.playing != old.playing || (self.beat - expected).abs() > 0.001
     }
 
-    /// `ack`: the number of the page's last command this state already includes.
-    fn message(&self, ack: u64) -> Message {
-        let v = json!({ "t": "state", "bpm": self.bpm, "peers": self.peers, "playing": self.playing, "beat": self.beat, "at": self.at, "ack": ack });
+    /// `ack`: the number of the page's last command this state already includes. `midi`: where Groove's notes go, if anywhere.
+    fn message(&self, ack: u64, midi: Option<How>) -> Message {
+        let v = json!({ "t": "state", "bpm": self.bpm, "peers": self.peers, "playing": self.playing, "beat": self.beat, "at": self.at, "ack": ack, "midi": midi.map(How::name) });
         Message::text(v.to_string())
     }
 }
@@ -162,7 +168,18 @@ impl Drop for Seat<'_> {
     }
 }
 
+/// Lets go of what a page was playing however the connection ends.
+struct Quiet<'a>(&'a Player, u64);
+impl Drop for Quiet<'_> {
+    fn drop(&mut self) {
+        self.0.quiet(self.1);
+    }
+}
+
 fn serve(bridge: &Bridge, ws: &mut WebSocket<TcpStream>) -> Result<(), Error> {
+    static PAGES: AtomicU64 = AtomicU64::new(1);
+    let page = PAGES.fetch_add(1, Ordering::Relaxed);
+    let notes = bridge.player.as_deref().map(|p| Quiet(p, page));
     let mut seat: Option<Seat> = None;
     let mut ack = 0;
     let mut last: Option<(Snapshot, Instant)> = None;
@@ -181,6 +198,16 @@ fn serve(bridge: &Bridge, ws: &mut WebSocket<TcpStream>) -> Result<(), Error> {
                 Some("hello") if seat.is_none() => {
                     bridge.join(tempo_of(&v));
                     seat = Some(Seat(bridge));
+                }
+                Some("note" | "off") if seat.is_some() => {
+                    if let Some(Quiet(player, _)) = notes {
+                        player.take(page, &v, now);
+                    }
+                }
+                Some("quiet") if seat.is_some() => {
+                    if let Some(Quiet(player, _)) = notes {
+                        player.quiet(page);
+                    }
                 }
                 Some(cmd @ ("tempo" | "start" | "stop")) if seat.is_some() => {
                     match cmd {
@@ -206,7 +233,7 @@ fn serve(bridge: &Bridge, ws: &mut WebSocket<TcpStream>) -> Result<(), Error> {
         if seat.is_some() {
             let s = bridge.state();
             if last.as_ref().is_none_or(|(old, when)| when.elapsed() >= EVERY || s.differs(old)) {
-                ws.send(s.message(ack))?;
+                ws.send(s.message(ack, bridge.player.as_ref().map(|p| p.how())))?;
                 last = Some((s, Instant::now()));
             }
         }
@@ -243,16 +270,18 @@ const USAGE: &str = "groove-link [--port N] [--allow ORIGIN]... [--pad-port N] [
   --port N        port Groove connects to on this computer (17420; Groove expects that one)
   --allow ORIGIN  one more page that may connect, e.g. https://groove.example.com
 
-The controller for Live on a phone (a Mac):
-  --pad-port N    port the phone connects to (17421)
+Into Live (a Mac), from Groove and from a phone:
   --iac           send into the IAC bus of macOS, for a Live that does not list the “Groove” port
-  --print-midi    print the notes instead of sending them, to try the page anywhere
-  --no-pad        no controller
+  --print-midi    print the notes instead of sending them, to try it anywhere
+
+The controller for Live on a phone:
+  --pad-port N    port the phone connects to (17421)
+  --no-pad        no controller; Groove's notes still go to Live
   --no-open       do not open the page with the code
   --user-library DIR
                   Live's User Library, if it is not in Music/Ableton (for the script that shows Live's clips)";
 
-/// Where the controller's notes go.
+/// Where the notes go.
 #[derive(Debug, PartialEq, Eq)]
 enum Output {
     Port,
@@ -265,8 +294,10 @@ struct Options {
     port: u16,
     allowed: Vec<String>,
     pad_port: u16,
-    /// None: no controller
+    /// None: nothing to play into
     output: Option<Output>,
+    /// the phone's controller
+    pad: bool,
     open: bool,
     library: Option<PathBuf>,
 }
@@ -274,7 +305,7 @@ struct Options {
 fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
     // only a Mac gets a port Live can see
     let output = cfg!(target_os = "macos").then_some(Output::Port);
-    let mut o = Options { port: PORT, allowed: Vec::new(), pad_port: pad::PORT, output, open: true, library: live::user_library() };
+    let mut o = Options { port: PORT, allowed: Vec::new(), pad_port: pad::PORT, output, pad: true, open: true, library: live::user_library() };
     let number = |v: Option<String>, name: &str| v.and_then(|p| p.parse().ok()).ok_or(format!("{name} needs a number"));
     while let Some(a) = args.next() {
         match a.as_str() {
@@ -283,7 +314,7 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
             "--pad-port" => o.pad_port = number(args.next(), "--pad-port")?,
             "--iac" => o.output = Some(Output::Iac),
             "--print-midi" => o.output = Some(Output::Print),
-            "--no-pad" => o.output = None,
+            "--no-pad" => o.pad = false,
             "--no-open" => o.open = false,
             "--user-library" => o.library = Some(args.next().ok_or("--user-library needs a folder")?.into()),
             _ => return Err(USAGE.into()),
@@ -292,13 +323,17 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
     Ok(o)
 }
 
-/// The controller beside the Link bridge. Its failing leaves Link working.
-fn controller(bridge: Arc<Bridge>, output: Output, port: u16, open: bool, library: Option<PathBuf>) -> Result<(), String> {
-    let midi = match output {
+/// The MIDI that goes to Live.
+fn output_of(output: Output) -> Result<Midi, String> {
+    Ok(match output {
         Output::Port => midi::port("Groove")?,
         Output::Iac => midi::iac()?,
         Output::Print => Midi::printer(),
-    };
+    })
+}
+
+/// The controller beside the Link bridge. Its failing leaves Link working.
+fn controller(bridge: Arc<Bridge>, midi: Arc<Midi>, port: u16, open: bool, library: Option<PathBuf>) -> Result<(), String> {
     let listener = pad::listen(port).map_err(|e| format!("port {port} is not free ({e})"))?;
     let key = pad::secret(pad::key_file().as_deref())?;
     // Live's clips come from a script inside Live; without its port the rest of the controller still plays
@@ -320,15 +355,26 @@ fn controller(bridge: Arc<Bridge>, output: Output, port: u16, open: bool, librar
 }
 
 fn run() -> Result<(), String> {
-    let Options { port, allowed, pad_port, output, open, library } = options(std::env::args().skip(1))?;
+    let Options { port, allowed, pad_port, output, pad, open, library } = options(std::env::args().skip(1))?;
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port))
         .map_err(|e| format!("Port {port} is not free ({e}). Is Groove Link already running?"))?;
     let link = AblLink::new(120.0);
     link.enable_start_stop_sync(true);
-    let bridge = Arc::new(Bridge { link, pages: Mutex::new(0), allowed });
+    let midi = output.map(output_of).transpose().unwrap_or_else(|e| {
+        println!("Nothing goes to Live: {e}");
+        None
+    });
+    let midi = midi.map(Arc::new);
+    let player = midi.clone().map(|m| {
+        let player = Arc::new(Player::new(m));
+        let run = player.clone();
+        std::thread::spawn(move || run.run());
+        player
+    });
+    let bridge = Arc::new(Bridge { link, pages: Mutex::new(0), allowed, player });
     println!("Groove Link is running. In Groove: Settings > Ableton Link > Connect. Close this window to stop.");
-    if let Some(output) = output {
-        if let Err(e) = controller(bridge.clone(), output, pad_port, open, library) {
+    if let Some(midi) = midi.filter(|_| pad) {
+        if let Err(e) = controller(bridge.clone(), midi, pad_port, open, library) {
             println!("No controller for Live: {e}");
         }
     }
@@ -373,7 +419,9 @@ mod tests {
         assert_eq!(parse(&["--print-midi", "--pad-port", "5000"]).unwrap().pad_port, 5000);
         assert_eq!(parse(&["--print-midi"]).unwrap().output, Some(Output::Print));
         assert_eq!(parse(&["--iac", "--no-open"]).unwrap().output, Some(Output::Iac));
-        assert_eq!(parse(&["--no-pad"]).unwrap().output, None);
+        let no_pad = parse(&["--no-pad", "--print-midi"]).unwrap();
+        assert!(!no_pad.pad);
+        assert_eq!(no_pad.output, Some(Output::Print));
         assert_eq!(parse(&["--user-library", "/x"]).unwrap().library, Some("/x".into()));
         assert_eq!(parse(&[]).unwrap().output.is_some(), cfg!(target_os = "macos"));
         assert!(parse(&["--pad-port"]).is_err());

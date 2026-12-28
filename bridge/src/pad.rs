@@ -29,7 +29,7 @@ const HEAD_LIMIT: usize = 16 * 1024;
 
 pub struct Pad {
     bridge: Arc<Bridge>,
-    midi: Midi,
+    midi: Arc<Midi>,
     key: String,
     port: u16,
     /// the computer's name on the network, `something.local`
@@ -41,7 +41,7 @@ pub struct Pad {
 }
 
 impl Pad {
-    pub fn new(bridge: Arc<Bridge>, midi: Midi, key: String, port: u16, live: Arc<Live>, library: Option<PathBuf>) -> Self {
+    pub fn new(bridge: Arc<Bridge>, midi: Arc<Midi>, key: String, port: u16, live: Arc<Live>, library: Option<PathBuf>) -> Self {
         Pad { bridge, midi, key, port, host: local_name(), phones: AtomicUsize::new(0), live, library }
     }
 
@@ -404,7 +404,7 @@ fn play(pad: &Pad, ws: &mut WebSocket<Rewind>) -> Result<(), Error> {
         }
         let s = pad.bridge.state();
         if last.as_ref().is_none_or(|(old, when)| when.elapsed() >= EVERY || s.differs(old)) {
-            ws.send(s.message(0))?;
+            ws.send(s.message(0, None))?;
             last = Some((s, Instant::now()));
         }
         let news = pad.live.news(&mut seen);
@@ -570,8 +570,8 @@ mod tests {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
         let port = listener.local_addr().unwrap().port();
         let link = rusty_link::AblLink::new(120.0);
-        let bridge = Arc::new(Bridge { link, pages: Mutex::new(0), allowed: Vec::new() });
-        let pad = Arc::new(Pad::new(bridge, midi, KEY.into(), port, Arc::default(), None));
+        let bridge = Arc::new(Bridge { link, pages: Mutex::new(0), allowed: Vec::new(), player: None });
+        let pad = Arc::new(Pad::new(bridge, Arc::new(midi), KEY.into(), port, Arc::default(), None));
         let served = pad.clone();
         std::thread::spawn(move || serve(served, listener));
 

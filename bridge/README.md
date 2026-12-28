@@ -4,6 +4,7 @@ A small program that does for Groove what a browser cannot:
 
 - **Ableton Link.** Link is UDP multicast, out of a page's reach. The program joins the session and passes tempo, bar position and start / stop to Groove over a WebSocket on the same computer (`127.0.0.1:17420`). Ableton Live then counts Groove among its Link peers.
 - **A controller for Live (Mac).** It serves a page to your iPhone, with drum pads, a keyboard, knobs, an XY pad and scene buttons, and passes what you play to a MIDI port of its own, “Groove”, which Live lists like a hardware controller. With its remote script in Live the phone also shows Live's clips and launches them. Nothing is installed on the phone.
+- **Groove into Live (Mac).** What Groove plays in the browser on this computer goes into the same port, each track on a channel of its own, so Live's instruments can play it.
 
 ## Use
 
@@ -13,6 +14,14 @@ A small program that does for Groove what a browser cannot:
    - **Linux**: `tar xzf groove-link-linux.tar.gz && ./groove-link`
 2. In Groove (Chrome or Edge on this computer): Settings → Ableton Link → **Connect**, and allow access to the local network if asked.
 3. In Live: Settings → Link, Tempo & MIDI → **Link** on, and **Start Stop Sync** on to start and stop together.
+
+## Groove's notes (Mac)
+
+1. In Groove: Settings → Ableton Link → **Into Live** → *Play Groove's notes into Live*. It lists the channel of every track; drums can go together on channel 10, for one Drum Rack.
+2. In Live: Settings → Link, Tempo & MIDI → MIDI Ports → input **Groove**: turn on **Track**.
+3. On a MIDI track choose MIDI From **Groove** and the channel, and set **Monitor** to **In**.
+
+Groove's own synths and drums are silent meanwhile unless you untick it; samples and recordings still sound in Groove. Live adds a little delay of its own: *Send early, ms* makes up for it. Drums sit on the General MIDI keys (kick C1, snare D1, clap D#1, closed hat F#1, open hat A#1), slices go up from C1, as in Simpler.
 
 ## The controller (Mac)
 
@@ -54,8 +63,8 @@ If Live does not list “Groove”: turn on the IAC Driver in Audio MIDI Setup (
 | `--port N` | the port Groove connects to (17420) |
 | `--pad-port N` | the port the phone connects to (17421) |
 | `--iac` | send into the IAC bus instead of the “Groove” port |
-| `--print-midi` | print the notes instead of sending them, to try the controller on any system |
-| `--no-pad` | no controller |
+| `--print-midi` | print the notes instead of sending them, to try it on any system |
+| `--no-pad` | no controller; Groove's notes still go to Live |
 | `--no-open` | do not open the page with the code |
 | `--user-library DIR` | Live's User Library, if it was moved from `Music/Ableton` |
 
@@ -76,8 +85,11 @@ JSON. Times are Link's clock in microseconds (`at`), or the page's own (`c`).
 | `{t:"tempo", bpm, n}` | changes the tempo for everybody |
 | `{t:"start", at, play, n}` | Groove starts at `at`; alone, the bar starts there. `play`: the others start too |
 | `{t:"stop", n}` | everybody stops |
+| `{t:"note", ch, n, v, at, len}` | a note for the port, on channel `ch` (0–15), sent at `at`; it ends `len` µs later, or with an `off` when there is no `len` |
+| `{t:"off", ch, n, at}` | lets that note go at `at` |
+| `{t:"quiet"}` | drops what this page has waiting and lets go what it holds; the same happens when the page goes away |
 
-Program → page: `{t:"state", bpm, peers, playing, beat, at, ack}` on every change and five times a second. `beat` is where the session is at `at`, bars start at multiples of 4, and `ack` is the `n` of the last command it includes.
+Program → page: `{t:"state", bpm, peers, playing, beat, at, ack, midi}` on every change and five times a second. `beat` is where the session is at `at`, bars start at multiples of 4, `ack` is the `n` of the last command it includes, and `midi` says where notes go (`"port"`, `"iac"`, `"print"`, or `null`: nowhere).
 
 The phone's page talks to port 17421 (`/ws?k=<secret>`):
 

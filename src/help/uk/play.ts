@@ -144,6 +144,32 @@ export const play = {
     ],
   },
 
+  'to-live': {
+    title: 'Groove грає в Ableton Live',
+    summary: 'Ноти Groove ідуть просто в Live на вашому Mac, кожна доріжка на своєму каналі, тож ваш біт грають інструменти Live.',
+    keywords: 'ableton live midi вихід ноти канал drum rack groove link порт iac monitor тиша вимкнути затримка раніше запис arm',
+    blocks: [
+      p('З Groove Link на Mac усе, що грає Groove, іде ще й у його MIDI-порт «Groove», нота за нотою, тієї миті, коли звучить. Ви пишете біт у Groove, а грають його інструменти Live.'),
+      h('Налаштування'),
+      steps(
+        'Відкрийте Groove Link і підключіться до нього: Налаштування → [[Ableton Link]].',
+        'Увімкніть [[Play Groove’s notes into Live]]. Нижче видно, на якому каналі кожна доріжка.',
+        'У Live відкрийте Settings → Link, Tempo & MIDI і увімкніть Track для входу «Groove».',
+        'На MIDI-доріжці оберіть MIDI From: Groove і канал, поставте Monitor у In і покладіть на неї інструмент.',
+      ),
+      table(
+        ['[[All drums on channel 10, for one Drum Rack]]', 'Усі барабани йдуть на канал 10, кожен на своїй ноті General MIDI: kick C1, snare D1, clap D#1, closed hat F#1, open hat A#1.'],
+        ['[[Silence Groove’s own synths and drums]]', 'Їх чути лише з Live. Семпли й записи і далі грають у Groove.'],
+        ['[[Send early, ms]]', 'Live додає трохи власної затримки. Якщо Live запізнюється, збільшіть число.'],
+      ),
+      p('Щоб записати це, увімкніть Arm на доріжках у Live і натисніть там Record. Коли Link увімкнено в обох, такти збігаються. Щоб вони стартували разом, увімкніть тут [[Start and stop together]], а в Live — Start Stop Sync.'),
+      fix(
+        ['У Live нічого не приходить', 'Перевірте, що Groove Link запущений на цьому Mac, Monitor стоїть In, а доріжка слухає Groove на каналі, який показує Groove.'],
+        ['Кожна нота приходить двічі', 'Лишіть підключеною тільки одну вкладку Groove.'],
+      ),
+    ],
+  },
+
   projects: {
     title: 'Проєкти, посилання та експорт',
     summary: 'Де зберігаються біти, як надіслати біт і як отримати WAV або окремі доріжки.',

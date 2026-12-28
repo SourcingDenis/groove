@@ -53,7 +53,8 @@ export class Performer {
   down(id: string, track: number, notes: number[] = this.defaultNotes(track), vel = 0.9) {
     this.up(id);
     const at = this.moment(track);
-    const note = this.engine.noteOn(track, notes, vel);
+    // what a controller plays is not sent on: it can reach Live by itself, and might be Groove's own echo
+    const note = this.engine.noteOn(track, notes, vel, !id.startsWith('midi:'));
     const { take, written } = this.write(track, notes, vel, at);
     this.held.set(id, { note, take, played: written ? null : this.remember(track, notes, vel, at) });
   }

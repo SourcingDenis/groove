@@ -49,7 +49,18 @@ const NO_POSITION: PlayPosition = { step: -1, pos: -1, pattern: 0, bar: -1, g: -
 export { NO_POSITION };
 
 /** A note under a finger, from `noteOn` to `noteOff`. */
-export interface LiveNote { notes: number[]; voice: Voice | null; up: boolean }
+export interface LiveNote { notes: number[]; voice: Voice | null; up: boolean; end: (() => void) | null }
+/** A note on its way out of Groove: `time` on the audio clock (null: now), `len` in seconds (null: until it is let go). */
+export interface OutNote { track: number; notes: number[]; vel: number; time: number | null; len: number | null; tune?: number }
+/** Where the notes go besides Groove's own instruments (src/live/out.ts). */
+export interface NoteSink {
+  /** a note with no length of its own gives back what lets it go */
+  note(n: OutNote): (() => void) | null;
+  /** playing stopped: what waits is dropped, what sounds is let go */
+  quiet(): void;
+}
+/** a note that slides into the next one overlaps it by this much (steps), so a mono synth elsewhere glides too */
+const SLIDE_OVERLAP = 0.1;
 
 /** steps of count-in before a recording that starts from a stop */
 export const COUNT_IN = 16;
@@ -209,6 +220,11 @@ export class Engine {
   private startsAt: number | null = null;
   /** a hit is about to sound (for visuals); called on the draw clock, never from the audio callback */
   onHit: (track: number, vel: number) => void = () => {};
+  /** set while the notes also go to another program; never set on an engine that renders */
+  sink: NoteSink | null = null;
+  /** synths and drums are not heard, because what `sink` feeds plays them */
+  private silent = false;
+  private gates: Tone.Gain[] = [];
   /** every 16th while playing (not offline): its audio time, its length in seconds and the step since Play (for MIDI clock out) */
   onStep: ((time: number, stepSec: number, g: number) => void) | null = null;
   /** the transport stopped (for MIDI clock out) */
@@ -429,6 +445,7 @@ export class Engine {
 
   stop() {
     if (this.running && !this.offline) { this.onStopped?.(); this.lead?.stopped(); }
+    this.sink?.quiet();
     const now = Tone.now();
     this.voices.forEach((v) => { v.releaseHeld?.(now); v.hush?.(now); });
     this.liveVoices.forEach((v) => v?.hush?.(Tone.immediate()));
@@ -591,6 +608,16 @@ export class Engine {
     return performance.now() + (time - Tone.immediate() + this.outputLatency()) * 1000;
   }
 
+  /** Synths and drums fall silent here while another program plays them; samples and recordings stay. */
+  setSilent(on: boolean) {
+    this.silent = on;
+    this.gates.forEach((g, i) => g.gain.rampTo(this.gateOf(i), 0.02));
+  }
+
+  private gateOf(i: number): number {
+    return this.silent && this.heard().tracks[i]?.kind !== 'sampler' ? 0 : 1;
+  }
+
   /** Level 0..1 per track, for meters. */
   levels(): number[] {
     return this.meters.map((m) => {
@@ -679,6 +706,7 @@ export class Engine {
       // `immediate`, not `now`: `now` adds the sequencer's lookahead (100-150 ms), which a player hears as lag
       this.liveVoice(track)?.trigger(Tone.immediate() + LIVE_MARGIN, vel, notes);
       this.onHit(track, vel);
+      this.sink?.note({ track, notes, vel, time: null, len: this.stepSec() });
     } catch (e) {
       this.droppedHits++;
       console.warn('dropped hit', e);
@@ -711,9 +739,12 @@ export class Engine {
     }, 40);
   }
 
-  /** A key or pad goes down: a synth sounds until `noteOff`, drums and slices play their hit. */
-  noteOn(track: number, notes: number[], vel = 1): LiveNote {
-    const note: LiveNote = { notes, voice: null, up: false };
+  /**
+   * A key or pad goes down: a synth sounds until `noteOff`, drums and slices play their hit.
+   * `out` false: the note came from another device, and is not sent out again.
+   */
+  noteOn(track: number, notes: number[], vel = 1, out = true): LiveNote {
+    const note: LiveNote = { notes, voice: null, up: false, end: null };
     const start = () => {
       try {
         const voice = this.liveVoice(track);
@@ -724,6 +755,7 @@ export class Engine {
           note.voice = voice;
         } else voice?.trigger(at, vel, notes);
         this.onHit(track, vel);
+        if (out) note.end = this.sink?.note({ track, notes, vel, time: null, len: note.up ? this.stepSec() : null }) ?? null;
       } catch (e) {
         this.droppedHits++;
         console.warn('dropped hit', e);
@@ -738,6 +770,7 @@ export class Engine {
     if (note.up) return;
     note.up = true;
     note.voice?.lift?.(Tone.immediate() + LIVE_MARGIN, note.notes);
+    note.end?.();
   }
 
   /** Whether a held note still sounds from the track's voice: a sound that needed another voice has let it go. */
@@ -880,6 +913,7 @@ export class Engine {
           const at = Math.max(start + e.time, Tone.immediate() + 0.005);
           try {
             this.voices[lane.track]?.trigger(at, e.vel, e.notes, { slide: e.slide, gate: e.gate });
+            this.sink?.note({ track: lane.track, notes: e.notes, vel: e.vel, time: at, len: e.gate ?? 60 / state.bpm / 4 });
             if (!this.offline) this.draw(() => this.onHit(lane.track, e.vel), at);
           } catch (err) {
             this.droppedHits++;
@@ -1110,9 +1144,12 @@ export class Engine {
     this.voices = p.tracks.map((t, i) => this.makeVoice(i, t));
     this.voicePreset = p.tracks.map(voiceSig);
     this.voiceRing = p.tracks.map(ringOf);
-    this.voices.forEach((v) => {
+    this.voices.forEach((v, i) => {
       const strip = new Strip();
-      const ch = strip.output.connect(dry);
+      // the meter listens before the gate: a track that Live plays still shows that it is playing
+      const gate = new Tone.Gain(this.gateOf(i));
+      strip.output.connect(gate);
+      gate.connect(dry);
       const swell = new Tone.Gain(1).connect(strip.input);
       const input = new Tone.Gain(1).connect(swell);
       this.swells.push(swell);
@@ -1122,9 +1159,10 @@ export class Engine {
       const meter = new Tone.Meter({ smoothing: 0.8 });
       this.inputs.push(input);
       this.chains.push(this.makeChain(p.tracks[this.inputs.length - 1].devices, v.node, input));
-      ch.connect(a);
-      ch.connect(b);
-      ch.connect(meter);
+      gate.connect(a);
+      gate.connect(b);
+      strip.output.connect(meter);
+      this.gates.push(gate);
       this.channels.push(strip);
       this.sendA.push(a);
       this.sendB.push(b);
@@ -1190,13 +1228,14 @@ export class Engine {
     this.scopeTap = undefined;
     this.voices.forEach((v) => v.dispose());
     this.liveVoices.forEach((v) => v?.dispose());
-    [...this.channels, ...this.inputs, ...this.swells, ...this.lfos.flat().flatMap((l) => [l.wave, l.depth]), ...this.sendA, ...this.sendB, ...this.peakTaps, ...this.meters, ...this.nodes].forEach((n) => n.dispose());
+    [...this.channels, ...this.gates, ...this.inputs, ...this.swells, ...this.lfos.flat().flatMap((l) => [l.wave, l.depth]), ...this.sendA, ...this.sendB, ...this.peakTaps, ...this.meters, ...this.nodes].forEach((n) => n.dispose());
     if (this.built) { this.bus.dispose(); this.reverb.dispose(); }
     this.chains.forEach((c) => this.disposeChain(c));
     this.chains = [];
     this.voices = [];
     this.liveVoices = [];
     this.channels = [];
+    this.gates = [];
     this.inputs = [];
     this.pumped.clear();
     this.swells = [];
@@ -1626,6 +1665,11 @@ export class Engine {
           const gate = long ? trig.len * stepSeconds * 0.98 : undefined;
           if (long && trig.legato) this.holdUntil[trig.track] = time + trig.len * stepSeconds;
           this.voices[trig.track]?.trigger(at, vel, h.notes, { params, slide: trig.slide && k === 0, hold: trig.legato, gate });
+          if (this.sink) {
+            const one = hits[n].length === 1 && track.arp === 'off';
+            const steps = (one ? trig.len : 1 / hits[n].length) + (one && trig.legato ? SLIDE_OVERLAP : 0);
+            this.sink.note({ track: trig.track, notes: h.notes, vel, time: at, len: steps * stepSeconds, tune: params?.tune });
+          }
           if (track.kind === 'kick' && !onBeat) this.duck(at, project, stepSeconds);
           if (!this.offline) this.draw(() => this.onHit(trig.track, vel), at);
         } catch (e) {

@@ -144,6 +144,32 @@ export const play = {
     ],
   },
 
+  'to-live': {
+    title: 'Groove plays into Ableton Live',
+    summary: 'Groove’s notes go straight into Live on your Mac, each track on a channel of its own, so Live’s instruments play your beat.',
+    keywords: 'ableton live midi out notes channel drum rack groove link port iac monitor silence mute latency early record arm',
+    blocks: [
+      p('With Groove Link on a Mac, what Groove plays also goes into its MIDI port, “Groove”, note by note, at the moment it is heard. You write the beat in Groove and Live’s instruments play it.'),
+      h('Set it up'),
+      steps(
+        'Open Groove Link and connect to it in Settings → [[Ableton Link]].',
+        'Turn on [[Play Groove’s notes into Live]]. Below it you see which channel each track is on.',
+        'In Live open Settings → Link, Tempo & MIDI and turn on Track for the input “Groove”.',
+        'On a MIDI track choose MIDI From: Groove and the channel, set Monitor to In, and put an instrument on it.',
+      ),
+      table(
+        ['[[All drums on channel 10, for one Drum Rack]]', 'Every drum comes on channel 10, on its General MIDI key: kick C1, snare D1, clap D#1, closed hat F#1, open hat A#1.'],
+        ['[[Silence Groove’s own synths and drums]]', 'Only Live is heard for them. Samples and recordings still sound in Groove.'],
+        ['[[Send early, ms]]', 'Live adds a little delay of its own. If Live sounds late, raise the number.'],
+      ),
+      p('To record it, arm the tracks in Live and press Record there. With Link on in both, the bars match. To have them start together, turn on [[Start and stop together]] here and Start Stop Sync in Live.'),
+      fix(
+        ['Nothing arrives in Live', 'Check that Groove Link runs on this Mac, that Monitor is In, and that the track listens to Groove on the channel Groove shows.'],
+        ['Every note arrives twice', 'Keep only one Groove tab connected.'],
+      ),
+    ],
+  },
+
   projects: {
     title: 'Projects, sharing and export',
     summary: 'Where beats are kept, how to send one, and how to get a WAV or separate tracks.',

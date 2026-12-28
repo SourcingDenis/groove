@@ -14,10 +14,11 @@
   import MidiPanel from './MidiPanel.svelte';
   import Sheet from './Sheet.svelte';
   import type { Link } from '../live/link';
+  import type { LiveOut } from '../live/out';
   import { Midi } from '../live/midi';
 
-  interface Props { project: Project; engine: Engine; midi: Midi; midiVersion: number; link: Link; linkVersion: number; onTour: () => void; onClose: () => void }
-  let { project, engine, midi, midiVersion, link, linkVersion, onTour, onClose }: Props = $props();
+  interface Props { project: Project; engine: Engine; midi: Midi; midiVersion: number; link: Link; linkVersion: number; liveOut: LiveOut; onTour: () => void; onClose: () => void }
+  let { project, engine, midi, midiVersion, link, linkVersion, liveOut, onTour, onClose }: Props = $props();
 
   let pwa = $state<PwaState>({ update: false, canInstall: false, installed: false });
   $effect(() => onPwa((s) => (pwa = s)));
@@ -73,7 +74,7 @@
     <MidiPanel {midi} version={midiVersion} {project} />
   {/if}
 
-  <LinkPanel {link} version={linkVersion} computer={finePointer} />
+  <LinkPanel {link} out={liveOut} tracks={project.tracks} version={linkVersion} computer={finePointer} />
 
   {#if finePointer}
     <div class="card">

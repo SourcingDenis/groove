@@ -72,6 +72,7 @@
   import { keyAction, noteTarget, notesFor } from '../live/input';
   import { byKeyboard, installFocusWatch, keyScope } from './keys';
   import { Link } from '../live/link';
+  import { LiveOut } from '../live/out';
   import { Midi } from '../live/midi';
   import { arrBars, loopBetween, validLoop } from '../arrangement';
   import { blobToWav, renderProject, renderSeconds, renderStems } from '../export/render';
@@ -355,7 +356,13 @@
   const link = new Link({ store, engine });
   let linkVersion = $state(0);
   midi.onChange = () => { midiVersion++; if (midi.sync === 'follow') link.disable(); };
-  link.onChange = () => { linkVersion++; if (link.on && midi.sync === 'follow') midi.setSync('internal'); };
+  const liveOut = new LiveOut({ engine, store, link });
+  link.onChange = () => { linkVersion++; liveOut.sync(); if (link.on && midi.sync === 'follow') midi.setSync('internal'); };
+  liveOut.onChange = () => linkVersion++;
+  liveOut.onSilent = () => notify(tl('Groove’s synths and drums now sound in Live.'), 4000);
+  // through the IAC bus what Groove sends comes straight back in
+  midi.echo = (name) => name === 'Groove' || (liveOut.active && link.midi === 'iac' && /\bIAC\b/i.test(name));
+  liveOut.sync();
 
   function setRec(on: boolean) {
     rec = on;
@@ -1134,7 +1141,7 @@
 {#if sheet === 'project'}
   <ProjectSheet {project} {library} {libVersion} store={desktop ? store : undefined} onNew={() => openGuide(true)} onGuide={() => openGuide(false)} onAll={showProjects} onClose={() => (sheet = null)} />
 {:else if sheet === 'settings'}
-  <SettingsSheet {project} {engine} {midi} {midiVersion} {link} {linkVersion} onTour={() => { if (home) showProject(); startTour('full'); }} onClose={() => (sheet = null)} />
+  <SettingsSheet {project} {engine} {midi} {midiVersion} {link} {linkVersion} {liveOut} onTour={() => { if (home) showProject(); startTour('full'); }} onClose={() => (sheet = null)} />
 {:else if sheet === 'history'}
   <HistorySheet {project} {store} {engine} {playing} onToggle={toggle} onClose={() => (sheet = null)} />
 {:else if sheet === 'account'}

@@ -173,6 +173,7 @@ export function features(): Feature[] {
         { t: tl('Motion'), d: tl('Tilt the phone to move the effect, knock on it to hit a drum, shake it to mutate the sound.') },
         { t: tl('Visuals'), d: tl('Pictures that move with the music: Groove’s, or anything the computer or an audio input plays. A clean window for the projector.') },
         { t: tl('MIDI'), d: tl('Play notes from a controller, learn knobs, send or follow a tempo clock.') },
+        { t: tl('Into Ableton Live'), d: tl('On a Mac, Groove Link plays Groove’s notes straight into Live, a channel per track, and turns your iPhone into a controller for it.') },
       ],
       where: [tl('Pads')],
       phone: [tl('Pads')],

@@ -231,6 +231,7 @@ version = "0.1.0"
 dependencies = [
  "coremidi",
  "getrandom",
+ "libc",
  "qrcode",
  "rusty_link",
  "serde_json",
