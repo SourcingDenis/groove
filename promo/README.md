@@ -15,3 +15,12 @@ promo/reels/make.sh draw                                       # sound, frames, 
 ```
 
 `six` takes its sound from the WAVs of all six beats. `reels/takes.cjs` writes `takes.json`, the real takes shown in `keep`. Post texts: `captions.md`.
+
+The "how to" reels (`how-bass`, `how-drums`, `how-sidechain`, `how-swing`, `how-drop`) teach one thing each. Their beats are written by hand in `beats/howto.js`, a scene per step of the lesson, and `reels/howto.js` draws the drum machine from the same steps.
+
+```sh
+node promo/beats/render.cjs how-bass                           # how-swing also needs how-robot, the same drums without a feel
+promo/reels/stems.sh how-bass                                  # the stems its score asks for
+promo/reels/make.sh how-bass
+node promo/reels/rec.cjs how-bass cover 655                    # the picture for the profile, in promo/out/frames/how-bass
+```
