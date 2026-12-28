@@ -74,6 +74,9 @@
   import { Performer } from '../live/perform';
   import { keyAction, noteTarget, notesFor } from '../live/input';
   import { byKeyboard, installFocusWatch, keyScope } from './keys';
+  import { feel, setDraw, setFeel, setNotes } from './feel.svelte';
+  import KeysSheet from './KeysSheet.svelte';
+  import { MAX_TRACKS, type NewTrack } from '../tracks';
   import { Link } from '../live/link';
   import { LiveOut } from '../live/out';
   import { Midi } from '../live/midi';
@@ -218,7 +221,7 @@
     visuals = !(visuals && section === 'perform');
     section = 'perform';
   }
-  let sheet = $state<'project' | 'settings' | 'account' | 'history' | 'release' | null>(null);
+  let sheet = $state<'project' | 'settings' | 'account' | 'history' | 'release' | 'keys' | null>(null);
   // the generator, opened from Steps or Clips on a track
   let genFor = $state<number | null>(null);
   // Generate makes new clips; a clip that has notes gets Develop, under the steps or the roll
@@ -317,15 +320,30 @@
   onMount(() => installFocusWatch(document));
   /** Space went down as Play: the button that has the focus must not be pressed by its release */
   let spaceDown = false;
+  /** Live: a key held down does its thing only until it is let go. What to do then, by key. */
+  const LATCH_MS = 500;
+  const held = new Map<string, { at: number; back: () => void }>();
+  /** Does it now, and again on release if the key was held. */
+  function latch(e: KeyboardEvent, fn: () => void) {
+    fn();
+    if (feel.live) held.set(e.code, { at: e.timeStamp, back: fn });
+  }
   function onKeyUp(e: KeyboardEvent) {
+    const h = held.get(e.code);
+    held.delete(e.code);
+    if (h && e.timeStamp - h.at > LATCH_MS) h.back();
     if (e.code === 'Space' && spaceDown) { spaceDown = false; e.preventDefault(); }
     performer.up(`key:${e.code}`);
   }
   function onKey(e: KeyboardEvent) {
     const el = e.target as HTMLElement | null;
-    if (home || guide || editing || touring || help.open !== null || sheet === 'project' || sheet === 'account' || sheet === 'history' || sheet === 'release') return; // the step editor, the tour and these sheets have their own keys
-    const a = keyAction(e);
+    if (home || guide || editing || touring || help.open !== null || sheet === 'project' || sheet === 'account' || sheet === 'history' || sheet === 'release' || sheet === 'keys') return; // the step editor, the tour and these sheets have their own keys
+    const a = keyAction(e, { notes: feel.notes, live: feel.live && desktop });
     if (!a) return;
+    // from anywhere, a text field too: the browser would offer to save the page
+    if (a.type === 'save') { e.preventDefault(); if (!e.repeat) void saveNow(); return; }
+    // the timeline loops the block that is selected there
+    if (a.type === 'loop' && section === 'arrange') return;
     // the settings, the generator or a list has the focus: letters are not notes there, but play and undo always work
     const over = sheet !== null || genFor !== null;
     const scope = keyScope(el, byKeyboard(), over);
@@ -334,6 +352,11 @@
     if (scope === 'space') el?.blur();
     if ((over || el?.tagName === 'SELECT') && a.type !== 'play' && a.type !== 'undo' && a.type !== 'redo') return;
     if (!over && el?.closest?.('dialog')) return;
+    if (a.type === 'view') {
+      // once the focus was moved with the keyboard, Tab goes on moving it
+      if (byKeyboard()) return;
+      e.stopPropagation();
+    }
     if (a.type === 'play') spaceDown = true;
     if (e.repeat && a.type !== 'undo' && a.type !== 'redo') { e.preventDefault(); return; }
     e.preventDefault();
@@ -343,6 +366,25 @@
       case 'redo': store.redo(); break;
       case 'rec': void toggleRec(); break;
       case 'capture': capture(); break;
+      case 'continue': void goOn(); break;
+      case 'notekeys': toggleNoteKeys(); break;
+      case 'metro': latch(e, toggleMetro); break;
+      case 'draw': latch(e, () => setDraw(!feel.draw)); break;
+      case 'solo': { const t = gridTrack; latch(e, () => store.toggleSolo(t)); break; }
+      case 'mute': { const t = a.track ?? gridTrack; if (project.tracks[t]) latch(e, () => store.toggleMute(t)); break; }
+      case 'keys': sheet = 'keys'; break;
+      case 'settings': sheet = 'settings'; break;
+      case 'quantize': store.quantize([{ pattern: project.current, track: gridTrack }], 1); break;
+      case 'view': latch(e, switchView); break;
+      case 'saveas': void saveCopy(); break;
+      case 'open': sheet = 'project'; break;
+      case 'new': void newProject(); break;
+      case 'export': if (!busy) void renderSong(); break;
+      case 'loop': toggleLoop(); break;
+      case 'track': addTrack(a.kind); break;
+      case 'launchquant': store.setQuant(a.steps); break;
+      case 'recsong': void toggleRecArr(true); break;
+      case 'tosong': if (project.arr.length) store.setMode('arrangement'); break;
       case 'octave': playOctave = Math.min(7, Math.max(0, playOctave + a.delta)); break;
       case 'pad': if (project.tracks[a.track]) performer.down(`key:${e.code}`, a.track); break;
       case 'note': {
@@ -353,6 +395,52 @@
         break;
       }
     }
+  }
+
+  // --- what the keys do beyond the transport ---
+  async function saveNow() {
+    await library.flush();
+    notify(tl('Saved. Groove also saves by itself after every change.'), 2500);
+  }
+  async function saveCopy() {
+    await library.duplicate(tl('{name} copy', { name: library.current?.name ?? '' }));
+    notify(tl('Now you are in a copy: {name}', { name: library.current?.name ?? '' }));
+  }
+  async function newProject() {
+    await library.create(tl('Beat {n}', { n: (await library.list()).length + 1 }));
+    showProject();
+  }
+  function addTrack(kind: NewTrack) {
+    if (project.tracks.length >= MAX_TRACKS) { notify(tl('Up to {n} tracks.', { n: MAX_TRACKS })); return; }
+    store.addTrack(kind);
+    pickTrack(project.tracks.length - 1);
+    view = melodic(gridTrack) ? 'roll' : 'grid';
+  }
+  function toggleNoteKeys() {
+    performer.upAll();
+    setNotes(!feel.notes);
+    notify(feel.notes ? tl('Letters play notes. With Shift they are commands.') : tl('Letters are commands: S solo, O metronome.'), 2500);
+  }
+  function switchView() {
+    section = section === 'arrange' ? 'create' : 'arrange';
+    visuals = false;
+    feel.pane = 'clips';
+  }
+  let recArr = $state(false);
+  /** Launches are written onto the timeline while this is on. `start`: from a stop it also starts playing. */
+  async function toggleRecArr(start = false) {
+    recArr = !recArr;
+    engine.setArrangementRecord(recArr);
+    if (recArr && project.mode === 'arrangement') store.setMode('session');
+    if (recArr && start && !engine.isPlaying) await toggle();
+  }
+  /** the bar the song was in last: Shift + Space goes on from it */
+  let lastBar = 0;
+  async function goOn() {
+    if (engine.isPlaying || project.mode !== 'arrangement') { await toggle(); return; }
+    engine.songFrom = lastBar;
+    await toggle();
+    engine.songFrom = songFrom; // the marker on the timeline stays
   }
 
   // --- Web MIDI (Chrome, Edge, Android; not iOS): notes, mapped knobs, clock ---
@@ -626,6 +714,7 @@
   });
   engine.onPosition = (p) => {
     pos = p;
+    if (p.bar >= 0) lastBar = p.bar;
     queued = engine.queuedPattern;
     // a clip launched while stopped starts the transport from inside the engine
     playing = engine.isPlaying;
@@ -865,14 +954,15 @@
   const playingPattern = $derived(playing ? pos.pattern : -1);
 </script>
 
-<svelte:window onhashchange={() => { if (!libraryReady) return; if (toStart()) openGuide(true); else if (madeThere()) void openFirstBeat(); }} onkeydowncapture={onKey} onkeyupcapture={onKeyUp} onblur={() => performer.upAll()} />
+<svelte:window onhashchange={() => { if (!libraryReady) return; if (toStart()) openGuide(true); else if (madeThere()) void openFirstBeat(); }} onkeydowncapture={onKey} onkeyupcapture={onKeyUp} onblur={() => { performer.upAll(); held.clear(); }} />
 
 {#snippet clipsPane()}
     <SessionView {project} {store} {engine} {pos} {playing} onEdit={editClip} onSelect={editClip} selTrack={gridTrack} />
 {/snippet}
 
 {#snippet arrangePane()}
-    <div class="arr" data-tour="arr-switch"><ArrangementView {project} {store} {engine} {pos} {playing} {songFrom} onSongFrom={setSongFrom} onPlayFrom={(b) => void playFrom(b)} /></div>
+    <div class="arr" data-tour="arr-switch"><ArrangementView {project} {store} {engine} {pos} {playing} {songFrom} onSongFrom={setSongFrom} onPlayFrom={(b) => void playFrom(b)}
+      {recArr} onRecArr={() => void toggleRecArr()} onLoop={toggleLoop} selTrack={gridTrack} onTrack={(t) => { if (desktop) pickTrack(t); }} /></div>
 {/snippet}
 
 <!-- the clip editor's bar on a wide screen: one row, shared by the steps and the roll -->
@@ -995,7 +1085,7 @@
 {/snippet}
 
 {#snippet mixerPane()}
-    <MixerPage {project} {store} {engine} {playing} />
+    <MixerPage {project} {store} {engine} {playing} selTrack={gridTrack} onTrack={desktop ? pickTrack : undefined} />
 {/snippet}
 
 {#snippet performPane()}
@@ -1029,6 +1119,9 @@
     musicKey={project.key}
     {loopOn}
     {metro}
+    noteKeys={feel.notes}
+    onNoteKeys={desktop ? toggleNoteKeys : undefined}
+    onKeys={desktop ? () => (sheet = 'keys') : undefined}
     {canUndo}
     {canRedo}
     recNotes={rec}
@@ -1177,6 +1270,14 @@
   </div>
 {/if}
 
+{#if desktop && !feel.chosen && !home && !guide && !touring && !welcome && sheet === null && !shared && !updateReady && !notice && !failure}
+  <div class="update offer" role="region" aria-label={tl('Mouse and keys')}>
+    <span>{tl('Used to Ableton Live? Groove can take its mouse and keys.')}</span>
+    <button onclick={() => { setFeel('live'); sheet = 'keys'; }}>{tl('As in Ableton Live')}</button>
+    <button onclick={() => setFeel('groove')}>{tl('No, thanks')}</button>
+  </div>
+{/if}
+
 {#if updateReady && !playing}
   <div class="update" role="status">
     <span>{tl('A new version is available')}</span>
@@ -1187,7 +1288,9 @@
 {#if sheet === 'project'}
   <ProjectSheet {project} {library} {libVersion} store={desktop ? store : undefined} onNew={() => openGuide(true)} onGuide={() => openGuide(false)} onAll={showProjects} onClose={() => (sheet = null)} />
 {:else if sheet === 'settings'}
-  <SettingsSheet {project} {engine} {midi} {midiVersion} {link} {linkVersion} {liveOut} onTour={() => { if (home) showProject(); startTour('full'); }} onClose={() => (sheet = null)} />
+  <SettingsSheet {project} {engine} {midi} {midiVersion} {link} {linkVersion} {liveOut} onTour={() => { if (home) showProject(); startTour('full'); }} onKeys={() => (sheet = 'keys')} onClose={() => (sheet = null)} />
+{:else if sheet === 'keys'}
+  <KeysSheet onClose={() => (sheet = null)} />
 {:else if sheet === 'history'}
   <HistorySheet {project} {store} {engine} {library} {playing} onToggle={toggle} onClose={() => (sheet = null)} />
 {:else if sheet === 'release'}
@@ -1233,6 +1336,7 @@
   /* on a narrow phone the message wraps, never the buttons: squeezed, their words ran over the edge */
   .update span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .update button { flex: none; }
+  .offer { max-width: 620px; bottom: 14px; }
   .veil { position: fixed; inset: 0; z-index: 40; background: var(--surface-0); }
   .back { align-self: flex-start; }
   .ce-track { font-weight: 600; max-width: 12em; }

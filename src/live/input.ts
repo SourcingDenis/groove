@@ -10,7 +10,34 @@ export type KeyAction =
   | { type: 'capture' }
   | { type: 'octave'; delta: number }
   | { type: 'pad'; track: number }
-  | { type: 'note'; semitone: number };
+  | { type: 'note'; semitone: number }
+  /** play from where the song stopped */
+  | { type: 'continue' }
+  /** letters play notes, or are commands */
+  | { type: 'notekeys' }
+  | { type: 'metro' }
+  | { type: 'draw' }
+  /** of the selected track, or of the track with this number */
+  | { type: 'solo' }
+  | { type: 'mute'; track?: number }
+  | { type: 'keys' }
+  | { type: 'save' }
+  | { type: 'settings' }
+  | { type: 'quantize' }
+  // --- the rest only when the keys are Live's: a browser uses them for something else ---
+  | { type: 'view' }
+  | { type: 'saveas' }
+  | { type: 'open' }
+  | { type: 'new' }
+  | { type: 'export' }
+  | { type: 'loop' }
+  | { type: 'track'; kind: 'sampler' | 'lead' }
+  | { type: 'launchquant'; steps: number }
+  | { type: 'recsong' }
+  | { type: 'tosong' };
+
+/** `notes`: letters play notes, and a command letter needs Shift; `live`: the keys of Ableton Live that a browser has a use of its own for. */
+export interface KeyMode { notes: boolean; live: boolean }
 
 /** A-K row are the white keys, W E T Y U O the black ones, like most music software. */
 const PIANO: Record<string, number> = {
@@ -26,38 +53,125 @@ export function typing(el: { tagName: string; type?: string; isContentEditable?:
   return el.tagName === 'INPUT' && !['range', 'checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'color'].includes(el.type ?? 'text');
 }
 
-export function keyAction(e: KeyLike): KeyAction | null {
+/** Single letters that are commands, as in Live: plain when the letters play no notes, else with Shift. */
+const LETTERS: Record<string, KeyAction> = { KeyS: { type: 'solo' }, KeyO: { type: 'metro' } };
+/** Live's keys with Ctrl/⌘. Tabs and windows (N, T) reach a page only when Groove is installed as an app. */
+const LIVE_MOD: Record<string, KeyAction> = {
+  KeyO: { type: 'open' }, KeyN: { type: 'new' }, KeyL: { type: 'loop' }, KeyT: { type: 'track', kind: 'sampler' },
+  Digit8: { type: 'launchquant', steps: 4 }, Digit9: { type: 'launchquant', steps: 16 }, Digit0: { type: 'launchquant', steps: 1 },
+};
+const LIVE_MOD_SHIFT: Record<string, KeyAction> = {
+  KeyS: { type: 'saveas' }, KeyR: { type: 'export' }, KeyT: { type: 'track', kind: 'lead' }, F9: { type: 'rec' },
+};
+
+export function keyAction(e: KeyLike, mode: KeyMode = { notes: true, live: false }): KeyAction | null {
   const mod = e.ctrlKey || e.metaKey;
   if (mod && e.code === 'KeyZ') return { type: e.shiftKey ? 'redo' : 'undo' };
   if (mod && e.code === 'KeyY') return { type: 'redo' };
-  if (mod || e.altKey) return null;
-  if (e.code === 'Space') return { type: 'play' };
+  if (e.altKey) return null;
+  if (mod) {
+    if (!e.shiftKey && e.code === 'KeyS') return { type: 'save' };
+    if (!e.shiftKey && e.code === 'Comma') return { type: 'settings' };
+    if (!e.shiftKey && e.code === 'KeyU') return { type: 'quantize' };
+    return (mode.live && (e.shiftKey ? LIVE_MOD_SHIFT : LIVE_MOD)[e.code]) || null;
+  }
+  if (mode.live) {
+    const f = /^F([1-8])$/.exec(e.code);
+    if (f && !e.shiftKey) return { type: 'mute', track: +f[1] - 1 };
+    if (e.code === 'F9') return { type: 'recsong' };
+    if (e.code === 'F10') return { type: 'tosong' };
+    if (e.code === 'Tab' && !e.shiftKey) return { type: 'view' };
+  }
+  if (e.code === 'Space') return { type: e.shiftKey ? 'continue' : 'play' };
+  if (e.code === 'Slash' && e.shiftKey) return { type: 'keys' };
+  if (e.code === 'KeyM') return { type: 'notekeys' };
+  if (e.code === 'KeyB') return { type: 'draw' };
+  if (e.code === 'Digit0') return { type: 'mute' };
+  if (e.code in LETTERS && (e.shiftKey || !mode.notes)) return LETTERS[e.code];
   if (e.code === 'KeyR') return { type: 'rec' };
   if (e.code === 'KeyC') return { type: 'capture' };
-  if (e.code === 'KeyZ') return { type: 'octave', delta: -1 };
-  if (e.code === 'KeyX') return { type: 'octave', delta: 1 };
   const digit = /^Digit([1-9])$/.exec(e.code);
   if (digit) return { type: 'pad', track: +digit[1] - 1 };
+  if (!mode.notes) return null;
+  if (e.code === 'KeyZ') return { type: 'octave', delta: -1 };
+  if (e.code === 'KeyX') return { type: 'octave', delta: 1 };
   if (e.code in PIANO) return { type: 'note', semitone: PIANO[e.code] };
   return null;
 }
 
-export const SHORTCUTS: [string, string][] = [
-  ['Space', 'play / stop'],
-  ['A W S E D F T G Y H U J K', 'notes (like piano keys)'],
-  ['Z / X', 'octave down / up'],
-  ['1 – 8', 'track pads'],
-  ['R', 'record notes (REC)'],
-  ['C', 'capture what you just played'],
-  ['Ctrl/⌘ + Z', 'undo'],
-  ['Ctrl/⌘ + Y', 'redo'],
-  ['Ctrl/⌘ + Shift + Z', 'redo'],
-  ['Ctrl/⌘ + A C X V', 'notes and steps: select all, copy, cut, paste'],
-  ['Ctrl/⌘ + D', 'notes and steps: duplicate'],
-  ['2 × click', 'knob, slider, fader: back to default'],
-  ['Shift + drag', 'knob, slider, fader: fine moves'],
-  ['← → ↑ ↓', 'notes and steps: move (piano roll with Shift: length)'],
-  ['Delete', 'delete the selected notes or steps'],
+/** `live`: works only when the mouse and keys are set to Ableton Live. `Mod` is ⌘ on a Mac, Ctrl elsewhere. */
+export interface Shortcut { keys: string; what: string; live?: true }
+export const SHORTCUTS: { title: string; list: Shortcut[] }[] = [
+  { title: 'Transport', list: [
+    { keys: 'Space', what: 'Play / stop' },
+    { keys: 'Shift + Space', what: 'Go on from where the song stopped' },
+    { keys: 'R', what: 'Record notes' },
+    { keys: 'C', what: 'Capture what you just played' },
+    { keys: 'O', what: 'Metronome' },
+    { keys: 'F9', what: 'Record launches into the arrangement', live: true },
+    { keys: 'F10', what: 'Back to the arrangement', live: true },
+    { keys: 'Mod + 8 / 9 / 0', what: 'Clips start on: a beat / a bar / at once', live: true },
+  ] },
+  { title: 'Playing by hand', list: [
+    { keys: 'M', what: 'Letters play notes: on / off' },
+    { keys: 'A W S E D F T G Y H U J K', what: 'Notes, like piano keys' },
+    { keys: 'Z / X', what: 'Octave down / up' },
+    { keys: '1 – 9', what: 'Pad of that track' },
+  ] },
+  { title: 'Tracks', list: [
+    { keys: 'S', what: 'Solo the selected track' },
+    { keys: '0', what: 'Mute the selected track' },
+    { keys: 'F1 – F8', what: 'Mute tracks 1–8', live: true },
+    { keys: 'Mod + R', what: 'Rename the selected track', live: true },
+    { keys: 'Mod + Shift + T', what: 'New melodic track (in the installed app)', live: true },
+    { keys: 'Mod + T', what: 'New sampler track (in the installed app)', live: true },
+  ] },
+  { title: 'Clips', list: [
+    { keys: '← → ↑ ↓', what: 'Choose a clip or a scene' },
+    { keys: 'Enter', what: 'Launch it' },
+    { keys: 'Mod + Enter', what: 'Stop its track' },
+    { keys: 'Mod + C / X / V', what: 'Copy, cut, paste' },
+    { keys: 'Mod + D', what: 'Duplicate' },
+    { keys: 'Delete', what: 'Delete' },
+    { keys: 'Mod + Shift + M', what: 'New empty clip', live: true },
+    { keys: 'Mod + Shift + I', what: 'What plays now, as a new scene', live: true },
+  ] },
+  { title: 'Notes and steps', list: [
+    { keys: 'B', what: 'Draw mode on / off' },
+    { keys: '← → ↑ ↓', what: 'Move' },
+    { keys: 'Shift + ↑ ↓', what: 'Move by an octave' },
+    { keys: 'Shift + ← →', what: 'Shorter / longer' },
+    { keys: 'Mod + ↑ ↓', what: 'Louder / quieter' },
+    { keys: 'Mod + A C X V D', what: 'Select all, copy, cut, paste, duplicate' },
+    { keys: 'Mod + U', what: 'Quantize' },
+    { keys: '+ / −', what: 'Zoom' },
+    { keys: 'Delete', what: 'Delete' },
+  ] },
+  { title: 'Arrangement', list: [
+    { keys: '← →', what: 'Move the block' },
+    { keys: '↑ ↓', what: 'Choose the block on the next track' },
+    { keys: 'Mod + C X V D', what: 'Copy, cut, paste, duplicate' },
+    { keys: 'Mod + E', what: 'Split the block at the bar you clicked' },
+    { keys: 'Mod + L', what: 'Loop the block', live: true },
+    { keys: 'Delete', what: 'Delete' },
+  ] },
+  { title: 'Project', list: [
+    { keys: 'Mod + Z', what: 'Undo' },
+    { keys: 'Mod + Shift + Z', what: 'Redo' },
+    { keys: 'Mod + S', what: 'Save' },
+    { keys: 'Mod + ,', what: 'Settings' },
+    { keys: 'Shift + ?', what: 'This list' },
+    { keys: 'Tab', what: 'Clips / arrangement', live: true },
+    { keys: 'Mod + Shift + S', what: 'Save as a copy', live: true },
+    { keys: 'Mod + O', what: 'Projects', live: true },
+    { keys: 'Mod + N', what: 'New project (in the installed app)', live: true },
+    { keys: 'Mod + Shift + R', what: 'Export to WAV', live: true },
+  ] },
+  { title: 'Mouse', list: [
+    { keys: '2 × click', what: 'knob, slider, fader: back to default' },
+    { keys: 'Shift + drag', what: 'knob, slider, fader: fine moves' },
+    { keys: 'Alt + drag', what: 'clips, notes, blocks: leave a copy' },
+  ] },
 ];
 
 /** Track that keyboard and MIDI notes play: the chosen melodic or sampler track, else the first melodic one. */

@@ -80,8 +80,11 @@ function insert(p: Song, at: number, n: number, blocks: ArrBlock[], marks: Mark[
 }
 
 /** The blocks of a part, counted from its first bar. */
-const blocksOf = (x: Part): ArrBlock[] =>
-  x.clips.flatMap((scene, track) => (scene === null ? [] : [{ track, scene, start: 0, bars: x.bars }]));
+const blocksOf = (p: Song, x: Part): ArrBlock[] =>
+  x.clips.flatMap((_, track) => {
+    const b = blockAt(p.arr, track, x.start);
+    return b ? [{ ...b, start: 0, bars: x.bars }] : [];
+  });
 /** Its marker; silence has no edges of its own, so it always gets one. */
 const marksOf = (x: Part, silence: string): Mark[] =>
   x.label !== null ? [{ bar: 0, label: x.label }] : x.scene < 0 ? [{ bar: 0, label: silence }] : [];
@@ -99,7 +102,7 @@ export function insertScene(p: Song, scene: number, at: number): SongEdit | Part
 export function duplicatePart(p: Song, i: number, silence = 'Silence'): SongEdit | PartError {
   const x = parts(p)[i];
   if (!x) return 'same';
-  return insert(p, partEnd(x), x.bars, blocksOf(x), marksOf(x, silence));
+  return insert(p, partEnd(x), x.bars, blocksOf(p, x), marksOf(x, silence));
 }
 
 /** Takes the part out; what follows moves up. */
@@ -120,7 +123,7 @@ export function movePart(p: Song, i: number, to: number, silence = 'Silence'): S
   if (!x || to === i || to < 0 || to >= all.length) return 'same';
   const target = to > i ? partEnd(all[to]) - x.bars : all[to].start;
   const without = removePart(p, i) as SongEdit;
-  const r = insert({ ...p, ...without }, target, x.bars, blocksOf(x), marksOf(x, silence));
+  const r = insert({ ...p, ...without }, target, x.bars, blocksOf(p, x), marksOf(x, silence));
   if (typeof r === 'string') return r;
   // silence cannot be the last part: the song ends with its last block
   if (arrBars(r.arr) !== arrBars(p.arr)) return 'last';

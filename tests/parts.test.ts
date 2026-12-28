@@ -166,3 +166,11 @@ describe('in the store', () => {
     expect(s.get().arr).toHaveLength(1);
   });
 });
+
+describe('parts of a split block', () => {
+  it('a copy and a moved part keep their place in the clip', () => {
+    const p = song([b(0, 1, 0, 1), { ...b(0, 1, 1, 1), from: 1 }]);
+    expect(ok(duplicatePart(p, 1)).arr.at(-1)).toEqual({ ...b(0, 1, 2, 1), from: 1 });
+    expect(ok(movePart(p, 1, 0)).arr).toEqual([{ ...b(0, 1, 0, 1), from: 1 }, b(0, 1, 1, 1)]);
+  });
+});

@@ -1,15 +1,17 @@
 <script lang="ts">
   import Help from './Help.svelte';
-  import { notifyUndo } from './toast.svelte';
+  import { notify, notifyUndo } from './toast.svelte';
+  import { byKeyboard, keysFree, usesArrows } from './keys';
+  import { copyDrag, feel, forClips } from './feel.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import { tl } from '../i18n.svelte';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import type { Engine, PlayPosition } from '../engine/engine';
   import { CLIP_COLORS, FOLLOW_ACTIONS, FOLLOW_BARS, QUANTS, type Follow, type FollowAction, type Project } from '../model';
   import Slider from './Slider.svelte';
   import { canFold, clipLen, columns, hasClip, type Column } from '../simple';
   import { kitView, setFolded } from './kitView.svelte';
-  import type { Store } from '../store/store';
+  import type { ClipCopy, Store } from '../store/store';
   import { STOP } from '../engine/sequencer';
   import { MANY_TRACKS, MAX_TRACKS, NEW_TRACKS, type NewTrack } from '../tracks';
   import { trackColor } from './color';
@@ -28,6 +30,8 @@
   }
   let { project, store, engine, pos, playing, onEdit, onSelect, selTrack = -1 }: Props = $props();
 
+  /** the mouse and keys of Ableton Live: a click selects, the triangle launches */
+  const live = $derived(feel.live && !!onSelect);
   let addKind = $state<NewTrack>('lead');
   const LONG_PRESS_MS = 400;
   const QUANT_LABEL: Record<number, string> = { 1: 'None', 4: '1/4', 8: '1/2', 16: '1 bar', 32: '2 bars', 64: '4 bars' };
@@ -73,32 +77,178 @@
     menu = null;
     setFolded(!kitView.folded);
   }
-  interface Press { c: Column; s: number; x: number; y: number; timer: ReturnType<typeof setTimeout>; long: boolean }
+  interface Press { c: Column; s: number; x: number; y: number; timer: ReturnType<typeof setTimeout>; long: boolean; /** began on the launch triangle */ go: boolean }
   let press: Press | null = null;
+  /** a clip a mouse is carrying to another slot */
+  let carry = $state<{ from: string; s: number; to: { col: string; s: number } | null; copy: boolean } | null>(null);
 
   function down(e: PointerEvent, c: Column, s: number) {
+    if (e.button > 0) return;
+    onScene = false;
+    if (e.pointerType === 'mouse' && onSelect) (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     const timer = setTimeout(() => {
-      if (!press) return;
+      if (!press || (live && e.pointerType === 'mouse')) return;
       press.long = true;
       navigator.vibrate?.(15);
       menu = { col: c.id, scene: s };
     }, LONG_PRESS_MS);
-    press = { c, s, x: e.clientX, y: e.clientY, timer, long: false };
+    press = { c, s, x: e.clientX, y: e.clientY, timer, long: false, go: !!(e.target as HTMLElement).closest('.glyph') };
   }
   function move(e: PointerEvent) {
+    if (carry) {
+      const slot = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-slot]')?.dataset.slot?.split(':');
+      carry = { ...carry, to: slot ? { col: slot[0], s: +slot[1] } : null, copy: copyDrag(e) };
+      return;
+    }
+    if (press && !press.long && onSelect && e.pointerType === 'mouse' && hasClip(project, press.c, press.s)) {
+      if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < 6) return;
+      const { c, s } = press;
+      cancel();
+      menu = null;
+      carry = { from: c.id, s, to: null, copy: copyDrag(e) };
+      return;
+    }
     // a finger that wandered off is scrolling, not tapping
     if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) cancel();
   }
   function up() {
+    if (carry) { drop(); return; }
     if (!press) return;
     clearTimeout(press.timer);
     const p = press;
     press = null;
-    if (!p.long) tap(p.c, p.s);
+    if (p.long) return;
+    if (live && !p.go) select(p.c, p.s);
+    else tap(p.c, p.s);
   }
   function cancel() {
     if (press) clearTimeout(press.timer);
     press = null;
+    carry = null;
+  }
+  /** The clip is on screen in the editor, and the keys act on it; nothing starts or stops. */
+  function select(c: Column, s: number) {
+    onScene = false;
+    onSelect?.(lead(c, s), s);
+  }
+  function drop() {
+    const d = carry;
+    carry = null;
+    const from = d && all.find((c) => c.id === d.from);
+    const to = d?.to && all.find((c) => c.id === d.to!.col);
+    if (!d?.to || !from || !to || (to.id === from.id && d.to.s === d.s)) return;
+    const clips = from.tracks.flatMap((t) => store.takeClip(t, d.s) ?? []);
+    put(clips, to, d.to.s, d.copy ? [] : from.tracks.map((track) => ({ track, scene: d.s })));
+  }
+  /** Puts copied clips into a column: each on its own track when it is the one they came from, a single one on any track it fits. */
+  function put(clips: ClipCopy[], to: Column, s: number, from: { track: number; scene: number }[] = []) {
+    const same = clips.every((c) => to.tracks.includes(c.track));
+    const list = same ? clips.map((clip) => ({ clip, track: clip.track, scene: s })) : clips.length === 1 && to.tracks.length === 1 ? [{ clip: clips[0], track: to.tracks[0], scene: s }] : [];
+    const covered = list.some((x) => project.patterns[s].has[x.track]);
+    if (!list.length || !list.every((x) => store.clipFits(x.clip, x.track))) { notify(tl('That clip does not fit this track: drums go on drums, notes on melodic tracks.')); return; }
+    if (!store.putClips(list, from)) return;
+    if (covered) notifyUndo(tl('Clip replaced'), store);
+    if (onScene) selectScene(s);
+    else select(to, s);
+  }
+
+  // --- the keys: they act on the selected slot, or on a whole scene, while the clips were touched last ---
+  let section: HTMLElement;
+  /** the row's head is selected instead of a slot: the keys take the whole scene */
+  let onScene = $state(false);
+  const everything = $derived<Column>({ id: 'scene', kind: 'beat', tracks: project.tracks.map((_, i) => i), color: 0, name: '' });
+  const here = $derived(all.find((c) => c.tracks.includes(selTrack)) ?? all[0]);
+  const focused = $derived(!!onSelect && feel.pane === 'clips');
+  let clipboard: ClipCopy[] = [];
+  function selectScene(s: number) {
+    onScene = true;
+    if (project.current !== s) onSelect?.(selTrack >= 0 ? selTrack : 0, s);
+  }
+  function key(e: KeyboardEvent) {
+    if (!onSelect || !here || menu || !keysFree(e, section) || !forClips(e) || e.altKey) return;
+    if (e.code.startsWith('Arrow') && usesArrows(e.target as HTMLElement | null)) return;
+    // a button reached with Tab is pressed with Enter
+    if (e.code.endsWith('Enter') && byKeyboard()) return;
+    const mod = e.ctrlKey || e.metaKey;
+    const s = project.current;
+    const c = onScene ? everything : here;
+    const has = c.tracks.some((t) => project.patterns[s].has[t]);
+    const scenes = project.patterns.length;
+    const go = (ds: number) => {
+      const to = Math.max(0, Math.min(scenes - 1, s + ds));
+      if (onScene) selectScene(to); else select(here, to);
+      void tick().then(() => section.querySelector('.slot.picked, .scene.picked')?.scrollIntoView({ block: 'nearest' }));
+    };
+    const side = (d: number) => {
+      const i = onScene ? -1 : all.indexOf(here);
+      if (i + d < 0) selectScene(s);
+      else if (all[i + d]) select(all[i + d], s);
+    };
+    const copy = () => { clipboard = c.tracks.flatMap((t) => store.takeClip(t, s) ?? []); feel.copied = 'clips'; };
+    const erase = () => { store.deleteClips(c.tracks, s); notifyUndo(onScene ? tl('Scene cleared') : tl('Clip deleted'), store); };
+    // with Shift a browser has uses of its own for these two
+    const keys: Record<string, () => void> = mod && e.shiftKey
+      ? !live ? {} : { KeyM: () => { if (!onScene) { store.createClips(c.tracks, s); select(here, s); } }, KeyI: capture }
+      : mod
+        ? {
+            Enter: () => { for (const t of c.tracks) engine.stopTrack(t); },
+            KeyV: () => { if (clipboard.length) put(clipboard, c, s); },
+            ...(has ? {
+              KeyC: copy, KeyX: () => { copy(); erase(); },
+              KeyD: () => { const to = store.duplicateClips(c.tracks, s); if (to >= 0) go(to - s); else notify(tl('No empty slot below.')); },
+            } : {}),
+            ...(live && !onScene && here.tracks.length === 1 ? { KeyR: () => void rename(here.tracks[0]) } : {}),
+          }
+        : {
+            ArrowUp: () => go(-1), ArrowDown: () => go(1), ArrowLeft: () => side(-1), ArrowRight: () => side(1),
+            PageUp: () => go(-8), PageDown: () => go(8),
+            Enter: () => {
+              if (onScene) engine.launchScene(s, true);
+              else if (has) for (const t of c.tracks) engine.launchClip(t, s);
+              else if (live) for (const t of c.tracks) engine.stopTrack(t);
+              else store.createClips(c.tracks, s);
+            },
+            ...(has ? { Delete: erase, Backspace: erase } : {}),
+          };
+    if (!mod && e.shiftKey) return;
+    const fn = keys[e.code === 'NumpadEnter' ? 'Enter' : e.code];
+    if (!fn) return;
+    e.preventDefault();
+    if (!e.repeat || e.code.startsWith('Arrow')) fn();
+  }
+  /** What plays now becomes a scene of its own. */
+  function capture() {
+    const to = store.captureScene(project.tracks.map((_, t) => ts(t)?.clip ?? null));
+    if (to < 0) { notify(playing ? tl('No empty scene left.') : tl('Nothing plays: launch some clips first.')); return; }
+    selectScene(to);
+    notifyUndo(tl('What plays is now scene {n}', { n: to + 1 }), store);
+  }
+
+  // --- a track's name, typed in its head ---
+  let naming = $state<number | null>(null);
+  let nameBox: HTMLInputElement | undefined = $state();
+  async function rename(t: number) {
+    naming = t;
+    await tick();
+    nameBox?.focus();
+    nameBox?.select();
+  }
+  function named(save: boolean) {
+    const t = naming;
+    if (t === null) return;
+    naming = null;
+    if (save && nameBox && nameBox.value !== project.tracks[t]?.name) store.renameTrack(t, nameBox.value);
+  }
+  function nameKey(e: KeyboardEvent) {
+    if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); named(e.key === 'Enter'); return; }
+    if (e.key !== 'Tab' || naming === null) return;
+    // to the next name, as in Live
+    const next = cols.filter((c) => c.tracks.length === 1).map((c) => c.tracks[0]);
+    const to = next[next.indexOf(naming) + (e.shiftKey ? -1 : 1)];
+    e.preventDefault();
+    e.stopPropagation();
+    named(true);
+    if (to !== undefined) void rename(to);
   }
   function tap(c: Column, s: number) {
     if (hasClip(project, c, s)) {
@@ -114,6 +264,12 @@
     if (e.detail !== 0) return;
     if (e.shiftKey) menu = { col: c.id, scene: s };
     else tap(c, s);
+  }
+  function double(c: Column, s: number) {
+    if (!live) return;
+    if (!hasClip(project, c, s)) store.createClips(c.tracks, s);
+    onEdit(lead(c, s), s);
+    feel.pane = 'editor';
   }
 
   // follow actions: what a clip does by itself after it has played a while
@@ -145,7 +301,9 @@
   }
 </script>
 
-<section class="page" data-tour="clips">
+<svelte:window onkeydown={key} />
+
+<section class="page" class:live class:focused data-tour="clips" bind:this={section}>
   <div class="bar">
     <label class="quant">
       <span>{tl('Launch')}</span>
@@ -202,7 +360,14 @@
     <div class="corner"></div>
     {#each cols as c (c.id)}
       <div class="head" style:--c={color(c)}>
-        <span class="name" title={nameOf(c)}>{nameOf(c)}</span>
+        {#if naming !== null && c.tracks.length === 1 && c.tracks[0] === naming}
+          <input class="name nameedit" bind:this={nameBox} value={project.tracks[naming].name} maxlength="24" aria-label={tl('Track name {n}', { n: naming + 1 })} onkeydown={nameKey} onblur={() => named(true)} />
+        {:else if onSelect}
+          <button class="name pick" class:cur={c.tracks.includes(selTrack)} title={c.tracks.length === 1 ? tl('{name}. Double-click to rename', { name: nameOf(c) }) : nameOf(c)}
+            onclick={() => select(c, project.current)} ondblclick={() => { if (c.tracks.length === 1) void rename(c.tracks[0]); }}>{nameOf(c)}</button>
+        {:else}
+          <span class="name" title={nameOf(c)}>{nameOf(c)}</span>
+        {/if}
         <button
           class="stop"
           class:stopping={isStopping(c)}
@@ -218,8 +383,9 @@
         class="scene"
         class:live={sceneLive(s)}
         class:queued={sceneQueued(s)}
+        class:picked={onScene && project.current === s}
         aria-label={tl('Launch scene {n}: {name}', { n: s + 1, name: pt.name })}
-        onclick={() => engine.launchScene(s, true)}
+        onclick={() => { engine.launchScene(s, true); if (onSelect) selectScene(s); }}
       >
         <span class="tri"><Icon name="play" size={12} /></span><span class="num">{s + 1}</span>
       </button>
@@ -231,7 +397,10 @@
           class:has
           class:playing={isPlaying(c, s)}
           class:queued={isQueued(c, s)}
-          class:picked={c.tracks.includes(selTrack) && project.current === s}
+          class:picked={!onScene && c.tracks.includes(selTrack) && project.current === s}
+          class:carried={carry?.from === c.id && carry.s === s && !carry.copy}
+          class:target={carry?.to?.col === c.id && carry.to.s === s}
+          data-slot={`${c.id}:${s}`}
           style:--c={color(c)}
           aria-label={`${nameOf(c)}, ${pt.name}: ${has ? tl('clip') : tl('empty')}`}
           onpointerdown={(e) => down(e, c, s)}
@@ -241,6 +410,7 @@
           onpointerleave={cancel}
           oncontextmenu={(e) => { e.preventDefault(); if (onSelect) menu = { col: c.id, scene: s }; }}
           onclick={(e) => click(e, c, s)}
+          ondblclick={() => double(c, s)}
         >
           {#if has}
             <span class="glyph"><Icon name="play" size={14} /></span>
@@ -253,7 +423,9 @@
       {/each}
     {/each}
   </div>
-  <p class="hint dim">{tl('Click a clip to launch it on the beat; hold or right-click it for the menu. Click an empty slot to make a clip.')}</p>
+  <p class="hint dim">{live
+    ? tl('Click a clip to select it, its triangle to launch it. Double-click an empty slot for a new clip, drag a clip to move it.')
+    : tl('Click a clip to launch it on the beat; hold or right-click it for the menu. Click an empty slot to make a clip.')}</p>
 </section>
 
 {#if menu && menuCol}
@@ -325,6 +497,9 @@
   .grid { display: grid; grid-template-columns: max(calc(var(--ctl) + 4px), 40px) repeat(var(--n), minmax(0, 1fr)); gap: 3px; background: var(--surface-1); border-radius: var(--r-panel); padding: 4px; }
   .head { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .name { font-size: var(--fs-label); font-weight: 600; line-height: 22px; height: 22px; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; color: var(--c); }
+  button.pick { min-height: 22px; border: 0; border-radius: var(--r-cell); background: transparent; width: 100%; }
+  button.pick.cur { background: color-mix(in srgb, var(--c) 30%, var(--surface-1)); color: var(--text-1); }
+  .nameedit { width: 100%; box-sizing: border-box; border: 0; outline: 2px solid var(--text-1); background: var(--well); color: var(--text-1); font-family: inherit; user-select: text; -webkit-user-select: text; }
   .stop { padding: 0; }
   .stop.stopping { outline: 2px solid var(--now); outline-offset: -2px; animation: blink .5s steps(2) infinite; }
   .stop:disabled { opacity: .35; }
@@ -340,6 +515,16 @@
   .slot.has { background: color-mix(in srgb, var(--c) 30%, var(--surface-1)); }
   .slot.playing { background: var(--c); color: var(--on-track); }
   .slot.picked { box-shadow: inset 0 0 0 2px var(--text-1); }
+  /* the clips were touched last: the keys act on this one */
+  .scene.picked { box-shadow: inset 0 0 0 2px var(--text-1); }
+  .focused .slot.picked, .focused .scene.picked { box-shadow: inset 0 0 0 3px var(--text-1); }
+  .slot.carried { opacity: .4; }
+  .slot.target { outline: 2px dashed var(--text-1); outline-offset: -2px; }
+  /* Live's clip: the triangle at its left end launches, the rest selects */
+  .live .slot.has .glyph { position: absolute; left: 0; top: 0; bottom: 0; width: 30px; display: grid; place-items: center; border-right: 1px solid rgba(0, 0, 0, .25); }
+  .live .slot.has .glyph:hover { background: rgba(255, 255, 255, .18); }
+  .live .slot:not(.has) .plus { opacity: 0; }
+  .live .slot:not(.has):hover .plus { opacity: .5; }
   .slot.queued { outline: 2px solid var(--now); outline-offset: -2px; animation: blink .5s steps(2) infinite; }
   .fol { position: absolute; right: 4px; top: 2px; font-style: normal; font-size: var(--fs-label); opacity: .8; pointer-events: none; }
   .follow { display: flex; flex-direction: column; gap: 6px; }
