@@ -2,7 +2,7 @@ import type { Change } from '../live/change';
 import { getPreset, KITS, presetParams, type UserPreset, type VoiceConfig } from '../presets';
 import { clampPatch } from '../lab/genome';
 import { canCut, cutsOf, moveCut, renumber, sliceOf } from '../slices';
-import { addBeat, addTrack, BEAT, kitTracks, MAX_TRACKS, moveTrack, removeTrack, renameTrack, uniqueName, type NewTrack } from '../tracks';
+import { addBeat, addTrack, BEAT, beatTracks, kitTracks, MAX_TRACKS, moveTrack, removeTrack, renameTrack, uniqueName, type NewTrack } from '../tracks';
 import { guessKey, transposeInScale } from '../notes';
 import { clipsOf, MAX_EVERY, trackLength } from '../engine/sequencer';
 import { clampLen } from '../pianoroll';
@@ -16,8 +16,12 @@ import { findParam, movePoint, removePoint, setPoint, snapT } from '../automatio
 import { canAddDevice, clampParams, defaultDevice, moveDevice, newDeviceId } from '../devices';
 import type { Pump } from '../pump';
 import { canAddLfo, cleanLfo, defaultLfo } from '../lfo';
-import { contrasts, kickBass, linearDrums, mutate, splitLine, transform, type SplitMode, type TransformOp, scatterSlices } from '../variation';
+import { kickBass, linearDrums, mutate, splitLine, transform, type SplitMode, type TransformOp, scatterSlices } from '../variation';
 import { mulberry32 } from '../lab/generate';
+import { hitsOf, roleOf, sceneContext, tiled, type Role } from '../lab/build';
+import type { PartTaste } from '../lab/critic';
+import { develop, type Developed, type Distance } from '../lab/develop';
+import { gatherBeat } from '../lab/kit';
 import { type ArpMode, type ArrBlock, type ArrLoop, type Mark, type DeviceKind, type Envelope, type Follow, isMelodic, isPoly, type Key, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, hit, LENGTHS, type Lfo, type Project, type SoundParams, type Step, type StepLocks, type Track, type TrackKind } from '../model';
 
 type Listener = (p: Project) => void;
@@ -982,35 +986,41 @@ export class Store {
   }
 
   /**
-   * Variations of a clip written into the next empty scenes of its column: each as different from the clip
-   * and from the others as possible. 'clones' are written from the clip, 'chain' from the one before. Returns the scenes written (may be
-   * fewer than `count` when the column fills up).
+   * Variations of a clip written into the next empty scenes of its column, picked by the critic for the scene the clip is
+   * in (lab/develop.ts): a detail changed, the idea developed, or a contrast to it. 'clones' are written from the clip,
+   * 'chain' from the one before. Returns the scenes written and what was done in each (may be fewer than `count` when
+   * the column fills up).
    */
-  variationsBelow(track: number, scene: number, mode: 'clones' | 'chain', count: number, seed: number): number[] {
+  variationsBelow(track: number, scene: number, mode: 'clones' | 'chain', count: number, seed: number, distance: Distance = 'develop', taste?: (role: Role) => PartTaste | null): { scene: number; moves: string[] }[] {
     const p0 = this.project;
     const src0 = p0.patterns[scene];
     if (!src0?.has[track]) return [];
     const to: number[] = [];
     for (let i = scene + 1; i < p0.patterns.length && to.length < count; i++) if (!p0.patterns[i].has[track]) to.push(i);
     if (!to.length) return [];
+    let made: Developed[] = [];
     this.edit((p) => {
       const src = p.patterns[scene];
+      const kind = p.tracks[track].kind;
       const n = src.trackLen[track] ?? src.length;
-      const rng = mulberry32(seed);
       // without a key set, new notes follow the key heard in the scene, or they would be any semitone
       const heard = (t: number) => src.steps[t].slice(0, src.trackLen[t] ?? src.length).flatMap((s) => (s.on ? s.notes : []));
       const tonal = p.tracks.flatMap((t, i) => (src.has[i] && isMelodic(t.kind) ? [i] : [])).sort((a, b) => +(p.tracks[b].kind === 'bass') - +(p.tracks[a].kind === 'bass'));
       const key = p.key.scale === 'chromatic' ? guessKey(tonal.flatMap(heard), p.key) : p.key;
-      const vs = contrasts(src.steps[track], n, to.length, rng, key, p.tracks[track].kind, mode === 'chain');
+      const bars = Math.max(1, Math.ceil(n / 16));
+      const role = roleOf(kind);
+      const others = beatTracks(p.tracks).filter((t) => t !== track && src.has[t]);
+      const beat = role === 'beat' ? gatherBeat(p, others, (t) => hitsOf(tiled(p, scene, t, bars) ?? [])) : undefined;
+      made = develop({ row: src.steps[track], n, kind, key, ctx: sceneContext(p, scene, bars, [track]), beat, distance, count: to.length, seed, chain: mode === 'chain', taste: role ? taste?.(role) : null });
       to.forEach((s, k) => {
         const dst = p.patterns[s];
         if (dst.length < src.length) growTo(dst, src.length);
         dst.has[track] = true;
-        dst.steps[track] = fitRow(vs[k], dst.length);
+        dst.steps[track] = fitRow(made[k].row, dst.length);
         dst.trackLen[track] = Math.min(n, dst.length);
       });
     });
-    return to;
+    return to.map((s, k) => ({ scene: s, moves: made[k]?.moves ?? [] }));
   }
 
   /** Kick and bass as one line in a scene: the bass gets out of the kick's way. */

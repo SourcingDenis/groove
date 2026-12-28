@@ -420,9 +420,10 @@ const FAR = 0.45;
  * `count` variations that differ from the clip and from each other as much as possible: each has its own
  * character (sparse, running, off the beat, in threes…), so rhythm, density and contour all change, while
  * the key, the harmony, the register and the sound stay the clip's. With `chain` each is written from the
- * one before instead of from the clip, so the notes drift further away.
+ * one before instead of from the clip, so the notes drift further away. With `judge` (0..1, higher is better) the best of
+ * the rewrites that are far enough is kept, instead of the furthest.
  */
-export function contrasts(row: Step[], n: number, count: number, rng: () => number, key: Key, kind: TrackKind, chain = false): Step[][] {
+export function contrasts(row: Step[], n: number, count: number, rng: () => number, key: Key, kind: TrackKind, chain = false, judge?: (row: Step[]) => number): Step[][] {
   const len = Math.min(n, row.length);
   if (!ons(row, len).length) return Array.from({ length: count }, () => row.map(clone));
   const melodic = isMelodic(kind);
@@ -431,15 +432,16 @@ export function contrasts(row: Step[], n: number, count: number, rng: () => numb
   while (out.length < count) {
     if (!left.length) left = shuffle(charactersFor(kind), rng);
     const src = chain && out.length ? out[out.length - 1] : row;
-    let best: { c: Character; row: Step[]; d: number } | null = null;
+    let best: { c: Character; row: Step[]; d: number; v: number } | null = null;
     for (const c of left) {
       for (let t = 0; t < TAKES; t++) {
         const r = rewrite(src, len, c, rng, key, kind);
         const d = Math.min(...[row, ...out].map((x) => difference(x, r, len, melodic)));
-        if (!best || d > best.d) best = { c, row: r, d };
+        const v = judge && d >= FAR ? 1 + judge(r) : d;
+        if (!best || v > best.v) best = { c, row: r, d, v };
       }
       // the order is shuffled, so taking the first that is far enough keeps every press fresh
-      if (best!.d >= FAR) break;
+      if (!judge && best!.d >= FAR) break;
     }
     out.push(best!.row);
     left = left.filter((c) => c !== best!.c);

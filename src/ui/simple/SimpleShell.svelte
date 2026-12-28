@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import { writeVariations } from '../variations';
   import DawPicker from '../DawPicker.svelte';
   export type MorePage = 'tempo' | 'share' | 'song' | 'mixer-full' | 'ideas' | 'muse' | 'tracks' | 'sound' | 'visuals';
 </script>
@@ -348,12 +349,12 @@
     notifyUndo(tl('Clip duplicated'), p.store);
     void tick().then(() => grid?.show(c, to));
   }
-  /** Four variations of a clip, as different as possible, into the empty scenes below (variation.ts). */
+  /** Four ways to take a clip further, into the empty scenes below (lab/develop.ts). */
   function vary() {
     if (!menu || !menuCol || menuCol.tracks.length !== 1) return;
-    const to = p.store.variationsBelow(menuCol.tracks[0], menu.scene, 'clones', 4, newSeed());
+    const [track, from] = [menuCol.tracks[0], menu.scene];
     menu = null;
-    if (to.length) notifyUndo(tl('Variations in scenes {a}–{b}', { a: to[0] + 1, b: to[to.length - 1] + 1 }), p.store);
+    writeVariations(p.store, track, from, 4);
   }
   function remove() {
     if (!menu || !menuCol) return;

@@ -86,7 +86,7 @@
   }
 
   /**
-   * The next candidate, heard straight away. `fresh`: the critic makes 120 takes fitted to the scene and hands out
+   * The next candidate, heard straight away. `fresh`: the critic makes several hundred takes fitted to the scene and hands out
    * the best that differ (with a piece chosen on the ruler, only the piece is rolled again). `similar`: small changes
    * to the take on screen (or the clip), the best of them. A take on screen that is rolled past tells the critic a little.
    */

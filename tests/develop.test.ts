@@ -27,7 +27,7 @@ describe('store: developing material', () => {
 
   it('writes variations into the empty scenes below, one undo step', () => {
     const s = new Store(plainProject());
-    const to = s.variationsBelow(3, 0, 'clones', 4, 42);
+    const to = s.variationsBelow(3, 0, 'clones', 4, 42).map((x) => x.scene);
     expect(to).toEqual([1, 2, 3, 4]);
     const p = s.get();
     for (const i of to) {
@@ -43,7 +43,7 @@ describe('store: developing material', () => {
     expect(s.get().patterns[1].has[3]).toBe(false);
     // skips filled slots
     s.duplicateClip(3, 0);
-    expect(s.variationsBelow(3, 0, 'chain', 2, 1)).toEqual([2, 3]);
+    expect(s.variationsBelow(3, 0, 'chain', 2, 1).map((x) => x.scene)).toEqual([2, 3]);
   });
 
   it('variations keep to the key heard in the scene when none is set', () => {
@@ -53,7 +53,7 @@ describe('store: developing material', () => {
     expect(guessKey([33, 33, 57, 60, 64, 53, 57, 60], p.key)).toEqual({ root: 9, scale: 'minor' });
     for (const track of [3, 5]) for (let seed = 1; seed <= 30; seed++) {
       const s = new Store(structuredClone(p));
-      for (const to of s.variationsBelow(track, 0, 'clones', 4, seed)) {
+      for (const { scene: to } of s.variationsBelow(track, 0, 'clones', 4, seed)) {
         for (const st of s.get().patterns[to].steps[track]) if (st.on) for (const m of st.notes) expect(inScale(m, { root: 9, scale: 'minor' })).toBe(true);
       }
     }
