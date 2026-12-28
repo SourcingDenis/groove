@@ -59,7 +59,7 @@
 
   // --- edits: one undo step each ---
   function why(e: PartError): string {
-    if (e === 'full') return tl('No room: a song is at most 64 bars.');
+    if (e === 'full') return tl('No room: a song is at most 160 bars.');
     if (e === 'last') return tl('A song cannot end in silence. Remove the whole part instead.');
     if (e === 'empty') return tl('There is no clip here yet.');
     return '';
