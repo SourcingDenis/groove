@@ -526,9 +526,13 @@ export function likeness(a: Part, b: Part): number {
 /** Too alike to be offered as two takes. Drum sets share their skeleton more often: there only near copies count. */
 export const alike = (role: Role, a: Part, b: Part) => likeness(a, b) >= (role === 'beat' ? 0.85 : 0.6);
 
-export interface RankedPart { seed: number; part: Part; features: Features; scored: Scored }
+/** Where a take comes from: the generator, the phrase library (seeds.ts), counted habits (walk.ts). */
+export type Source = 'made' | 'library' | 'walked';
+const SOURCES: Source[] = ['made', 'library', 'walked'];
 
-/** How far behind the best a walked line may be and still be offered. */
+export interface RankedPart { source?: Source; seed: number; part: Part; features: Features; scored: Scored }
+
+/** How far behind the best a take may be and still be offered for the sake of where it comes from. */
 const NEAR = 0.2;
 /** Takes this close to the best are as good as it to the ear: which of them is offered is drawn, not ranked. */
 export const CLOSE = 0.1;
@@ -541,12 +545,12 @@ const POOL = 24;
  * Make `count` takes of a part (seeds from `o.seed` on), and as many from the phrase library (seeds.ts), score each in
  * the scene and return `keep` that are not alike. The library is small, so the very best take is nearly always the same
  * one: what comes first is drawn from the takes close to the best, the better ones more often. `recent` (takes shown
- * lately) come after those not heard yet. Deterministic: the same options give the same takes.
+ * lately) come after those not heard yet. Of several takes each source has its share, a third of the places, as far as
+ * it has takes that are not much worse. Deterministic: the same options give the same takes.
  */
 export function rankPart(role: Role, o: PartOptions, ctx: SceneContext, taste?: PartTaste | null, count = 120, keep = 6, recent: Part[] = []): RankedPart[] {
   const c: CriticContext = { role, ctx, key: o.key, mood: o.mood, bars: o.bars, density: o.density };
   const all: RankedPart[] = [];
-  const walked = new Set<RankedPart>();
   for (let i = 0; i < count; i++) {
     const seed = (o.seed + i * 7919) % 1_000_000;
     const takes: (Part | null)[] = [buildPart(role, { ...o, seed }, ctx)];
@@ -555,8 +559,7 @@ export function rankPart(role: Role, o: PartOptions, ctx: SceneContext, taste?: 
     for (const [from, part] of takes.entries()) {
       if (!part || (isDrums(part) ? !part.kick.length && !part.snare.length && !part.hat.length : !part.length)) continue;
       const features = partFeatures(role, part, ctx, o.key, o.bars);
-      all.push({ seed, part, features, scored: scorePart(c, features, taste) });
-      if (from === 2) walked.add(all[all.length - 1]);
+      all.push({ source: SOURCES[from], seed, part, features, scored: scorePart(c, features, taste) });
     }
   }
   if (!all.length) return [];
@@ -580,12 +583,18 @@ export function rankPart(role: Role, o: PartOptions, ctx: SceneContext, taste?: 
   }));
   drawn.sort((a, b) => a.late - b.late || b.v - a.v);
   const picked = drawn.slice(0, keep).map((x) => x.r);
-  // when no line walked from counted habits won a place on its own, the best of them takes the last one if it is not far
-  // behind, so that what the songs of the count do can still be heard through Another
-  if (picked.length > 1 && !picked.some((x) => walked.has(x))) {
-    const rest = picked.slice(0, picked.length < keep ? picked.length : keep - 1);
-    const next = all.find((r) => walked.has(r) && r.scored.score >= best - NEAR && unlike(r, rest));
-    if (next) return [...rest, next];
+  // The library's phrases are the strongest by the ear and would take nearly every place. A source short of its share gets
+  // one from a source that has more, at a place drawn too; the first take is left as the draw had it.
+  const share = Math.floor(keep / SOURCES.length);
+  const held = (s?: Source) => picked.filter((r) => r.source === s).length;
+  for (const s of SOURCES) {
+    while (held(s) < share) {
+      const spare = picked.flatMap((r, i) => (i && held(r.source) > share ? [i] : []));
+      const next = all.find((r) => r.source === s && r.scored.score >= best - NEAR && unlike(r, picked) && !recent.some((x) => alike(role, x, r.part)));
+      if (!next || (!spare.length && picked.length >= keep)) break;
+      if (picked.length < keep) picked.push(next);
+      else picked[spare[Math.floor(rng() * spare.length)]] = next;
+    }
   }
   return picked;
 }

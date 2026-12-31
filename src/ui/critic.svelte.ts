@@ -19,6 +19,7 @@ export const tasteOf = (role: Role) => tastes[role];
 /** The id of the open project; the app says how to find it (App.svelte). */
 let openId: () => string | null = () => null;
 export const criticProject = (id: () => string | null) => { openId = id; };
+export const openProjectId = () => openId();
 
 /** The takes put on screen lately, per part, newest last: the next roll offers others first. Not saved. */
 const RECENT = 12;

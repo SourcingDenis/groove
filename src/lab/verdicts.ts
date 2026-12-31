@@ -6,11 +6,14 @@ import type { GenHit } from './generate';
  * Verdicts without buttons. When a line is written into a clip it goes into a ledger. Later the clip is looked at again:
  * still there and untouched after a while: kept; played with but recognisable: kept, with changes; gone, cleared,
  * undone or written over: removed. Each verdict teaches the critic (`settle`), so it learns from what the user
- * does with the lines, not from what they say about them.
+ * does with the lines, not from what they say about them. A line is judged only in the project it was written in; while
+ * another one is open its verdict waits.
  */
 
 export interface LedgerEntry {
   id: string;
+  /** the id of the project it was written in */
+  project: string | null;
   scene: number;
   track: number;
   /** the line as written: [step, note, accent, slide] */
@@ -28,9 +31,9 @@ const MAX_ENTRIES = 24;
 
 const sig = (hits: GenHit[]): LedgerEntry['hits'] => hits.map((h) => [h.step, h.notes[0], h.accent ? 1 : 0, h.slide ? 1 : 0]);
 
-export function record(ledger: LedgerEntry[], scene: number, track: number, line: Pick<AcidLine, 'hits'> & Partial<AcidLine>, features: AcidFeatures, now: number): LedgerEntry[] {
+export function record(ledger: LedgerEntry[], project: string | null, scene: number, track: number, line: Pick<AcidLine, 'hits'> & Partial<AcidLine>, features: AcidFeatures, now: number): LedgerEntry[] {
   // writing again to the same clip judges the earlier line: it is replaced at the next settle
-  const entry: LedgerEntry = { id: `${now}-${scene}-${track}`, scene, track, hits: sig(line.hits), features, at: now };
+  const entry: LedgerEntry = { id: `${now}-${scene}-${track}`, project, scene, track, hits: sig(line.hits), features, at: now };
   return [...ledger, entry].slice(-MAX_ENTRIES);
 }
 
@@ -67,13 +70,14 @@ export interface Settled {
   counts: Record<Exclude<Verdict, 'pending'>, number>;
 }
 
-/** Judge every entry; the decided ones teach the taste and leave the ledger, the pending ones stay. */
-export function settle(taste: Taste, ledger: LedgerEntry[], project: Project, now: number): Settled {
+/** Judge every entry of the open project (`project`, by its id `open`); the decided ones teach the taste and leave the ledger, the pending ones stay. */
+export function settle(taste: Taste, ledger: LedgerEntry[], open: string | null, project: Project, now: number): Settled {
   const counts = { kept: 0, edited: 0, removed: 0, replaced: 0 };
   let t = taste;
   const rest: LedgerEntry[] = [];
   // a clip written twice: the older write is judged against what is there now, which is the newer line
   for (const e of ledger) {
+    if (e.project !== open) { rest.push(e); continue; }
     const v = judge(e, project, now);
     const l = lesson(v);
     if (!l) { rest.push(e); continue; }
@@ -85,11 +89,12 @@ export function settle(taste: Taste, ledger: LedgerEntry[], project: Project, no
 
 const KEY = 'groove.acid.ledger.v1';
 
+/** An entry that does not say which project it is of (saved before they did) cannot be judged and is dropped. */
 export function loadLedger(storage: Pick<Storage, 'getItem'> | undefined = typeof localStorage === 'undefined' ? undefined : localStorage): LedgerEntry[] {
   try {
     const raw = storage?.getItem(KEY);
     const a = raw ? (JSON.parse(raw) as LedgerEntry[]) : [];
-    return Array.isArray(a) ? a.filter((e) => e && typeof e.id === 'string' && Array.isArray(e.hits) && e.features && Number.isFinite(e.at)).slice(-MAX_ENTRIES) : [];
+    return Array.isArray(a) ? a.filter((e) => e && typeof e.id === 'string' && typeof e.project === 'string' && Array.isArray(e.hits) && e.features && Number.isFinite(e.at)).slice(-MAX_ENTRIES) : [];
   } catch { return []; }
 }
 export function saveLedger(l: LedgerEntry[], storage: Pick<Storage, 'setItem'> | undefined = typeof localStorage === 'undefined' ? undefined : localStorage): void {

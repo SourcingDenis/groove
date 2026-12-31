@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildPart, sceneContext, type Role, type SceneContext } from '../src/lab/build';
 import {
   emptyTaste, emptyTastes, FEATURES, judge, learn, likeness, loadLedger, loadTastes, partFeatures, rankPart, record, saveLedger, saveTastes,
-  CLOSE, scorePart, settle, SETTLE_MS, signature, TERM_LABELS, tasteProbability, vecOf, type Part,
+  CLOSE, scorePart, settle, SETTLE_MS, signature, TERM_LABELS, tasteProbability, vecOf, type Part, type Source,
 } from '../src/lab/critic';
 import type { DrumHits, GenHit, MoodId } from '../src/lab/generate';
 import { UK } from '../src/lang/uk';
@@ -134,6 +134,24 @@ describe('critic: ranking', () => {
         for (const x of shown) expect(likeness(x, r.part), role).toBeLessThan(role === 'beat' ? 0.85 : 0.6);
         shown.push(r.part);
       }
+    }
+  });
+
+  it('every source has its share of six, the library no more than the rest leaves it', () => {
+    const { lead: _, ...noLead } = full;
+    // the generator's bass is well behind the library's by the ear: one good enough is all that is asked of it
+    const least: [Role, SceneContext, Partial<Record<Source, number>>][] = [
+      ['beat', { from: [] }, { made: 2, library: 2 }],
+      ['chords', { kick: [0, 6, 10], bassRoots: [9, 5], from: ['bass'] }, { made: 2, library: 2 }],
+      ['lead', noLead, { made: 2, library: 2, walked: 2 }],
+      ['bells', full, { made: 2, library: 2, walked: 2 }],
+      ['bass', { kick: [0, 6, 10], from: ['beat'] }, { library: 2, walked: 2 }],
+    ];
+    for (const [role, ctx, want] of least) for (const seed of [13, 5000, 77777]) {
+      const r = rankPart(role, opts(seed), ctx, null, 120, 6);
+      expect(r, role).toHaveLength(6);
+      for (const [s, n] of Object.entries(want)) expect(r.filter((x) => x.source === s).length, `${role} ${seed} ${s}`).toBeGreaterThanOrEqual(n);
+      expect(Math.min(...r.map((x) => x.scored.score)), role).toBeGreaterThan(Math.max(...r.map((x) => x.scored.score)) - 0.2);
     }
   });
 

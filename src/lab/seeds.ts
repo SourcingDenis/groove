@@ -1,7 +1,7 @@
 import { answer, sceneHarmony, type PartOptions, type Role, type SceneContext } from './build';
 import { BEAT_GROOVES, carryPhrase, fitMono, LINES, sameFamily, tonalKey, type Phrase } from './corpus/phrase';
 import { PROGRESSIONS } from './corpus/phrases';
-import { chordsFromHits, generateChords, MOOD_DEFS, mulberry32, QUALITIES, type BarChord, type DrumHits, type GenHit } from './generate';
+import { chordsFromHits, generateChords, harmonyOverBass, MOOD_DEFS, mulberry32, QUALITIES, type BarChord, type DrumHits, type GenHit } from './generate';
 import { RANGE } from './phrase';
 import { played } from './played';
 import { applyTechnique, FILL_IDS, fillFor, techniquesFor, type TechContext, type Voice } from './techniques';
@@ -69,19 +69,51 @@ function lineTake(role: 'lead' | 'bass' | 'bells', o: PartOptions, ctx: SceneCon
   return role === 'bells' && ctx.lead ? answer(out, ctx.lead) : out;
 }
 
+const chordOn = (root: number, q: number[]): BarChord => ({ root: pc(root), q, pcs: [...new Set(q.map((i) => pc(root + i)))] });
+const barsOf = (p: (typeof PROGRESSIONS)[number], tonic: number): BarChord[] => p.chords.split(' ').map((t) => {
+  const [r, q] = t.split(':');
+  return chordOn(tonic + Number(r), QUALITIES[q as keyof typeof QUALITIES]);
+});
+
+/**
+ * A progression of the library over a bass that is there already (`roots`, one a bar, null where it is silent): one that
+ * moves as the bass does, from any of its bars on; else the library's chords on those roots, the same one every time a
+ * root comes back. A root the library has no chord on keeps the generator's. A bass that stays on one note is a pedal:
+ * any progression may move above it, and the critic says how well. Null when nothing of the library fits.
+ */
+export function progressionOver(key: PartOptions['key'], mood: string, roots: (number | null)[], seed: number, rng: Rng): BarChord[] | null {
+  const all = PROGRESSIONS.filter((p) => p.major === (key.scale === 'major')).map((p) => ({ moods: p.moods, bars: barsOf(p, key.root) }));
+  if (new Set(roots.filter((r) => r !== null).map((r) => pc(r!))).size <= 1) {
+    const { bars } = ofMood(all, mood, rng);
+    return roots.map((_, b) => bars[b % bars.length]);
+  }
+  const turned = all.flatMap((p) => p.bars.map((_, by) => ({ moods: p.moods, bars: roots.map((_, b) => p.bars[(b + by) % p.bars.length]) })));
+  const fits = turned.filter((p) => roots.every((r, b) => r === null || p.bars[b].root === pc(r)));
+  if (fits.length && rng() < 0.7) return ofMood(fits, mood, rng).bars;
+  const own = harmonyOverBass(key, mood, roots, seed);
+  const chosen = new Map<number, BarChord>();
+  const out = roots.map((_, b) => {
+    const root = own[b].root;
+    const had = chosen.get(root);
+    if (had) return had;
+    const on = all.flatMap((p) => p.bars.filter((c) => c.root === root).map((c) => ({ moods: p.moods, chord: c })));
+    if (!on.length) return own[b];
+    const { chord } = ofMood(on, mood, rng);
+    chosen.set(root, chord);
+    return chord;
+  });
+  return chosen.size ? out : null;
+}
+
 /** A progression of the library played by the generator's own hand: its shapes and its voice leading. */
 function chordTake(o: PartOptions, ctx: SceneContext, rng: Rng): GenHit[] | null {
-  // chords found under a melody or over a bass come first
-  if (ctx.melody || ctx.bassRoots) return null;
+  // chords found under a melody come first
+  if (ctx.melody) return null;
   const key = tonalKey(o.key);
-  const p = ofMood(PROGRESSIONS.filter((x) => x.major === (key.scale === 'major')), o.mood, rng);
-  const own: BarChord[] = p.chords.split(' ').map((t) => {
-    const [r, q] = t.split(':');
-    const ints = QUALITIES[q as keyof typeof QUALITIES];
-    const root = pc(key.root + Number(r));
-    return { root, q: ints, pcs: [...new Set(ints.map((i) => pc(root + i)))] };
-  });
-  const harmony = Array.from({ length: o.bars }, (_, b) => own[b % own.length]);
+  const over = ctx.bassRoots;
+  // with no bass there is no root to follow: any progression of the mood
+  const harmony = progressionOver(key, o.mood, Array.from({ length: o.bars }, (_, b) => (over?.length ? over[b % over.length] : null)), o.seed, rng);
+  if (!harmony) return null;
   const hits = generateChords({ ...o, range: RANGE.chord, harmony });
   if (rng() < 0.5) return hits;
   const c: TechContext = { key, total: o.bars * 16, rng, chords: chordsFromHits(hits, o.bars).map((x) => x.map(pc)) };

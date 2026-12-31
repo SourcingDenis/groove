@@ -7,6 +7,7 @@
   import { trackColor } from './color';
   import { onDestroy, onMount } from 'svelte';
   import { loadLedger, record, saveLedger, settle, type LedgerEntry } from '../lab/verdicts';
+  import { openProjectId } from './critic.svelte';
   import { tl } from '../i18n.svelte';
   import {
     acidFeatures, answerLine, fillLine, learn, learnFromLines, lineFromSteps, loadTaste, notesOfLine, POSITIONS, rankAcid, reduceToOne, saveTaste,
@@ -115,7 +116,7 @@
   /** Looks at the lines written earlier: what stayed, what was edited and what was removed teaches the critic. */
   function judgeLedger() {
     if (!ledger.length) return;
-    const r = settle(taste, $state.snapshot(ledger), $state.snapshot(project), Date.now());
+    const r = settle(taste, $state.snapshot(ledger), openProjectId(), store.get(), Date.now());
     const n = r.counts.kept + r.counts.edited + r.counts.removed + r.counts.replaced;
     if (!n) return;
     ledger = r.ledger;
@@ -139,7 +140,7 @@
     // the two lines passed over teach at once; the written one waits for its verdict
     remember(picks.reduce((t, p, i) => (i === active ? t : learn(t, p.features, false, 0.35)), taste));
     const f = acidFeatures({ ...cur.line, hits: hitsNow }, ctx);
-    ledger = record(ledger, scene, selected, { hits: hitsNow }, f, Date.now());
+    ledger = record(ledger, openProjectId(), scene, selected, { hits: hitsNow }, f, Date.now());
     saveLedger($state.snapshot(ledger));
     store.setPhrase(scene, cur.line.loop === 16 ? cur.line.total / 16 : 1, [{ track: selected, loop: cur.line.loop === 16 ? undefined : cur.line.loop, hits: hitsNow }]);
     if (setSwing) store.setSwing(cur.line.swing);

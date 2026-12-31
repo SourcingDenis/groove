@@ -17,10 +17,10 @@ describe('verdicts without buttons', () => {
   it('a fresh line is pending, then kept once it has stayed', () => {
     const { store, bass, line, features, write } = setup();
     write();
-    const l = record([], 0, bass, line, features, 1000);
+    const l = record([], 'mine', 0, bass, line, features, 1000);
     expect(judge(l[0], store.get(), 1000 + 5000)).toBe('pending');
     expect(judge(l[0], store.get(), 1000 + SETTLE_MS)).toBe('kept');
-    const s = settle(emptyTaste(), l, store.get(), 1000 + SETTLE_MS);
+    const s = settle(emptyTaste(), l, 'mine', store.get(), 1000 + SETTLE_MS);
     expect(s.counts.kept).toBe(1);
     expect(s.ledger).toEqual([]);
     expect(s.taste.ex).toHaveLength(1);
@@ -31,9 +31,9 @@ describe('verdicts without buttons', () => {
     const { store, bass, line, features, write } = setup();
     store.setPhrase(0, 1, [{ track: bass, hits: [] }]);
     write();
-    const l = record([], 0, bass, line, features, 0);
+    const l = record([], 'mine', 0, bass, line, features, 0);
     store.undo();
-    const s = settle(emptyTaste(), l, store.get(), 10);
+    const s = settle(emptyTaste(), l, 'mine', store.get(), 10);
     expect(s.counts.removed + s.counts.replaced).toBe(1);
     expect(s.taste.ex[0].y).toBe(0);
   });
@@ -41,7 +41,7 @@ describe('verdicts without buttons', () => {
   it('a cleared clip is removed, a clip written over is replaced, small edits are kept with changes', () => {
     const a = setup();
     a.write();
-    const l = record([], 0, a.bass, a.line, a.features, 0);
+    const l = record([], 'mine', 0, a.bass, a.line, a.features, 0);
     // one step moved: still recognisably the line
     const first = a.line.hits.find((h) => h.step > 0)!;
     a.store.setPhrase(0, 1, [{ track: a.bass, hits: a.line.hits.map((h) => (h === first ? { ...h, notes: [h.notes[0] + 12] } : h)) }]);
@@ -50,7 +50,7 @@ describe('verdicts without buttons', () => {
     expect(judge(l[0], a.store.get(), 5)).toBe('replaced');
     const gone = setup();
     gone.write();
-    const g = record([], 0, gone.bass, gone.line, gone.features, 0);
+    const g = record([], 'mine', 0, gone.bass, gone.line, gone.features, 0);
     gone.store.setPhrase(0, 1, [{ track: gone.bass, hits: [] }]);
     expect(judge(g[0], gone.store.get(), 5)).toBe('removed');
     expect(judge(g[0], { ...gone.store.get(), patterns: [] }, 5)).toBe('removed');
@@ -64,19 +64,36 @@ describe('verdicts without buttons', () => {
     expect(lesson('removed')).toEqual({ kept: false, k: 1 });
     const { store, bass, line, features, write } = setup();
     write();
-    const l = record([], 0, bass, line, features, 0);
-    const s = settle(emptyTaste(), l, store.get(), 1);
+    const l = record([], 'mine', 0, bass, line, features, 0);
+    const s = settle(emptyTaste(), l, 'mine', store.get(), 1);
     expect(s.ledger).toHaveLength(1);
     expect(s.taste.n).toBe(0);
   });
 
+  it('while another project is open the verdict waits, and nothing is learnt', () => {
+    const { store, bass, line, features, write } = setup();
+    write();
+    const l = record([], 'mine', 0, bass, line, features, 0);
+    const other = new Store(defaultProject());
+    other.setPhrase(0, 1, [{ track: bass, hits: [] }]);
+    const away = settle(emptyTaste(), l, 'other', other.get(), SETTLE_MS * 2);
+    expect(away.ledger).toEqual(l);
+    expect(away.taste.n).toBe(0);
+    const back = settle(away.taste, away.ledger, 'mine', store.get(), SETTLE_MS * 2);
+    expect(back.counts.kept).toBe(1);
+    expect(back.taste.ex[0].y).toBe(1);
+  });
+
   it('the ledger survives storage and drops what is not an entry', () => {
     const { bass, line, features } = setup();
-    const l = record([], 0, bass, line, features, 7);
+    const l = record([], 'mine', 0, bass, line, features, 7);
     const mem = new Map<string, string>();
     const st = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
     saveLedger(l, st);
     expect(loadLedger(st)).toEqual(l);
+    const { project: _, ...old } = l[0];
+    mem.set([...mem.keys()][0], JSON.stringify([old]));
+    expect(loadLedger(st), 'saved before entries named their project').toEqual([]);
     mem.set([...mem.keys()][0], '[1,{"id":"x"},null]');
     expect(loadLedger(st)).toEqual([]);
     mem.set([...mem.keys()][0], 'nope');
