@@ -5,10 +5,12 @@
   import { ROLES, type PageRole } from '../../../lab/chain';
   import { roleTracks } from '../../../lab/guide';
 
-  let { project, scene, head, done, fresh, onRoll }: {
+  let { project, scene, steps, head, done, fresh, onRoll }: {
     project: Project;
     /** the scene that is drawn */
     scene: number;
+    /** how much of it: a phrase */
+    steps: number;
     /** step of the drawn scene that is heard, -1 for none */
     head: number;
     /** how many links are done */
@@ -18,7 +20,6 @@
     onRoll: (role: PageRole) => void;
   } = $props();
 
-  const STEPS = 32;
   const NAMES: Record<PageRole, string> = { beat: 'Beat', bass: 'Bass', chords: 'Chords', lead: 'Melody' };
   const H = 40;
 
@@ -28,7 +29,7 @@
     const pt = project.patterns[scene];
     const tracks = roleTracks(project, role);
     const marks: Mark[] = [];
-    const rows = tracks.map((t) => (i < done && pt.has[t] ? Array.from({ length: STEPS }, (_, s) => pt.steps[t][s % (pt.trackLen[t] || pt.length)]) : []));
+    const rows = tracks.map((t) => (i < done && pt.has[t] ? Array.from({ length: steps }, (_, s) => pt.steps[t][s % (pt.trackLen[t] || pt.length)]) : []));
     if (role === 'beat') {
       // a line per drum, the kick lowest
       const h = H / Math.max(1, tracks.length);
@@ -40,7 +41,7 @@
       const low = Math.min(...notes), span = Math.max(7, Math.max(...notes) - low);
       rows.forEach((row) => row.forEach((s, x) => {
         if (!s?.on) return;
-        for (const n of s.notes) marks.push({ x: x + 0.08, y: 2 + (1 - (n - low) / span) * (H - 8), w: Math.min(STEPS - x, s.len ?? 1) - 0.16, h: 4, o: 0.45 + s.vel * 0.55 });
+        for (const n of s.notes) marks.push({ x: x + 0.08, y: 2 + (1 - (n - low) / span) * (H - 8), w: Math.min(steps - x, s.len ?? 1) - 0.16, h: 4, o: 0.45 + s.vel * 0.55 });
       }));
     }
     return { role, marks, color: `var(--track-${(tracks[0] ?? i) % 8})`, on: i < done };
@@ -52,11 +53,11 @@
     <li class:on={l.on} class:fresh={fresh === l.role} class:next={i === done} style="--c:{l.color}">
       <span class="name">{tl(NAMES[l.role])}</span>
       <span class="lane">
-        <svg viewBox="0 0 {STEPS} {H}" preserveAspectRatio="none" aria-hidden="true">
-          {#each [1, 2, 3, 4, 5, 6, 7] as q (q)}<line x1={q * 4} x2={q * 4} y1="0" y2={H} class:bar={q === 4} />{/each}
+        <svg viewBox="0 0 {steps} {H}" preserveAspectRatio="none" aria-hidden="true">
+          {#each Array.from({ length: steps / 16 - 1 }, (_, i) => (i + 1) * 16) as x (x)}<line x1={x} x2={x} y1="0" y2={H} class:bar={x * 2 === steps} />{/each}
           {#each l.marks as m, k (k)}<rect x={m.x} y={m.y} width={m.w} height={m.h} opacity={m.o} />{/each}
         </svg>
-        {#if head >= 0 && l.on}<i class="head" style:left="{(head % STEPS) / STEPS * 100}%"></i>{/if}
+        {#if head >= 0 && l.on}<i class="head" style:left="{(head % steps) / steps * 100}%"></i>{/if}
       </span>
       {#if l.on}
         <button class="roll" onclick={() => onRoll(l.role)} aria-label={tl('Another {part}', { part: tl(NAMES[l.role]).toLocaleLowerCase() })}>
@@ -79,7 +80,7 @@
   line { stroke: var(--divider); stroke-width: 1; vector-effect: non-scaling-stroke; }
   line.bar { stroke: var(--text-3); }
   rect { fill: var(--c); }
-  .head { position: absolute; top: 0; bottom: 0; width: calc(100% / 32); background: color-mix(in srgb, var(--text-1) 16%, transparent); border-left: 2px solid var(--text-1); box-sizing: border-box; }
+  .head { position: absolute; top: 0; bottom: 0; width: max(3px, calc(100% / 128)); background: color-mix(in srgb, var(--text-1) 16%, transparent); border-left: 2px solid var(--text-1); box-sizing: border-box; }
   .roll { display: grid; place-items: center; width: var(--ctl); height: clamp(40px, 7.2dvh, 64px); min-height: 0; padding: 0; color: var(--text-1); }
   .roll svg rect, .roll svg circle { fill: currentColor; }
   .roll svg rect { fill: none; }

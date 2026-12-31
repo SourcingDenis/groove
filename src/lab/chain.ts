@@ -8,12 +8,14 @@ import { emptyPattern, type Project, type Step } from '../model';
 import { macroDefaults } from '../presets';
 import { Store } from '../store/store';
 import type { TransformOp } from '../variation';
-import { sceneContext, type Role } from './build';
+import { kitParts, type KitPart } from '../tracks';
+import { repeatHits, sceneContext, type Role } from './build';
 import { tonalKey } from './corpus/phrase';
 import { develop, type Developed } from './develop';
 import { guideProject, planSong, roleTracks, takesFor, takeWrites } from './guide';
-import { newSeed } from './generate';
-import type { Part } from './critic';
+import { MOOD_DEFS, newSeed } from './generate';
+import { partFeatures, scorePart, type Part } from './critic';
+import { firstTurn, lookAt, playLook, voices, type Kit } from './looks';
 import { GENRES, type Genre } from './starter';
 
 export type LinkId = 'beat' | 'bass' | 'chords' | 'lead' | 'develop' | 'song';
@@ -29,7 +31,8 @@ export const CHAIN_STYLES: Record<string, { chord: string }> = {
 export const STYLE_IDS = Object.keys(CHAIN_STYLES);
 export const styleOf = (id: string): Genre => GENRES.find((g) => g.id === id)!;
 
-export const BARS = 2;
+/** Bars of every part: a whole phrase, not a loop. */
+export const BARS = 8;
 
 export type ToolId = 'invert' | 'retrograde' | 'diminish' | 'augment' | 'octave' | 'kickbass' | 'linear';
 export const TOOLS: ToolId[] = ['invert', 'retrograde', 'diminish', 'augment', 'octave', 'kickbass', 'linear'];
@@ -48,9 +51,13 @@ export interface Chain {
   pick: number;
   /** switched on, in the order they were */
   tools: ToolId[];
+  bars: number;
+  /** the beat drum by drum, and which turn of the die it is (looks.ts); `parts.beat` is the same in three voices */
+  kit?: Kit;
+  turn?: number;
 }
 
-export const emptyChain = (style = STYLE_IDS[0]): Chain => ({ v: 1, style, depth: 0, parts: {}, why: {}, variants: [], pick: 0, tools: [] });
+export const emptyChain = (style = STYLE_IDS[0], bars = BARS): Chain => ({ v: 1, style, depth: 0, parts: {}, why: {}, variants: [], pick: 0, tools: [], bars });
 
 /** The style's project with nothing in it: the guide's, with page-playable sounds and no effects of the engine. */
 export function chainBase(style: string): Project {
@@ -70,26 +77,52 @@ export function chainBase(style: string): Project {
     // a level of the style that was set for another instrument
     if (t.kind === 'chord') t.vol = -8;
   }
+  // the clap carries the backbeat alone in a third of the beats: as loud to the ear as the snare
+  const clap = kitParts(p.tracks).clap;
+  if (clap !== undefined) p.tracks[clap].vol = -9;
   return p;
 }
 
 const trackOf = (p: Project, role: Role) => roleTracks(p, role)[0];
 
+function kitWrites(p: Project, kit: Kit) {
+  const at = kitParts(p.tracks);
+  return (Object.keys(kit) as KitPart[]).flatMap((k) => (at[k] !== undefined && kit[k].length ? [{ track: at[k]!, hits: kit[k] }] : []));
+}
+
 /** Writes the parts of the roles named into scene 0. */
 function writeParts(store: Store, c: Chain, roles: Role[]) {
   for (const role of roles) {
     const part = c.parts[role];
-    if (part) store.setPhrase(0, BARS, takeWrites(store.get(), role, part));
+    if (part) store.setPhrase(0, c.bars, role === 'beat' && c.kit ? kitWrites(store.get(), c.kit) : takeWrites(store.get(), role, part));
   }
 }
 
-/** A take of `role` fitted to the parts before and after it. */
+/** The next beat: another look every time, and of a few ways to play it the one the critic likes. */
+function nextBeat(c: Chain, seed: number): Chain {
+  const g = styleOf(c.style);
+  const store = new Store(chainBase(c.style));
+  writeParts(store, c, ROLES.filter((r) => r !== 'beat'));
+  const p = store.get();
+  const ctx = sceneContext(p, 0, c.bars, roleTracks(p, 'beat'));
+  const turn = c.turn === undefined ? firstTurn(seed) : c.turn + 1;
+  const look = lookAt(c.style, turn);
+  const ways = Array.from({ length: 10 }, (_, i) => {
+    const kit = playLook(look, c.bars, seed + i * 7919, Math.max(0, MOOD_DEFS[g.mood].feel));
+    const part = voices(kit);
+    return { kit, part, scored: scorePart({ role: 'beat', ctx, key: p.key, mood: g.mood, bars: c.bars, density: g.density }, partFeatures('beat', part, ctx, p.key, c.bars)) };
+  });
+  const best = ways.reduce((a, b) => (b.scored.score > a.scored.score ? b : a));
+  return { ...c, turn, kit: best.kit, parts: { ...c.parts, beat: best.part }, why: { ...c.why, beat: best.scored.good } };
+}
+
+/** A take of `role` fitted to the parts before and after it, and not like the one that is there. */
 function take(c: Chain, role: Role, seed: number): { part: Part; why: string[] } | null {
   const g = styleOf(c.style);
   const store = new Store(chainBase(c.style));
   writeParts(store, c, ROLES.filter((r) => r !== role));
   const style = { beat: g.styles.drums, bass: g.styles.bass, chords: g.styles.chords, lead: g.styles.melody, bells: undefined }[role];
-  const best = takesFor(store.get(), role, 0, { mood: g.mood, bars: BARS, density: g.density, style: style ?? 'auto', seed }, null, 1).items[0];
+  const best = takesFor(store.get(), role, 0, { mood: g.mood, bars: c.bars, density: g.density, style: style ?? 'auto', seed }, null, 1, c.parts[role] ? [c.parts[role]!] : []).items[0];
   return best ? { part: best.part, why: best.scored.good } : null;
 }
 
@@ -101,10 +134,11 @@ function variantsOf(c: Chain, seed: number): Developed[] {
   const t = trackOf(p, 'lead');
   const pt = p.patterns[0];
   if (!pt.has[t]) return [];
-  return develop({ row: pt.steps[t], n: BARS * 16, kind: 'lead', key: tonalKey(p.key), ctx: sceneContext(p, 0, BARS, [t]), distance: 'develop', count: 3, seed });
+  return develop({ row: pt.steps[t], n: c.bars * 16, kind: 'lead', key: tonalKey(p.key), ctx: sceneContext(p, 0, c.bars, [t]), distance: 'develop', count: 3, seed });
 }
 
 const withPart = (c: Chain, role: Role, seed: number): Chain => {
+  if (role === 'beat') return nextBeat(c, seed);
   const got = take(c, role, seed);
   if (!got) return c;
   const next = { ...c, parts: { ...c.parts, [role]: got.part }, why: { ...c.why, [role]: got.why } };
@@ -173,8 +207,8 @@ export function buildChain(c: Chain, label: (en: string) => string = (s) => s): 
   pt.has = [...p.patterns[0].has];
   pt.trackLen = [...p.patterns[0].trackLen];
   const row: Step[] = structuredClone(chosen.row);
-  pt.steps[lead] = Array.from({ length: pt.length }, (_, i) => row[i % (BARS * 16)] ?? pt.steps[lead][i]);
-  pt.trackLen[lead] = BARS * 16;
+  pt.steps[lead] = Array.from({ length: pt.length }, (_, i) => row[i % (c.bars * 16)] ?? pt.steps[lead][i]);
+  pt.trackLen[lead] = c.bars * 16;
   pt.has[lead] = true;
   p.patterns[1] = pt;
   const two = new Store(p);
@@ -195,10 +229,32 @@ export function buildChain(c: Chain, label: (en: string) => string = (s) => s): 
   return { project: two.get(), loop: 1 };
 }
 
+/** The first bar where the variation that is picked differs from the melody: the bars before it say nothing new. */
+export function firstNewBar(c: Chain): number {
+  const row = c.variants[c.pick]?.row;
+  const { project: p } = buildChain({ ...c, depth: Math.min(c.depth, LINKS.indexOf('develop')), tools: [] });
+  const was = p.patterns[0].steps[trackOf(p, 'lead')];
+  const at = row ? was.slice(0, c.bars * 16).findIndex((s, i) => s.on !== row[i].on || (s.on && s.notes.join() !== row[i].notes.join())) : -1;
+  return Math.max(0, at) >> 4;
+}
+
 /** A state read back from storage, or null. */
 export function readChain(x: unknown): Chain | null {
   const c = x as Chain | null;
   if (!c || c.v !== 1 || !CHAIN_STYLES[c.style] || !Number.isInteger(c.depth) || c.depth < 0 || c.depth > LINKS.length) return null;
   if (!c.parts || !c.why || !Array.isArray(c.variants) || !Array.isArray(c.tools)) return null;
-  return { ...c, tools: c.tools.filter((t) => TOOLS.includes(t)) };
+  const out = { ...c, tools: c.tools.filter((t) => TOOLS.includes(t)) };
+  return out.bars ? out : longer(out);
+}
+
+/** A track kept from when the page made two bars: the same music, going round to the length of now. */
+function longer(c: Chain): Chain {
+  const was = 2;
+  const round = (part: Part): Part => (Array.isArray(part) ? repeatHits(part, was, BARS)
+    : { kick: repeatHits(part.kick, was, BARS), snare: repeatHits(part.snare, was, BARS), hat: repeatHits(part.hat, was, BARS) });
+  return {
+    ...c, bars: BARS,
+    parts: Object.fromEntries(Object.entries(c.parts).map(([r, part]) => [r, round(part)])),
+    variants: c.variants.map((v) => ({ ...v, row: Array.from({ length: BARS * 16 }, (_, i) => structuredClone(v.row[i % (was * 16)])) })),
+  };
 }

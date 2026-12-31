@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isTone } from '../src/engine/tones';
 import { holdsNotes } from '../src/engine/sequencer';
-import { advance, buildChain, chainBase, emptyChain, LINKS, readChain, reroll, restyle, STYLE_IDS, toggleTool, TOOLS, type Chain } from '../src/lab/chain';
+import { advance, buildChain, chainBase, emptyChain, firstNewBar, LINKS, readChain, reroll, restyle, STYLE_IDS, toggleTool, TOOLS, type Chain } from '../src/lab/chain';
 import { roleTracks } from '../src/lab/guide';
 import { migrate } from '../src/model';
 import { getPreset } from '../src/presets';
@@ -49,10 +49,21 @@ describe('the chain of the make page', () => {
     const c = { ...upTo(LINKS.length), pick: 1 };
     const { project: p } = buildChain(c);
     const t = lead(p);
-    const on = (s: number) => p.patterns[s].steps[t].slice(0, 32).map((x) => (x.on ? x.notes.join('+') : '.')).join(' ');
-    expect(on(1)).toBe(c.variants[1].row.slice(0, 32).map((x) => (x.on ? x.notes.join('+') : '.')).join(' '));
+    const on = (s: number) => p.patterns[s].steps[t].slice(0, 128).map((x) => (x.on ? x.notes.join('+') : '.')).join(' ');
+    expect(on(1)).toBe(c.variants[1].row.slice(0, 128).map((x) => (x.on ? x.notes.join('+') : '.')).join(' '));
     expect(on(1)).not.toBe(on(0));
     expect(p.arr.some((b) => b.track === t && b.scene === 1)).toBe(true);
+  });
+  it('knows the first bar where a variation is another melody', () => {
+    const c = upTo(5);
+    for (let pick = 0; pick < 3; pick++) {
+      const at = firstNewBar({ ...c, pick });
+      const { project: p } = buildChain({ ...c, pick });
+      const bar = (s: number, b: number) => p.patterns[s].steps[lead(p)].slice(b * 16, b * 16 + 16).map((x) => (x.on ? x.notes.join('+') : '.')).join(' ');
+      expect(bar(1, at)).not.toBe(bar(0, at));
+      for (let b = 0; b < at; b++) expect(bar(1, b)).toBe(bar(0, b));
+    }
+    expect(firstNewBar(upTo(4))).toBe(0);
   });
   it('another style makes the same links again', () => {
     const c = restyle(toggleTool(upTo(3), 'retrograde'), 'techno', 5);
