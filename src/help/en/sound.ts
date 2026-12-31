@@ -201,12 +201,17 @@ export const sound = {
         lowFreq: 'Where the low band ends.',
         highFreq: 'Where the high band begins.',
       }),
-      device('comp', 'Makes loud moments quieter, so that the sound becomes even and can be turned up as a whole.', {
+      device('comp', 'Makes loud moments quieter, so that the sound becomes even and can be turned up as a whole. The picture shows the sound as it passes, the threshold (drag it up and down) and, from the top, how much is taken away. On the right is the law: how loud it goes in and comes out.', {
+        type: '**Clean** does exactly what the knobs say and shows it. **Classic** is the earlier sound of Groove: it turns the result up by itself, and has fewer knobs.',
         threshold: 'The level from which it works. Lower means more compression.',
         ratio: 'How strongly. 2–4× is gentle, 10× and up is almost a wall.',
         attack: 'How fast it reacts. 10–30 ms lets the hit of a drum through, 1 ms softens it.',
         release: 'How fast it lets go. In time with the beat it pumps.',
+        knee: 'How gradually it begins around the threshold. 0 is a corner, 12 dB can hardly be heard working.',
+        key: 'Another track decides when it works. Pick the kick on a bass and it steps aside for every real hit, as loud as that hit is; pick the voice on a pad and the pad makes room for the words. The other track can be silenced by a solo, but not muted.',
+        keycut: 'The compressor does not hear the lows, though it still turns them down with the rest. 80–150 Hz on a group with a kick, so that the kick does not pull everything.',
         makeup: 'Gives back the volume that was taken away. Compare at equal loudness.',
+        mix: '20–40% of a hard setting under the untouched sound: thick and still lively.',
       }),
       device('filter', 'Cuts off a part of the sound. The most musical knob there is.', {
         type: '**LP** keeps the low part, **HP** the high part, **BP** a band in the middle.',

@@ -220,7 +220,7 @@ export const GENRES: Genre[] = [
       },
       // glues the snare's ghost notes to its hits
       fx: [
-        { kind: 'snare', device: 'comp', params: { threshold: -24, ratio: 4, attack: 8, release: 120, makeup: 4 } },
+        { kind: 'snare', device: 'comp', params: { type: 0, threshold: -24, ratio: 4, attack: 8, release: 120, makeup: 4 } },
         { kind: 'chord', device: 'phaser', params: { rate: 0.15, depth: 3, base: 250, mix: 0.45 } },
       ],
       lfos: [{ kind: 'lead', target: 'pan', shape: 'sine', rate: 16, depth: 0.3 }],

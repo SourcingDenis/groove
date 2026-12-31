@@ -225,7 +225,7 @@
     </details>
   {/if}
 
-  <DeviceView {track} index={selected} {store} {engine} />
+  <DeviceView {track} index={selected} {store} {engine} names={project.tracks.map((t) => t.name)} />
   <LfoView {track} index={selected} {store} />
 </section>
 

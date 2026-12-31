@@ -5,6 +5,7 @@ import { HEAT_RANGE, HEATS, heatGain, heatMakeup, heatTable, WARMTHS, type Heat,
 import { crushCurve, softenCurve } from '../mixer';
 import type { Device } from '../model';
 import { SPACE_KEYS, SPACE_NODE } from '../space';
+import { SQUEEZE_KEYS } from '../squeeze';
 import { barrier } from './barrier';
 import workletUrl from './effects.worklet.ts?worker&url';
 import { WATCH_KEYS, WATCH_KINDS } from './bandwatch';
@@ -24,6 +25,10 @@ export interface BuiltDevice {
   ready?: Promise<unknown>;
   /** an equalizer whose bands move */
   bands?: MovingBands;
+  /** a compressor: what it heard and took away since the last look, dB */
+  squeeze?: { read(): [number, number][]; rest(): void };
+  /** a compressor: another track decides (the end of its effects), or null for its own sound */
+  follow?(node: Tone.ToneAudioNode | null): void;
 }
 
 export interface MovingBands {
@@ -50,6 +55,10 @@ interface Core {
   stop?(): void;
   detune?: Tone.Signal<'cents'>;
   bands?: MovingBands;
+  /** a compressor: what it heard and took away since the last look, dB */
+  squeeze?: { read(): [number, number][]; rest(): void };
+  /** a compressor: another track decides (the end of its effects), or null for its own sound */
+  follow?(node: Tone.ToneAudioNode | null): void;
 }
 
 /** Curves reach this far past full scale: inside a chain a signal may be louder than what comes out. */
@@ -310,6 +319,113 @@ function bigSpace(first: Record<string, number>): Core {
   };
 }
 
+/** The classic one is the browser's own, as in every project so far; the clean one is squeezer.ts on the audio thread. Each is built when it is first wanted. */
+function compressor(): Core {
+  const head = new Tone.Gain(1);
+  const tail = new Tone.Gain(1);
+  const { context } = head;
+  const offline = context instanceof Tone.OfflineContext;
+  let old: { fx: Tone.Compressor; makeup: Tone.Gain; gate: Tone.Gain } | null = null;
+  let clean: { node: AudioWorkletNode; gate: Tone.Gain } | null = null;
+  // both sides always, or a mono sound would come without its right half
+  const wide = () => { const g = new Tone.Gain({ context, gain: 1 }); g.channelCount = 2; g.channelCountMode = 'explicit'; return g; };
+  const into = wide(), side = wide();
+  // two compressors may listen to each other: a loop without a delay in it would be silenced by the browser
+  const loop = barrier();
+  head.connect(into);
+  side.connect(loop);
+  let source: Tone.ToneAudioNode | null = null;
+  let last: Record<string, number> = {};
+  let loaded = false, failed = false, gone = false, looking = false, started = false;
+  let loading: Promise<void> | undefined;
+  /** the sound untouched, while the code of the clean one is on its way */
+  let pass: Tone.Gain | null = null;
+  let news: [number, number][] = [];
+  const sent = new Map<string, number>();
+  const load = () => (loading ??= context.addAudioWorkletModule(workletUrl).then(() => {
+    loaded = true;
+    if (!gone && last.type >= 0.5) apply(last);
+  }).catch((e: unknown) => {
+    console.warn('The clean compressor needs a newer browser: the classic one works instead', e);
+    failed = true;
+    if (!gone && last.type >= 0.5) apply(last);
+  }));
+  const classic = (p: Record<string, number>, on: boolean, at?: number) => {
+    if (!old) {
+      if (!on) return;
+      old = { fx: new Tone.Compressor({ context }), makeup: new Tone.Gain({ context, gain: 1 }), gate: new Tone.Gain({ context, gain: started ? 0 : 1 }) };
+      head.chain(old.fx, old.makeup, old.gate, tail);
+    }
+    // the library refuses to glide to a full 0
+    old.fx.threshold.rampTo(Math.min(-0.01, p.threshold), RAMP, at);
+    old.fx.ratio.value = p.ratio;
+    old.fx.attack.value = p.attack / 1000;
+    old.fx.release.value = p.release / 1000;
+    old.makeup.gain.rampTo(Tone.dbToGain(p.makeup), RAMP, at);
+    old.gate.gain.rampTo(on ? 1 : 0, RAMP, at);
+  };
+  const send = (k: string, v: number, at?: number) => {
+    if (!clean || sent.get(k) === v) return;
+    sent.set(k, v);
+    clean.node.parameters.get(k)!.setValueAtTime(v, at ?? context.currentTime);
+  };
+  const apply = (p: Record<string, number>, at?: number) => {
+    last = p;
+    const on = p.type >= 0.5;
+    if (on && !loaded && !failed) {
+      if (!started) { pass = new Tone.Gain({ context, gain: 1 }); head.chain(pass, tail); started = true; }
+      void load();
+      return;
+    }
+    pass?.gain.rampTo(0, RAMP, at);
+    classic(p, !on || failed, at);
+    if (on && !clean && loaded) {
+      const node = context.createAudioWorkletNode('groove-squeeze', { numberOfInputs: 2, numberOfOutputs: 1, outputChannelCount: [2] });
+      node.port.onmessage = (e: MessageEvent<[number, number]>) => { news = [...news.slice(-30), e.data]; };
+      if (looking) node.port.postMessage('look');
+      clean = { node, gate: new Tone.Gain({ context, gain: started ? 0 : 1 }) };
+      Tone.connect(into, node);
+      Tone.connect(loop, node, 0, 1);
+      Tone.connect(node, clean.gate);
+      clean.gate.connect(tail);
+    }
+    if (clean) {
+      for (const k of SQUEEZE_KEYS) send(k, p[k], at);
+      send('ext', source ? 1 : 0);
+      clean.gate.gain.rampTo(on ? 1 : 0, RAMP, at);
+    }
+    started = true;
+  };
+  return {
+    head, tail, nodes: [head, tail, into, side, loop], apply,
+    get ready() { return offline ? load() : loading; },
+    follow: (node) => {
+      if (node === source) return;
+      if (source && !source.disposed) source.disconnect(side);
+      source = node;
+      source?.connect(side);
+      send('ext', node ? 1 : 0);
+    },
+    squeeze: {
+      read: () => {
+        if (!looking) { looking = true; clean?.node.port.postMessage('look'); }
+        const out = news;
+        news = [];
+        return out;
+      },
+      rest: () => { looking = false; news = []; clean?.node.port.postMessage('rest'); },
+    },
+    stop: () => {
+      gone = true;
+      if (source && !source.disposed) source.disconnect(side);
+      source = null;
+      if (clean) { clean.node.port.postMessage('end'); Tone.disconnect(into, clean.node); Tone.disconnect(loop, clean.node); clean.node.disconnect(); clean.gate.dispose(); }
+      pass?.dispose();
+      old?.fx.dispose(); old?.makeup.dispose(); old?.gate.dispose();
+    },
+  };
+}
+
 function core(d: Device): Core {
   switch (d.kind) {
     case 'eq8': return eqEight();
@@ -327,21 +443,7 @@ function core(d: Device): Core {
         },
       };
     }
-    case 'comp': {
-      const fx = new Tone.Compressor();
-      const makeup = new Tone.Gain(1);
-      fx.connect(makeup);
-      return {
-        head: fx, tail: makeup, nodes: [fx, makeup],
-        apply: (p, at) => {
-          fx.threshold.rampTo(p.threshold, RAMP, at);
-          fx.ratio.value = p.ratio;
-          fx.attack.value = p.attack / 1000;
-          fx.release.value = p.release / 1000;
-          makeup.gain.rampTo(Tone.dbToGain(p.makeup), RAMP, at);
-        },
-      };
-    }
+    case 'comp': return compressor();
     case 'filter': {
       const fx = new Tone.Filter(2000, 'lowpass');
       return {
@@ -724,6 +826,8 @@ export function buildDevice(d: Device): BuiltDevice {
     setOn: (on) => fade.fade.rampTo(on ? 1 : 0, RAMP),
     get ready() { return c.ready; },
     bands: c.bands,
+    squeeze: c.squeeze,
+    follow: c.follow,
     detune: c.detune,
     dispose() {
       c.stop?.();

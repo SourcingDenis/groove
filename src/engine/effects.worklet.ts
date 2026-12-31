@@ -1,9 +1,11 @@
 import { SpaceTank, type SpaceParams } from './spacetank';
 import { SPACE_KEYS, SPACE_NODE } from '../space';
+import { SQUEEZE_KEYS } from '../squeeze';
+import { Squeezer, type SqueezeParams } from './squeezer';
 import { BandWatch, WATCH_KEYS, type WatchParams } from './bandwatch';
 
 /**
- * What effects run on the audio thread: Space, and the ear of a dynamic EQ band. One file, because the audio library loads
+ * What effects run on the audio thread: Space, the clean compressor and the ear of a dynamic EQ band. One file, because the audio library loads
  * no more than one into a context. No exports, and nothing before the imports, not even a comment: the audio
  * library cuts them off the top and wraps the rest in a function.
  */
@@ -66,3 +68,44 @@ class WatchProcessor extends AudioWorkletProcessor {
   }
 }
 registerProcessor('groove-watch', WatchProcessor);
+
+/** First input: the sound; second: another track to listen to. */
+class SqueezeProcessor extends AudioWorkletProcessor {
+  static get parameterDescriptors() {
+    return [...SQUEEZE_KEYS, 'ext'].map((name) => ({ name, defaultValue: 0, minValue: -1e6, maxValue: 1e6, automationRate: 'k-rate' }));
+  }
+  private box = new Squeezer(sampleRate);
+  private p = {} as Record<string, number>;
+  private none = new Float32Array(128);
+  private alive = true;
+  private seen = false;
+  private wait = 0;
+  private level = -120;
+  private cut = 0;
+  constructor() {
+    super();
+    this.port.onmessage = (e: MessageEvent) => {
+      if (e.data === 'end') this.alive = false;
+      else this.seen = e.data === 'look';
+    };
+  }
+  process(inputs: Float32Array[][], outputs: Float32Array[][], params: Record<string, Float32Array>) {
+    const [l, r] = outputs[0];
+    if (this.none.length !== l.length) this.none = new Float32Array(l.length);
+    for (const k in params) this.p[k] = params[k][0];
+    const a = inputs[0]?.[0] ?? this.none, b = inputs[1]?.[0] ?? this.none;
+    this.box.process(a, inputs[0]?.[1] ?? a, b, inputs[1]?.[1] ?? b, l, r ?? l, this.p as unknown as SqueezeParams);
+    if (this.seen) {
+      this.level = Math.max(this.level, this.box.level);
+      this.cut = Math.max(this.cut, this.box.cut);
+      if ((this.wait -= l.length) <= 0) {
+        this.wait = sampleRate / 50;
+        this.port.postMessage([this.level, this.cut]);
+        this.level = -120;
+        this.cut = 0;
+      }
+    }
+    return this.alive;
+  }
+}
+registerProcessor('groove-squeeze', SqueezeProcessor);

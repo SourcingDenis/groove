@@ -18,6 +18,7 @@ import { clampPatch } from '../lab/genome';
 import { Scope, type ScopeRead } from './scope';
 import { getPreset, presetParams, ringSeconds, type VoiceConfig } from '../presets';
 import { getSample } from './samples';
+import { keySources, keyTrack } from '../squeeze';
 import { pumpOf, pumpPoints, type Pump } from '../pump';
 import { Stage } from '../live/stage';
 import { ACCENT_VEL, applyFollow, applyLaunches, duckPoints, duckSources, effectiveParams, expandHits, type Placement, queuedSceneOf, queueScene, quantizeHit, seededDice, STOP, type TickMark, type TrackLaunch, type Trigger, triggerForTrack, audibleTracks, clipsOf, trackLength } from './sequencer';
@@ -151,6 +152,8 @@ export class Engine {
   private voiceRing: number[] = [];
   /** per track: what `sync` last pushed to the graph, so an edit elsewhere leaves this track's nodes alone */
   private syncSig: string[] = [];
+  /** per track: the end of its effects, for a compressor elsewhere to listen to */
+  private taps: Tone.Gain[] = [];
   /** per track: the voice plugs into `entry`, the devices follow, the last one feeds `inputs[i]` */
   private chains: { sig: string; entry: Tone.Delay; devices: BuiltDevice[]; ids: string[]; tail: number }[] = [];
   private meters: Tone.Meter[] = [];
@@ -615,15 +618,31 @@ export class Engine {
     this.gates.forEach((g, i) => g.gain.rampTo(this.gateOf(i), 0.02));
   }
 
+  /** Tracks silenced by a solo that a compressor listens to: they play on behind a closed gate. */
+  private shut = new Set<number>();
+  private keepShut(now: Set<number>, time?: number) {
+    const was = this.shut;
+    this.shut = now;
+    // shut before the step sounds, not over its first hit
+    const from = (time ?? 0) - 0.02, soon = this.transport.context.currentTime;
+    for (const i of new Set([...was, ...now])) {
+      if (was.has(i) === now.has(i)) continue;
+      const g = this.gates[i]?.gain;
+      if (time !== undefined && from <= soon) g?.setValueAtTime(this.gateOf(i), soon);
+      else g?.rampTo(this.gateOf(i), 0.015, time === undefined ? undefined : from);
+    }
+  }
+
   private gateOf(i: number): number {
+    if (this.shut.has(i)) return 0;
     return this.silent && this.heard().tracks[i]?.kind !== 'sampler' ? 0 : 1;
   }
 
   /** Level 0..1 per track, for meters. */
   levels(): number[] {
-    return this.meters.map((m) => {
+    return this.meters.map((m, i) => {
       const v = m.getValue() as number;
-      return v <= -60 ? 0 : Math.min(1, (v + 60) / 60);
+      return v <= -60 || this.shut.has(i) ? 0 : Math.min(1, (v + 60) / 60);
     });
   }
 
@@ -729,6 +748,20 @@ export class Engine {
       return (now = next);
     };
     return { read: () => find()?.read() ?? [], listen: (n) => find()?.listen(n), stop: () => { now?.rest(); now = undefined; } };
+  }
+
+  /** What a track's compressor hears and takes away, while somebody looks; it follows a chain that is rebuilt. */
+  squeezeOf(track: number, id: string): { read(): [number, number][]; stop(): void } {
+    let now: BuiltDevice['squeeze'];
+    return {
+      read: () => {
+        const chain = this.built ? this.chains[track] : undefined;
+        const next = chain?.devices[chain.ids.indexOf(id)]?.squeeze;
+        if (next !== now) now?.rest();
+        return (now = next)?.read() ?? [];
+      },
+      stop: () => { now?.rest(); now = undefined; },
+    };
   }
 
   /** FFT bins in dB (64), or null before the graph exists. */
@@ -1246,7 +1279,8 @@ export class Engine {
       const b = new Tone.Gain(0).connect(this.reverb.input);
       const meter = new Tone.Meter({ smoothing: 0.8 });
       this.inputs.push(input);
-      this.chains.push(this.makeChain(p.tracks[this.inputs.length - 1].devices, v.node, input));
+      this.taps.push(new Tone.Gain(1));
+      this.chains.push(this.makeChain(p.tracks[this.inputs.length - 1].devices, v.node, input, this.taps[i]));
       gate.connect(a);
       gate.connect(b);
       strip.output.connect(meter);
@@ -1318,7 +1352,7 @@ export class Engine {
     this.liveVoices.forEach((v) => v?.dispose());
     this.guests.forEach((g) => g.voice.dispose());
     this.guests.clear();
-    [...this.channels, ...this.gates, ...this.inputs, ...this.swells, ...this.lfos.flat().flatMap((l) => [l.wave, l.depth]), ...this.sendA, ...this.sendB, ...this.peakTaps, ...this.meters, ...this.nodes].forEach((n) => n.dispose());
+    [...this.taps, ...this.channels, ...this.gates, ...this.inputs, ...this.swells, ...this.lfos.flat().flatMap((l) => [l.wave, l.depth]), ...this.sendA, ...this.sendB, ...this.peakTaps, ...this.meters, ...this.nodes].forEach((n) => n.dispose());
     if (this.built) { this.bus.dispose(); this.reverb.dispose(); }
     this.chains.forEach((c) => this.disposeChain(c));
     this.chains = [];
@@ -1326,6 +1360,8 @@ export class Engine {
     this.liveVoices = [];
     this.channels = [];
     this.gates = [];
+    this.taps = [];
+    this.shut.clear();
     this.inputs = [];
     this.pumped.clear();
     this.swells = [];
@@ -1372,6 +1408,12 @@ export class Engine {
       this.syncChain(i, eff.devices);
       this.syncLfos(i, track);
     });
+    // after all chains: a compressor may listen to a track that was changed later in the list
+    p.tracks.forEach((t, i) => t.devices.forEach((d, k) => {
+      const from = keyTrack(d, i, p.tracks.length);
+      this.chains[i]?.devices[k]?.follow?.(from === null ? null : this.taps[from] ?? null);
+    }));
+    if (!this.running && !this.offline && this.shut.size) this.keepShut(new Set());
   }
 
   /** The nodes an LFO's target stands for now. Voices and chains are replaced while the song plays, so this is asked again. */
@@ -1434,7 +1476,7 @@ export class Engine {
   }
 
   /** entry -> d1 -> d2 -> ... -> sink; the voice (if given) plugs into the entry */
-  private makeChain(devices: Project['tracks'][number]['devices'], voiceNode: Tone.ToneAudioNode | null, sink: Tone.ToneAudioNode) {
+  private makeChain(devices: Project['tracks'][number]['devices'], voiceNode: Tone.ToneAudioNode | null, sink: Tone.ToneAudioNode, tap: Tone.ToneAudioNode) {
     const entry = barrier();
     const built = devices.map((d) => buildDevice(d));
     let prev: Tone.ToneAudioNode = entry;
@@ -1443,6 +1485,7 @@ export class Engine {
       prev = b.output;
     }
     prev.connect(sink);
+    prev.connect(tap);
     voiceNode?.connect(entry);
     return { sig: chainSignature(devices), entry, devices: built, ids: devices.map((d) => d.id), tail: chainTailSeconds(devices, this.heard().bpm) };
   }
@@ -1460,7 +1503,7 @@ export class Engine {
       const old = chain;
       const voice = this.voices[i];
       voice.node.disconnect(old.entry);
-      this.chains[i] = this.makeChain(devices, voice.node, this.inputs[i]);
+      this.chains[i] = this.makeChain(devices, voice.node, this.inputs[i], this.taps[i]);
       const live = this.liveVoices[i];
       live?.node.disconnect(old.entry);
       live?.node.connect(this.chains[i].entry);
@@ -1698,7 +1741,10 @@ export class Engine {
     // a long bass note does not ring on into the break
     if (lowsOut && !this.lowsWereOut) this.voices.forEach((v, i) => { if (project.tracks[i] && low(i)) { if (v.cut) v.cut(time); else v.releaseHeld?.(time); } });
     this.lowsWereOut = lowsOut;
-    const plays = audible.map((a, i) => a || ducks[i]);
+    // so does a track that a compressor listens to: it plays on, and its gate is shut
+    const keys = keySources(project.tracks, audible).map((k, i) => k && !audible[i] && !project.tracks[i].muted && !(lowsOut && low(i)));
+    this.keepShut(new Set(keys.flatMap((k, i) => (k ? [i] : []))), time);
+    const plays = audible.map((a, i) => a || ducks[i] || keys[i]);
     const posOf = launch.map((l) => (l.clip === null ? -1 : Math.max(0, heard - l.started)));
     this.marks.push({ time, scenes: launch.map((l) => l.clip), pos: posOf, g });
     if (this.marks.length > MARKS) this.marks.shift();
@@ -1737,7 +1783,7 @@ export class Engine {
     const sendLocked = new Set<number>();
     triggers.forEach((trig, n) => {
       const track = project.tracks[trig.track];
-      if (!audible[trig.track]) {
+      if (!audible[trig.track] && !keys[trig.track]) {
         hits[n].forEach((h) => this.duck(Math.max(time + h.offset, floor), project, stepSeconds, null));
         return;
       }
@@ -1756,13 +1802,13 @@ export class Engine {
           const gate = long ? trig.len * stepSeconds * 0.98 : undefined;
           if (long && trig.legato) this.holdUntil[trig.track] = time + trig.len * stepSeconds;
           this.voices[trig.track]?.trigger(at, vel, h.notes, { params, slide: trig.slide && k === 0, hold: trig.legato, gate });
-          if (this.sink) {
+          if (this.sink && audible[trig.track]) {
             const one = hits[n].length === 1 && track.arp === 'off';
             const steps = (one ? trig.len : 1 / hits[n].length) + (one && trig.legato ? SLIDE_OVERLAP : 0);
             this.sink.note({ track: trig.track, notes: h.notes, vel, time: at, len: steps * stepSeconds, tune: params?.tune });
           }
-          if (track.kind === 'kick') this.duck(at, project, stepSeconds, null);
-          if (!this.offline) this.draw(() => this.onHit(trig.track, vel), at);
+          if (track.kind === 'kick' && (audible[trig.track] || ducks[trig.track])) this.duck(at, project, stepSeconds, null);
+          if (!this.offline && audible[trig.track]) this.draw(() => this.onHit(trig.track, vel), at);
         } catch (e) {
           // a voice refusing a retrigger must not take the whole transport down
           this.droppedHits++;

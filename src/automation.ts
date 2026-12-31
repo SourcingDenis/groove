@@ -29,6 +29,7 @@ export function paramList(track: Track): AutoParam[] {
   for (const d of track.devices) {
     const def = DEVICE_DEFS.find((x) => x.kind === d.kind)!;
     for (const p of def.params) {
+      if (p.track) continue;
       out.push({ id: `d:${d.id}.${p.key}`, label: p.label, group: groupOf(def, p), min: p.min, max: p.max, step: p.step, log: p.log, unit: p.unit, options: p.options });
     }
   }

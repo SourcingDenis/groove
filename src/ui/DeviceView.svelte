@@ -3,10 +3,12 @@
   import { notifyUndo } from './toast.svelte';
   import Icon from './Icon.svelte';
   import EqPanel from './EqPanel.svelte';
+  import SqueezePanel from './SqueezePanel.svelte';
   import SpectralPad from './SpectralPad.svelte';
   import { tl } from '../i18n.svelte';
   import { canAddDevice, DEVICE_DEFS, defOf, formatParam, fromSlider, toSlider } from '../devices';
   import { HEAT_PRESETS, heatGain, heatPicture, HEATS, WARMTHS } from '../heat';
+  import { CLEAN_ONLY, SQUEEZE_PRESETS } from '../squeeze';
   import { SPACE_PRESETS } from '../space';
   import type { Device, DeviceKind, Track } from '../model';
   import type { Engine } from '../engine/engine';
@@ -17,18 +19,22 @@
     index: number;
     store: Store;
     engine: Engine;
+    /** of all tracks: a compressor can listen to another one */
+    names: string[];
   }
-  let { track, index, store, engine }: Props = $props();
+  let { track, index, store, engine, names }: Props = $props();
 
   /** devices with a colour × amount pad: the two parameters it moves */
   const PADS: Partial<Record<DeviceKind, [string, string]>> = { delay: ['color', 'focus'], reverb: ['bloom', 'bloomAmt'], space: ['size', 'decay'] };
 
   /** ready settings, and the one parameter they leave alone */
   const READY: Partial<Record<DeviceKind, { list: { id: string; label: string; set: Record<string, number> }[]; keep: string }>> = {
-    space: { list: SPACE_PRESETS, keep: 'mix' }, heat: { list: HEAT_PRESETS, keep: 'out' },
+    space: { list: SPACE_PRESETS, keep: 'mix' }, heat: { list: HEAT_PRESETS, keep: 'out' }, comp: { list: SQUEEZE_PRESETS, keep: 'key' },
   };
   const whole = (kind: DeviceKind, set: Record<string, number>, keep: string) =>
     Object.fromEntries(defOf(kind).params.filter((p) => p.key !== keep).map((p) => [p.key, set[p.key] ?? p.def]));
+  /** the classic compressor has fewer knobs */
+  const shown = (d: Device) => defOf(d.kind).params.filter((p) => d.kind !== 'comp' || d.params.type >= 0.5 || !CLEAN_ONLY.includes(p.key));
   const isSet = (d: Device, set: Record<string, number>) => Object.entries(set).every(([k, v]) => Math.abs(d.params[k] - v) < 1e-6);
 
   /** what a drive does to one cycle of a loud tone; the classic saturator draws its own curve in the engine and shows none */
@@ -79,6 +85,9 @@
               {/each}
             </div>
           {/if}
+          {#if d.kind === 'comp' && d.params.type >= 0.5}
+            <SqueezePanel {engine} track={index} id={d.id} params={d.params} on={d.on} onSet={(set) => store.setDeviceParams(index, d.id, set)} />
+          {/if}
           {#if PADS[d.kind]}
             {@const [kx, ky] = PADS[d.kind]!}
             {@const px = def.params.find((q) => q.key === kx)!}
@@ -91,8 +100,16 @@
           {#if picture(d)}
             <svg class="bent" viewBox="0 0 200 48" preserveAspectRatio="none" role="img" aria-label={tl('One cycle of a tone after the drive')}><path class="was" d={SINE} /><path d={picture(d)} /></svg>
           {/if}
-          {#each def.params as p}
-            {#if p.options}
+          {#each shown(d) as p (p.key)}
+            {#if p.track}
+              <label class="opt">
+                <span class="name">{tl(p.label)}</span>
+                <select value={d.params[p.key] - 1 === index || d.params[p.key] > names.length ? 0 : d.params[p.key]} onchange={(e) => store.setDeviceParam(index, d.id, p.key, +e.currentTarget.value)}>
+                  <option value={0}>{tl('Itself')}</option>
+                  {#each names as name, n}{#if n !== index}<option value={n + 1}>{tl(name)}</option>{/if}{/each}
+                </select>
+              </label>
+            {:else if p.options}
               <div class="opt" role="group" aria-label={tl(p.label)}>
                 <span class="name">{tl(p.label)}</span>
                 <div class="seg" class:many={p.options.length === 4} class:three={p.options.length === 5}>

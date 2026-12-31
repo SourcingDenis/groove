@@ -4,6 +4,7 @@ import { stemName, stemTracks } from './stems';
 import { arrBars, BAR_STEPS } from '../arrangement';
 import type { Project } from '../model';
 import { spaceTail } from '../space';
+import { keySources } from '../squeeze';
 import { Store } from '../store/store';
 import { removeTrack } from '../tracks';
 import { audioBufferToWav } from './wav';
@@ -71,8 +72,9 @@ export async function renderClipLoop(project: Project, track: number, scene: num
   p.arr = [];
   p.current = scene;
   p.tracks.forEach((t, j) => { t.solo = j === track; });
-  // only this track is heard, and only kicks can duck it: without the rest, the graph is built and rendered faster
-  for (let j = p.tracks.length - 1; j >= 0; j--) if (j !== track && p.tracks[j].kind !== 'kick') removeTrack(p, j);
+  // only this track is heard, and only kicks and the tracks its compressor listens to can move it: without the rest, the graph is built and rendered faster
+  const keys = keySources(p.tracks, p.tracks.map((_, j) => j === track));
+  for (let j = p.tracks.length - 1; j >= 0; j--) if (j !== track && p.tracks[j].kind !== 'kick' && !keys[j]) removeTrack(p, j);
   // a follow action would move on to another clip in the middle of the render
   p.patterns.forEach((pt) => { pt.follow = undefined; });
   const length = p.patterns[scene]?.length ?? BAR_STEPS;

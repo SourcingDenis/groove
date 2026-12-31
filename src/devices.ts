@@ -18,6 +18,8 @@ export interface ParamDef {
   log?: boolean;
   /** a stepped choice instead of a number: value is the index */
   options?: string[];
+  /** a track, counted from 1; 0: its own. No curve can drive it */
+  track?: boolean;
   /** one of several alike bands (EQ Eight), counted from 1: lists group its settings under this number */
   band?: number;
 }
@@ -58,11 +60,16 @@ export const DEVICE_DEFS: DeviceDef[] = [
     { key: 'highFreq', label: 'High cut-over', min: 1000, max: 6000, step: 1, def: 2500, unit: 'Hz', log: true },
   ] },
   { kind: 'comp', name: 'Compressor', params: [
+    { key: 'type', label: 'Character', min: 0, max: 1, step: 1, def: 0, fresh: 1, options: ['Classic', 'Clean'] },
     { key: 'threshold', label: 'Threshold', min: -60, max: 0, step: 1, def: -20, unit: 'dB' },
     { key: 'ratio', label: 'Ratio', min: 1, max: 20, step: 0.5, def: 4, unit: 'x' },
     { key: 'attack', label: 'Attack', min: 1, max: 200, step: 1, def: 10, unit: 'ms' },
     { key: 'release', label: 'Release', min: 10, max: 1000, step: 10, def: 200, unit: 'ms' },
+    { key: 'knee', label: 'Knee', min: 0, max: 24, step: 1, def: 6, unit: 'dB' },
+    { key: 'key', label: 'Listens to', min: 0, max: 64, step: 1, def: 0, track: true },
+    { key: 'keycut', label: 'Ignore lows', min: 20, max: 500, step: 1, def: 20, unit: 'Hz', log: true },
     { key: 'makeup', label: 'Make-up', min: 0, max: 24, step: 0.5, def: 0, unit: 'dB' },
+    { ...MIX, def: 1 },
   ] },
   { kind: 'filter', name: 'Filter', params: [
     { key: 'type', label: 'Type', min: 0, max: 2, step: 1, def: 0, options: ['LP', 'HP', 'BP'] },
@@ -220,6 +227,7 @@ export function fromSlider(p: ParamDef, x: number): number {
 }
 
 export function formatParam(p: ParamDef, v: number): string {
+  if (p.track) return v ? `${tl('Track')} ${v}` : tl('Itself');
   if (p.options) return p.options[Math.round(v)] ?? '';
   switch (p.unit) {
     case '%': return `${Math.round(v * 100)}%`;
