@@ -1,12 +1,13 @@
 import * as Tone from 'tone';
 import { delaySeconds, FILTER_TYPES } from '../devices';
-import { bandsOf, nativeQ, stagesOf } from '../eq';
+import { bandsOf, hasGain, isDynamic, nativeQ, soloStage, stagesOf, type EqBand } from '../eq';
 import { HEAT_RANGE, HEATS, heatGain, heatMakeup, heatTable, WARMTHS, type Heat, thumpHz } from '../heat';
 import { crushCurve, softenCurve } from '../mixer';
 import type { Device } from '../model';
 import { SPACE_KEYS, SPACE_NODE } from '../space';
 import { barrier } from './barrier';
-import spaceUrl from './space.worklet.ts?worker&url';
+import workletUrl from './effects.worklet.ts?worker&url';
+import { WATCH_KEYS, WATCH_KINDS } from './bandwatch';
 import { spaceFor } from './room';
 import { sideOf } from './strip';
 
@@ -21,6 +22,19 @@ export interface BuiltDevice {
   detune?: Tone.Signal<'cents'>;
   /** resolves once a convolution reverb has built its impulse response */
   ready?: Promise<unknown>;
+  /** an equalizer whose bands move */
+  bands?: MovingBands;
+}
+
+export interface MovingBands {
+  /** a kick (or a beat) at `time`: `points` is the volume it draws, 1 at rest */
+  dip(time: number, points: { time: number; gain: number }[]): void;
+  /** what each moving band hears and adds now, dB; `level` is null for one that follows the kick */
+  read(): { n: number; level: number | null; gain: number }[];
+  /** nobody looks any more */
+  rest(): void;
+  /** only what band `n` works on is heard; 0: everything again */
+  listen(n: number): void;
 }
 
 const RAMP = 0.02;
@@ -35,6 +49,7 @@ interface Core {
   /** stops what would still happen later */
   stop?(): void;
   detune?: Tone.Signal<'cents'>;
+  bands?: MovingBands;
 }
 
 /** Curves reach this far past full scale: inside a chain a signal may be louder than what comes out. */
@@ -90,19 +105,110 @@ function straight() {
  */
 function eqEight(): Core {
   const head = new Tone.Gain(1);
+  const level = new Tone.Gain(1);
+  const all = new Tone.Gain(1);
   const tail = new Tone.Gain(1);
-  interface Row { key: string; filters: Tone.BiquadFilter[]; set: string[]; gate: Tone.Gain; timer?: number }
+  level.chain(all, tail);
+  const { context } = head;
+  const offline = context instanceof Tone.OfflineContext;
+  interface Row { key: string; filters: Tone.BiquadFilter[]; set: string[]; gate: Tone.Gain; /** the filter of each band that has a gain */ gains: Map<number, Tone.BiquadFilter>; timer?: number }
   const rows = new Map<string, Row>();
   let now: Row | null = null;
+
+  // --- bands that move by themselves: decibels added to the gain of the filter, from the ear on the audio thread or from the kick ---
+  interface Mover { sum: Tone.Gain; kick?: Tone.Signal<'number'>; ear?: AudioWorkletNode; sent: Map<string, number>; heard: number[] }
+  const movers = new Map<number, Mover>();
+  let last: EqBand[] = [];
+  let loaded = false, gone = false, looking = false;
+  let loading: Promise<void> | undefined;
+  const load = () => (loading ??= context.addAudioWorkletModule(workletUrl).then(() => {
+    loaded = true;
+    if (!gone) follow(last);
+  }).catch((e: unknown) => console.warn('A moving EQ band needs a newer browser: it stays still', e)));
+  /** Sets up what every band follows. */
+  const follow = (bands: EqBand[], at?: number) => {
+    last = bands;
+    for (const b of bands) {
+      const moves = isDynamic(b);
+      let m = movers.get(b.n);
+      if (!moves && !m) continue;
+      if (!m) {
+        m = { sum: new Tone.Gain({ context, gain: 1 }), sent: new Map(), heard: [-120, 0] };
+        movers.set(b.n, m);
+        for (const row of rows.values()) { const f = row.gains.get(b.n); if (f) m.sum.connect(f.gain); }
+      }
+      if (moves && b.kick && !m.kick) m.kick = new Tone.Signal({ context, value: 0, units: 'number' }).connect(m.sum);
+      if (moves && !b.kick && !m.ear) {
+        if (!loaded) { void load(); continue; }
+        m.ear = context.createAudioWorkletNode('groove-watch', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
+        const { heard } = m;
+        m.ear.port.onmessage = (e: MessageEvent<number[]>) => { [heard[0], heard[1]] = e.data; };
+        if (looking) m.ear.port.postMessage('look');
+        Tone.connect(head, m.ear);
+        Tone.connect(m.ear, m.sum);
+      }
+      if (!m.ear) continue;
+      const p = { freq: b.freq, q: b.q, kind: Math.max(0, (WATCH_KINDS as readonly string[]).indexOf(b.type)), thr: b.thr, range: moves && !b.kick ? b.dyn : 0 };
+      for (const k of WATCH_KEYS) {
+        if (m.sent.get(k) === p[k]) continue;
+        m.sent.set(k, p[k]);
+        m.ear.parameters.get(k)!.setValueAtTime(p[k], at ?? context.currentTime);
+      }
+    }
+  };
+
+  // --- one band alone ---
+  let solo: { filter: Tone.BiquadFilter; gate: Tone.Gain } | null = null;
+  let alone = 0;
+  const listen = (n: number) => {
+    if (n === alone && !n) return;
+    const s = last[n - 1] && soloStage(last[n - 1]);
+    if (s) {
+      if (!solo) {
+        solo = { filter: new Tone.BiquadFilter({ context, type: s.type }), gate: new Tone.Gain({ context, gain: 0 }) };
+        head.chain(solo.filter, solo.gate, tail);
+      }
+      if (solo.filter.type !== s.type) solo.filter.type = s.type;
+      if (n !== alone || solo.filter.frequency.value !== s.freq) solo.filter.frequency.rampTo(s.freq, RAMP);
+      solo.filter.Q.value = nativeQ(s);
+    }
+    if (n === alone) return;
+    alone = n;
+    solo?.gate.gain.rampTo(n ? 1 : 0, RAMP);
+    all.gain.rampTo(n ? 0 : 1, RAMP);
+  };
+
   const drop = (r: Row) => {
     rows.delete(r.key);
+    for (const [n, f] of r.gains) if (movers.has(n)) movers.get(n)!.sum.disconnect(f.gain);
     [...r.filters, r.gate].forEach((n) => n.dispose());
   };
   return {
-    head, tail, nodes: [head, tail],
+    head, tail, nodes: [head, level, all, tail],
+    // an export cannot wait in the middle: a curve may set a band moving at any bar
+    ready: offline ? load() : undefined,
+    bands: {
+      dip: (time, points) => {
+        for (const b of last) {
+          const g = isDynamic(b) && b.kick ? movers.get(b.n)?.kick : undefined;
+          if (!g) continue;
+          g.cancelAndHoldAtTime(time);
+          for (const q of points) g.linearRampToValueAtTime(b.dyn * (1 - q.gain), q.time);
+        }
+      },
+      read: () => {
+        if (!looking) { looking = true; movers.forEach((m) => m.ear?.port.postMessage('look')); }
+        return last.filter(isDynamic).map((b) => {
+          const m = movers.get(b.n);
+          return b.kick ? { n: b.n, level: null, gain: m?.kick?.value ?? 0 } : { n: b.n, level: m?.heard[0] ?? -120, gain: m?.heard[1] ?? 0 };
+        });
+      },
+      rest: () => { looking = false; movers.forEach((m) => m.ear?.port.postMessage('rest')); listen(0); },
+      listen,
+    },
     apply: (p, at) => {
-      const context = head.context;
-      const bands = bandsOf(p).filter((b) => b.on);
+      const every = bandsOf(p);
+      const bands = every.filter((b) => b.on);
       const stages = bands.flatMap(stagesOf);
       const key = bands.map((b) => `${b.n}${b.type}`).join();
       const sets = stages.map((s) => `${s.freq}:${s.gain}:${s.q}`);
@@ -120,8 +226,14 @@ function eqEight(): Core {
         });
       } else {
         const filters = stages.map((s) => new Tone.BiquadFilter({ context, type: s.type, frequency: s.freq, Q: nativeQ(s), gain: s.gain }));
-        row = { key, filters, set: sets, gate: new Tone.Gain({ context, gain: old ? 0 : 1 }) };
-        head.chain(...filters, row.gate, tail);
+        row = { key, filters, set: sets, gate: new Tone.Gain({ context, gain: old ? 0 : 1 }), gains: new Map() };
+        const from = bands.flatMap((b) => stagesOf(b).map(() => b));
+        from.forEach((b, i) => {
+          if (!hasGain(b.type)) return;
+          row!.gains.set(b.n, filters[i]);
+          movers.get(b.n)?.sum.connect(filters[i].gain);
+        });
+        head.chain(...filters, row.gate, level);
         rows.set(key, row);
       }
       if (old && old !== row) {
@@ -130,16 +242,25 @@ function eqEight(): Core {
         row.gate.gain.linearRampTo(1, RAMP, at);
         old.gate.gain.linearRampTo(0, RAMP, at);
         // an export plans the whole song before it renders any of it: nothing is freed until it ends
-        if (!(context instanceof Tone.OfflineContext)) old.timer = context.setTimeout(() => drop(old), (at === undefined ? 0 : Math.max(0, at - context.currentTime)) + 0.3);
+        if (!offline) old.timer = context.setTimeout(() => drop(old), (at === undefined ? 0 : Math.max(0, at - context.currentTime)) + 0.3);
       }
       now = row;
-      tail.gain.rampTo(Tone.dbToGain(p.out), RAMP, at);
+      level.gain.rampTo(Tone.dbToGain(p.out), RAMP, at);
+      follow(every, at);
     },
     stop: () => {
+      gone = true;
       for (const r of [...rows.values()]) {
         if (r.timer !== undefined) head.context.clearTimeout(r.timer);
         drop(r);
       }
+      for (const m of movers.values()) {
+        if (m.ear) { m.ear.port.postMessage('end'); Tone.disconnect(head, m.ear); m.ear.disconnect(); }
+        m.kick?.dispose();
+        m.sum.dispose();
+      }
+      solo?.filter.dispose();
+      solo?.gate.dispose();
     },
   };
 }
@@ -171,7 +292,7 @@ function bigSpace(first: Record<string, number>): Core {
     }
     mixer.fade.rampTo(p.mix, RAMP, at);
   };
-  const ready = context.addAudioWorkletModule(spaceUrl).then(() => {
+  const ready = context.addAudioWorkletModule(workletUrl).then(() => {
     if (gone) return;
     node = context.createAudioWorkletNode(SPACE_NODE, { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit', parameterData: Object.fromEntries(SPACE_KEYS.map((k) => [k, now[k]])) });
     for (const k of SPACE_KEYS) sent.set(k, now[k]);
@@ -601,7 +722,8 @@ export function buildDevice(d: Device): BuiltDevice {
     output,
     apply: c.apply,
     setOn: (on) => fade.fade.rampTo(on ? 1 : 0, RAMP),
-    ready: c.ready,
+    get ready() { return c.ready; },
+    bands: c.bands,
     detune: c.detune,
     dispose() {
       c.stop?.();

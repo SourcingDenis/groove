@@ -183,12 +183,15 @@ export const sound = {
       h('An order that works'),
       p('EQ or Filter → Compressor → Saturator, Analog drive or Bitcrusher → Chorus or Phaser → Delay → Reverb → Stereo width. First clean up, then add colour, then space. Breaking the order is an effect too: a filter **after** the reverb closes the whole room.'),
       h('Tone and level'),
-      device('eq8', 'The main equalizer: eight bands on one curve, with the live spectrum of the track behind it. Drag a numbered handle: sideways is the frequency, up and down the gain (for a cut or a notch, the resonance). A double click or tap on a handle switches it on or off, the mouse wheel changes the resonance. On a new EQ handle 1 is a low cut and handle 8 a high cut, both off. The **EQ** button of a track in the mixer opens it too.', {
+      device('eq8', 'The main equalizer: eight bands on one curve, with the live spectrum of the track behind it. Drag a numbered handle: sideways is the frequency, up and down the gain (for a cut or a notch, the resonance). A double click or tap on a handle switches it on or off, the mouse wheel changes the resonance. Hold a handle still, or press [[Band alone]], and only what it works on is heard. On a new EQ handle 1 is a low cut and handle 8 a high cut, both off. The **EQ** button of a track in the mixer opens it too.', {
         on1: 'Each of the eight is switched by itself. One that is off costs nothing.',
         type1: '**Low cut** and **High cut** take away everything beyond the point, at 12 or 48 dB per octave. A **shelf** turns a whole end up or down, a **Peak** lifts or dips one place, a **Notch** cuts out a thin slice.',
         freq1: 'Low cut: 80–150 Hz on everything but the kick and the bass. To find an ugly tone, lift a narrow peak, sweep until it is worst, then dip it there.',
         gain1: '2–4 dB is plenty in most cases. Cuts and notches have no gain.',
         q1: 'Narrow for repairs, wide for colour. On a cut it lifts the edge: 0.7× is flat. Shelves have one slope.',
+        dyn1: 'The band moves by itself, this far on top of its gain. Below zero it dips, above zero it lifts; at 0 the band stands still. The dashed line shows how far it can go, the bright one where it is now. Only shelves and peaks can.',
+        by1: '**Its loudness**: only when it gets loud there. A boomy bass note is tamed, the quiet ones stay full. **The kick**: with every kick, along the [Sidechain](mixer) curve of the project. The bass makes room at 60 Hz and keeps the rest.',
+        thr1: 'From this level up the band moves, all the way at 12 dB over it. The thin bar shows how loud the band is now: put the threshold just below its loudest moments.',
         out: 'Gives back what the bands took, or takes what they added. Compare at equal loudness.',
       }),
       device('eq', 'The simple one, three bands: turn the low, the middle and the high part of a sound up or down. Cutting usually helps more than boosting.', {

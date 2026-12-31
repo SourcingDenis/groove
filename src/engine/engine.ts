@@ -5,7 +5,7 @@ import type { Store } from '../store/store';
 import { heardBeside } from '../history';
 import { setupContext, unlock } from './context';
 import { barrier } from './barrier';
-import { buildDevice, type BuiltDevice } from './devices';
+import { buildDevice, type BuiltDevice, type MovingBands } from './devices';
 import { lfoPoints, reachOf } from '../lfo';
 import { chainSignature, chainTailSeconds, delaySeconds, SEND_DELAY_TIME } from '../devices';
 import { arrangementAt, arrBars, songAt, songMoved, songStart } from '../arrangement';
@@ -719,6 +719,18 @@ export class Engine {
     };
   }
 
+  /** The moving bands of an equalizer while somebody looks at it; it follows a chain that is rebuilt. `listen` keeps one band alone in the ear. */
+  bandsOf(track: number, id: string | null): { read(): ReturnType<MovingBands['read']>; listen(n: number): void; stop(): void } {
+    let now: MovingBands | undefined;
+    const find = () => {
+      const chain = this.built && id ? this.chains[track] : undefined;
+      const next = chain?.devices[chain.ids.indexOf(id!)]?.bands;
+      if (next !== now) now?.rest();
+      return (now = next);
+    };
+    return { read: () => find()?.read() ?? [], listen: (n) => find()?.listen(n), stop: () => { now?.rest(); now = undefined; } };
+  }
+
   /** FFT bins in dB (64), or null before the graph exists. */
   bins(): Float32Array | null {
     return this.analyser ? (this.analyser.getValue() as Float32Array) : null;
@@ -1117,6 +1129,11 @@ export class Engine {
   private duck(time: number, project: Project, stepSeconds: number) {
     const { pump } = project;
     if (!this.offline) this.duckedAt = [...this.duckedAt.slice(-7), time];
+    // equalizer bands that follow the kick go down the same curve, all the way: how far is their own setting
+    const whole = pump ? pumpPoints(time, 1, { ...pump, by: 'kick' }, stepSeconds) : duckPoints(time, 1, project.duckRelease);
+    project.tracks.forEach((t, i) => {
+      if (t.kind !== 'kick') this.chains[i]?.devices.forEach((d) => d.bands?.dip(time, whole));
+    });
     project.tracks.forEach((t, i) => {
       if (t.duck <= 0 || t.kind === 'kick') return;
       const g = this.inputs[i]?.gain;

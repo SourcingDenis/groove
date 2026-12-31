@@ -2770,4 +2770,10 @@ export const UK: Record<string, string> = {
   "Angry synth": "Злий синт",
   "Rough voice": "Шорсткий голос",
   "Old radio": "Старе радіо",
+  "Moves by": "Рух смуги",
+  "Reacts to": "Реагує на",
+  "Its loudness": "Гучність",
+  "The kick": "Бочку",
+  "Band alone": "Лише смуга",
+  "Hear only this band. Holding a handle does the same.": "Чути лише цю смугу. Те саме робить затиснута точка.",
 };

@@ -1,4 +1,4 @@
-import { EQ_LABELS, EQ_START, EQ_TYPES, FLAT_Q } from './eq';
+import { EQ_LABELS, EQ_START, EQ_TYPES, FLAT_Q, THR_START } from './eq';
 import { tl } from './i18n.svelte';
 import { SPACE_START } from './space';
 import { type Device, type DeviceKind, MAX_DEVICES } from './model';
@@ -43,6 +43,9 @@ export const DEVICE_DEFS: DeviceDef[] = [
         { band, key: `freq${band}`, label: 'Frequency', min: 20, max: 20000, step: 1, def: b.freq, unit: 'Hz', log: true },
         { band, key: `gain${band}`, label: 'Gain', min: -15, max: 15, step: 0.1, def: 0, unit: 'dB' },
         { band, key: `q${band}`, label: 'Resonance', min: 0.1, max: 18, step: 0.01, def: FLAT_Q, unit: 'x', log: true },
+        { band, key: `dyn${band}`, label: 'Moves by', min: -15, max: 15, step: 0.1, def: 0, unit: 'dB' },
+        { band, key: `by${band}`, label: 'Reacts to', min: 0, max: 1, step: 1, def: 0, options: ['Its loudness', 'The kick'] },
+        { band, key: `thr${band}`, label: 'Threshold', min: -60, max: 0, step: 0.5, def: THR_START, unit: 'dB' },
       ];
     }),
     { key: 'out', label: 'Level', min: -12, max: 12, step: 0.1, def: 0, unit: 'dB' },

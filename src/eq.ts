@@ -9,6 +9,7 @@ export type EqType = (typeof EQ_TYPES)[number];
 export const EQ_LABELS = ['Low cut 48', 'Low cut 12', 'Low shelf', 'Peak', 'Notch', 'High shelf', 'High cut 12', 'High cut 48'];
 
 export const FLAT_Q = 0.71;
+export const THR_START = -30;
 /** A new EQ: the cuts wait at both ends, switched off; the bands between them stand at 0 dB. It changes nothing until it is touched. */
 export const EQ_START: { on: boolean; type: EqType; freq: number }[] = [
   { on: false, type: 'lowcut48', freq: 80 },
@@ -21,21 +22,27 @@ export const EQ_START: { on: boolean; type: EqType; freq: number }[] = [
   { on: false, type: 'highcut12', freq: 12000 },
 ];
 
-export interface EqBand { /** 1..8 */ n: number; on: boolean; type: EqType; freq: number; gain: number; q: number }
+export interface EqBand { /** 1..8 */ n: number; on: boolean; type: EqType; freq: number; gain: number; q: number;
+  /** how many dB it moves by itself, what makes it move, and from which level up */
+  dyn: number; kick: boolean; thr: number;
+}
 
 export const hasGain = (t: EqType) => t === 'lowshelf' || t === 'peak' || t === 'highshelf';
 /** the browser's shelves have one slope */
 export const hasQ = (t: EqType) => t !== 'lowshelf' && t !== 'highshelf';
 
+/** it moves by itself: only a band with a gain can */
+export const isDynamic = (b: EqBand) => b.on && b.dyn !== 0 && hasGain(b.type);
+
 export function bandsOf(p: Record<string, number>): EqBand[] {
   return Array.from({ length: EQ_BANDS }, (_, i) => {
     const n = i + 1;
-    return { n, on: p[`on${n}`] >= 0.5, type: EQ_TYPES[Math.round(p[`type${n}`])] ?? 'peak', freq: p[`freq${n}`], gain: p[`gain${n}`], q: p[`q${n}`] };
+    return { n, on: p[`on${n}`] >= 0.5, type: EQ_TYPES[Math.round(p[`type${n}`])] ?? 'peak', freq: p[`freq${n}`], gain: p[`gain${n}`], q: p[`q${n}`], dyn: p[`dyn${n}`] ?? 0, kick: p[`by${n}`] >= 0.5, thr: p[`thr${n}`] ?? THR_START };
   });
 }
 
 /** One second-order filter. `q` is the plain ratio, not the decibels Web Audio wants for low- and high-pass. */
-export interface Stage { type: 'lowpass' | 'highpass' | 'lowshelf' | 'highshelf' | 'peaking' | 'notch'; freq: number; gain: number; q: number }
+export interface Stage { type: 'lowpass' | 'highpass' | 'lowshelf' | 'highshelf' | 'peaking' | 'notch' | 'bandpass'; freq: number; gain: number; q: number }
 
 /** Four filters of these resonances in a row fall 48 dB an octave, flat up to the edge (Butterworth, 8th order). */
 const STEEP = [0.5098, 0.6013, 0.9, 2.5629];
@@ -68,6 +75,7 @@ export function stageDb(s: Stage, f: number, sr: number): number {
   switch (s.type) {
     case 'lowpass': b = [(1 - c) / 2, 1 - c, (1 - c) / 2]; a = [1 + al, -2 * c, 1 - al]; break;
     case 'highpass': b = [(1 + c) / 2, -(1 + c), (1 + c) / 2]; a = [1 + al, -2 * c, 1 - al]; break;
+    case 'bandpass': b = [al, 0, -al]; a = [1 + al, -2 * c, 1 - al]; break;
     case 'notch': b = [1, -2 * c, 1]; a = [1 + al, -2 * c, 1 - al]; break;
     case 'peaking': b = [1 + al * A, -2 * c, 1 - al * A]; a = [1 + al / A, -2 * c, 1 - al / A]; break;
     case 'lowshelf':
@@ -81,6 +89,12 @@ export function stageDb(s: Stage, f: number, sr: number): number {
   const w = (2 * Math.PI * f) / sr;
   const power = ([x, y, z]: number[]) => (x + y * Math.cos(w) + z * Math.cos(2 * w)) ** 2 + (y * Math.sin(w) + z * Math.sin(2 * w)) ** 2;
   return 10 * Math.log10(Math.max(1e-12, power(b)) / Math.max(1e-24, power(a)));
+}
+
+/** The filter that lets through only what a band works on, for listening to it alone; of a cut, what it takes away. */
+export function soloStage(b: EqBand): Stage {
+  if (b.type === 'peak' || b.type === 'notch') return { type: 'bandpass', freq: b.freq, gain: 0, q: Math.max(0.5, b.q) };
+  return { type: b.type.startsWith('low') ? 'lowpass' : 'highpass', freq: b.freq, gain: 0, q: Math.SQRT1_2 };
 }
 
 /** Decibels all the switched-on bands add at `f`, without the output level. */

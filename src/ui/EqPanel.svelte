@@ -1,8 +1,8 @@
 <script lang="ts">
   /** EQ Eight: the curve with its eight handles over the live spectrum, and the settings of the band in hand. */
-  import { defOf, formatParam, fromSlider, toSlider } from '../devices';
+  import { defOf, formatParam, fromSlider, toSlider, type ParamDef } from '../devices';
   import type { Engine } from '../engine/engine';
-  import { bandsOf, dbY, DB_SPAN, EQ_LABELS, EQ_TYPES, eqDb, freqX, handleDb, handleSets, hasGain, hasQ, xFreq, yDb, type EqBand, type EqType } from '../eq';
+  import { bandsOf, dbY, DB_SPAN, EQ_LABELS, EQ_TYPES, eqDb, freqX, handleDb, handleSets, hasGain, hasQ, isDynamic, xFreq, yDb, type EqBand, type EqType } from '../eq';
   import { tl } from '../i18n.svelte';
   import { clamp, doublePress, travel } from './range';
 
@@ -33,15 +33,29 @@
   const LINES = [50, 100, 200, 500, 1000, 2000, 5000, 10000];
   const WORDS: [number, string][] = [[100, '100'], [1000, '1k'], [10000, '10k']];
   const POINTS = 240;
-  const curve = $derived.by(() => {
+  const draw = (of: EqBand[]) => {
     let d = '';
     for (let i = 0; i <= POINTS; i++) {
-      const db = eqDb(bands, xFreq(i / POINTS)) + params.out;
+      const db = eqDb(of, xFreq(i / POINTS)) + params.out;
       // far below the picture is as good as gone; a finite line keeps the drawing simple
       d += `${i ? 'L' : 'M'}${((i / POINTS) * W).toFixed(1)} ${(dbY(clamp(db, -60, 60)) * H).toFixed(1)}`;
     }
     return d;
-  });
+  };
+  const curve = $derived(draw(bands));
+
+  // --- bands that move by themselves ---
+  const moving = $derived(on && bands.some(isDynamic));
+  /** as far as they can go */
+  const limit = $derived(moving ? draw(bands.map((b) => (isDynamic(b) ? { ...b, gain: b.gain + b.dyn } : b))) : '');
+  /** where they are now */
+  let live = $state('');
+  let level = $state<number | null>(null);
+  const DYN = $derived(defs(`dyn${sel}`)), BY = $derived(defs(`by${sel}`)), THR = $derived(defs(`thr${sel}`));
+
+  // --- one band alone: with the button, or while a handle is held down ---
+  let alone = $state(false), held = $state(false);
+  const heard = $derived(id && on && band.on && (alone || held) ? sel : 0);
 
   /** small pictures of the shapes, 24 x 16 */
   const SHAPES: Record<EqType, string> = {
@@ -54,12 +68,17 @@
   /** dBFS at the bottom and the top of the picture; music falls about 4.5 dB an octave, so the picture is tilted to stand level */
   const LOW = -90, HIGH = -18, TILT = 4.5;
   $effect(() => {
-    const live = engine.spectrumOf(track, id);
+    const tap = engine.spectrumOf(track, id);
+    const ears = engine.bandsOf(track, id);
     let frame = 0;
-    const draw = () => {
-      frame = requestAnimationFrame(draw);
+    const paint = () => {
+      frame = requestAnimationFrame(paint);
       if (document.hidden) return;
-      const now = live.read();
+      const at = ears.read();
+      ears.listen(heard);
+      live = moving && at.length ? draw(bands.map((b) => { const m = at.find((x) => x.n === b.n); return m ? { ...b, gain: b.gain + m.gain } : b; })) : '';
+      level = at.find((x) => x.n === sel)?.level ?? null;
+      const now = tap.read();
       if (!now) { spectrum = ''; return; }
       const per = now.hz / 2 / now.bins.length;
       let d = `M0 ${H}`;
@@ -77,13 +96,16 @@
       }
       spectrum = `${d}L${W} ${H}Z`;
     };
-    frame = requestAnimationFrame(draw);
-    return () => { cancelAnimationFrame(frame); live.stop(); spectrum = ''; };
+    frame = requestAnimationFrame(paint);
+    return () => { cancelAnimationFrame(frame); tap.stop(); ears.stop(); spectrum = live = ''; };
   });
 
   // --- the handles ---
   let pad: HTMLDivElement;
-  const REACH = 32, STILL = 3;
+  const REACH = 32, STILL = 3, HOLD = 350;
+  let holding: ReturnType<typeof setTimeout> | undefined;
+  const letGo = () => { clearTimeout(holding); held = false; };
+  $effect(() => letGo);
   const isDouble = doublePress();
   let drag: { id: number; n: number; x: number; y: number; fx: number; db: number; q: number; moved: boolean; /** it was off: it is meant to be heard now */ wake: boolean } | null = null;
   const place = (b: EqBand) => ({ x: freqX(b.freq), y: dbY(handleDb(b)) });
@@ -111,10 +133,14 @@
     if (isDouble(b.n, e.timeStamp, e.clientX, e.clientY)) { flip(b.n); return; }
     pad.setPointerCapture(e.pointerId);
     drag = { id: e.pointerId, n: b.n, x: e.clientX, y: e.clientY, fx: freqX(b.freq), db: handleDb(b), q: b.q, moved: false, wake: !b.on };
+    letGo();
+    // held still for a moment: only this band is heard until it is let go, also while it moves
+    holding = setTimeout(() => { held = true; }, HOLD);
   }
   function move(e: PointerEvent) {
     if (!drag || e.pointerId !== drag.id) return;
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < STILL) return;
+    if (!drag.moved && !held) clearTimeout(holding);
     drag.moved = true;
     const r = pad.getBoundingClientRect();
     const { type } = bands[drag.n - 1];
@@ -133,7 +159,7 @@
     if (drag.wake) set[`on${drag.n}`] = 1;
     onSet(set);
   }
-  function up(e: PointerEvent) { if (e.pointerId === drag?.id) drag = null; }
+  function up(e: PointerEvent) { if (e.pointerId === drag?.id) { drag = null; letGo(); } }
 
   const turnQ = (by: number) => { if (hasQ(band.type)) onSet({ [`q${sel}`]: clamp(band.q * by, 0.1, 18) }); };
   $effect(() => {
@@ -176,7 +202,9 @@
       <path class="line zero" d="M0 {H / 2}H{W}" />
       <path class="spectrum" d={spectrum} />
       <path class="under" d={`${curve}L${W} ${H / 2}L0 ${H / 2}Z`} />
-      <path class="curve" d={curve} />
+      {#if limit}<path class="limit" d={limit} />{/if}
+      <path class="curve" class:rest={live} d={curve} />
+      {#if live}<path class="curve" d={live} />{/if}
     </svg>
     {#each WORDS as [f, word]}<small class="f" style:left={`${freqX(f) * 100}%`}>{word}</small>{/each}
     {#each [12, -12] as db}<small class="d" style:top={`${dbY(db) * 100}%`}>{db > 0 ? '+' : ''}{db}</small>{/each}
@@ -197,6 +225,7 @@
   <div class="top">
     <button class="power" class:on={band.on} aria-pressed={band.on} onclick={() => flip(sel)}>{tl('Band')} {sel}: {band.on ? tl('On') : tl('Off')}</button>
     <span>{tl(EQ_LABELS[EQ_TYPES.indexOf(band.type)])}</span>
+    <button class="alone" class:on={alone} aria-pressed={alone} disabled={!id || !on || !band.on} title={tl('Hear only this band. Holding a handle does the same.')} onclick={() => (alone = !alone)}>{tl('Band alone')}</button>
   </div>
   <div class="shapes" role="group" aria-label={tl('Shape')}>
     {#each EQ_TYPES as t, i}
@@ -207,18 +236,31 @@
     {/each}
   </div>
 
-  {#each [...knobs, { p: OUT, shown: true }] as { p, shown } (p.key)}
+  {#snippet row(p: ParamDef, shown: boolean, meter = false)}
     <label class="row" class:none={!shown}>
       <span class="name">{tl(p.label)}</span>
-      <input
+      <span class="slide"><input
         type="range" min="0" max="1" step="0.001" disabled={!shown}
         data-reset={toSlider(p, p.def)} value={toSlider(p, params[p.key])}
-        aria-label={p.band ? `${tl('Band')} ${sel}: ${tl(p.label)}` : tl(p.label)}
+        aria-label={p.band ? `${tl('Band')} ${p.band}: ${tl(p.label)}` : tl(p.label)}
         oninput={(e) => onSet({ [p.key]: fromSlider(p, +e.currentTarget.value) })}
-      />
+      />{#if meter}<i class="level" style:width={`${level === null ? 0 : clamp((level - p.min) / (p.max - p.min), 0, 1) * 100}%`}></i>{/if}</span>
       <output>{shown ? (p.unit === 'x' ? params[p.key].toFixed(2) : formatParam(p, params[p.key])) : '–'}</output>
     </label>
-  {/each}
+  {/snippet}
+
+  {#each knobs as k (k.p.key)}{@render row(k.p, k.shown)}{/each}
+  {@render row(DYN, hasGain(band.type))}
+  {#if hasGain(band.type) && band.dyn}
+    <div class="row by" role="group" aria-label={tl(BY.label)}>
+      <span class="name">{tl(BY.label)}</span>
+      <div class="seg">
+        {#each BY.options! as o, i}<button class:sel={band.kick === !!i} aria-pressed={band.kick === !!i} onclick={() => onSet({ [BY.key]: i })}>{tl(o)}</button>{/each}
+      </div>
+    </div>
+    {#if !band.kick}{@render row(THR, true, true)}{/if}
+  {/if}
+  {@render row(OUT, true)}
 </div>
 
 <style>
@@ -232,6 +274,8 @@
   .spectrum { fill: rgba(255, 255, 255, .16); }
   .under { fill: color-mix(in srgb, var(--c, #ececee) 20%, transparent); }
   .curve { stroke: var(--c, #ececee); stroke-width: 2.5; }
+  .curve.rest { opacity: .45; stroke-width: 1.5; }
+  .limit { stroke: var(--c, #ececee); stroke-width: 1.2; stroke-dasharray: 3 4; opacity: .7; }
   .idle .curve, .idle .under { opacity: .35; }
   /* the screen is dark in both themes */
   .pad small { position: absolute; font-size: var(--fs-caption); color: #adb0b7; pointer-events: none; }
@@ -252,9 +296,16 @@
   .shapes .sel { background: var(--on); color: var(--on-text); }
   .shapes small { font-size: var(--fs-caption); }
   .top { display: flex; align-items: center; gap: 10px; color: var(--text-2); }
+  .alone { margin-left: auto; padding: 0 12px; }
+  .alone.on { background: var(--on); color: var(--on-text); }
   .power { padding: 0 12px; }
   .power.on { background: var(--on); color: var(--on-text); }
   .row { display: grid; grid-template-columns: 6.5em 1fr 4.8em; align-items: center; gap: 8px; min-height: var(--ctl); }
+  .row.by { grid-template-columns: 6.5em 1fr; }
+  .by .seg { display: grid; grid-template-columns: 1fr 1fr; }
+  .slide { position: relative; display: grid; min-width: 0; }
+  /* how loud the band is now, on the scale of the threshold above it */
+  .level { position: absolute; left: 0; bottom: 0; height: 3px; border-radius: 2px; background: var(--c, var(--text-1)); pointer-events: none; }
   .row.none { opacity: .4; }
   .name { font-size: var(--fs-body); color: var(--text-2); }
   output { text-align: right; }
