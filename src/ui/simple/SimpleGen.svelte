@@ -6,7 +6,7 @@
   import { rankPart, TERM_LABELS, type Features, type Part, type RankedPart } from '../../lab/critic';
   import { gatherBeat, spreadBeat } from '../../lab/kit';
   import { rerollPiece, similarTakes } from '../../lab/similar';
-  import { passedOver, tasteOf, wrote } from '../critic.svelte';
+  import { passedOver, recentOf, shown, tasteOf, wrote } from '../critic.svelte';
   import { barsFor, hitsOf, loopOf, nextRole, repeatHits, ORDER, orderFor, genTracks, tiled, ROLE_KIND, ROLE_LABEL, roleOf, sceneContext, type Role } from '../../lab/build';
   import { MOOD_DEFS, MOODS, newSeed, STYLES, type DrumHits, type GenHit, type MoodId, type PartKind } from '../../lab/generate';
   import { NEW_BARS, type Project } from '../../model';
@@ -108,7 +108,7 @@
       if (mode !== 'fresh' && !anchor) return;
       const o = { key, mood: gen.mood, bars, density: gen.density, seed: newSeed(), style: gen.shape[role] };
       const taste = tasteOf(role);
-      const items = mode === 'fresh' ? rankPart(role, o, ctx, taste, HEARD, 6)
+      const items = mode === 'fresh' ? rankPart(role, o, ctx, taste, HEARD, 6, recentOf(role))
         : mode === 'similar' ? similarTakes({ role, source: anchor!, o, ctx, taste, piece: piece ?? undefined })
         : rerollPiece({ role, source: anchor!, o, ctx, taste, piece: piece! });
       queue = { id: ++qid, mode, sig: settings, items, anchor, bars };
@@ -116,6 +116,7 @@
     const best = queue!.items.shift();
     if (!best) return;
     const { seed, part: res } = best;
+    shown(role, res);
     const parts: Ghost['parts'] = role === 'beat' ? spreadBeat(project, res as DrumHits)
       : [{ track: col.tracks[0], hits: res as GenHit[] }];
     const c: Cand = { id: ++counter, seed, bars, mood: gen.mood, parts, from: ctx.from, part: res, features: best.features, good: best.scored.good, taught: false, qid: queue!.id, mode };

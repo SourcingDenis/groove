@@ -22,7 +22,7 @@
   import DrumPanel from './DrumPanel.svelte';
   import { sceneContext, type Role } from '../lab/build';
   import { rankPart, TERM_LABELS, type Features, type Part as CPart } from '../lab/critic';
-  import { passedOver, tasteOf, wrote } from './critic.svelte';
+  import { passedOver, shown, shownLately, tasteOf, wrote } from './critic.svelte';
 
   interface Props {
     project: Project;
@@ -145,6 +145,7 @@
       const roles: Role[] = [...(useDrums ? (['beat'] as const) : []), ...lines.filter(([, , t]) => firstOf([t]) >= 0).map(([r]) => r)];
       // each part is picked by the critic for the ones before it, the locked lines first
       const r = pickScene({ key, mood, bars, density, seed, kickSteps, styles: $state.snapshot(gen.shape) }, roles, keep, tasteOf);
+      for (const x of r.picks) shown(x.role, x.part);
       const parts: Part[] = [];
       if (r.parts.beat) parts.push(...drumParts(r.parts.beat as DrumHits));
       for (const [role, k, t] of lines) {
@@ -160,11 +161,16 @@
       const role = nowRole;
       const tracks = role === 'beat' ? genTracks(project, selected) : [selected];
       const ctx = sceneContext(project, project.current, bars, tracks);
+      const take = () => rankPart(role, { key, mood, bars, density, seed, style }, ctx, tasteOf(role), 120, 1)[0];
+      // a seed gives the same take whenever it is typed in, so a roll that lands on one shown lately takes another seed
+      let fresh = from ? undefined : take();
+      if (roll) for (let i = 0; i < 4 && fresh && shownLately(role, fresh.part); i++) { seed = newSeed(); fresh = take(); }
       const o = { key, mood, bars, density, seed, style };
       const best = from
         ? rollKept({ role, source: $state.snapshot(from.critics[0].part) as CPart, o, ctx, taste: tasteOf(role), kept: [...kept], count: 120, keep: 1 })[0]
-        : rankPart(role, o, ctx, tasteOf(role), 120, 1)[0];
+        : fresh;
       if (!best) { note = tl('Nothing to write for this track.'); return; }
+      shown(role, best.part);
       const why = best.scored.good.length ? ` · ${tl('Picked for: {why}', { why: best.scored.good.map((g) => tl(TERM_LABELS[g])).join(', ') })}` : '';
       const critic = { role, tracks, part: best.part, features: best.features };
       if (role === 'beat') {

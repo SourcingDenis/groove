@@ -14,7 +14,7 @@
   import { onMount, tick, untrack } from 'svelte';
   import { holdsNotes } from '../engine/sequencer';
   import { genTracks } from '../lab/build';
-  import { settleCritic } from './critic.svelte';
+  import { criticProject, settleCritic } from './critic.svelte';
   import { Engine, NO_POSITION, SLOW_OUTPUT, type PlayPosition } from '../engine/engine';
   import { Store } from '../store/store';
   import { newId } from '../engine/samples';
@@ -121,6 +121,7 @@
   store.paramHook = (t, p, v) => performer.move(t, p, v);
   store.takeKey = () => performer.takeKey();
   const library = new Library(store);
+  criticProject(() => library.current?.id ?? null);
   let libVersion = $state(0);
   library.onChange = () => libVersion++;
   library.beforeSwitch = () => { performer.forget(); setSongFrom(null); if (engine.isPlaying) engine.stop(); playing = false; editing = null; };
@@ -245,8 +246,9 @@
   });
   // the critic looks at written parts again after each change (and once a minute): kept, edited, cleared, replaced
   $effect(() => {
-    const pr = project;
-    const t = setTimeout(() => settleCritic(pr), 1500);
+    void project;
+    // read when it fires: the beat and the id of the open project change together
+    const t = setTimeout(() => settleCritic(store.get()), 1500);
     return () => clearTimeout(t);
   });
   onMount(() => {
