@@ -42,5 +42,5 @@ node promo/beats/render.cjs                                    # Paper Moon and 
 node promo/film/takes.cjs jump dry                             # pictures only, to check the hands
 for t in tour-phone tour-desk jump; do node promo/film/takes.cjs $t; done    # frames in promo/out/film, sound in promo/out/stems
 promo/reels/make.sh tour && promo/reels/make.sh jump
-node promo/reels/rec.cjs jump cover 99
+node promo/reels/rec.cjs tour cover 106 && node promo/reels/rec.cjs jump cover 99
 ```
