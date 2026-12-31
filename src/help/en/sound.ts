@@ -243,6 +243,15 @@ export const sound = {
         rate: 'Lower is darker and more metallic. Around 9 kHz is an old drum machine.',
         mix: '30–50% on drums keeps the punch.',
       }),
+      device('shaper', 'Seven things about a sound, each moved along a curve that you draw and that goes round in time with the beat: **Time**, **Drive**, **Crush**, **Filter**, **Width**, **Pan** and **Volume**. Pick one, then a shape, or draw with a finger; the first stroke switches it on. [[Grid]] draws in 16 even steps, for gates. The bars behind the curve are the sound as it comes out. The curves move while the song plays; when it stands, the sound goes by untouched.', {
+        on1: 'Each of the seven is switched by itself, and all that are on work together, from Time to Volume. On **Time** the top is now and lower is longer ago: a gentle slope down slows the sound, a slope as steep as the picture freezes it, steps repeat a piece.',
+        len1: 'How long one round takes. A gate or a pump: 1/4 to 1 bar. A slow opening of a filter: 4 bars.',
+        amt1: 'How far the curve reaches. For Time it is how much of the shifted sound is mixed in.',
+        cut: '**Closes from above** takes the highs away as the curve goes down, **Closes from below** takes the lows.',
+        res: 'Up for a wobble that speaks, down for a soft move.',
+        keep: 'Everything under this point stays as it is, except in Time and Volume. 100–150 Hz on a bass keeps its foundation still while the rest moves.',
+        mix: '50% lays the moving sound over the steady one.',
+      }),
       h('Space'),
       device('delay', 'Repeats the sound in time with the tempo. All settings below shape the repeats, not the sound itself.', {
         time: 'The distance between repeats. 1/8. (dotted) is the classic: it falls between the beats.',

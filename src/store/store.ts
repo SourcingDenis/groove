@@ -868,6 +868,16 @@ export class Store {
   }
 
   /** Several at once, as one step: a handle that moves two knobs. */
+  /** Curves of a Shaper, with settings that go with them; one `key` for one stroke. */
+  setDeviceCurves(track: number, id: string, curves: Record<string, number[]>, set: Record<string, number> = {}, key = '') {
+    this.edit((p) => {
+      const d = p.tracks[track].devices.find((x) => x.id === id);
+      if (!d) return;
+      d.curves = { ...d.curves, ...curves };
+      d.params = clampParams(d.kind, { ...d.params, ...set });
+    }, true, key);
+    for (const [k, value] of Object.entries(set)) this.paramHook?.(track, `d:${id}.${k}`, value);
+  }
   setDeviceParams(track: number, id: string, set: Record<string, number>) {
     this.edit(
       (p) => {

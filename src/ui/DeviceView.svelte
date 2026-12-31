@@ -3,6 +3,7 @@
   import { notifyUndo } from './toast.svelte';
   import Icon from './Icon.svelte';
   import EqPanel from './EqPanel.svelte';
+  import ShaperPanel from './ShaperPanel.svelte';
   import SqueezePanel from './SqueezePanel.svelte';
   import SpectralPad from './SpectralPad.svelte';
   import { tl } from '../i18n.svelte';
@@ -74,6 +75,8 @@
       </div>
       {#if open === d.id && d.kind === 'eq8'}
         <div class="body"><EqPanel {engine} track={index} id={d.id} params={d.params} on={d.on} onSet={(set) => store.setDeviceParams(index, d.id, set)} /></div>
+      {:else if open === d.id && d.kind === 'shaper'}
+        <div class="body"><ShaperPanel {engine} {store} track={index} device={d} /></div>
       {:else if open === d.id}
         <div class="body">
           {#if READY[d.kind]}

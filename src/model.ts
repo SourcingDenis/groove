@@ -1,3 +1,4 @@
+import { cleanCurves } from './shaper';
 import { fillParams, isDeviceKind } from './devices';
 import { cleanLfo } from './lfo';
 import { cleanPump, type Pump } from './pump';
@@ -62,7 +63,7 @@ export interface SoundParams {
   tone: number; // 0..1 brightness (low-pass)
 }
 
-export type DeviceKind = 'eq8' | 'eq' | 'comp' | 'filter' | 'sat' | 'heat' | 'crush' | 'delay' | 'reverb' | 'space' | 'chorus' | 'phaser' | 'width';
+export type DeviceKind = 'eq8' | 'eq' | 'comp' | 'filter' | 'sat' | 'heat' | 'crush' | 'delay' | 'reverb' | 'space' | 'chorus' | 'phaser' | 'width' | 'shaper';
 
 /** One effect in a track's chain (see devices.ts for the parameters of each kind). */
 export interface Device {
@@ -70,6 +71,8 @@ export interface Device {
   kind: DeviceKind;
   on: boolean;
   params: Record<string, number>;
+  /** Shaper: the drawn curves by lane (see shaper.ts); a lane without one has its first */
+  curves?: Record<string, number[]>;
 }
 
 export const MAX_DEVICES = 6;
@@ -420,7 +423,12 @@ export function migrate(raw: unknown): Project | null {
     if (t.loop !== true) delete t.loop;
     t.devices = (t.devices ?? []).filter((d) => isDeviceKind(d.kind));
     // a setting that did not exist when the project was saved gets the value that sounds as it did then
-    for (const d of t.devices) d.params = fillParams(d.kind, d.params);
+    for (const d of t.devices) {
+      d.params = fillParams(d.kind, d.params);
+      const curves = d.kind === 'shaper' ? cleanCurves(d.curves) : undefined;
+      if (curves) d.curves = curves;
+      else delete d.curves;
+    }
     if (t.lfos === undefined) return;
     const ok = Array.isArray(t.lfos) ? t.lfos.map((l) => cleanLfo(t, l)).filter((l) => l !== null).slice(0, MAX_LFOS) : [];
     if (ok.length) t.lfos = ok;

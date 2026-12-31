@@ -750,6 +750,20 @@ export class Engine {
     return { read: () => find()?.read() ?? [], listen: (n) => find()?.listen(n), stop: () => { now?.rest(); now = undefined; } };
   }
 
+  /** Where a track's Shaper is on its curves (in 16ths) and how loud it comes out, while somebody looks. */
+  shaperOf(track: number, id: string): { read(): ([number, number] | null)[]; stop(): void } {
+    let now: BuiltDevice['shaper'];
+    return {
+      read: () => {
+        const chain = this.built ? this.chains[track] : undefined;
+        const next = chain?.devices[chain.ids.indexOf(id)]?.shaper;
+        if (next !== now) now?.rest();
+        return (now = next)?.read() ?? [];
+      },
+      stop: () => { now?.rest(); now = undefined; },
+    };
+  }
+
   /** What a track's compressor hears and takes away, while somebody looks; it follows a chain that is rebuilt. */
   squeezeOf(track: number, id: string): { read(): [number, number][]; stop(): void } {
     let now: BuiltDevice['squeeze'];
@@ -1396,7 +1410,7 @@ export class Engine {
       // instead of re-setting every voice and every device (hundreds of AudioParam events) per slider tick
       // a delay's time is a note value, so the tempo is one of its settings
       const tempo = eff.devices.some((d) => d.kind === 'delay') ? p.bpm : 0;
-      const sig = JSON.stringify([tempo, eff.vol, eff.pan, eff.sendA, eff.sendB, eff.params, eff.devices.map((d) => [d.id, d.kind, d.on, d.params]), eff.lfos]);
+      const sig = JSON.stringify([tempo, eff.vol, eff.pan, eff.sendA, eff.sendB, eff.params, eff.devices.map((d) => [d.id, d.kind, d.on, d.params, d.curves]), eff.lfos]);
       if (sig === this.syncSig[i]) return;
       this.syncSig[i] = sig;
       if (!this.autoVals.has(`${i}|vol`)) this.channels[i].volume.value = track.vol <= -60 ? -Infinity : track.vol;
@@ -1454,6 +1468,7 @@ export class Engine {
   /** Draws the waves of the next two steps. Even steps only: swing delays the odd ones. */
   private runLfos(project: Project, at: number, time: number, stepSeconds: number) {
     if (at % 2) return;
+    for (const c of this.chains) for (const d of c.devices) d.shaper?.clock(time, at, 2, stepSeconds);
     project.tracks.forEach((t, i) => t.lfos?.forEach((l, k) => {
       const n = this.lfos[i]?.[k];
       if (!n || !l.on) return;
@@ -1468,6 +1483,7 @@ export class Engine {
 
   /** The song stopped: everything eases back to where its knob stands. */
   private restLfos(at: number) {
+    for (const c of this.chains) for (const d of c.devices) d.shaper?.halt(at);
     for (const n of this.lfos.flat()) {
       n.wave.cancelAndHoldAtTime(at);
       n.wave.linearRampToValueAtTime(0, at + 0.05);
@@ -1513,6 +1529,7 @@ export class Engine {
     }
     devices.forEach((d, k) => {
       chain.devices[k].apply(d.params);
+      chain.devices[k].shaper?.curves(d);
       chain.devices[k].setOn(d.on);
     });
     chain.tail = chainTailSeconds(devices, this.heard().bpm);

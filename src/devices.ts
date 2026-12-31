@@ -1,5 +1,6 @@
 import { EQ_LABELS, EQ_START, EQ_TYPES, FLAT_Q, THR_START } from './eq';
 import { tl } from './i18n.svelte';
+import { LANES, LENGTH_LABELS, timeTail } from './shaper';
 import { SPACE_START } from './space';
 import { type Device, type DeviceKind, MAX_DEVICES } from './model';
 
@@ -27,6 +28,8 @@ export interface ParamDef {
 export interface DeviceDef {
   kind: DeviceKind;
   name: string;
+  /** the names of its bands, when they are not just numbered */
+  bands?: string[];
   params: ParamDef[];
 }
 
@@ -36,6 +39,20 @@ export const FILTER_TYPES = ['lowpass', 'highpass', 'bandpass'] as const;
 export const DELAY_TIMES = ['16n', '8n', '8n.', '4n', '4n.', '2n'] as const;
 
 export const DEVICE_DEFS: DeviceDef[] = [
+  { kind: 'shaper', name: 'Shaper', bands: LANES.map((l) => l.label), params: [
+    ...LANES.flatMap((l, i): ParamDef[] => {
+      const band = i + 1;
+      return [
+        { band, key: `on${band}`, label: 'Curve', min: 0, max: 1, step: 1, def: l.id === 'volume' ? 1 : 0, options: ['Off', 'On'] },
+        { band, key: `len${band}`, label: 'Length', min: 0, max: LENGTH_LABELS.length - 1, step: 1, def: l.id === 'time' || l.id === 'pan' ? 4 : 2, options: LENGTH_LABELS },
+        { band, key: `amt${band}`, label: 'Amount', min: 0, max: 1, step: 0.01, def: 1, unit: '%' },
+      ];
+    }),
+    { key: 'cut', label: 'Filter', min: 0, max: 1, step: 1, def: 0, options: ['Closes from above', 'Closes from below'] },
+    { key: 'res', label: 'Resonance', min: 0, max: 1, step: 0.01, def: 0.2, unit: '%' },
+    { key: 'keep', label: 'Keep lows', min: 20, max: 500, step: 1, def: 20, unit: 'Hz', log: true },
+    { ...MIX, def: 1 },
+  ] },
   { kind: 'eq8', name: 'EQ Eight', params: [
     ...EQ_START.flatMap((b, i): ParamDef[] => {
       const band = i + 1;
@@ -166,7 +183,7 @@ export const DEVICE_DEFS: DeviceDef[] = [
 /** The settings an article explains: of several alike bands, the first stands for all. */
 export const explained = (def: DeviceDef): ParamDef[] => def.params.filter((p) => !p.band || p.band === 1);
 /** A device's name in a list of settings, with the band. */
-export const groupOf = (def: DeviceDef, p: ParamDef) => (p.band ? `${def.name} · ${p.band}` : def.name);
+export const groupOf = (def: DeviceDef, p: ParamDef) => (p.band ? `${def.name} · ${def.bands ? tl(def.bands[p.band - 1]) : p.band}` : def.name);
 
 export const defOf = (kind: DeviceKind): DeviceDef => DEVICE_DEFS.find((d) => d.kind === kind)!;
 
@@ -262,7 +279,8 @@ export function chainTailSeconds(devices: Device[], bpm: number): number {
       const t = delaySeconds(d.params.time ?? 0, bpm);
       // repeats until they are 60 dB down
       tail = Math.max(tail, fb > 0 ? t * (Math.log(0.001) / Math.log(fb)) : t);
-    } else if (d.kind === 'comp') tail = Math.max(tail, (d.params.release ?? 0) / 1000);
+    } else if (d.kind === 'shaper') tail = Math.max(tail, timeTail(d, bpm));
+    else if (d.kind === 'comp') tail = Math.max(tail, (d.params.release ?? 0) / 1000);
   }
   return Math.min(MAX_CHAIN_TAIL, tail);
 }

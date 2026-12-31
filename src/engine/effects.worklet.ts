@@ -2,10 +2,11 @@ import { SpaceTank, type SpaceParams } from './spacetank';
 import { SPACE_KEYS, SPACE_NODE } from '../space';
 import { SQUEEZE_KEYS } from '../squeeze';
 import { Squeezer, type SqueezeParams } from './squeezer';
+import { SHAPER_KEYS, ShaperBox } from './shaperbox';
 import { BandWatch, WATCH_KEYS, type WatchParams } from './bandwatch';
 
 /**
- * What effects run on the audio thread: Space, the clean compressor and the ear of a dynamic EQ band. One file, because the audio library loads
+ * What effects run on the audio thread: Space, the clean compressor, Shaper and the ear of a dynamic EQ band. One file, because the audio library loads
  * no more than one into a context. No exports, and nothing before the imports, not even a comment: the audio
  * library cuts them off the top and wraps the rest in a function.
  */
@@ -109,3 +110,43 @@ class SqueezeProcessor extends AudioWorkletProcessor {
   }
 }
 registerProcessor('groove-squeeze', SqueezeProcessor);
+
+class ShaperProcessor extends AudioWorkletProcessor {
+  static get parameterDescriptors() {
+    const range = { defaultValue: 0, minValue: -1e6, maxValue: 1e6 };
+    return [{ name: 'at', ...range, automationRate: 'a-rate' }, ...SHAPER_KEYS.map((name) => ({ name, ...range, automationRate: 'k-rate' }))];
+  }
+  private box: ShaperBox;
+  private p = {} as Record<string, number>;
+  private none = new Float32Array(128);
+  private alive = true;
+  private seen = false;
+  private wait = 0;
+  private peak = 0;
+  constructor(o: { processorOptions: { curves: number[][] } }) {
+    super();
+    this.box = new ShaperBox(sampleRate, o.processorOptions.curves);
+    this.port.onmessage = (e: MessageEvent) => {
+      if (e.data === 'end') this.alive = false;
+      else if (Array.isArray(e.data)) this.box.curves = (e.data as number[][]).map((c) => Float32Array.from(c));
+      else this.seen = e.data === 'look';
+    };
+  }
+  process(inputs: Float32Array[][], outputs: Float32Array[][], params: Record<string, Float32Array>) {
+    const [l, r] = outputs[0];
+    if (this.none.length !== l.length) this.none = new Float32Array(l.length);
+    for (const k of SHAPER_KEYS) this.p[k] = params[k][0];
+    const a = inputs[0]?.[0] ?? this.none;
+    this.box.process(a, inputs[0]?.[1] ?? a, l, r ?? l, params.at, this.p);
+    if (this.seen) {
+      for (let i = 0; i < l.length; i++) this.peak = Math.max(this.peak, Math.abs(l[i]), Math.abs((r ?? l)[i]));
+      if ((this.wait -= l.length) <= 0) {
+        this.wait = sampleRate / 100;
+        this.port.postMessage(this.p.run >= 0.5 ? [params.at[0], this.peak] : null);
+        this.peak = 0;
+      }
+    }
+    return this.alive;
+  }
+}
+registerProcessor('groove-shaper', ShaperProcessor);

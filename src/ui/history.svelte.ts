@@ -52,7 +52,7 @@ export function sayValues(d: Difference): string {
     const out = [added && tl('added: {n}', { n: added }), removed && tl('removed: {n}', { n: removed }), moved && tl('moved: {n}', { n: moved }), changed && tl('played otherwise: {n}', { n: changed })].filter(Boolean);
     return out.length ? out.join(', ') : tl('length, automation or what follows');
   }
-  const some = d.values.slice(0, 4).map((v) => `${v.label.toLowerCase() === d.part.kind ? '' : `${tl(v.label)}${v.band ? ` ${v.band}` : ''} `}${tl(v.from)} → ${tl(v.to)}`);
+  const some = d.values.slice(0, 4).map((v) => `${v.label.toLowerCase() === d.part.kind ? '' : `${tl(v.label)}${v.band ? ` ${tl(String(v.band))}` : ''} `}${tl(v.from)} → ${tl(v.to)}`);
   return [...some, ...(d.values.length > some.length ? ['…'] : [])].join(', ');
 }
 

@@ -4,9 +4,11 @@ import { bandsOf, hasGain, isDynamic, nativeQ, soloStage, stagesOf, type EqBand 
 import { HEAT_RANGE, HEATS, heatGain, heatMakeup, heatTable, WARMTHS, type Heat, thumpHz } from '../heat';
 import { crushCurve, softenCurve } from '../mixer';
 import type { Device } from '../model';
+import { curveOf, LANES } from '../shaper';
 import { SPACE_KEYS, SPACE_NODE } from '../space';
 import { SQUEEZE_KEYS } from '../squeeze';
 import { barrier } from './barrier';
+import { SHAPER_KEYS } from './shaperbox';
 import workletUrl from './effects.worklet.ts?worker&url';
 import { WATCH_KEYS, WATCH_KINDS } from './bandwatch';
 import { spaceFor } from './room';
@@ -27,6 +29,8 @@ export interface BuiltDevice {
   bands?: MovingBands;
   /** a compressor: what it heard and took away since the last look, dB */
   squeeze?: { read(): [number, number][]; rest(): void };
+  /** a Shaper: its curves and its clock */
+  shaper?: Shaping;
   /** a compressor: another track decides (the end of its effects), or null for its own sound */
   follow?(node: Tone.ToneAudioNode | null): void;
 }
@@ -40,6 +44,17 @@ export interface MovingBands {
   rest(): void;
   /** only what band `n` works on is heard; 0: everything again */
   listen(n: number): void;
+}
+
+export interface Shaping {
+  curves(d: Device): void;
+  /** the song is at `at` (in 16ths) at `time`, and goes on for `steps` of `step` seconds */
+  clock(time: number, at: number, steps: number, step: number): void;
+  /** the song stopped: the sound goes by untouched */
+  halt(time: number): void;
+  /** where the curves were and how loud it came out, since the last look; null: the song stands */
+  read(): ([number, number] | null)[];
+  rest(): void;
 }
 
 const RAMP = 0.02;
@@ -57,6 +72,8 @@ interface Core {
   bands?: MovingBands;
   /** a compressor: what it heard and took away since the last look, dB */
   squeeze?: { read(): [number, number][]; rest(): void };
+  /** a Shaper: its curves and its clock */
+  shaper?: Shaping;
   /** a compressor: another track decides (the end of its effects), or null for its own sound */
   follow?(node: Tone.ToneAudioNode | null): void;
 }
@@ -426,6 +443,82 @@ function compressor(): Core {
   };
 }
 
+/** Shaper: shaperbox.ts on the audio thread. Until its code is there, or in a browser without worklets, the sound goes by. */
+function shaper(d: Device): Core {
+  const head = new Tone.Gain(1);
+  const tail = new Tone.Gain(1);
+  const pass = new Tone.Gain(1);
+  const into = new Tone.Gain(1);
+  into.channelCount = 2;
+  into.channelCountMode = 'explicit';
+  head.chain(pass, tail);
+  head.connect(into);
+  const { context } = head;
+  let node: AudioWorkletNode | null = null;
+  let gone = false, looking = false;
+  let last: Record<string, number> = d.params;
+  let drawn = d.curves;
+  let news: ([number, number] | null)[] = [];
+  const sent = new Map<string, number>();
+  const all = (x: Pick<Device, 'curves'>) => LANES.map((l) => curveOf(x, l.id));
+  const send = (k: string, v: number, at?: number) => {
+    if (!node || sent.get(k) === v) return;
+    sent.set(k, v);
+    node.parameters.get(k)!.setValueAtTime(v, at ?? context.currentTime);
+  };
+  const apply = (p: Record<string, number>, at?: number) => {
+    last = p;
+    for (const k of SHAPER_KEYS) if (k in p) send(k, p[k], at);
+  };
+  const ready = context.addAudioWorkletModule(workletUrl).then(() => {
+    if (gone) return;
+    node = context.createAudioWorkletNode('groove-shaper', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { curves: all({ curves: drawn }) } });
+    node.port.onmessage = (e: MessageEvent<[number, number] | null>) => { news = [...news.slice(-60), e.data]; };
+    if (looking) node.port.postMessage('look');
+    apply(last);
+    Tone.connect(into, node);
+    Tone.connect(node, tail);
+    head.disconnect(pass);
+  }).catch((e: unknown) => console.warn('Shaper needs a newer browser: the sound goes by unchanged', e));
+  return {
+    head, tail, nodes: [head, tail, pass, into], apply, ready,
+    shaper: {
+      curves: (x) => {
+        if (x.curves === drawn) return;
+        drawn = x.curves;
+        node?.port.postMessage(all(x));
+      },
+      clock: (time, at, steps, step) => {
+        if (!node) return;
+        const place = node.parameters.get('at')!;
+        const from = at % 64;
+        place.cancelScheduledValues(time);
+        place.setValueAtTime(from, time);
+        place.linearRampToValueAtTime(from + steps, time + steps * step);
+        send('step', step, time);
+        send('run', 1, time);
+      },
+      halt: (time) => {
+        if (!node) return;
+        for (const k of ['run', 'at']) node.parameters.get(k)!.cancelScheduledValues(time);
+        sent.delete('run');
+        send('run', 0, time);
+      },
+      read: () => {
+        if (!looking) { looking = true; node?.port.postMessage('look'); }
+        const out = news;
+        news = [];
+        return out;
+      },
+      rest: () => { looking = false; news = []; node?.port.postMessage('rest'); },
+    },
+    stop: () => {
+      gone = true;
+      if (node) { node.port.postMessage('end'); Tone.disconnect(into, node); node.disconnect(); }
+    },
+  };
+}
+
 function core(d: Device): Core {
   switch (d.kind) {
     case 'eq8': return eqEight();
@@ -444,6 +537,7 @@ function core(d: Device): Core {
       };
     }
     case 'comp': return compressor();
+    case 'shaper': return shaper(d);
     case 'filter': {
       const fx = new Tone.Filter(2000, 'lowpass');
       return {
@@ -827,6 +921,7 @@ export function buildDevice(d: Device): BuiltDevice {
     get ready() { return c.ready; },
     bands: c.bands,
     squeeze: c.squeeze,
+    shaper: c.shaper,
     follow: c.follow,
     detune: c.detune,
     dispose() {
