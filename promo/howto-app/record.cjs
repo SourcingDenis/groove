@@ -1,14 +1,18 @@
-// node promo/howto-app/record.cjs <part 1–6 …> : the "a beat from zero" reels. The real app on a phone screen, real taps.
-// Each part starts from the project the part before it left (promo/out/howto/state-N.json), so record them in order.
+// node promo/howto-app/record.cjs [gendev] <part …> : lesson reels, the real app on a phone screen, real taps.
+// Two series: "a beat from zero" (parts.cjs, 1–6) and, with `gendev`, "generate & develop" (gendev.cjs, 1–3).
+// A part starts from the project an earlier one left (state-N.json), so record them in order.
 // Needs the dev server: node node_modules/.bin/vite --config promo/vite.config.mjs
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const { execFileSync } = require('child_process');
-const PARTS = require('./parts.cjs');
+const SERIES = process.argv[2] === 'gendev'
+  ? { parts: require('./gendev.cjs'), dir: 'gendev', name: 'gendev', label: 'GENERATE &amp; DEVELOP', screen: [480, 560, 2.25] } // the generator's panel needs the height
+  : { parts: require('./parts.cjs'), dir: 'howto', name: 'howto', label: 'A BEAT FROM ZERO', teaser: 6 }; // the first reel opens on the finished track
+const PARTS = SERIES.parts;
 
 const BASE = 'http://localhost:5199';
-const OUT = path.join(__dirname, '../out/howto'), REELS = path.join(__dirname, '../out/reels');
-const W = 432, H = 500, SCALE = 2.5; // the screen of the app: 1080 × 1250 in the video
+const OUT = path.join(__dirname, '../out', SERIES.dir), REELS = path.join(__dirname, '../out/reels');
+const [W, H, SCALE] = SERIES.screen ?? [432, 500, 2.5]; // the screen of the app: about 1080 × 1250 in the video
 const TOP = 150; // the title band; under the screen stays the place for the face
 const HOOK = 4.2;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -36,9 +40,16 @@ function audioTap() {
   };
 }
 
-async function open(br, state) {
+/** The generator rolls its seeds with Math.random: the same numbers every time give the same takes in a new recording. */
+function steadyDice(seed) {
+  let a = seed;
+  Math.random = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+async function open(br, state, seed) {
   const ctx = await br.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: SCALE, hasTouch: true, isMobile: true, locale: 'en-US' });
   await ctx.addInitScript(audioTap);
+  if (seed) await ctx.addInitScript(steadyDice, seed);
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.log('ERR', e.message));
   await page.goto(`${BASE}/index.html#/how`);
@@ -46,11 +57,12 @@ async function open(br, state) {
   await page.evaluate(async (state) => {
     localStorage.setItem('groove.lang', 'en');
     const m = await import('/src/model.ts'), s = await import('/src/store/persist.ts');
-    let p = state;
+    let p = state?.tracks ? state : null;
     if (!p) {
       p = m.defaultProject();
       p.tracks.pop(); // no sample track: nothing is recorded here
       p.patterns = p.patterns.map((x) => m.emptyPattern(x.name, p.tracks.length));
+      Object.assign(p, state); // a tempo and a key to start with
     }
     const meta = await s.createProject('House from zero', p);
     await s.setCurrent(meta.id);
@@ -109,6 +121,8 @@ function hands(page, cdp, shots, pace = 1) {
   };
   return {
     page, wait, tap, at, drag, middle, button,
+    /** sets the dice of the next roll */
+    async dice(seed) { await page.evaluate(steadyDice, seed); },
     /** taps the steps of one row of the clip on the screen */
     async steps(row, list, gap = 0.4) { for (const s of list) { const c = await cell(row, s); await at(c.x, c.y, gap); } },
     /** a note of `len` steps: drawn with one drag to the right */
@@ -136,10 +150,12 @@ async function heard(page, name) {
   const solo = page.getByRole('button', { name: `Solo ${name}`, exact: true });
   const mix = page.getByText('Mix', { exact: true });
   if (!(await solo.count())) {
-    if (!(await mix.count())) await page.getByRole('button', { name: 'Back', exact: true }).first().tap();
+    for (let i = 0; i < 3 && !(await mix.count()); i++) { await page.getByRole('button', { name: 'Back', exact: true }).first().tap(); await sleep(700); }
     await mix.last().tap();
   }
   await solo.tap();
+  const stopped = page.getByRole('button', { name: 'Play', exact: true });
+  if (await stopped.count()) await stopped.tap();
   await sleep(4000);
   const db = await page.evaluate(async () => {
     const b = await new AudioContext().decodeAudioData(await new Blob(window.__rec.chunks).arrayBuffer());
@@ -208,25 +224,27 @@ async function titleCard(br, n, title, file) {
   const font = fs.readFileSync(path.join(__dirname, '../assets/jetbrains-mono-latin-800-normal.woff2')).toString('base64');
   await page.setContent(`<style>@font-face{font-family:m;src:url(data:font/woff2;base64,${font})}body{margin:0;background:#0b0b0d;width:1080px;height:1920px;font-family:m;color:#f4f4f5}
     div{position:absolute;left:0;width:1080px;text-align:center}</style>
-    <div style="top:26px;font-size:30px;letter-spacing:6px;color:#ffb020">A BEAT FROM ZERO · ${n}/6</div><div style="top:72px;font-size:54px">${title}</div>`);
+    <div style="top:26px;font-size:30px;letter-spacing:6px;color:#ffb020">${SERIES.label} · ${n}/${PARTS.length}</div><div style="top:72px;font-size:54px">${title}</div>`);
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: file });
   await page.close();
 }
 
 (async () => {
-  const want = process.argv.slice(2).map(Number);
+  const want = process.argv.slice(2).filter((a) => a !== 'gendev').map(Number);
   fs.mkdirSync(OUT, { recursive: true });
   fs.mkdirSync(REELS, { recursive: true });
   const br = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', `--force-device-scale-factor=${SCALE}`] }); // without the flag the screencast comes in CSS pixels
   const stateFile = (n) => `${OUT}/state-${n}.json`;
   for (const n of want) {
     const part = PARTS[n - 1];
-    const before = n > 1 ? JSON.parse(fs.readFileSync(stateFile(n - 1))) : null;
+    const from = part.from ?? n - 1;
+    const before = from ? JSON.parse(fs.readFileSync(stateFile(from))) : part.start ?? null;
     const shots = `${OUT}/shots-${n}`;
     fs.mkdirSync(shots, { recursive: true });
 
-    const s = await open(br, before);
+    const s = await open(br, before, part.seed);
+    if (part.prep) await part.prep(hands(s.page, s.cdp)); // off camera
     const marks = [];
     let start;
     const lesson = await record(s, `${OUT}/lesson-${n}`, async () => {
@@ -240,7 +258,7 @@ async function titleCard(br, n, title, file) {
     await s.ctx.close();
 
     // the hook: what this part ends with; before all the parts exist, the first one shows its own
-    const tease = n === 1 && fs.existsSync(stateFile(6)) ? JSON.parse(fs.readFileSync(stateFile(6))) : after;
+    const tease = n === 1 && SERIES.teaser && fs.existsSync(stateFile(SERIES.teaser)) ? JSON.parse(fs.readFileSync(stateFile(SERIES.teaser))) : after;
     const k = await open(br, { ...tease, mode: 'session' });
     const hook = await record(k, `${OUT}/hook-${n}`, async () => {
       const h = hands(k.page, k.cdp);
@@ -254,7 +272,7 @@ async function titleCard(br, n, title, file) {
 
     const card = `${OUT}/card-${n}.png`;
     await titleCard(br, n, part.title, card);
-    const out = `${REELS}/howto-${n}.mp4`;
+    const out = `${REELS}/${SERIES.name}-${n}.mp4`;
     execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', hook.file, '-i', lesson.file, '-loop', '1', '-framerate', '30', '-i', card, '-filter_complex',
       `[0:a]afade=t=out:st=${(hook.seconds - 0.15).toFixed(2)}:d=0.15[h];[0:v][h][1:v][1:a]concat=n=2:v=1:a=1[s][a];[2:v][s]overlay=0:${TOP}:shortest=1,format=yuv420p[v];[a]loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000[au]`,
       '-map', '[v]', '-map', '[au]', '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-profile:v', 'high', '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', out]);
