@@ -8,8 +8,9 @@
   import { dbToFader, faderToDb, formatDb, snapDb } from '../../mixer';
   import Knob from './Knob.svelte';
   import SynthPanel from '../SynthPanel.svelte';
-  import { KITS, macroDefaults, shelvesOf, type UserPreset } from '../../presets';
+  import { KITS, macroDefaults, type UserPreset } from '../../presets';
   import { drumTracks, isDrum, noteLabel, padNotes, type Column } from '../../simple';
+  import { findSounds, soundsOf } from '../../soundlist';
   import type { Store } from '../../store/store';
   import { applyUserSound } from '../ownsound';
   import { notify } from '../toast.svelte';
@@ -53,9 +54,8 @@
   const items = $derived.by<Item[]>(() => {
     const base: Item[] = tab === 'kits'
       ? KITS.map((k) => ({ id: k.id, name: k.name }))
-      : [...shelvesOf(kind).flatMap((s) => s.presets.map((p) => ({ id: p.id, name: p.name, shelf: s.label && tl(s.label) }))), ...userPresets.filter((u) => u.kind === kind).map((u) => ({ id: `u:${u.id}`, name: u.name, shelf: tl('Mine'), user: u }))];
-    const q = query.trim().toLowerCase();
-    return q ? base.filter((i) => `${i.name} ${i.shelf ?? ''}`.toLowerCase().includes(q)) : base;
+      : soundsOf(kind, userPresets).map((i) => ({ ...i, shelf: i.shelf && tl(i.shelf) }));
+    return findSounds(base, query);
   });
   /** the kit every drum of it is on; '' when they differ */
   const kitNow = $derived.by(() => {

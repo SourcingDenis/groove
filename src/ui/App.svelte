@@ -38,6 +38,7 @@
   import SessionView from './SessionView.svelte';
   import ArrangementView from './ArrangementView.svelte';
   import SoundPage from './SoundPage.svelte';
+  import { soundTab } from './soundtab.svelte';
   import StepEditor from './StepEditor.svelte';
   import type { ViewId } from './Nav.svelte';
   import TopBar from './TopBar.svelte';
@@ -277,6 +278,7 @@
   function showTourStep(s: TourStep) {
     // what it points at has to be on the screen
     if (desktop && isDocked(s.tab)) setPanel(s.tab, { dock: s.tab === 'create' || panels[s.tab].dock, sound: s.tab === 'create' || panels[s.tab].sound }, false);
+    if (s.sound) soundTab.at = s.sound;
     sheet = null;
     visuals = false;
     // the simple interface's steps all point at the clip screen
@@ -1150,6 +1152,7 @@
       onLoaded={() => sampleVersion++}
       {userPresets}
       {playing}
+      sounding={playing && (pos.tracks[soundTrack]?.clip ?? -1) >= 0}
       onSaveUser={saveUser}
       onSaveTake={saveTake}
       onDeleteUser={deleteUser}

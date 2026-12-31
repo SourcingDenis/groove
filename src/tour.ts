@@ -8,6 +8,8 @@ export interface TourStep {
   tab: TourTab;
   /** `data-tour` value of the element to highlight; none = a centred card */
   target?: string;
+  /** tab of the sound page it is on */
+  sound?: 'sound' | 'effects' | 'create';
   /** skipped instead of shown centred when the target is not on this device (e.g. Motion without sensors) */
   optional?: boolean;
   /** tour version that introduced the step (default 1); returning visitors are shown only the newer ones */
@@ -36,10 +38,10 @@ export const TOUR: TourStep[] = [
   { id: 'shape', tab: 'arrange', target: 'arr-shape', since: 4, title: 'Arrange by taking away', body: 'Shape the song fills every clip in, layers them, marks a form or adds an ending; Erase cuts what is not needed. A timed sketch, in the project menu, keeps you from deleting while you write.' },
   { id: 'automation', tab: 'create', target: 'automation', title: 'Automation', body: 'Draw a curve for a fader or knob under the clip and it repeats with the clip. With REC on, moving a control while playing records the curve for you.' },
   { id: 'generate', tab: 'create', target: 'gen-steps', since: 2, title: 'Generate: bass, melody, chords, drums', body: 'Open Generate on an empty clip to get a line in the project key: it plays over the parts that are there, and Use puts it in a new clip. Generate all makes drums, chords, bass and melody that fit together; 🔒 keeps one while you re-roll the rest. A clip that has notes shows Develop instead.' },
-  { id: 'presets', tab: 'create', target: 'presets', title: 'Sound: presets', body: 'Pick a preset or a drum kit and shape it with the sliders. Your own sounds are saved under My presets.' },
-  { id: 'devices', tab: 'create', target: 'devices', title: 'Effects chain', body: 'Add up to six effects after the instrument: EQ, compressor, filter, saturation, bitcrusher, delay, reverb, chorus, phaser and stereo width. Reorder or bypass them with the buttons.' },
-  { id: 'evolve', tab: 'create', target: 'evolve', title: 'Evolve: breed sounds', body: 'Tap tiles to hear random variations, ♥ the ones you like and press Breed to grow the next generation from them.' },
-  { id: 'voice', tab: 'create', target: 'voice', title: 'Voice: play with your mouth', body: 'Beatbox a rhythm or hum a melody and it becomes steps in the current scene. Use headphones so the click stays out of the microphone.' },
+  { id: 'presets', tab: 'create', target: 'presets', sound: 'sound', title: 'Sound: presets', body: 'Pick a preset or a drum kit and shape it with the sliders. Your own sounds are saved under My presets.' },
+  { id: 'devices', tab: 'create', target: 'devices', sound: 'effects', title: 'Effects chain', body: 'Add up to six effects after the instrument: EQ, compressor, filter, saturation, bitcrusher, delay, reverb, chorus, phaser and stereo width. Reorder or bypass them with the buttons.' },
+  { id: 'evolve', tab: 'create', target: 'evolve', sound: 'create', title: 'Evolve: breed sounds', body: 'Tap tiles to hear random variations, ♥ the ones you like and press Breed to grow the next generation from them.' },
+  { id: 'voice', tab: 'create', target: 'voice', sound: 'create', title: 'Voice: play with your mouth', body: 'Beatbox a rhythm or hum a melody and it becomes steps in the current scene. Use headphones so the click stays out of the microphone.' },
   { id: 'mixer', tab: 'mix', target: 'mixer', title: 'Mixer', body: 'Faders in dB, pan, delay and reverb sends, sidechain ducking from the kick, and Master.' },
   { id: 'surface', tab: 'perform', target: 'play-surface', title: 'Play live', body: 'Pads and the keyboard play the selected track. With REC on they are written into the pattern; Quantize pulls them to the grid, even afterwards.' },
   { id: 'xy', tab: 'perform', target: 'xy', title: 'Performance effects', body: 'Hold the XY pad for filter, delay or reverb sweeps. The FILL and repeat buttons below add fills and stutters on the fly.' },

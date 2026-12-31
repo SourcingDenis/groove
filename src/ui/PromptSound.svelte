@@ -152,7 +152,7 @@
 {/if}
 
 <details class="fold" data-tour="prompt">
-  <summary>{tl('Sound from words')}</summary>
+  <summary><span>{tl('Sound from words')}<small>{tl('Describe it, ElevenLabs makes it')}</small></span></summary>
   {#if !soundKey.value}
     <SoundKey />
   {:else}
@@ -194,6 +194,8 @@
   p { margin: 0; font-size: var(--fs-label); color: var(--text-2); }
   .fold { border-radius: var(--r-ctl); padding: 0 8px; }
   .fold[open] { padding-bottom: 8px; }
+  summary span { display: flex; flex-direction: column; padding: 4px 0; color: var(--text-1); }
+  summary small { color: var(--text-2); }
   .fold[open] > :global(* + *) { margin-top: 6px; }
   textarea { width: 100%; box-sizing: border-box; resize: vertical; padding: 8px 10px; user-select: text; -webkit-user-select: text; }
   .opts { display: flex; gap: 4px; }
