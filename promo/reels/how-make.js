@@ -2,7 +2,7 @@
 // (make-page.js), and what is heard is what its own player wrote. The reel opens on the song that the presses will make.
 import { C, W, H, seg, lerp, out, inOut, clamp, say, endCard, font, fit } from './kit.js';
 
-const STYLE = 'house', BPM = 124, bar = 240 / BPM, END = 19;
+const STYLE = 'techno', BPM = 130, bar = 240 / BPM, END = 19;
 const S = 2.2, PAGE = { w: 410, h: 480 }, X = 60, X0 = X - 12 * S + 24, Y0 = 535;
 const LEAD = 0.18; // the player writes ahead: a press this early is heard on the beat
 const PRE = 3; // seconds of the page before the first frame
@@ -10,12 +10,13 @@ const TAIL = 3;
 const cover = new URLSearchParams(location.search).has('cover');
 
 // the links in the order they are pressed, and the number each is drawn from
-const MOVES = [['beat', 2000], ['bass', 296], ['roll:bass', 370], ['chords', 2002], ['lead', 2003], ['develop', 2004], ['pick:1'], ['song', 1]];
+// Chosen from some 300 takes in this style: the critic's score, and how the parts sit together. The first bass is a plain one, for the dice.
+const MOVES = [['beat', 7930], ['bass', 2], ['roll:bass', 593936], ['chords', 966129], ['lead', 583811], ['develop', 979761], ['pick:2'], ['song', 1]];
 const GO = ['.go'], DICE = ['.grid li:nth-child(2) button.roll'];
 // `at`: the bar it is heard on; `early`: seconds before it; `lane`: what lights up
 const PRESSES = [
   { at: 2, el: GO, early: 0.09, lane: 1 }, { at: 4, el: GO, lane: 2 }, { at: 6, el: DICE, lane: 2 }, { at: 8, el: GO, lane: 3 }, { at: 10, el: GO, lane: 4 },
-  { at: 12, el: GO, lane: 4 }, { at: 13, el: ['.picks button:nth-child(2)'], lane: 4 }, { at: 14, el: GO }, { at: 15, el: ['.song button', 'Drop'] },
+  { at: 12, el: GO, lane: 4 }, { at: 13, el: ['.picks button:nth-child(3)'], lane: 4 }, { at: 14, el: GO }, { at: 15, el: ['.song button', 'Drop'] },
 ];
 const SECTIONS = [
   { at: 0, title: ['6 presses.', '1 whole song.'], marks: { 6: C.amber } },

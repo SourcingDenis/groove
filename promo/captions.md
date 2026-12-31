@@ -248,7 +248,7 @@
 # Make
 
 ## Дата не назначена: «Make a song in 6 presses»
-Файл `how-make.mp4`, обложка `how-make-cover.jpg`. 124 BPM. Звук и экран: сама страница Make.
+Файл `how-make.mp4`, обложка `how-make-cover.jpg`. Techno, 130 BPM. Звук и экран: сама страница Make.
 
 > 6 presses. 1 whole song.
 >
