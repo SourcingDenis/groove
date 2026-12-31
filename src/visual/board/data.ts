@@ -20,7 +20,7 @@ export interface Sections { song: boolean; items: Section[] }
 export const isSong = (p: Pick<Project, 'mode' | 'arr'>) => p.mode === 'arrangement' && p.arr.length > 0;
 
 /** How much a bar of a clip gives: a playing track counts, a busy one counts more, a quiet one less. */
-function weight(p: Project, pt: Pattern | undefined, track: number, from: number): number {
+export function clipWeight(p: Pick<Project, 'tracks'>, pt: Pattern | undefined, track: number, from: number): number {
   if (!pt?.has[track]) return 0;
   let n = 0;
   for (let i = 0; i < BAR_STEPS; i++) if (pt.steps[track]?.[trackStep(pt, track, from + i)]?.on) n++;
@@ -38,13 +38,13 @@ export function sectionsOf(p: Project, silence = 'Silence'): Sections {
         name: x.label ?? (x.scene < 0 ? silence : p.patterns[x.scene].name),
         energy: Array.from({ length: x.bars }, (_, i) => sum((t) => {
           const b = blockAt(p.arr, t, x.start + i);
-          return b ? weight(p, p.patterns[b.scene], t, clipBar(b, x.start + i) * BAR_STEPS) : 0;
+          return b ? clipWeight(p, p.patterns[b.scene], t, clipBar(b, x.start + i) * BAR_STEPS) : 0;
         })),
       }))
     : p.patterns.flatMap((pt, scene) => {
         if (!pt.has.some(Boolean)) return [];
         const bars = Math.max(1, Math.ceil(pt.length / BAR_STEPS));
-        return [{ start: scene, bars, scene, name: pt.name, energy: Array.from({ length: bars }, (_, i) => sum((t) => weight(p, pt, t, i * BAR_STEPS))) }];
+        return [{ start: scene, bars, scene, name: pt.name, energy: Array.from({ length: bars }, (_, i) => sum((t) => clipWeight(p, pt, t, i * BAR_STEPS))) }];
       });
   const top = Math.max(1e-6, ...items.flatMap((x) => x.energy));
   for (const x of items) x.energy = x.energy.map((e) => e / top);

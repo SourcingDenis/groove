@@ -125,6 +125,8 @@ export interface Track {
   lfos?: Lfo[];
   /** index into the clip palette (--clip-N); the colour of this track's column in Session */
   color: number;
+  /** on the map this track keeps the clip of this scene, wherever the point is (map.ts); absent = it goes along */
+  pin?: number;
 }
 
 export interface Pattern {
@@ -141,7 +143,20 @@ export interface Pattern {
   auto?: Envelope[];
   /** follow[track]: what the clip does after it has played a while (Session only); unset = loop forever */
   follow?: (Follow | null)[];
+  /** where the scene lies on the map (map.ts) once it was put there by hand: 0..1 from empty to full, 0..1 from dark to bright */
+  at?: [number, number];
+  /** a ride: this scene was worked out from the two places it joins, and is again whenever they change */
+  between?: Ride;
 }
+
+/** What the whole track does at one place of the map: the scene each track takes its clip from, null where it is silent. */
+export type State = (number | null)[];
+/** An end of a ride: a scene, or the clips that a part of the song chose from several. */
+export type End = number | State;
+/** even: a steady walk · late: most of it at the end · drop: kick and bass are gone in the last bar */
+export type RideShape = 'even' | 'late' | 'drop';
+export const RIDE_SHAPES: RideShape[] = ['even', 'late', 'drop'];
+export interface Ride { a: End; b: End; shape: RideShape }
 
 /**
  * A clip's follow action: after `bars` bars, with probability `chance`, the track switches by itself to
@@ -293,7 +308,8 @@ export const MACROS: Record<TrackKind, Macro[]> = {
   sampler: [TUNE, DECAY, TONE],
 };
 
-const PATTERN_NAMES = [
+/** What an empty scene is called. */
+export const PATTERN_NAMES = [
   'Intro', 'First Light', 'Enter', 'Build', 'Lift', 'Rise', 'Sunrise', 'Sunrise II',
   'Break', 'Drop', 'Groove', 'Twist', 'Return', 'Peak', 'Fade', 'Close',
 ];
@@ -412,10 +428,17 @@ export function migrate(raw: unknown): Project | null {
       if (list.some((f) => f)) pt.follow = list;
       else delete pt.follow;
     }
+    if (pt.at !== undefined && !(Array.isArray(pt.at) && pt.at.length === 2 && pt.at.every((x) => typeof x === 'number' && x >= 0 && x <= 1))) delete pt.at;
+    if (pt.between !== undefined) {
+      const scene = (x: unknown) => Number.isInteger(x) && !!p.patterns[x as number];
+      const end = (e: unknown) => scene(e) || (Array.isArray(e) && e.length === p.tracks.length && e.every((x) => x === null || scene(x)));
+      if (!pt.between || !end(pt.between.a) || !end(pt.between.b) || !RIDE_SHAPES.includes(pt.between.shape)) delete pt.between;
+    }
   }
   p.tracks.forEach((t) => {
     if (t.root !== undefined && !(typeof t.root === 'number' && t.root >= 0 && t.root <= 127)) delete t.root;
     if (t.loop !== true) delete t.loop;
+    if (t.pin !== undefined && !p.patterns[t.pin]) delete t.pin;
     t.devices = (t.devices ?? []).filter((d) => isDeviceKind(d.kind));
     // a setting that did not exist when the project was saved gets the value that sounds as it did then
     for (const d of t.devices) d.params = fillParams(d.kind, d.params);

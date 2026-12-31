@@ -15,7 +15,7 @@ type Song = Pick<Project, 'arr' | 'marks' | 'arrLoop' | 'patterns' | 'tracks'>;
 const copy = (s: Step): Step => ({ ...s, notes: [...s.notes], locks: s.locks ? { ...s.locks } : undefined });
 const length = (s: Step) => Math.max(1, s.len ?? 1);
 /** how much a 16th carries the bar: 4 the first beat … 0 between the eighths */
-const weight = (i: number) => (i % 16 === 0 ? 4 : i % 8 === 0 ? 3 : i % 4 === 0 ? 2 : i % 2 === 0 ? 1 : 0);
+export const beatWeight = (i: number) => (i % 16 === 0 ? 4 : i % 8 === 0 ? 3 : i % 4 === 0 ? 2 : i % 2 === 0 ? 1 : 0);
 /** the hits of every bar of a clip */
 const bars = (row: Step[], n: number) =>
   Array.from({ length: Math.ceil(n / BAR_STEPS) }, (_, b) => Array.from({ length: Math.min(BAR_STEPS, n - b * BAR_STEPS) }, (_, i) => b * BAR_STEPS + i).filter((i) => row[i]?.on));
@@ -31,7 +31,7 @@ export function denserRow(row: Step[], n: number, kind: TrackKind, rng: () => nu
   if (!hits.length) return null;
   const taken = new Set<number>();
   for (const i of hits) for (let k = 0; k < (isMelodic(kind) ? length(row[i]) : 1); k++) taken.add((i + k) % n);
-  const order = Array.from({ length: BAR_STEPS }, (_, i) => ({ i, v: (kind === 'snare' ? -weight(i) : weight(i)) + rng() * 0.9 })).sort((a, b) => b.v - a.v).map((x) => x.i);
+  const order = Array.from({ length: BAR_STEPS }, (_, i) => ({ i, v: (kind === 'snare' ? -beatWeight(i) : beatWeight(i)) + rng() * 0.9 })).sort((a, b) => b.v - a.v).map((x) => x.i);
   const out = row.map(copy);
   let any = false;
   bars(row, n).forEach((own, b) => {
@@ -39,7 +39,7 @@ export function denserRow(row: Step[], n: number, kind: TrackKind, rng: () => nu
     for (const i of order) {
       const at = b * BAR_STEPS + i;
       if (!left) break;
-      if (at >= n || taken.has(at) || (kind === 'snare' && weight(i) > 1)) continue;
+      if (at >= n || taken.has(at) || (kind === 'snare' && beatWeight(i) > 1)) continue;
       const from = row[[...hits].reverse().find((h) => h < at) ?? hits[hits.length - 1]];
       const vel = kind === 'snare' ? 0.3 : Math.round(Math.min(1, Math.max(0.2, from.vel * 0.75)) * 100) / 100;
       out[at] = { ...copy(from), vel, len: undefined, slide: undefined, accent: undefined, nudge: 0, played: undefined, ratchet: 1 };
@@ -57,7 +57,7 @@ export function sparserRow(row: Step[], n: number, kind: TrackKind): Step[] | nu
   let any = false;
   for (const own of bars(row, n)) {
     const drum = kind === 'kick' || kind === 'snare';
-    const can = own.filter((i) => !drum || weight(i) < 2).sort((a, b) => weight(a) + row[a].vel - weight(b) - row[b].vel || b - a);
+    const can = own.filter((i) => !drum || beatWeight(i) < 2).sort((a, b) => beatWeight(a) + row[a].vel - beatWeight(b) - row[b].vel || b - a);
     const count = Math.min(can.length, own.length - 1, Math.max(1, Math.round(own.length / 3)));
     for (const i of can.slice(0, Math.max(0, count))) { out[i] = emptyStep(); any = true; }
   }

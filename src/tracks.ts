@@ -1,4 +1,4 @@
-import { CLIP_COLORS, DEFAULT_PRESET, emptyStep, track, type Project, type TrackKind } from './model';
+import { CLIP_COLORS, DEFAULT_PRESET, emptyStep, type End, track, type Project, type TrackKind } from './model';
 import { KITS } from './presets';
 
 /**
@@ -74,6 +74,7 @@ export function addTrack(p: Project, what: NewTrack): boolean {
     pt.trackLen.push(pt.length);
     pt.has.push(false);
     pt.follow?.push(null);
+    for (const e of pt.between ? [pt.between.a, pt.between.b] : []) if (typeof e !== 'number') e.push(null);
   }
   for (const m of p.muteScenes) if (m) { m.muted.push(false); m.solo.push(false); }
   return true;
@@ -133,6 +134,7 @@ export const beatTracks = (tracks: Parameters<typeof kitParts>[0]): number[] => 
 function reorder(p: Project, order: number[]) {
   const pick = <T>(a: T[]) => order.map((o) => a[o]);
   const to = new Map(order.map((o, n) => [o, n]));
+  const ends = (e: End): End => (typeof e === 'number' ? e : pick(e));
   p.tracks = pick(p.tracks);
   for (const pt of p.patterns) {
     pt.steps = pick(pt.steps);
@@ -140,6 +142,7 @@ function reorder(p: Project, order: number[]) {
     pt.has = pick(pt.has);
     if (pt.follow) pt.follow = order.map((o) => pt.follow![o] ?? null);
     if (pt.auto) pt.auto = pt.auto.filter((e) => to.has(e.track)).map((e) => ({ ...e, track: to.get(e.track)! }));
+    if (pt.between) pt.between = { ...pt.between, a: ends(pt.between.a), b: ends(pt.between.b) };
   }
   p.arr = p.arr.filter((b) => to.has(b.track)).map((b) => ({ ...b, track: to.get(b.track)! }));
   for (const m of p.muteScenes) if (m) { m.muted = pick(m.muted); m.solo = pick(m.solo); }
