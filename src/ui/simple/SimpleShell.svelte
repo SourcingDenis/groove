@@ -122,6 +122,10 @@
     arrange: Snippet;
     sound: Snippet;
     visuals: Snippet;
+    /** one suggestion for this project, when there is one and its bar is open */
+    next?: Snippet;
+    /** opens that bar */
+    onNext: () => void;
   }
   let p: Props = $props();
 
@@ -406,6 +410,11 @@
     const c = cols.find((x) => x.tracks.includes(track));
     if (c) generate(c, p.project.current);
   }
+  /** The generator on an empty clip of a track (asked for from a suggestion). */
+  export function write(track: number, scene: number) {
+    const c = cols.find((x) => x.tracks.includes(track));
+    if (c) generate(c, scene);
+  }
   /** the slot already has notes: its bar develops them instead of generating */
   const written = (c: Column, scene: number) => c.tracks.some((t) => holdsNotes(p.project.patterns[scene], t));
   /** the same instrument in another scene, where a take was put or a new clip is to be made */
@@ -482,6 +491,9 @@
   const songHintOn = $derived(p.hints && rowsFilled.length >= 2 && !p.project.arr.length && seen(PHONE_HINTS.grid.id) && !seen(PHONE_HINTS.song.id));
   /** someone who used Groove when a second tap opened a clip is told once; newcomers never see it */
   const tapHintOn = $derived(p.install.launches > 1 && !seen(PHONE_HINTS.tap.id));
+
+  /** one card at a time: a suggestion waits until the hints are read */
+  const hintOn = $derived(tapHintOn || (p.hints && (songHintOn || !seen(PHONE_HINTS.grid.id) || !!installKind)));
 
   const recording = $derived(p.recNotes || p.recSet);
   const TOUR_AT: Record<Place, string | undefined> = { clips: undefined, pads: 'simple-pads', song: 'simple-song-tab', mix: undefined };
@@ -595,6 +607,7 @@
           {/if}
         </div>
       {/if}
+      {#if p.next && !hintOn}<div class="hintbar">{@render p.next()}</div>{/if}
       <!-- beside the editor the grid rings the clip it shows, also an empty one -->
       <SimpleGrid bind:this={grid} project={p.project} store={p.store} engine={p.engine} pos={p.pos} playing={p.playing} {cols}
         chosen={p.split && view.kind === 'clip' ? { col: view.col, scene: view.scene } : chosen} ringEmpty={p.split && view.kind === 'clip'}
@@ -616,9 +629,11 @@
       <SimplePlay project={p.project} store={p.store} engine={p.engine} performer={p.performer} pos={p.pos} playing={p.playing}
         col={playCol} cols={playCols} octave={p.playOctave} onOctave={p.onPlayOctave} />
     {:else if s.kind === 'place' && s.place === 'song'}
+      {#if p.next && !p.split}<div class="hintbar">{@render p.next()}</div>{/if}
       <SimpleSong project={p.project} store={p.store} pos={p.pos} playing={p.playing} {cols} bind:menu={songMenu} songFrom={p.songFrom} onSongFrom={p.onSongFrom}
         onPlayFrom={p.onPlayFrom} onFromRows={makeSong} onClips={() => goPlace('clips')} onTimeline={() => openPage('song')} />
     {:else if s.kind === 'place'}
+      {#if p.next && !p.split}<div class="hintbar">{@render p.next()}</div>{/if}
       <SimpleMixer project={p.project} store={p.store} engine={p.engine} {cols} onMore={() => openPage('mixer-full')} />
     {:else if s.kind === 'clip'}
       {@const cur = editCol}
@@ -836,6 +851,7 @@
     {#each PAGES as pg}
       <button class="mi big" onclick={() => openPage(pg.id)}><b>{tl(pg.label)}</b><small>{tl(pg.hint)}</small></button>
     {/each}
+    <button class="mi big" onclick={() => { more = false; goPlace('clips'); p.onNext(); }}><b>{tl('What next?')}</b><small>{tl('One suggestion for this track')}</small></button>
     <button class="mi big" onclick={() => { more = false; p.onHistory(); }}><b>{tl('History')}</b><small>{tl('Hear how the beat was, go back, keep versions')}</small></button>
     <button class="mi big" onclick={() => { more = false; location.hash = MAKE_HASH; }}><b>{tl('A track that writes itself')}</b><small>{tl('A new track in six presses: you listen, it writes')}</small></button>
     <button class="mi big" onclick={() => { more = false; p.onSettings(); }}><b>{tl('Settings')}</b><small>{tl('Language, theme, MIDI, help')}</small></button>
