@@ -114,7 +114,7 @@
     overflow: hidden;
   }
   .desk.full { grid-template-columns: var(--rail) minmax(0, 1fr); }
-  .top { grid-column: 1 / -1; min-width: 0; }
+  .top { grid-column: 1 / -1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 
 
   .center { min-height: 0; display: flex; flex-direction: column; }
