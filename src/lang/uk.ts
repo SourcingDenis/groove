@@ -2885,6 +2885,7 @@ export const UK: Record<string, string> = {
   "Ramp up": "Вгору",
   "Ramp down": "Униз",
   "Pattern": "Візерунок",
+  "Reverse": "Реверс",
   "Half speed": "Пів швидкості",
   "Tape stop": "Стоп стрічки",
   "Stop at the end": "Стоп у кінці",

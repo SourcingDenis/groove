@@ -8,5 +8,6 @@ export default defineConfig({
   // relative URLs: the same build works at the site root, under a path (/groove/ on GitHub Pages) and offline
   base: './',
   plugins: [svelte(), linkPreview(), serviceWorker(), beatPages()],
-  test: { include: ['tests/**/*.test.ts'], environment: 'node' },
+  // whole songs are written in some tests: a slow machine needs more than the usual 5 s
+  test: { include: ['tests/**/*.test.ts'], environment: 'node', testTimeout: 30_000 },
 });

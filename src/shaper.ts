@@ -46,7 +46,7 @@ export const SHAPES: Shape[] = [
 /** What the curve of Time means: 1 is now, lower is longer ago; as steep down as the round is long, and the sound stands still. */
 export const TIME_SHAPES: Shape[] = [
   { id: 'half', label: 'Half speed', curve: of((x) => 1 - x / 2) },
-  { id: 'back', label: 'Backwards', curve: of((x) => (x < 0.5 ? 1 - 2 * x : 1)) },
+  { id: 'back', label: 'Reverse', curve: of((x) => (x < 0.5 ? 1 - 2 * x : 1)) },
   { id: 'stop', label: 'Tape stop', curve: of((x) => 1 - x * x * 0.5) },
   { id: 'spin', label: 'Stop at the end', curve: of((x) => 1 - 0.5 * (within(x, 0.75, 1) ** 2) * 0.25) },
   { id: 'st4', label: 'Stutter ×4', curve: stairs(4, (i) => 1 - i / 4) },
