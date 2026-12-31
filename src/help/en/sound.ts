@@ -190,7 +190,7 @@ export const sound = {
         gain1: '2–4 dB is plenty in most cases. Cuts and notches have no gain.',
         q1: 'Narrow for repairs, wide for colour. On a cut it lifts the edge: 0.7× is flat. Shelves have one slope.',
         dyn1: 'The band moves by itself, this far on top of its gain. Below zero it dips, above zero it lifts; at 0 the band stands still. The dashed line shows how far it can go, the bright one where it is now. Only shelves and peaks can.',
-        by1: '**Its loudness**: only when it gets loud there. A boomy bass note is tamed, the quiet ones stay full. **The kick**: with every kick, along the [Sidechain](mixer) curve of the project. The bass makes room at 60 Hz and keeps the rest.',
+        by1: '**Its loudness**: only when it gets loud there. A boomy bass note is tamed, the quiet ones stay full. **The kick**: with every kick, along the [Sidechain](mixer) curve of the track. The bass makes room at 60 Hz and keeps the rest.',
         thr1: 'From this level up the band moves, all the way at 12 dB over it. The thin bar shows how loud the band is now: put the threshold just below its loudest moments.',
         out: 'Gives back what the bands took, or takes what they added. Compare at equal loudness.',
       }),

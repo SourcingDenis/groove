@@ -1962,7 +1962,7 @@ export const UK: Record<string, string> = {
   "Steady, no kick needed": "Рівно, без бочки",
   "No kick is playing in this project, so nothing starts it.": "У проєкті не грає жодна бочка, тож запускати криву нема чому.",
   "How deep": "Глибина",
-  "The curve is shared by the whole project; how deep it goes is up to each track.": "Крива одна на весь проєкт, а глибина в кожної доріжки своя.",
+  "The curve is shared by the whole project, except for tracks with their own. How deep it goes is up to each track.": "Крива спільна для всього проєкту, крім доріжок із власною. Глибина в кожної доріжки своя.",
   "Drum fill": "Збивка",
   "Other hats": "Інші хети",
   "Other kick": "Інший кік",
@@ -2776,4 +2776,9 @@ export const UK: Record<string, string> = {
   "The kick": "Бочку",
   "Band alone": "Лише смуга",
   "Hear only this band. Holding a handle does the same.": "Чути лише цю смугу. Те саме робить затиснута точка.",
+  "All tracks": "Усі доріжки",
+  "Its own curve": "Власна крива",
+  "Shared curve": "Спільна крива",
+  "Whose curve": "Чия крива",
+  "This curve moves only this track.": "Ця крива рухає лише цю доріжку.",
 };

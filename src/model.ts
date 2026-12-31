@@ -107,6 +107,8 @@ export interface Track {
   arp: ArpMode;
   /** 0..1 how far a kick pulls this track down (sidechain ducking) */
   duck: number;
+  /** a sidechain curve of its own; absent: the project's */
+  pump?: Pump;
   muted: boolean;
   solo: boolean;
   /** id of a Blob in IndexedDB. On a sampler: what is sliced. On any other track: a sound it plays instead of its preset. */
@@ -429,6 +431,7 @@ export function migrate(raw: unknown): Project | null {
   if (!QUANTS.includes(p.quant)) p.quant = 16;
   if (typeof p.master !== 'number') p.master = 0;
   if (p.glue !== true) delete p.glue;
+  for (const t of p.tracks) if (t.pump !== undefined) { const ok = cleanPump(t.pump); if (ok) t.pump = ok; else delete t.pump; }
   if (p.pump !== undefined) { const ok = cleanPump(p.pump); if (ok) p.pump = ok; else delete p.pump; }
   if (p.from !== undefined) {
     const o = p.from;

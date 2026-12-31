@@ -111,7 +111,7 @@ export const song = {
         ['[[Release]]', 'How fast the sound comes back, from 50 to 500 ms. At 120 BPM about 200–250 ms brings it back just before the next kick is due.'],
       ),
       h('The curve'),
-      p('[[Sidechain curve]] under the faders (on a phone [[Sidechain]] in the mixer) shows how the volume moves after a hit. Pick a ready curve or draw one with a finger. The curve is shared by the whole project, and each track has its own depth. **Plain** is the simple way down and back.'),
+      p('[[Sidechain curve]] under the faders (on a phone [[Sidechain]] in the mixer) shows how the volume moves after a hit. Pick a ready curve or draw one with a finger. The curve is shared by the whole project, and each track has its own depth. Pick a track at the top (or open [[Sidechain]] in its sound) and press [[Its own curve]] to give it one of its own: a short dip on the bass, a slow swell on the pad. [[Shared curve]] takes it back. **Plain** is the simple way down and back.'),
       table(
         ['**Pump**, **Soft**', 'The breathing of house and techno.'],
         ['**Tight**', 'Only makes room for the hit. For a mix that must not pump.'],

@@ -1,3 +1,4 @@
+import { PUMP_SHAPES, shapeId } from './pump';
 import { DEVICE_DEFS, formatParam } from './devices';
 import { EFFECTS, MIX, same, SOUND } from './history';
 import { emptyPattern, ensureRows, MACROS, migrate, STEPS, type Pattern, type Project, type Step, type Track } from './model';
@@ -313,6 +314,8 @@ function values(a: Project, b: Project, x: Part): ValueChange[] {
     add('Delay', pct(s.sendA), pct(t.sendA));
     add('Reverb', pct(s.sendB), pct(t.sendB));
     add('Sidechain', pct(s.duck), pct(t.duck));
+    const curve = (q: Track) => (q.pump ? PUMP_SHAPES.find((k) => k.id === shapeId(q.pump))?.label ?? 'Drawn' : '—');
+    add('Curve', curve(s), curve(t));
   }
   if (x.kind === 'sound') {
     const plays = (q: Track) => (q.sample ? q.sampleName : getPreset(q.kind, q.preset).name);

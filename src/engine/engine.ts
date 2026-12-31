@@ -18,7 +18,7 @@ import { clampPatch } from '../lab/genome';
 import { Scope, type ScopeRead } from './scope';
 import { getPreset, presetParams, ringSeconds, type VoiceConfig } from '../presets';
 import { getSample } from './samples';
-import { pumpPoints } from '../pump';
+import { pumpOf, pumpPoints, type Pump } from '../pump';
 import { Stage } from '../live/stage';
 import { ACCENT_VEL, applyFollow, applyLaunches, duckPoints, duckSources, effectiveParams, expandHits, type Placement, queuedSceneOf, queueScene, quantizeHit, seededDice, STOP, type TickMark, type TrackLaunch, type Trigger, triggerForTrack, audibleTracks, clipsOf, trackLength } from './sequencer';
 
@@ -453,7 +453,7 @@ export class Engine {
     this.stopTransport();
     this.unscheduleTicks();
     this.unpump(now);
-    this.duckedAt = [];
+    this.duckedAt.clear();
     this.running = false;
     this.run++;
     this.countLeft = 0;
@@ -1125,19 +1125,25 @@ export class Engine {
     return this.recorder.stop();
   }
 
-  /** Sidechain: every kick (or every beat, when the curve says so) pulls the ducked tracks down and lets them swell back. */
-  private duck(time: number, project: Project, stepSeconds: number) {
-    const { pump } = project;
-    if (!this.offline) this.duckedAt = [...this.duckedAt.slice(-7), time];
-    // equalizer bands that follow the kick go down the same curve, all the way: how far is their own setting
-    const whole = pump ? pumpPoints(time, 1, { ...pump, by: 'kick' }, stepSeconds) : duckPoints(time, 1, project.duckRelease);
+  /**
+   * Sidechain: pulls the ducked tracks down and lets them swell back, each along its own curve or the project's.
+   * `step` null: a kick, for the tracks that wait for one; else the step of the beat, for those that need none.
+   */
+  private duck(time: number, project: Project, stepSeconds: number, step: number | null) {
+    const starts = (pump: Pump | undefined) => (step === null ? pump?.by !== 'beat' : pump?.by === 'beat' && step % pump.len === 0);
+    if (starts(project.pump)) this.dipped(-1, time);
     project.tracks.forEach((t, i) => {
-      if (t.kind !== 'kick') this.chains[i]?.devices.forEach((d) => d.bands?.dip(time, whole));
-    });
-    project.tracks.forEach((t, i) => {
-      if (t.duck <= 0 || t.kind === 'kick') return;
+      const pump = pumpOf(project, i);
+      if (t.kind === 'kick' || !starts(pump)) return;
+      if (t.pump) this.dipped(i, time);
+      // equalizer bands that follow the kick go down the same curve, all the way: how far is their own setting
+      const moving = this.chains[i]?.devices.filter((d) => d.bands);
+      if (moving?.length) {
+        const whole = pump ? pumpPoints(time, 1, { ...pump, by: 'kick' }, stepSeconds) : duckPoints(time, 1, project.duckRelease);
+        moving.forEach((d) => d.bands!.dip(time, whole));
+      }
       const g = this.inputs[i]?.gain;
-      if (!g) return;
+      if (t.duck <= 0 || !g) return;
       g.cancelAndHoldAtTime(time);
       for (const q of pump ? pumpPoints(time, t.duck, pump, stepSeconds) : duckPoints(time, t.duck, project.duckRelease)) g.linearRampToValueAtTime(q.gain, q.time);
       if (pump?.by === 'beat') this.pumped.add(i);
@@ -1148,19 +1154,22 @@ export class Engine {
   private unpump(time: number, project?: Project) {
     for (const i of this.pumped) {
       const t = project?.tracks[i];
-      if (t && project.pump?.by === 'beat' && t.duck > 0 && t.kind !== 'kick') continue;
+      if (t && pumpOf(project!, i)?.by === 'beat' && t.duck > 0 && t.kind !== 'kick') continue;
       this.pumped.delete(i);
       const g = this.inputs[i]?.gain;
       g?.cancelAndHoldAtTime(time);
       g?.linearRampToValueAtTime(1, time + 0.02);
     }
   }
-  /** when the last dips began: some of them are still ahead */
-  private duckedAt: number[] = [];
-  /** Seconds since the dip that is heard now began, null before the first: for the picture of the curve. */
-  sinceDuck(): number | null {
+  /** when the last dips began, some of them still ahead: by track with a curve of its own, -1 for the project's */
+  private duckedAt = new Map<number, number[]>();
+  private dipped(who: number, time: number) {
+    if (!this.offline) this.duckedAt.set(who, [...(this.duckedAt.get(who) ?? []).slice(-7), time]);
+  }
+  /** Seconds since the dip that is heard now began, null before the first: for the picture of the curve. `track`: one with its own. */
+  sinceDuck(track = -1): number | null {
     const now = Tone.immediate();
-    const at = this.duckedAt.filter((t) => t <= now).pop();
+    const at = this.duckedAt.get(track)?.filter((t) => t <= now).pop();
     return at === undefined || !this.running ? null : now - at;
   }
 
@@ -1722,15 +1731,14 @@ export class Engine {
     else this.voices.forEach((v, i) => { if (!gliding.has(i) && time >= (this.holdUntil[i] ?? 0) - stepSeconds * 0.4) v.releaseHeld?.(time); });
 
     // a curve on every beat needs no kick
-    const onBeat = project.pump?.by === 'beat';
     this.unpump(time, project);
-    if (onBeat && !alone && g % project.pump!.len === 0) this.duck(Math.max(time, floor), project, stepSeconds);
+    if (!alone) this.duck(Math.max(time, floor), project, stepSeconds, g);
 
     const sendLocked = new Set<number>();
     triggers.forEach((trig, n) => {
       const track = project.tracks[trig.track];
       if (!audible[trig.track]) {
-        if (!onBeat) hits[n].forEach((h) => this.duck(Math.max(time + h.offset, floor), project, stepSeconds));
+        hits[n].forEach((h) => this.duck(Math.max(time + h.offset, floor), project, stepSeconds, null));
         return;
       }
       const drum = track.kind === 'kick' || track.kind === 'snare' || track.kind === 'hat';
@@ -1753,7 +1761,7 @@ export class Engine {
             const steps = (one ? trig.len : 1 / hits[n].length) + (one && trig.legato ? SLIDE_OVERLAP : 0);
             this.sink.note({ track: trig.track, notes: h.notes, vel, time: at, len: steps * stepSeconds, tune: params?.tune });
           }
-          if (track.kind === 'kick' && !onBeat) this.duck(at, project, stepSeconds);
+          if (track.kind === 'kick') this.duck(at, project, stepSeconds, null);
           if (!this.offline) this.draw(() => this.onHit(trig.track, vel), at);
         } catch (e) {
           // a voice refusing a retrigger must not take the whole transport down
