@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { beatTracks, kitParts } from '../tracks';
   import Help from './Help.svelte';
   import Icon from './Icon.svelte';
@@ -19,7 +20,9 @@
   let { project, store, selected, playing }: Props = $props();
 
   type Mode = 'beat' | 'hum' | 'drumhum';
-  let mode = $state<Mode>('beat');
+  /** a drum takes a beat, a melodic track a tune */
+  const modes = $derived<{ id: Mode; label: string }[]>(isMelodic(project.tracks[selected].kind) ? [{ id: 'hum', label: 'Hum' }] : [{ id: 'beat', label: 'Beatbox' }, { id: 'drumhum', label: 'Hum → drums' }]);
+  let mode = $state<Mode>(untrack(() => modes[0].id));
   let bars = $state(1);
   let phase = $state<'idle' | 'count' | 'rec' | 'done'>('idle');
   let beatNo = $state(0);
@@ -67,6 +70,13 @@
     }
   }
 
+  // the other kind of track was chosen: the take was not meant for it
+  $effect.pre(() => {
+    if (modes.some((m) => m.id === mode)) return;
+    untrack(() => { stop(); discard(); });
+    mode = modes[0].id;
+  });
+
   function stop() { abort?.abort(); }
 
   function apply() {
@@ -94,11 +104,13 @@
 <div class="voice">
   <Help article="voice" text={tl('Use headphones: the click would otherwise get into the microphone. Beatbox: “boom” for kick, “pff” for snare, “tss” for hat. Hum: one note at a time.')} />
 
-  <div class="seg" role="group" aria-label={tl('Voice')}>
-    <button class:sel={mode === 'beat'} aria-pressed={mode === 'beat'} disabled={phase === 'count' || phase === 'rec'} onclick={() => (mode = 'beat')}>{tl('Beatbox')}</button>
-    <button class:sel={mode === 'hum'} aria-pressed={mode === 'hum'} disabled={phase === 'count' || phase === 'rec'} onclick={() => (mode = 'hum')}>{tl('Hum')}</button>
-    <button class:sel={mode === 'drumhum'} aria-pressed={mode === 'drumhum'} disabled={phase === 'count' || phase === 'rec'} onclick={() => (mode = 'drumhum')}>{tl('Hum → drums')}</button>
-  </div>
+  {#if modes.length > 1}
+    <div class="seg" role="group" aria-label={tl('Voice')}>
+      {#each modes as m (m.id)}
+        <button class:sel={mode === m.id} aria-pressed={mode === m.id} disabled={phase === 'count' || phase === 'rec'} onclick={() => (mode = m.id)}>{tl(m.label)}</button>
+      {/each}
+    </div>
+  {/if}
   {#if mode === 'drumhum'}<Help text={tl('Hum any tune: its rhythm becomes the beat. Low notes turn into kicks, middle ones into snares, high ones into hats; louder notes hit harder.')} />{/if}
   <div class="seg" role="group" aria-label={tl('Length')}>
     {#each [1, 2, 4] as n}

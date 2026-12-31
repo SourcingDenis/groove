@@ -34,6 +34,8 @@ export class Performer {
   private playedOn = '';
   /** there is something to capture now, or no longer */
   onPlayed: (any: boolean) => void = () => {};
+  /** a pad or a key went down */
+  onDown: () => void = () => {};
 
   constructor(private engine: Engine, private store: Store, private now = () => performance.now() / 1000) {}
 
@@ -95,6 +97,7 @@ export class Performer {
     this.played.push(note);
     if (this.played.length > MEMORY) this.played.shift();
     if (this.played.length === 1) this.onPlayed(true);
+    this.onDown();
     return note;
   }
 

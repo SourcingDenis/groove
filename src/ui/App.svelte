@@ -8,9 +8,9 @@
   import { beatProject } from '../beats/project';
   import { decodeSound } from '../lab/firstsound';
   import Toast from './Toast.svelte';
-  import { notify, notifyUndo, revalidateToast, showToast } from './toast.svelte';
+  import { dismissToast, notify, notifyUndo, revalidateToast, showToast } from './toast.svelte';
   import Icon from './Icon.svelte';
-  import { i18n, barsText, tl } from '../i18n.svelte';
+  import { i18n, tl } from '../i18n.svelte';
   import { onMount, tick, untrack } from 'svelte';
   import { holdsNotes } from '../engine/sequencer';
   import { genTracks } from '../lab/build';
@@ -26,24 +26,25 @@
   import { sharedId } from '../sharedid';
   import type { Project } from '../model';
   import type { Take } from './ownsound';
-  import { DEFAULT_PRESET, defaultParams, isSampled, LENGTHS } from '../model';
+  import { DEFAULT_PRESET, defaultParams, isSampled } from '../model';
   import type { UserPreset } from '../presets';
   import LivePage from './LivePage.svelte';
   import IdeasPage from './IdeasPage.svelte';
   import MusePage from './MusePage.svelte';
   import MixerPage from './MixerPage.svelte';
-  import AutomationLane from './AutomationLane.svelte';
-  import DevelopTools from './DevelopTools.svelte';
   import { endSketch } from './sketch.svelte';
   import { installRanges } from './range';
-  import QuantizeSlider from './QuantizeSlider.svelte';
-  import PianoRoll from './PianoRoll.svelte';
   import RackPage from './rack/RackPage.svelte';
   import SessionView from './SessionView.svelte';
   import ArrangementView from './ArrangementView.svelte';
   import SoundPage from './SoundPage.svelte';
+  import { soundTab, type SoundTab } from './soundtab.svelte';
+  import CommandPalette from './desktop/CommandPalette.svelte';
+  import { commandsOf, type Doors } from './desktop/commands';
+  import ContextMenu from './ContextMenu.svelte';
+  import { menu, picked } from './menu.svelte';
+  import { trackDoors } from './trackmenu';
   import StepEditor from './StepEditor.svelte';
-  import StepGrid from './StepGrid.svelte';
   import type { ViewId } from './Nav.svelte';
   import TopBar from './TopBar.svelte';
   import HistorySheet from './HistorySheet.svelte';
@@ -72,8 +73,15 @@
   import Visuals from './Visuals.svelte';
   import { publishStage, type GrooveStage } from '../visual/sources';
   import DesktopShell from './desktop/DesktopShell.svelte';
+  import ClipEditor from './desktop/ClipEditor.svelte';
+  import { isDocked } from './desktop/panels';
+  import { applyTheme, theme } from './theme.svelte';
+  import { applyUserSound } from './ownsound';
+  import { padNotes } from '../simple';
+  import type { SoundItem } from '../soundlist';
+  import { panels, setPanel } from './desktop/panels.svelte';
   import { isDesktop, layout } from './layout.svelte';
-  import { dismissHint, hintSeen, markTourSeen, PHONE_TOUR, tourSeenVersion, tourSteps, tourToOffer, type TourMode, type TourStep } from '../tour';
+  import { dismissHint, hintSeen, markTourSeen, PHONE_TOUR, tourSeenVersion, tourSteps, tourToOffer, type TourDeed, type TourMode, type TourStep } from '../tour';
   import { countLaunch, markWelcomeSeen, phoneHintsOn, phoneProject, PHONE_HINTS, welcomeLikely, welcomeToOffer, type WelcomeEnv } from '../welcome';
   import { starterProject, type Genre } from '../lab/starter';
   import { Performer } from '../live/perform';
@@ -222,6 +230,8 @@
     visuals = !(visuals && section === 'perform');
     section = 'perform';
   }
+  /** the command palette is open */
+  let palette = $state(false);
   let sheet = $state<'project' | 'settings' | 'account' | 'history' | 'release' | 'keys' | 'publish' | null>(null);
   // the generator, opened from Steps or Clips on a track
   let genFor = $state<number | null>(null);
@@ -234,15 +244,13 @@
     // the drums are generated together: develop one that has notes
     const mine = genTracks(project, t);
     const track = holdsNotes(project.patterns[project.current], t) ? t : (mine.find((x) => holdsNotes(project.patterns[project.current], x)) ?? t);
-    section = 'create';
-    editClip(track, project.current);
+    openNotes(track, project.current);
     devOpen = true;
     void tick().then(() => document.querySelector('[data-tour="develop"]')?.scrollIntoView({ block: 'nearest' }));
   }
   let gridTrack = $state(0);
   let view = $state<'grid' | 'roll'>('grid');
   const melodic = (t: number) => ['bass', 'lead', 'chord', 'bell'].includes(project.tracks[t]?.kind);
-  const rollOn = $derived(view === 'roll' && melodic(gridTrack));
   let soundTrack = $state(0);
   // removing tracks can leave a selection past the end
   $effect(() => {
@@ -270,6 +278,13 @@
   let touring = $state(false);
   let tourFrom: ViewId = 'create';
   let tourList = $state<TourStep[]>([]);
+  let hits = $state(0);
+  performer.onDown = () => { if (touring) hits++; };
+  /** what the steps of the tour wait for */
+  const deeds = $derived<Record<TourDeed, unknown>>({
+    play: playing, clip: project.patterns.some((pt) => pt.has.some(Boolean)), edit: (void project, store.undoStamp),
+    menu: menu.open !== null, many: picked.many, find: palette, hit: hits,
+  });
   function startTour(mode: TourMode = 'full') {
     tourFrom = section;
     let storage: Storage | null = null;
@@ -279,16 +294,20 @@
     touring = tourList.length > 0;
   }
   function showTourStep(s: TourStep) {
+    // what it points at has to be on the screen
+    if (desktop && isDocked(s.tab)) setPanel(s.tab, { dock: s.tab === 'create' || panels[s.tab].dock, sound: s.tab === 'create' || panels[s.tab].sound }, false);
+    if (s.sound) soundTab.at = s.sound;
+    dismissToast(); // the message about the step before would lie on the card
     sheet = null;
     visuals = false;
-    // the simple interface's steps all point at the clip screen
-    if (!desktop) shell?.home();
+    if (!desktop) shell?.showPlace(s.place ?? 'clips');
     section = s.tab;
   }
   function endTour() {
     touring = false;
     try { markTourSeen(localStorage); } catch { /* storage blocked */ }
     section = tourFrom;
+    if (!desktop) shell?.home();
     window.scrollTo(0, 0);
   }
   // the tour points into a project, so it waits for one to be on screen
@@ -339,11 +358,16 @@
   }
   function onKey(e: KeyboardEvent) {
     const el = e.target as HTMLElement | null;
-    if (home || guide || editing || touring || help.open !== null || sheet === 'project' || sheet === 'account' || sheet === 'history' || sheet === 'release' || sheet === 'keys') return; // the step editor, the tour and these sheets have their own keys
+    if (menu.open || palette) return; // both have keys of their own
+    if (home || guide || editing || help.open !== null || sheet === 'project' || sheet === 'account' || sheet === 'history' || sheet === 'release' || sheet === 'keys') return; // the step editor, the tour and these sheets have their own keys
     const a = keyAction(e, { notes: feel.notes, live: feel.live && desktop });
     if (!a) return;
+    // on the tour the music, undo and the search go on working; on its card Space presses the button
+    if (touring && !(a.type === 'undo' || a.type === 'redo' || a.type === 'palette' || (a.type === 'play' && !el?.closest('.tour')))) return;
     // from anywhere, a text field too: the browser would offer to save the page
     if (a.type === 'save') { e.preventDefault(); if (!e.repeat) void saveNow(); return; }
+    // from a text field as well
+    if (a.type === 'palette') { if (desktop && sheet === null && genFor === null) { e.preventDefault(); palette = true; } return; }
     // the timeline loops the block that is selected there
     if (a.type === 'loop' && section === 'arrange') return;
     // the settings, the generator or a list has the focus: letters are not notes there, but play and undo always work
@@ -398,6 +422,37 @@
       }
     }
   }
+
+  // --- the command palette, and what the menu of a track opens ---
+  function openSound(tab: SoundTab, t = gridTrack) {
+    if (!isDocked(section)) section = 'create';
+    if (isDocked(section)) setPanel(section, { sound: true });
+    visuals = false;
+    pickTrack(t);
+    soundTab.at = tab;
+  }
+  const canGenerate = (t: number) => GEN_KINDS.includes(project.tracks[t]?.kind);
+  const generateFor = (t: number) => { pickTrack(t); genFor = t; };
+  trackDoors.sound = (t) => openSound('sound', t);
+  trackDoors.generate = generateFor;
+  trackDoors.canGenerate = canGenerate;
+  trackDoors.pick = (t) => pickTrack(t);
+  async function takeSound(s: SoundItem) {
+    const t = soundTrack;
+    if (!s.user) store.setPreset(t, s.id);
+    else if (!(await applyUserSound(store, engine, t, s.user))) { notify(tl('The audio of this sound is not in this browser any more.')); return; }
+    if (!engine.isPlaying) void engine.audition(t, padNotes(store.get(), t, 4));
+  }
+  const doors: Doors = {
+    view: (v) => { section = v; visuals = false; }, notes: () => openNotes(gridTrack, project.current), sound: openSound, visuals: showVisuals,
+    toggle: () => void toggle(), goOn: () => void goOn(), fromStart: () => { if (project.arr.length) void playFrom(0); else notify(tl('Add blocks in Song first.')); }, loop: toggleLoop, metro: toggleMetro, rec: () => void toggleRec(), capture, stopClips: () => engine.stopAll(),
+    undo: () => store.undo(), redo: () => store.redo(), save: () => void saveNow(), saveCopy: () => void saveCopy(), newProject: () => void newProject(), projects: () => (sheet = 'project'), history: () => (sheet = 'history'), settings: () => (sheet = 'settings'), keys: () => (sheet = 'keys'),
+    theme: () => applyTheme(theme.now === 'light' ? 'dark' : 'light'), noteKeys: toggleNoteKeys,
+    wav: () => void renderSong(), stems: () => void renderStemsZip(), release: () => (sheet = 'release'), ableton: () => void exportToLive(), share: () => shareTheBeat(),
+    pick: (t) => editClip(t, project.current), mute: (t) => store.toggleMute(t), solo: (t) => store.toggleSolo(t), generate: generateFor, canGenerate, develop,
+    quantize: () => store.quantize([{ pattern: project.current, track: gridTrack }], 1), addTrack,
+    scene: (s) => { store.selectPattern(s); engine.launchScene(s, true); }, take: (s) => void takeSound(s), help: (id) => (help.open = id as typeof help.open),
+  };
 
   // --- what the keys do beyond the transport ---
   async function saveNow() {
@@ -952,10 +1007,18 @@
     view = melodic(track) ? 'roll' : 'grid';
   }
 
-  /** from the mix's picture of what is missing: that track in that scene, with the generator open */
-  function fillPart(track: number, scene: number) {
-    section = 'create';
+  /** The clip in the editor, opened if it was closed: under the screen that is on, or in Clips where there is no editor. */
+  function openNotes(track: number, scene: number) {
+    if (!isDocked(section)) section = 'create';
+    if (isDocked(section)) setPanel(section, { dock: true });
     editClip(track, scene);
+    feel.pane = 'editor';
+  }
+
+  /** what a track lacks in a scene, with the generator open: from the mix it is written there, else among the clips */
+  function fillPart(track: number, scene: number) {
+    if (section !== 'mix') section = 'create';
+    openNotes(track, scene);
     genFor = track;
   }
 
@@ -1064,8 +1127,11 @@
   const launches = countLaunch(localStore());
   function answerWelcome() {
     welcome = null;
-    markWelcomeSeen(localStore());
-    hints = true;
+    // the start screen is the phone's: someone who brought a beat from the site to a computer is still offered the tour
+    if (phone) {
+      markWelcomeSeen(localStore());
+      hints = true;
+    }
     showProject(); // the answer is a project: no stop at the projects screen
   }
   /** whatever the answer, the first project is trimmed for the phone: Beat, Bass, Chords, Lead */
@@ -1117,76 +1183,18 @@
 <svelte:window onhashchange={() => { if (!libraryReady) return; if (toStart()) openGuide(true); else if (madeThere()) void openFirstBeat(); }} onkeydowncapture={onKey} onkeyupcapture={onKeyUp} onblur={() => { performer.upAll(); held.clear(); }} />
 
 {#snippet clipsPane()}
-    <SessionView {project} {store} {engine} {pos} {playing} onEdit={editClip} onSelect={editClip} selTrack={gridTrack} />
+    <SessionView {project} {store} {engine} {pos} {playing} onEdit={openNotes} onSelect={editClip} selTrack={gridTrack} />
 {/snippet}
 
 {#snippet arrangePane()}
     <div class="arr" data-tour="arr-switch"><ArrangementView {project} {store} {engine} {pos} {playing} {songFrom} onSongFrom={setSongFrom} onPlayFrom={(b) => void playFrom(b)}
-      {recArr} onRecArr={() => void toggleRecArr()} onLoop={toggleLoop} selTrack={gridTrack} onTrack={(t) => { if (desktop) pickTrack(t); }} /></div>
-{/snippet}
-
-<!-- the clip editor's bar on a wide screen: one row, shared by the steps and the roll -->
-{#snippet clipLead()}
-    <select class="ce-track" aria-label={tl('Track')} value={gridTrack} onchange={(e) => pickTrack(+e.currentTarget.value)}>
-      {#each project.tracks as t, i}<option value={i}>{t.name}</option>{/each}
-    </select>
-    <div class="ce-seg" role="group" aria-label={tl('View')}>
-      <button class:sel={!rollOn} aria-pressed={!rollOn} onclick={() => (view = 'grid')}>{tl('Step')}</button>
-      <button class:sel={rollOn} aria-pressed={rollOn} disabled={!melodic(gridTrack)} onclick={() => (view = 'roll')}>{tl('Roll')}</button>
-    </div>
-    <select aria-label={tl('Clip length')} title={tl('Clip length')} value={project.patterns[project.current].length} onchange={(e) => store.setLength(+e.currentTarget.value)}>
-      {#each LENGTHS as n}<option value={n}>{barsText(n / 16)}</option>{/each}
-    </select>
-{/snippet}
-{#snippet clipTail()}
-    <div class="ce-quant"><QuantizeSlider {project} {store} scene={project.current} tracks={[gridTrack]} /></div>
-    <button class="ce-gen" data-tour="gen-steps" onclick={() => (written(gridTrack) ? develop(gridTrack) : (genFor = gridTrack))}><Icon name="spark" /> {written(gridTrack) ? tl('Develop') : tl('Generate')}</button>
+      {recArr} onRecArr={() => void toggleRecArr()} onLoop={toggleLoop} selTrack={gridTrack} onTrack={(t) => { if (desktop) pickTrack(t); }}
+      editing={desktop && panels.arrange.dock} onBlock={desktop ? editClip : undefined} onOpen={desktop ? openNotes : undefined} /></div>
 {/snippet}
 
 {#snippet stepsPane()}
-    {#if rollOn}
-      <PianoRoll
-        {project}
-        {store}
-        {engine}
-        track={gridTrack}
-        pos={playing && pos.tracks[gridTrack]?.clip === project.current ? pos.tracks[gridTrack].pos : -1}
-        onSel={(t) => { gridTrack = t; if (!melodic(t)) view = 'grid'; }}
-        onGrid={() => (view = 'grid')}
-        lead={clipLead}
-        tail={clipTail}
-      />
-    {:else}
-    <StepGrid
-      {store}
-      scene={project.current}
-      tracks={project.tracks}
-      steps={project.patterns[project.current].steps}
-      length={project.patterns[project.current].length}
-      trackLen={project.patterns[project.current].trackLen}
-      pos={project.tracks.map((_, t) => (playing && pos.tracks[t]?.clip === project.current ? pos.tracks[t].pos : -1))}
-      sel={gridTrack}
-      onSel={pickTrack}
-      onLength={(n) => store.setLength(n)}
-      onCleared={() => notifyUndo(tl('Page cleared'), store)}
-      onTrackLen={(t, n) => store.setTrackLen(t, n)}
-      onToggle={(t, s) => store.toggleStep(t, s, activeSlice)}
-      onEdit={(t, s) => (editing = { track: t, step: s })}
-      onMute={(t) => store.toggleMute(t)}
-      onSolo={(t) => store.toggleSolo(t)}
-      onRoll={(t) => { if (melodic(t)) { pickTrack(t); gridTrack = t; view = 'roll'; } }}
-      onRow={(t, op) => store.editRow(t, op)}
-      lead={clipLead}
-      tail={clipTail}
-    />
-    {/if}
-    <DevelopTools {project} {store} track={gridTrack} bind:open={devOpen} />
-    <AutomationLane
-      {project}
-      {store}
-      track={gridTrack}
-      pos={playing && pos.tracks[gridTrack]?.clip === project.current ? pos.tracks[gridTrack].pos : -1}
-    />
+    <ClipEditor {project} {store} {engine} {pos} {playing} bind:track={gridTrack} bind:view {melodic} {activeSlice} bind:developing={devOpen}
+      written={written(gridTrack)} onPick={pickTrack} onEditStep={(t, s) => (editing = { track: t, step: s })} onDevelop={develop} onGenerate={(t) => (genFor = t)} />
 {/snippet}
 
 {#snippet soundPane()}
@@ -1202,6 +1210,7 @@
       onLoaded={() => sampleVersion++}
       {userPresets}
       {playing}
+      sounding={playing && (pos.tracks[soundTrack]?.clip ?? -1) >= 0}
       onSaveUser={saveUser}
       onSaveTake={saveTake}
       onDeleteUser={deleteUser}
@@ -1238,13 +1247,12 @@
 
 {#snippet rackPane()}
     <RackPage {project} {store} {engine} {pos} {playing} {queued} onHits={rackHits} onToggle={() => void toggle()} onPlayFrom={(b) => void playFrom(b)} onMix={() => (section = 'mix')}
-      onEdit={(t, s) => { section = 'create'; editClip(t, s); }}
+      onEdit={openNotes}
       onAdd={(t) => {
         pickTrack(t);
         if (GEN_KINDS.includes(project.tracks[t].kind)) { genFor = t; return; }
-        section = 'create';
         store.createClip(t, project.current);
-        editClip(t, project.current);
+        openNotes(t, project.current);
       }} />
 {/snippet}
 
@@ -1286,6 +1294,7 @@
     noteKeys={feel.notes}
     onNoteKeys={desktop ? toggleNoteKeys : undefined}
     onKeys={desktop ? () => (sheet = 'keys') : undefined}
+    onFind={desktop ? () => (palette = true) : undefined}
     {canUndo}
     {canRedo}
     recNotes={rec}
@@ -1324,7 +1333,16 @@
     nextOpen={!!step}
     onNext={toggleNext}
   />
-  {#if section === 'create' || section === 'arrange' || section === 'mix'}{@render nextBar()}{/if}
+  {#if section === 'create' || section === 'arrange' || section === 'mix'}
+    <!-- one line at a time: the mouse and keys are asked about once, then the suggestions have the place -->
+    {#if desktop && !feel.chosen && !touring}
+      <div class="offer" role="region" aria-label={tl('Mouse and keys')}>
+        <span>{tl('Used to Ableton Live? Groove can take its mouse and keys.')}</span>
+        <button onclick={() => { setFeel('live'); sheet = 'keys'; }}>{tl('As in Ableton Live')}</button>
+        <button onclick={() => setFeel('groove')}>{tl('No, thanks')}</button>
+      </div>
+    {:else}{@render nextBar()}{/if}
+  {/if}
 {/snippet}
 
 {#snippet nextBar()}
@@ -1344,7 +1362,7 @@
 {:else if home}
   <ProjectsHome {library} version={libVersion} onOpen={showProject} onGuide={() => openGuide(true)} onSettings={() => (sheet = 'settings')} onAccount={() => (sheet = 'account')} />
 {:else if desktop}
-  <DesktopShell view={section} onView={(v) => { section = v; visuals = false; }} {topBar} {ideasPane} {musePane} {createPane} {stepsPane} {soundPane} {rackPane} {arrangePane} {mixerPane} {performPane} />
+  <DesktopShell view={section} {project} track={gridTrack} onView={(v) => { section = v; visuals = false; }} {topBar} {ideasPane} {musePane} {createPane} {stepsPane} {soundPane} {rackPane} {arrangePane} {mixerPane} {performPane} />
 {:else}
   <!-- phones and tablets: the same screens, two of them side by side where there is room -->
   <div class="shell">
@@ -1448,20 +1466,18 @@
   </div>
 {/if}
 
-{#if desktop && !feel.chosen && !home && !guide && !touring && !welcome && sheet === null && !updateReady && !notice && !failure}
-  <div class="update offer" role="region" aria-label={tl('Mouse and keys')}>
-    <span>{tl('Used to Ableton Live? Groove can take its mouse and keys.')}</span>
-    <button onclick={() => { setFeel('live'); sheet = 'keys'; }}>{tl('As in Ableton Live')}</button>
-    <button onclick={() => setFeel('groove')}>{tl('No, thanks')}</button>
-  </div>
-{/if}
-
 {#if updateReady && !playing}
   <div class="update" role="status">
     <span>{tl('A new version is available')}</span>
     <button onclick={applyUpdate}>{tl('Update')}</button>
   </div>
 {/if}
+
+{#if palette}
+  <CommandPalette onClose={() => (palette = false)}
+    list={(titles) => commandsOf(project, gridTrack, { playing, loop: loopOn, metro, rec, notes: feel.notes, light: theme.now === 'light', canUndo, canRedo, live: feel.live, busy }, userPresets, titles, doors)} />
+{/if}
+<ContextMenu />
 
 {#if sheet === 'project'}
   <ProjectSheet onShare={() => shareTheBeat()} {library} {libVersion} store={desktop ? store : undefined} onNew={() => openGuide(true)} onGuide={() => openGuide(false)} onAll={showProjects} onClose={() => (sheet = null)} />
@@ -1506,7 +1522,7 @@
 {/if}
 
 {#if touring}
-  <Tour steps={tourList} onShow={showTourStep} onClose={endTour} />
+  <Tour steps={tourList} {deeds} busy={palette || menu.open !== null || editing !== null} onShow={showTourStep} onClose={endTour} />
 {/if}
 
 <style>
@@ -1516,17 +1532,10 @@
   /* on a narrow phone the message wraps, never the buttons: squeezed, their words ran over the edge */
   .update span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .update button { flex: none; }
-  .offer { max-width: 620px; bottom: 14px; }
+  .offer { display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 12px; border-radius: var(--r-panel); background: var(--surface-2); --key: var(--surface-3); font-size: var(--fs-label); }
+  .offer span { flex: 1; min-width: 0; }
   .veil { position: fixed; inset: 0; z-index: 40; background: var(--surface-0); }
   .back { align-self: flex-start; }
-  .ce-track { font-weight: 600; max-width: 12em; }
-  .ce-seg { display: flex; gap: 2px; }
-  .ce-seg button { padding: 0 10px; }
-  /* nothing recorded in this clip: no slider, and no room kept for it */
-  .ce-quant { flex: 0 1 260px; min-width: 0; margin-left: auto; }
-  .ce-quant:empty { display: none; }
-  .ce-quant:empty + .ce-gen { margin-left: auto; }
-  .ce-gen { padding: 0 10px; font-weight: 600; white-space: nowrap; }
   .shell { min-height: 100dvh; }
   /* above the bar of the simple interface, and of the guide */
   @media (min-width: 600px) { .update { bottom: 12px; } }

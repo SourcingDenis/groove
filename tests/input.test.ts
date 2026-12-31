@@ -59,6 +59,11 @@ describe('keyboard', () => {
     for (const code of ['KeyC', 'KeyV', 'KeyX', 'KeyD', 'KeyA', 'KeyW', 'KeyF']) expect(live(code, ctrl), code).toBeNull();
   });
 
+  it('the palette opens with either feel, and only without Shift', () => {
+    for (const live of [true, false]) expect(mode(true, live)('KeyK', { metaKey: true })).toEqual({ type: 'palette' });
+    expect(key('KeyK', { ctrlKey: true, shiftKey: true })).toBeNull();
+  });
+
   it('every shortcut on the sheet is written in both languages', () => {
     for (const g of SHORTCUTS) for (const text of [g.title, ...g.list.map((k) => k.what)]) expect(text in UK, text).toBe(true);
   });

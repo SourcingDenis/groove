@@ -11,7 +11,7 @@ export const sound = {
       steps(
         'Start the clip you want to work on, together with the others.',
         'Select its track and look at the sound panel. On a phone tap the instrument icon at the top of its column.',
-        'Go through the presets while the music plays: only this instrument changes.',
+        'Go through the presets with ◀ ▶ while the music plays: only this instrument changes. On a computer the small triangle beside a name lets you hear it without taking it, and [[Search]] finds one by its name or shelf.',
         'Move the macros until it sits in the beat.',
       ),
       h('Macros'),
@@ -22,7 +22,7 @@ export const sound = {
       ),
       h('Which preset for what'),
       list(
-        '**Kit.** [[Kit (all drums)]] changes kick, snare and closed hat together; on a phone it is the tab [[Kits]] in the sound of any drum. Tap the name of the folded drums for the kits and a row of drums: choose one to change only its sound. The open hat, the clap and the tom keep their sounds. Kits with a + are heavier. 808 suits trap and electro, 909 house and techno, Lo-fi hip-hop.',
+        '**Kit.** [[Kits]] above the presets of a drum changes kick, snare and closed hat together; on a phone it is a tab in the sound of any drum. Tap the name of the folded drums for the kits and a row of drums: choose one to change only its sound. The open hat, the clap and the tom keep their sounds. Kits with a + are heavier. 808 suits trap and electro, 909 house and techno, Lo-fi hip-hop.',
         '**Bass.** Sub lies under everything and is almost inaudible on a phone speaker. Reese and Growl are characters in their own right, and Vowel almost speaks. Acid 303 and Acid square come alive with slides and accents. Offbeat and EBM are made for short notes.',
         '**Lead.** Supersaw is wide and loud, Soft leaves room for a voice. Pluck is a string, Digital changes its wave inside every note.',
         '**106.** The ten presets whose name starts with 106 are in the spirit of the chorus polysynths of the eighties: one oscillator, a square an octave below it and a wide, slow chorus. 106 pad and 106 strings for long chords, 106 brass and 106 stab for hits, 106 bass under them.',
@@ -34,7 +34,7 @@ export const sound = {
       h('Arpeggiator'),
       p('Chord and bell tracks have one: [[Off]], up, down, up and down, random. It plays **one note of the chord per step**. So put the same chord on several steps in a row, and they turn into a run.'),
       h('Key and transposing'),
-      p('[[Transpose pattern]] moves the part. With a scale chosen, one step is one degree of the key, so the part stays in key. The scale itself is in the top bar under the tempo, at [[Key]]; on a phone or tablet in ⋯ → [[Tempo and key]].'),
+      p('[[Transpose pattern]] moves the part; on a computer it is in the tab [[Create]] of the sound panel. With a scale chosen, one step is one degree of the key, so the part stays in key. The scale itself is in the top bar under the tempo, at [[Key]]; on a phone or tablet in ⋯ → [[Tempo and key]].'),
       p('Changing the key does not move notes that are already written. Set it before you write, or transpose the parts afterwards.'),
       h('Your own sounds'),
       p('[[+ Save current sound]] keeps the preset and the macros under a name, for all projects in this browser. A sound bred in [Evolve](evolve) can be kept the same way.'),
@@ -170,7 +170,7 @@ export const sound = {
       art('chain'),
       p('Every track has its own chain of up to six devices. Sound goes through them from top to bottom, then to the fader, the sidechain and the sends of the [mixer](mixer).'),
       steps(
-        'Select a track and find [[Devices]] in the sound panel.',
+        'Select a track and open [[Effects]] in the sound panel.',
         'Press [[+ Device]] and choose one.',
         'Turn one knob far to both ends to hear what it does, and then bring it back to where it helps.',
         'Press **On / Off** to compare. If you cannot hear a difference, delete the device.',
@@ -387,7 +387,7 @@ export const sound = {
       p('You do not have to know what an oscillator is. You only have to know whether you like it. Groove does the rest: it mixes the settings of the sounds you chose and changes them a little.'),
       steps(
         'Select a track and start its clip: it is easier to judge a sound in music.',
-        'Open [[Evolve]] in the sound panel.',
+        'Open [[Create]] in the sound panel and then [[Evolve]].',
         'Press [[Start from current sound]] to look near it, or [[Start from random]] for surprises.',
         'Tap the tiles to hear them. Put ♥ on two or three.',
         'Press [[Breed]]. The favourites stay, and the others are their children.',

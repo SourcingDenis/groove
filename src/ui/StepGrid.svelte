@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import { trackMenu } from './trackmenu';
   import type { TrackKind } from '../model';
   import type { Hits } from '../stepops';
   /** copied steps: they can be pasted into another clip or track */
@@ -332,7 +333,7 @@
           <button class:sel={i === shown} aria-pressed={i === shown} aria-label={tl('Steps {a}–{b}', { a: i * PAGE + 1, b: i * PAGE + PAGE })} onclick={() => { page = i; follow = false; }}>{pages > 4 ? i + 1 : `${i * PAGE + 1}–${i * PAGE + PAGE}`}</button>
         {/each}
       </div>
-      <button class="follow" class:sel={follow} aria-pressed={follow} onclick={() => (follow = !follow)}>{tl('Follow')}</button>
+      <button class="follow tgl" class:on={follow} aria-pressed={follow} onclick={() => (follow = !follow)}>{tl('Follow')}</button>
     {/if}
   </div>
   <details class="tools" data-tour="step-tools">
@@ -382,7 +383,7 @@
     <div class="row" style:--c={trackColor(track)}>
       <div class="head">
         {#if narrow}<span class="label">{track.name}</span>
-        {:else}<button class="label pick" class:cur={t === tt} aria-pressed={t === tt} onclick={() => onSel(t)}>{track.name}</button>{/if}
+        {:else}<button class="label pick" class:cur={t === tt} aria-pressed={t === tt} onclick={() => onSel(t)} oncontextmenu={(e) => trackMenu(e, store, t)}>{track.name}</button>{/if}
         {#if onRoll && !narrow && MELODIC(track.kind)}<button class="rollbtn" onclick={() => onRoll(t)}>{tl('Roll')}</button>{/if}
         <button class="len" aria-label={tl('Shorter: {name}', { name: track.name })} disabled={trackLen[t] <= 1} onclick={() => onTrackLen(t, trackLen[t] - 1)}>−</button>
         <span class="lenv" aria-label={tl('Track length {name}', { name: track.name })}>{trackLen[t]}</span>

@@ -6,6 +6,7 @@
   import TempoMenu from './TempoMenu.svelte';
   import { tl } from '../i18n.svelte';
   import type { Key } from '../model';
+  import { keyLabel } from './shortcut';
   import { longhold } from './longhold';
   import { sketch, sketchClock } from './sketch.svelte';
 
@@ -24,6 +25,8 @@
     noteKeys?: boolean;
     onNoteKeys?: () => void;
     onKeys?: () => void;
+    /** opens the command palette */
+    onFind?: () => void;
     canUndo: boolean;
     canRedo: boolean;
     /** notes being recorded into the pattern */
@@ -91,10 +94,10 @@
   </div>
 
   <div class="group mid">
-    <button class="play" class:on={p.playing} onclick={p.onToggle} aria-label={p.playing ? tl('Stop') : tl('Play')}>{#if p.playing}<Icon name="stop" size={20} />{:else}<Icon name="play" size={20} />{/if}</button>
+    <button class="play" class:primary={!p.playing} class:going={p.playing} onclick={p.onToggle} aria-label={p.playing ? tl('Stop') : tl('Play')}>{#if p.playing}<Icon name="stop" size={20} />{:else}<Icon name="play" size={20} />{/if}</button>
     {#if p.count !== null}<span class="count in" role="timer" aria-label={tl('Count-in {n}', { n: p.count })}>{p.count}</span>{:else}<span class="count" role="timer" aria-label={tl('Bar and beat')}>{counter}</span>{/if}
-    <button class:on={p.loopOn} aria-pressed={p.loopOn} onclick={p.onLoop} aria-label={tl('Loop')} title={tl('Loop')}><Icon name="loop" size={18} /></button>
-    {#if p.onNoteKeys}<button class:on={p.noteKeys} aria-pressed={p.noteKeys} onclick={p.onNoteKeys} aria-label={tl('Letters play notes')} title={tl('Letters play notes (M). Off, they are commands: S solo, O metronome.')}><Icon name="keys" size={18} /></button>{/if}
+    <button class="tgl" class:on={p.loopOn} aria-pressed={p.loopOn} onclick={p.onLoop} aria-label={tl('Loop')} title={tl('Loop')}><Icon name="loop" size={18} /></button>
+    {#if p.onNoteKeys}<button class="tgl" class:on={p.noteKeys} aria-pressed={p.noteKeys} onclick={p.onNoteKeys} aria-label={tl('Letters play notes')} title={tl('Letters play notes (M). Off, they are commands: S solo, O metronome.')}><Icon name="keys" size={18} /></button>{/if}
     <RecordMenu recNotes={p.recNotes} recSet={p.recSet} busy={p.busy} onRecNotes={p.onRecNotes} canCapture={p.canCapture} onCapture={p.onCapture} onRecSet={p.onRecSet} />
     {#if recording}
       <span class="live" role="status" aria-label={tl('Recording {time}', { time: clock })}><i aria-hidden="true"></i>{clock}</span>
@@ -106,9 +109,10 @@
     {#if sketch.until !== null}
       <button class="sketch" onclick={p.onEndSketch} aria-label={tl('Sketching: {time} left. End now', { time: sketchClock() })} title={tl('End the sketch now')}>✎ {sketchClock()}</button>
     {/if}
-    <button class:on={p.nextOpen} aria-pressed={p.nextOpen} onclick={p.onNext} title={tl('What next?')} aria-label={tl('What next?')}><Icon name="arrow-right" size={18} /></button>
+    {#if p.onFind}<button data-tour="find" onclick={p.onFind} aria-haspopup="dialog" aria-label={tl('Find a command')} title={`${tl('Find a command, a track, a sound')} (${keyLabel('Mod + K')})`}><Icon name="search" size={18} /><span class="word">&nbsp;{keyLabel('Mod + K')}</span></button>{/if}
+    <button class="tgl" class:on={p.nextOpen} aria-pressed={p.nextOpen} onclick={p.onNext} title={tl('What next?')} aria-label={tl('What next?')}><Icon name="arrow-right" size={18} /></button>
     <ExportMenu busy={p.busy} recSet={p.recSet} renderHint={p.renderHint} stemsHint={p.stemsHint} onShareLink={p.onShareLink} onSendFile={p.onSendFile} onRender={p.onRender} onStems={p.onStems} onRelease={p.onRelease} onLive={p.onLive} onDaw={p.onDaw} />
-    <button class:on={p.visuals} aria-pressed={p.visuals} onclick={p.onVisuals} title={tl('Visuals')}><Icon name="spark" size={18} /><span class="word">&nbsp;{tl('Visuals')}</span></button>
+    <button class="tgl" class:on={p.visuals} aria-pressed={p.visuals} onclick={p.onVisuals} title={tl('Visuals')}><Icon name="spark" size={18} /><span class="word">&nbsp;{tl('Visuals')}</span></button>
     {#if p.onKeys}<button onclick={p.onKeys} aria-haspopup="dialog" aria-label={tl('Keyboard shortcuts')} title={tl('Keyboard shortcuts (Shift + ?)')}><Icon name="help" size={18} /></button>{/if}
     <button data-tour="settings" onclick={p.onSettings} aria-haspopup="dialog" aria-label={tl('Settings')} title={tl('Settings')}><Icon name="settings" size={18} /></button>
   </div>
@@ -127,7 +131,9 @@
   .brand:hover { filter: var(--hover); }
   .proj { max-width: 200px; min-width: 0; display: inline-flex; gap: 6px; align-items: center; margin-right: 8px; }
   .pn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-  .play { width: 56px; }
+  .play { width: 64px; }
+  /* what sounds now is amber, here as everywhere */
+  .play.going { background: var(--now); color: var(--on-now); }
   .count, .live, .sketch { font-family: var(--mono); font-weight: 500; letter-spacing: -.02em; }
   .count { min-width: 3.6em; text-align: center; font-size: var(--fs-title); }
   .count.in { color: var(--danger); font-weight: 700; }

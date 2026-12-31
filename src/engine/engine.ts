@@ -1,6 +1,6 @@
 import * as Tone from 'tone';
 import { used } from '../analytics';
-import { isSampled, type MuteScene, type Project, type TrackKind } from '../model';
+import { isSampled, type MuteScene, type Project, type SoundParams, type TrackKind } from '../model';
 import type { Store } from '../store/store';
 import { heardBeside } from '../history';
 import { setupContext, unlock } from './context';
@@ -994,7 +994,7 @@ export class Engine {
    * Hear a patch on a track without changing the project: a temporary voice plugs into the
    * track's own chain and mixer strip, plays one hit and is freed a few seconds later.
    */
-  async auditionPatch(track: number, cfg: VoiceConfig, notes: number[], vel = 1) {
+  async auditionPatch(track: number, cfg: VoiceConfig, notes: number[], vel = 1, params?: SoundParams) {
     used('sound', 'audition');
     await this.ensureBuilt();
     const chain = this.chains[track];
@@ -1003,7 +1003,7 @@ export class Engine {
     const voice = createVoice(t.kind, cfg, () => ({ buffer: null, slices: 0 }));
     try {
       voice.node.connect(chain.entry);
-      voice.setParams(t.params);
+      voice.setParams(params ?? t.params);
       voice.trigger(Tone.immediate() + LIVE_MARGIN, vel, notes);
     } catch (e) {
       this.droppedHits++;
