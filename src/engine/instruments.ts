@@ -31,7 +31,7 @@ export interface Voice {
   lift?(time: number, notes: number[]): void;
   /** end a held (legato) note, and everything still pressed */
   releaseHeld?(time: number): void;
-  /** ends hits that would ring on by themselves: a long sample */
+  /** ends what sounds and would go on: a long note, a long sample */
   cut?(time: number): void;
   /** Stop was pressed: hits that could ring for many seconds fade out */
   hush?(time: number): void;
@@ -113,6 +113,10 @@ function pooled(make: () => Single, size: number): Voice {
       }
     },
     releaseHeld,
+    cut(time) {
+      releaseHeld(time);
+      voices.forEach((v) => v.release?.(time));
+    },
     setParams(p) {
       base = p;
       filter.frequency.value = toneHz(p.tone);
@@ -174,6 +178,10 @@ function poly(make: () => Tone.PolySynth, apply: (s: Tone.PolySynth, p: SoundPar
     },
     lift,
     releaseHeld: (time) => lift(time, [...down.keys()]),
+    cut(time) {
+      synth.releaseAll(time);
+      down.clear();
+    },
     setParams(p) {
       base = p;
       applied = p;
@@ -1139,6 +1147,11 @@ function rich(c: SynthCfg): Voice {
     },
     lift,
     releaseHeld,
+    cut(time) {
+      sounding.forEach((n) => n.choke(time, 0.06));
+      held = null;
+      down.clear();
+    },
     setParams(p) {
       base = p;
       filter.frequency.value = toneHz(p.tone);

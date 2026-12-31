@@ -8,9 +8,9 @@ import { barrier } from './barrier';
 import { buildDevice, type BuiltDevice } from './devices';
 import { lfoPoints, reachOf } from '../lfo';
 import { chainSignature, chainTailSeconds, delaySeconds, SEND_DELAY_TIME } from '../devices';
-import { arrangementAt, arrBars, songAt, songMoved, songStart } from '../arrangement';
+import { arrangementAt, type ArrangementState, arrBars, songAt, songMoved, songStart } from '../arrangement';
 import { previewTimes, type GenHit } from '../lab/generate';
-import { activeValues, storedValue, withAutomation } from '../automation';
+import { activeValues, envelopesOf, storedValue, valueAt, withAutomation } from '../automation';
 import { MasterBus, SendReverb } from './bus';
 import { Strip } from './strip';
 import { createVoice, sampled, type Voice } from './instruments';
@@ -19,6 +19,7 @@ import { Scope, type ScopeRead } from './scope';
 import { getPreset, presetParams, ringSeconds, type VoiceConfig } from '../presets';
 import { getSample } from './samples';
 import { pumpPoints } from '../pump';
+import { Roam } from '../live/roam';
 import { Stage } from '../live/stage';
 import { ACCENT_VEL, applyFollow, applyLaunches, duckPoints, duckSources, effectiveParams, expandHits, type Placement, queuedSceneOf, queueScene, quantizeHit, seededDice, STOP, type TickMark, type TrackLaunch, type Trigger, triggerForTrack, audibleTracks, clipsOf, trackLength } from './sequencer';
 
@@ -44,6 +45,8 @@ export interface PlayPosition {
   /** steps since Play */
   g: number;
   tracks: TrackState[];
+  /** the point of the map that is heard, while the walk plays */
+  roam?: [number, number];
 }
 
 const NO_POSITION: PlayPosition = { step: -1, pos: -1, pattern: 0, bar: -1, g: -1, tracks: [] };
@@ -185,6 +188,8 @@ export class Engine {
   private sendsLocked = new Set<number>();
   /** parameters a curve drove on the last step: "track|param" -> value */
   private autoVals = new Map<string, number>();
+  /** curves of clips that are over: the global step their knobs go back on */
+  private autoRest = new Map<string, number>();
   /** per track: audio time until which a long legato note stays held */
   private holdUntil: number[] = [];
   /** the last few steps played, for placing live hits */
@@ -292,6 +297,8 @@ export class Engine {
   private jumping = false;
   /** what the Board holds over the song */
   readonly stage = new Stage();
+  /** the walk over the map */
+  readonly roam = new Roam();
   private lowsWereOut = false;
 
   /** The song goes on from `songFrom` at once, at the start of that bar. Only while playing. */
@@ -467,6 +474,7 @@ export class Engine {
     this.sceneQueued = null;
     this.fill = false;
     this.stage.clear();
+    this.roam.rest();
     this.lowsWereOut = false;
     this.marks = [];
     this.skip.clear();
@@ -489,6 +497,7 @@ export class Engine {
    * tracks without one stop. Stopped: selects the scene, and starts it when `startIfStopped` (the Session scene buttons).
    */
   launchScene(i: number, startIfStopped = false) {
+    this.roam.off();
     if (this.running || startIfStopped) this.leaveArrangement();
     if (!this.running) {
       this.store.selectPattern(i);
@@ -520,10 +529,34 @@ export class Engine {
 
   stopAll() {
     if (!this.running) return;
+    this.roam.off();
     this.leaveArrangement();
     this.launch = this.ensureLaunch().map((l) => ({ ...l, queued: STOP }));
     this.follow = null;
     this.announce();
+  }
+
+  /**
+   * The map: what plays goes to this point of it. A `far` one is reached on a bar line, as clips are launched; a finger that
+   * is dragged is followed at once. Takes over from the song and from what was launched.
+   */
+  roamTo(x: number, y: number, far = false) {
+    if (this.running) this.leaveArrangement();
+    this.follow = null;
+    this.launch = this.ensureLaunch().map((l) => ({ ...l, queued: null }));
+    this.roam.go(x, y, far && this.running ? this.toBar() : 0);
+  }
+
+  /** The map was closed: the nearest place goes on, as a scene like any other. */
+  leaveMap() {
+    if (this.running) this.roam.leave(this.heard(), this.toBar());
+    else this.roam.off();
+  }
+
+  /** Steps to the next bar line, and a bar more when that is too near to be a way. */
+  private toBar() {
+    const n = 16 - (this.g % 16);
+    return n < 8 ? n + 16 : n;
   }
 
   /** Launching by hand takes over from the timeline (Live's "Back to Arrangement" is the Arrangement button). */
@@ -532,6 +565,7 @@ export class Engine {
   }
 
   private setQueued(tracks: number[], to: (t: number) => number) {
+    this.roam.off();
     this.leaveArrangement();
     this.follow = null;
     if (!this.running) {
@@ -1443,7 +1477,7 @@ export class Engine {
   private stepSec() { return 60 / this.tempo() / 4; }
 
   /** Curves of the clips playing now: ramps for the mixer, direct sets for macros and devices; what lost its curve goes back. */
-  private runAutomation(project: Project, launch: TrackLaunch[], posOf: number[], time: number) {
+  private runAutomation(project: Project, launch: TrackLaunch[], posOf: number[], time: number, g: number, then: ArrangementState['tracks'] | null) {
     const now = new Map<string, number>();
     // only what actually moved is pushed to the audio graph: a held curve value (or a mixer-only curve)
     // used to re-apply every macro and every device of the track on every step
@@ -1462,18 +1496,31 @@ export class Engine {
       if (l.clip === null) return;
       const pattern = project.patterns[l.clip];
       const len = trackLength(pattern, i);
-      for (const a of activeValues(pattern, i, posOf[i] % len, len)) {
+      const to = then?.[i];
+      const after = to && ((param: string) => {
+        if (to.scene === null) return undefined;
+        const next = project.patterns[to.scene];
+        return valueAt(envelopesOf(next, i).find((e) => e.param === param)?.points ?? [], (g + 1 - to.started) % trackLength(next, i)) ?? storedValue(project.tracks[i], param);
+      });
+      for (const a of activeValues(pattern, i, posOf[i] % len, len, after)) {
         const key = `${i}|${a.param}`;
         now.set(key, a.v0);
         if (this.autoVals.get(key) !== a.v0) moved(i, a.param);
         if (a.param === 'vol' || a.param === 'pan' || a.param === 'sendA' || a.param === 'sendB') this.setMixerAt(i, a.param, a.v0, time, a.v1);
       }
     });
-    for (const k of this.autoVals.keys()) {
-      if (now.has(k)) continue;
+    for (const [k, v] of this.autoVals) {
+      if (now.has(k)) { this.autoRest.delete(k); continue; }
       const bar = k.indexOf('|');
       const i = Number(k.slice(0, bar));
       const param = k.slice(bar + 1);
+      // the clip is over and its last note still rings: the knobs stay where they were for a bar
+      if (launch[i]?.clip === null) {
+        const until = this.autoRest.get(k) ?? g + 16;
+        this.autoRest.set(k, until);
+        if (g < until) { now.set(k, v); continue; }
+      }
+      this.autoRest.delete(k);
       moved(i, param);
       const stored = storedValue(project.tracks[i], param);
       if (stored !== undefined && (param === 'vol' || param === 'pan' || param === 'sendA' || param === 'sendB')) this.setMixerAt(i, param, stored, time);
@@ -1494,6 +1541,7 @@ export class Engine {
   /** Playback ended: every automated parameter goes back to what the project stores. */
   private releaseAutomation(at: number) {
     this.restLfos(at);
+    this.autoRest.clear();
     if (!this.built) { this.autoVals.clear(); return; }
     const mixer = new Set<string>();
     for (const k of this.autoVals.keys()) {
@@ -1561,6 +1609,7 @@ export class Engine {
         this.skip.clear();
         this.repeatAnchor = -1;
         this.holdUntil = [];
+        this.autoRest.clear();
         this.songPos = songStart(project.arr, project.arrLoop, this.songFrom);
         this.songShape = this.shapeOf(project);
       }
@@ -1591,8 +1640,16 @@ export class Engine {
     }
     let launch = this.ensureLaunch();
     let bar = -1;
+    /** what the song plays from the next bar on, on the last step of this one */
+    let then: ArrangementState['tracks'] | null = null;
+    /** what sounds, when that is not the clips themselves: a point between two places of the map */
+    let sounds: TrackLaunch[] | null = null;
+    /** the walk over the map: where it is, and the scene of the nearest place */
+    let roam: [number, number] | undefined;
+    let place = -1;
 
     if (arrOn) {
+      if (!this.offline) this.roam.off();
       // the timeline drives every track: each lane plays the block under the playhead, and the whole thing loops
       // a loop range and a starting bar are for playing; a render goes through the whole arrangement
       let at = arrangementAt(project.arr, project.tracks.length, g, this.offline ? null : project.arrLoop);
@@ -1607,6 +1664,7 @@ export class Engine {
         this.songPos = this.stage.next(project.arr, project.arrLoop, pos);
       }
       bar = at.bar;
+      if (g % 16 === 15) then = (this.offline ? arrangementAt(project.arr, project.tracks.length, g + 1) : songAt(project.arr, project.tracks.length, g + 1, this.songPos!)).tracks;
       launch = at.tracks.map((tr, i) => {
         const has = tr.scene !== null && clipsOf(project.patterns[tr.scene])[i];
         return has ? { clip: tr.scene, started: tr.started, queued: null } : { clip: null, started: 0, queued: null };
@@ -1614,9 +1672,18 @@ export class Engine {
     } else {
       this.songPos = null;
       this.stage.leaveSong();
-      launch = applyLaunches(launch, g, project.quant);
-      // clips with a follow action move on by themselves (a launch queued by hand wins)
-      launch = applyFollow(launch, project, g, this.offline ? seededDice(-1, g) : Math.random);
+      const walk = this.roam.on ? this.roam.step(project, g, launch) : null;
+      if (walk) {
+        ({ project, near: launch, launch: sounds } = walk);
+        roam = walk.at;
+        place = walk.place.scene;
+        // a chord of the place that was left does not ring on into another harmony
+        for (const t of walk.cut) this.voices[t]?.cut?.(time);
+      } else {
+        launch = applyLaunches(launch, g, project.quant);
+        // clips with a follow action move on by themselves (a launch queued by hand wins)
+        launch = applyFollow(launch, project, g, this.offline ? seededDice(-1, g) : Math.random);
+      }
       if (this.arrRec && !this.offline && g % 16 === 0) this.recordArrangementBar(launch, g, time);
     }
     this.launch = launch;
@@ -1652,18 +1719,20 @@ export class Engine {
     this.marks.push({ time, scenes: launch.map((l) => l.clip), pos: posOf, g });
     if (this.marks.length > MARKS) this.marks.shift();
 
-    this.runAutomation(project, launch, posOf, time);
+    const on = sounds ?? launch;
+    const posIn = sounds ? sounds.map((l) => (l.clip === null ? -1 : Math.max(0, heard - l.started))) : posOf;
+    this.runAutomation(project, on, posIn, time, g, then);
     // in the arrangement the waves belong to its bars, wherever playing began
     this.runLfos(project, bar >= 0 ? bar * 16 + (g % 16) : g, time, stepSeconds);
 
     // a take is being tried out: only it is heard, the clips keep their place
     const alone = this.soloFrom !== null && time >= this.soloFrom - 0.01;
     const triggers: (Trigger & { pos: number })[] = [];
-    launch.forEach((l, track) => {
+    on.forEach((l, track) => {
       if (l.clip === null) return;
-      const pos = posOf[track];
+      const pos = posIn[track];
       // a hit recorded into this step just before it played has been heard already
-      if (this.skip.has(`${l.clip}:${pos}:${track}`)) return;
+      if (this.skip.has(`${launch[track].clip}:${posOf[track]}:${track}`)) return;
       if (alone) return;
       const t = triggerForTrack(project, l.clip, track, pos, { fill: this.fill }, plays);
       if (t) triggers.push({ ...t, pos });
@@ -1738,10 +1807,11 @@ export class Engine {
       const at: PlayPosition = {
         step: g % 16,
         pos: first < 0 ? -1 : posOf[first],
-        pattern: first < 0 ? project.current : launch[first].clip!,
+        pattern: place >= 0 ? place : first < 0 ? project.current : launch[first].clip!,
         bar,
         g,
         tracks,
+        ...(roam && { roam }),
       };
       if (first >= 0) this.lastScene = at.pattern;
       this.lastPosition = at;
@@ -1751,7 +1821,7 @@ export class Engine {
         if (!this.running || this.run !== run) return;
         // a launch asked for after this step was worked out must not go off the screen for a moment
         this.onPosition({ ...at, tracks: tracks.map((t, i) => ({ ...t, queued: t.queued ?? this.launch[i]?.queued ?? null })) });
-        if (arrOn && this.heard().current !== at.pattern) this.store.selectPattern(at.pattern);
+        if ((arrOn || roam) && this.heard().current !== at.pattern) this.store.selectPattern(at.pattern);
       }, time);
     }
 

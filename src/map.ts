@@ -164,6 +164,9 @@ export function sharesAt(places: Pick<Place, 'x' | 'y'>[], x: number, y: number)
   return clear.some(Boolean) ? even(clear) : all;
 }
 
+/** What it plays has a pitch of its own, and so has to come from one place. */
+const pitched = (kind: TrackKind) => isMelodic(kind) || kind === 'sampler';
+
 /** A place and its share of what is heard. */
 export interface Mixed { state: State; w: number }
 
@@ -175,7 +178,7 @@ const HOLD = 0.08;
 
 /** Whose notes are played: those of the nearest place with a tune in it. `was` keeps them until another is clearly nearer. */
 export function tuneOf(p: Song, mix: Mixed[], was: State | null = null): State {
-  const can = mix.filter((m) => m.state.some((s, t) => s !== null && (isMelodic(p.tracks[t].kind) || p.tracks[t].kind === 'sampler')));
+  const can = mix.filter((m) => m.state.some((s, t) => s !== null && pitched(p.tracks[t].kind)));
   const best = (can.length ? can : mix)[0];
   if (!best) return [];
   const now = was && can.find((m) => m.state.join() === was.join());
@@ -243,12 +246,20 @@ function airAt(row: Step[], n: number, at: number): Air | null {
   return null;
 }
 
+/** How far it is from step `at` of a loop to the next hit after it. */
+function gapAt(row: Step[], n: number, at: number): number {
+  for (let d = 1; d <= n; d++) if (row[mod(at + d, n)]?.on) return d;
+  return n;
+}
+
 interface Voice {
   scene: number;
   w: number;
   /** what starts at each step of the bar */
   on: (Step | null)[];
   air: (i: number) => Air | null;
+  /** steps from step `i` of the bar to the next note it strikes */
+  until: (i: number) => number;
 }
 
 const copy = (s: Step): Step => ({ ...s, notes: [...s.notes], ...(s.locks && { locks: { ...s.locks } }) });
@@ -290,6 +301,8 @@ function mixBar(kind: TrackKind, voices: Voice[], lead: Voice | null, size: numb
       const a = lead.air(i);
       if (!a) continue;
       s.notes = [...a.step.notes];
+      // its pitch holds only until the lead goes on to its next note
+      if (s.len) s.len = Math.min(s.len, lead.until(i));
       if (s.locks) delete s.locks.tune;
     }
     const mean = (f: (x: Step) => number) => (w ? who.reduce((n, v) => n + v.w * f(v.on[i]!), 0) / w : f(s));
@@ -303,26 +316,40 @@ function mixBar(kind: TrackKind, voices: Voice[], lead: Voice | null, size: numb
   return out;
 }
 
-/** The voice the pitches come from. A place without this track lends its harmony to one that agrees with it; to another it does not. */
-function leadOf(p: Song, t: number, voices: Voice[], mix: Mixed[], tune: State): Voice | null | 'silent' {
+/**
+ * The clip a track takes its pitches from. A place without this track lends its harmony to one that agrees with it, to another it
+ * does not: then the track is silent (null, as on a drum).
+ */
+export function leadAt(p: Song, t: number, mix: Mixed[], tune: State): number | null {
   const kind = p.tracks[t].kind;
-  if (!isMelodic(kind) && kind !== 'sampler') return null;
-  if (tune[t] != null) return voices.find((v) => v.scene === tune[t]) ?? 'silent';
-  if (kind === 'sampler') return 'silent';
-  const other = mix.find((m) => m.state[t] !== null && agrees(p, tune, m.state));
-  return (other && voices.find((v) => v.scene === other.state[t])) ?? 'silent';
+  if (!pitched(kind)) return null;
+  if (tune[t] != null || kind === 'sampler') return tune[t] ?? null;
+  return mix.find((m) => m.state[t] !== null && agrees(p, tune, m.state))?.state[t] ?? null;
+}
+function leadOf(p: Song, t: number, voices: Voice[], mix: Mixed[], tune: State): Voice | null | 'silent' {
+  if (!pitched(p.tracks[t].kind)) return null;
+  const scene = leadAt(p, t, mix, tune);
+  return voices.find((v) => v.scene === scene) ?? 'silent';
 }
 
-/** The clips of a track that are heard, each once with all its share; the tune's own even when it has none left. */
-function clipsHeard(mix: Mixed[], tune: State, t: number): { scene: number; w: number }[] {
+/** The note held over step `at` is the same one in both clips: it goes on, and need not be struck again. */
+export function holdsOver(p: Song, t: number, a: number | null, b: number | null, at: number): boolean {
+  if (a === null || b === null) return false;
+  const [x, y] = [a, b].map((s) => airAt(p.patterns[s].steps[t], trackLength(p.patterns[s], t), at));
+  return !!x && !!y && x.left > 0 && y.left > 0 && x.step.notes.join() === y.step.notes.join();
+}
+
+/** The clips of a track that are heard, each once with all its share; the one the pitches come from even when it has none left. */
+export function clipsHeard(p: Song, mix: Mixed[], tune: State, t: number): { scene: number; w: number }[] {
   const by = new Map<number, number>();
-  if (tune[t] != null) by.set(tune[t]!, 0);
+  if (tune[t] != null && pitched(p.tracks[t].kind)) by.set(tune[t]!, 0);
   for (const m of mix) if (m.state[t] !== null) by.set(m.state[t]!, (by.get(m.state[t]!) ?? 0) + m.w);
   return [...by].map(([scene, w]) => ({ scene, w })).sort((a, b) => b.w - a.w);
 }
 
 /** All of them play one clip here, or none: there is nothing to work out. */
-export const plainly = (mix: Mixed[], t: number) => mix.every((m) => m.state[t] === mix[0].state[t]);
+export const plainly = (p: Song, mix: Mixed[], tune: State, t: number) =>
+  mix.every((m) => m.state[t] === mix[0].state[t]) && (!pitched(p.tracks[t].kind) || tune[t] === mix[0].state[t]);
 
 /** A kick that only some places have is there or not: half a kick is no beat. Null: it is not. */
 function whole(kind: TrackKind, clips: { scene: number; w: number }[]) {
@@ -354,11 +381,11 @@ export interface Loop { row: Step[]; n: number; /** the scene whose pitches it p
 
 /**
  * What a track plays at a point of the map, as a loop that starts where its clips start. Null: it is silent there.
- * `strike`: the bar in which the notes went over to another place; what is held there already is struck again.
+ * `strike`: the bar, counted from its start, in which the notes went over to another place; what is held there already is struck again.
  */
 export function loopAt(p: Song, t: number, mix: Mixed[], tune: State, strike = -1): Loop | null {
   const kind = p.tracks[t].kind;
-  const clips = whole(kind, clipsHeard(mix, tune, t));
+  const clips = whole(kind, clipsHeard(p, mix, tune, t));
   if (!clips?.length) return null;
   const ns = clips.map((c) => trackLength(p.patterns[c.scene], t));
   const n = Math.min(MAX_STEPS, ns.reduce((a, b) => (a * b) / gcd(a, b)));
@@ -368,12 +395,12 @@ export function loopAt(p: Song, t: number, mix: Mixed[], tune: State, strike = -
   for (let b = 0; b * BAR_STEPS < n; b++) {
     const base = b * BAR_STEPS;
     const size = Math.min(BAR_STEPS, n - base);
-    const voices = clips.map((c, k): Voice => ({ ...c, on: rows[k].slice(base, base + size).map((s) => (s.on ? s : null)), air: (i) => airAt(rows[k], n, base + i) }));
+    const voices = clips.map((c, k): Voice => ({ ...c, on: rows[k].slice(base, base + size).map((s) => (s.on ? s : null)), air: (i) => airAt(rows[k], n, base + i), until: (i) => gapAt(rows[k], n, base + i) }));
     const lead = leadOf(p, t, voices, mix, tune);
     if (lead === 'silent') return null;
     from = lead && lead.scene;
     const bar = mixBar(kind, voices, lead, size);
-    if (b === strike && lead) hold(bar, lead);
+    if (lead && strike >= 0 && n % BAR_STEPS === 0 && b === strike % (n / BAR_STEPS)) hold(bar, lead);
     row.push(...bar);
   }
   return row.some((s) => s.on) ? { row, n, lead: from } : null;
@@ -402,7 +429,8 @@ const stepped = (d: AutoParam) => !!d.options || d.id === 'tune' || d.id.endsWit
 const amp = (db: number) => (db <= -60 ? 0 : 10 ** (db / 20));
 const dB = (a: number) => (a <= 0.001 ? -60 : 20 * Math.log10(a));
 
-export interface Knob { param: string; v: number }
+/** `jump`: it goes over at once, there is nothing between. */
+export interface Knob { param: string; v: number; jump: boolean }
 
 /**
  * Where the knobs of a track stand between places. `ends`: its clips with their shares and the step each is at. Only what some
@@ -429,7 +457,7 @@ export function knobsAt(p: Song, t: number, ends: { scene: number; w: number; at
       v = d.log ? d.min * (d.max / d.min) ** x : d.min + x * (d.max - d.min);
     }
     if (id === 'vol') v = Math.max(d.min, v + QUIET * Math.max(0, 1 - all));
-    out.push({ param: id, v });
+    out.push({ param: id, v, jump: stepped(d) });
   }
   return out;
 }
@@ -482,14 +510,14 @@ const pad = (row: Step[], length: number) => (row.length >= length ? row.slice(0
 export function blend(p: Song, mix: Mixed[], tune: State, name: string): Pattern {
   const loops = p.tracks.map((_, t): (Loop & { auto: Envelope[] }) | null => {
     const s = mix[0].state[t];
-    if (plainly(mix, t)) {
+    if (plainly(p, mix, tune, t)) {
       if (s === null) return null;
       const n = trackLength(p.patterns[s], t);
       return { row: p.patterns[s].steps[t].slice(0, n).map(copy), n, lead: s, auto: structuredClone(envelopesOf(p.patterns[s], t)) };
     }
     const loop = loopAt(p, t, mix, tune);
     if (!loop) return null;
-    const clips = clipsHeard(mix, tune, t);
+    const clips = clipsHeard(p, mix, tune, t);
     const moves = clips.some((c) => envelopesOf(p.patterns[c.scene], t).some((e) => e.points.length > 1));
     const steps = moves ? Array.from({ length: loop.n }, (_, i) => i) : [0];
     const auto = curvesOf(p.tracks[t], t, steps, (step) => knobsAt(p, t, clips.map((c) => ({ ...c, at: step % trackLength(p.patterns[c.scene], t) })), loop.lead));
@@ -523,7 +551,7 @@ function barFrom(p: Song, t: number, c: { scene: number; w: number }, base: numb
     const { cond: _c, every: _e, ...rest } = copy(s);
     return rest;
   });
-  return { ...c, on, air: (i) => airAt(row, n, base + i) };
+  return { ...c, on, air: (i) => airAt(row, n, base + i), until: (i) => gapAt(row, n, base + i) };
 }
 
 /**
@@ -550,15 +578,17 @@ export function between(p: Song, a: End, b: End, bars: number, shape: RideShape,
     const row: Step[] = [];
     const leads: (number | null)[] = [];
     way.forEach(({ mix, tune }, k) => {
-      const clips = whole(track.kind, clipsHeard(mix, tune, t));
+      const clips = whole(track.kind, clipsHeard(p, mix, tune, t));
       const voices = (clips ?? []).map((c) => barFrom(p, t, c, k * BAR_STEPS - length));
       const lead = voices.length ? leadOf(p, t, voices, mix, tune) : 'silent';
       const bar = lead === 'silent' ? Array.from({ length: BAR_STEPS }, emptyStep) : mixBar(track.kind, voices, lead, BAR_STEPS);
       leads.push(lead === 'silent' ? null : (lead?.scene ?? null));
       if (k && leads[k] !== leads[k - 1]) {
         // the old harmony does not ring on into the new one
-        cutAt(row, row.length);
-        if (lead && lead !== 'silent') hold(bar, lead);
+        if (!holdsOver(p, t, leads[k - 1], leads[k], k * BAR_STEPS - length)) {
+          cutAt(row, row.length);
+          if (lead && lead !== 'silent') hold(bar, lead);
+        }
       } else if (!k && lead && lead !== 'silent') hold(bar, lead);
       row.push(...bar);
     });
