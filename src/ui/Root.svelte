@@ -3,7 +3,7 @@
   import { tl } from '../i18n.svelte';
   import { account, signInFirst, signInWithGoogle } from '../connect/account.svelte';
   import { FEATURE_IDS, features } from './site/content';
-  import { APP_HASH, BEAT_HASH, beatsPath, makePath, parseRoute, SOUND_HASH, START_HASH, TAKE_HASH, TRACK_HASH } from './site/route';
+  import { APP_HASH, BEAT_HASH, beatsPath, makePath, parseRoute, LINK_HASH, REMIX_HASH, sharedPath, SOUND_HASH, START_HASH, TAKE_HASH, TRACK_HASH } from './site/route';
   import { page } from '../analytics';
   import { waitForSignIn } from './site/made';
   import Consent from './Consent.svelte';
@@ -24,7 +24,7 @@
   const standalone = (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches)
     || (navigator as Navigator & { standalone?: boolean }).standalone === true;
   /** a page of the library of beats is an address of its own; any `#/…` link there leads to the site's root (its <base>) */
-  const own = beatsPath(location.pathname) ?? makePath(location.pathname);
+  const own = beatsPath(location.pathname) ?? makePath(location.pathname) ?? sharedPath(location.pathname, location.search);
   // a `#/…` link on such a page leads to the site's root: only the bare address is the page's own
   const read = () => own ?? parseRoute(location.hash, standalone, FEATURE_IDS, ARTICLE_IDS);
   let route = $state(read());
@@ -56,7 +56,7 @@
     const onClick = (e: MouseEvent) => {
       // what was made on the start page opens at once: nobody signs in before hearing what for
       const beat = (e.target as Element).closest?.('a')?.getAttribute('href');
-      if (beat && [BEAT_HASH, SOUND_HASH, TAKE_HASH].some((h) => beat.startsWith(h))) return celebrate(e, beat);
+      if (beat && [BEAT_HASH, SOUND_HASH, TAKE_HASH, REMIX_HASH, LINK_HASH].some((h) => beat.startsWith(h))) return celebrate(e, beat);
       const to = [APP_HASH, START_HASH, TRACK_HASH].find((h) => opensApp(e, h));
       if (!to) return;
       if (signInFirst()) {
@@ -115,6 +115,15 @@
 
   $effect(() => page(route.name));
 
+  // a beat someone shared
+  let SharedPage = $state<Component<{ id: string | null; code?: string }> | null>(null);
+  let sharedFailed = $state(false);
+  function loadShared() {
+    sharedFailed = false;
+    import('./site/SharedPage.svelte').then((m) => (SharedPage = m.default), () => (sharedFailed = true));
+  }
+  $effect(() => { if (route.name === 'shared' && !SharedPage) loadShared(); });
+
   // the page that makes a track, with the generator behind it: its own chunk
   let MakePage = $state<Component | null>(null);
   let makeFailed = $state(false);
@@ -136,7 +145,7 @@
     else if (route.name === 'make') document.title = `${tl('Make a track in your browser')} · Groove`;
     else if (route.name === 'devices') document.title = `${tl('Devices for Ableton Live')} · Groove`;
     else if (route.name === 'help') { if (!route.id) document.title = `${tl('Knowledge base')} · Groove`; } // an article sets its own (HelpBrowser)
-    else if (route.name !== 'beats') document.title = base; // a beat sets its own (BeatsPage)
+    else if (route.name !== 'beats' && route.name !== 'shared') document.title = base; // a beat sets its own (BeatsPage)
   });
 </script>
 
@@ -155,6 +164,10 @@
       {:else if beatsFailed}<div class="loading" role="alert"><p>{tl('The beats did not load. Check the connection.')}</p><button onclick={loadBeats}>{tl('Try again')}</button></div>
       {:else}<div class="loading" role="status">Groove…</div>{/if}
     {:else if route.name === 'privacy'}<PrivacyPage />
+    {:else if route.name === 'shared'}
+      {#if SharedPage}{#key route.code ?? route.id}<SharedPage id={route.id} code={route.code} />{/key}
+      {:else if sharedFailed}<div class="loading" role="alert"><p>{tl('The page did not load. Check the connection.')}</p><button onclick={loadShared}>{tl('Try again')}</button></div>
+      {:else}<div class="loading" role="status">Groove…</div>{/if}
     {:else if route.name === 'make'}
       {#if MakePage}<MakePage />
       {:else if makeFailed}<div class="loading" role="alert"><p>{tl('The page did not load. Check the connection.')}</p><button onclick={loadMake}>{tl('Try again')}</button></div>

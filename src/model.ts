@@ -196,6 +196,9 @@ export interface Key {
   scale: ScaleId;
 }
 
+/** A shared beat (store/shared.ts) that a project was made from. */
+export interface Origin { id: string; name: string; author: string }
+
 export interface Project {
   version: number;
   bpm: number;
@@ -225,6 +228,8 @@ export interface Project {
   master: number;
   /** the warm master bus and the room reverb (engine/bus.ts); absent = off, as in every project from before it */
   glue?: boolean;
+  /** what this is a remix of; absent = made from nothing */
+  from?: Origin;
 }
 
 export interface MuteScene {
@@ -425,6 +430,11 @@ export function migrate(raw: unknown): Project | null {
   if (typeof p.master !== 'number') p.master = 0;
   if (p.glue !== true) delete p.glue;
   if (p.pump !== undefined) { const ok = cleanPump(p.pump); if (ok) p.pump = ok; else delete p.pump; }
+  if (p.from !== undefined) {
+    const o = p.from;
+    if (o && [o.id, o.name, o.author].every((x) => typeof x === 'string')) p.from = { id: o.id, name: o.name.slice(0, 200), author: o.author.slice(0, 60) };
+    else delete p.from;
+  }
   p.key ??= { root: 9, scale: 'chromatic' };
   if (!Array.isArray(p.muteScenes)) p.muteScenes = Array.from({ length: MUTE_SCENES }, () => null);
   // the old song chain became the arrangement

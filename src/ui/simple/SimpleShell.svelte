@@ -95,6 +95,8 @@
     onLive: () => void;
     onDaw: (daw: import('../../export/daw').AnyDaw) => void;
     onShareLink: () => void;
+    /** given when the beat has recordings, which a plain link leaves behind */
+    onSendFile?: () => void;
     onShareAudio: () => void;
     onSaveAudio: () => void;
     /** play the song, making it from the rows first when there is none */
@@ -675,6 +677,7 @@
           <button class="card item primary" disabled={p.busy} onclick={p.onShareLink}>
             <b>{tl('Share a link to this beat')}</b><small>{tl('Whoever opens it can play it and make their own version.')}</small>
           </button>
+          {#if p.onSendFile}<button class="card item" disabled={p.busy} onclick={p.onSendFile}><b>{tl('Send the beat with its audio')}</b><small>{tl('A .groove file with your recordings and samples. It opens in Groove as a project.')}</small></button>{/if}
           <!-- two steps on purpose: the system share sheet only opens from a tap, and a render is too long to wait out inside one -->
           {#if p.rendered}
             <button class="card item primary" onclick={p.onShareAudio}>

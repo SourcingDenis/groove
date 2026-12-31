@@ -5,27 +5,24 @@
   import { tl } from '../i18n.svelte';
   import type { Library } from '../store/library';
   import type { ProjectMeta } from '../store/persist';
-  import type { Project } from '../model';
-  import { shareBeat as makeBeatLink } from '../beatlink';
   import { download } from '../export/wav';
   import { GENRES, starterProject } from '../lab/starter';
 
   interface Props {
     library: Library;
-    project: Project;
     /** bumped by the app whenever the list or the open project changes */
     version: number;
     /** a new beat, step by step */
     onNew: () => void;
+    onShare: () => void;
   }
-  let { library, project, version, onNew }: Props = $props();
+  let { library, version, onNew, onShare }: Props = $props();
 
   let list = $state<ProjectMeta[]>([]);
   let renaming = $state<string | null>(null);
   let newName = $state('');
   let note = $state('');
   let error = $state('');
-  let link = $state('');
   let fileInput: HTMLInputElement | undefined = $state();
 
   $effect(() => {
@@ -70,24 +67,6 @@
       error = tl('This file is not a Groove project.');
     }
   }
-
-  async function shareBeat() {
-    error = '';
-    link = '';
-    const r = await makeBeatLink(
-      $state.snapshot(project) as Project,
-      { title: tl('A beat made in Groove'), text: tl('Open it to play and remix: {name}', { name: library.current?.name ?? '' }) },
-      location,
-      navigator,
-    );
-    if (r.status === 'toobig') {
-      error = tl('This beat is too big for a link: use Export file instead.');
-      return;
-    }
-    if (r.status === 'failed') link = r.url;
-    note = (r.status === 'copied' ? tl('Link copied') : r.status === 'failed' ? tl('Could not share: copy the link below') : '')
-      + (r.samples.length ? ' ' + tl('Samples stay on this device: {names}.', { names: r.samples.join(', ') }) : '');
-  }
 </script>
 
 <div class="card" data-tour="projects">
@@ -122,15 +101,14 @@
     {/each}
   </div>
   <div class="row">
-    <button onclick={shareBeat}>{tl('Share this beat')}</button>
+    <button onclick={onShare}>{tl('Share this beat')}</button>
     <button onclick={exportFile}>{tl('Export file')}</button>
     <button onclick={() => fileInput?.click()}>{tl('Import file')}</button>
     <input bind:this={fileInput} type="file" accept=".groove,application/json" hidden onchange={importFile} />
   </div>
-  <Help article="projects" text={tl('A link carries the whole beat; a .groove file also keeps your samples.')} />
+  <Help article="projects" text={tl('A link lets others hear the beat and remix it; a .groove file is your own copy with everything in it.')} />
   {#if note}<p class="note" role="status">{note}</p>{/if}
   {#if error}<p class="err" role="alert">{error}</p>{/if}
-  {#if link}<input class="url" readonly value={link} aria-label={tl('Link')} onfocus={(e) => e.currentTarget.select()} />{/if}
 </div>
 
 <style>
@@ -144,8 +122,7 @@
   /* on a phone the name gets the row, the date goes under it */
   @media (max-width: 599px) { .open { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; padding-block: 4px; } .nm { max-width: 100%; } }
   .cur .open { font-weight: 600; box-shadow: inset 3px 0 0 var(--on); }
-  .name-in, .url { flex: 1; padding: 0 10px; }
-  .url { user-select: text; -webkit-user-select: text; }
+  .name-in { flex: 1; padding: 0 10px; }
   .row { display: flex; gap: 4px; flex-wrap: wrap; }
   p { margin: 0; font-size: var(--fs-body); color: var(--text-2); }
   .note { color: var(--on); }

@@ -24,7 +24,8 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   if (req.mode === 'navigate') {
     // the page itself: fresh when online, cached when not. A beat's page and /make/ are not cached: the root shows the same
-    const own = /\/(make\/|b\/(?:[a-z0-9-]+\/)?)(?:index\.html)?$/.exec(new URL(req.url).pathname);
+    const shared = /\/s\/(?:index\.html)?$/.test(new URL(req.url).pathname) && new URL(req.url).searchParams.get('b');
+    const own = shared ? ['', 's/' + encodeURIComponent(shared) + '/'] : /\/(make\/|b\/(?:[a-z0-9-]+\/)?)(?:index\.html)?$/.exec(new URL(req.url).pathname);
     event.respondWith(
       fetch(req).catch(() => own ? Response.redirect(new URL('./#/' + own[1].slice(0, -1), self.registration.scope).href) : caches.open(CACHE).then((c) => c.match('./')).then((r) => r || Response.error())),
     );

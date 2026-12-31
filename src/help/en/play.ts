@@ -252,7 +252,7 @@ export const play = {
       ),
       h('Which way to send it'),
       table(
-        ['[[Share this beat]]', 'A link that holds the whole beat. Whoever opens it can play it and make their own version. Without samples.'],
+        ['[[Share this beat]]', 'A link that holds the whole beat. Whoever opens it can play it at once and make a remix. Nobody signs in. Without samples: [[Send the beat with its audio]] in Export keeps them.'],
         ['[[Export file]]', 'A .groove file with everything, samples too. For backups and for moving to another device. Open it with [[Import file]].'],
         ['[[Render song to WAV]]', 'A finished track for listening, a video or a release.'],
         ['[[Export stems (ZIP)]]', 'A WAV for each track. For finishing in Ableton, Logic or FL Studio, or for a sound engineer.'],
