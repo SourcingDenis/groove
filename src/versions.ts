@@ -1,3 +1,4 @@
+import { PUMP_SHAPES, shapeId } from './pump';
 import { DEVICE_DEFS, formatParam } from './devices';
 import { EFFECTS, MIX, same, SOUND } from './history';
 import { emptyPattern, ensureRows, MACROS, migrate, STEPS, type Pattern, type Project, type Step, type Track } from './model';
@@ -255,7 +256,7 @@ const wholeTrack = (p: Project, track: number) => [
 
 /** Notes that came, went, changed (louder, longer…) or moved to another step or pitch. */
 export interface NoteDelta { added: number; removed: number; changed: number; moved: number }
-export interface ValueChange { label: string; from: string; to: string }
+export interface ValueChange { label: string; /** which of several alike bands */ band?: number; from: string; to: string }
 export interface Difference {
   part: Part;
   /** the track or scene it is about, by name */
@@ -295,7 +296,7 @@ const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 function values(a: Project, b: Project, x: Part): ValueChange[] {
   const out: ValueChange[] = [];
-  const add = (label: string, from: string, to: string) => { if (from !== to) out.push({ label, from, to }); };
+  const add = (label: string, from: string, to: string, band?: number) => { if (from !== to) out.push(band ? { label, band, from, to } : { label, from, to }); };
   if (x.kind === 'tempo') add('Tempo', `${n2(a.bpm)} BPM`, `${n2(b.bpm)} BPM`);
   if (x.kind === 'swing') add('Swing', pct(a.swing), pct(b.swing));
   if (x.kind === 'master') { add('Volume', db(a.master), db(b.master)); }
@@ -313,6 +314,8 @@ function values(a: Project, b: Project, x: Part): ValueChange[] {
     add('Delay', pct(s.sendA), pct(t.sendA));
     add('Reverb', pct(s.sendB), pct(t.sendB));
     add('Sidechain', pct(s.duck), pct(t.duck));
+    const curve = (q: Track) => (q.pump ? PUMP_SHAPES.find((k) => k.id === shapeId(q.pump))?.label ?? 'Drawn' : '—');
+    add('Curve', curve(s), curve(t));
   }
   if (x.kind === 'sound') {
     const plays = (q: Track) => (q.sample ? q.sampleName : getPreset(q.kind, q.preset).name);
@@ -326,7 +329,7 @@ function values(a: Project, b: Project, x: Part): ValueChange[] {
       if (!e) { add(nameOf(d.kind), '+', '—'); continue; }
       const def = DEVICE_DEFS.find((q) => q.kind === d.kind)!;
       if (d.on !== e.on) add(def.name, d.on ? '✓' : '×', e.on ? '✓' : '×');
-      for (const q of def.params) add(q.label, formatParam(q, d.params[q.key]), formatParam(q, e.params[q.key]));
+      for (const q of def.params) add(q.label, formatParam(q, d.params[q.key]), formatParam(q, e.params[q.key]), q.band);
     }
   }
   return out;

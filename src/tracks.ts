@@ -133,7 +133,11 @@ export const beatTracks = (tracks: Parameters<typeof kitParts>[0]): number[] => 
 function reorder(p: Project, order: number[]) {
   const pick = <T>(a: T[]) => order.map((o) => a[o]);
   const to = new Map(order.map((o, n) => [o, n]));
-  p.tracks = pick(p.tracks);
+  p.tracks = pick(p.tracks).map((t) => {
+    if (!t.devices.some((d) => d.params.key)) return t;
+    // a compressor goes on listening to the same track, or to its own when that one is gone
+    return { ...t, devices: t.devices.map((d) => (d.params.key ? { ...d, params: { ...d.params, key: (to.get(d.params.key - 1) ?? -1) + 1 } } : d)) };
+  });
   for (const pt of p.patterns) {
     pt.steps = pick(pt.steps);
     pt.trackLen = pick(pt.trackLen);

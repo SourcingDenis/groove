@@ -150,7 +150,7 @@
 
   {#if seen.effects}
     <div class="tab" role="tabpanel" aria-label={tl('Effects')} hidden={tab !== 'effects'}>
-      <DeviceView {track} index={selected} {store} />
+      <DeviceView {track} index={selected} {store} {engine} names={project.tracks.map((t) => t.name)} />
       {#if track.kind !== 'kick'}
         <details class="fold">
           <summary>{tl('Sidechain')}{#if track.duck > 0}&nbsp;<small>{Math.round(track.duck * 100)}%</small>{/if}</summary>

@@ -3,6 +3,8 @@ import { Engine } from '../engine/engine';
 import { stemName, stemTracks } from './stems';
 import { arrBars, BAR_STEPS } from '../arrangement';
 import type { Project } from '../model';
+import { spaceTail } from '../space';
+import { keySources } from '../squeeze';
 import { Store } from '../store/store';
 import { removeTrack } from '../tracks';
 import { audioBufferToWav } from './wav';
@@ -70,8 +72,9 @@ export async function renderClipLoop(project: Project, track: number, scene: num
   p.arr = [];
   p.current = scene;
   p.tracks.forEach((t, j) => { t.solo = j === track; });
-  // only this track is heard, and only kicks can duck it: without the rest, the graph is built and rendered faster
-  for (let j = p.tracks.length - 1; j >= 0; j--) if (j !== track && p.tracks[j].kind !== 'kick') removeTrack(p, j);
+  // only this track is heard, and only kicks and the tracks its compressor listens to can move it: without the rest, the graph is built and rendered faster
+  const keys = keySources(p.tracks, p.tracks.map((_, j) => j === track));
+  for (let j = p.tracks.length - 1; j >= 0; j--) if (j !== track && p.tracks[j].kind !== 'kick' && !keys[j]) removeTrack(p, j);
   // a follow action would move on to another clip in the middle of the render
   p.patterns.forEach((pt) => { pt.follow = undefined; });
   const length = p.patterns[scene]?.length ?? BAR_STEPS;
@@ -94,7 +97,8 @@ export function renderOnly(project: Project, tracks: number[], opts: { sampleRat
 async function renderBuffer(p: Project, loopsIn?: number, { sampleRate = 44100, tail = TAIL_SECONDS } = {}): Promise<AudioBuffer> {
   p.mode = p.arr.length > 0 ? 'arrangement' : 'session';
   const loops = loopsIn ?? LOOPS_WITHOUT_ARR;
-  const duration = renderSeconds(p, loops) + tail;
+  const space = spaceTail(p);
+  const duration = renderSeconds(p, loops) + Math.max(tail, space);
 
   const buf = await Tone.Offline(async () => {
     const engine = new Engine(new Store(p), true);
@@ -104,7 +108,16 @@ async function renderBuffer(p: Project, loopsIn?: number, { sampleRate = 44100, 
     Tone.getTransport().stop(renderSeconds(p, loops));
   }, duration, 2, sampleRate);
 
-  return buf.get() as AudioBuffer;
+  const out = buf.get() as AudioBuffer;
+  // a tail longer than the file (a held one never ends) leaves quietly instead of being cut off
+  if (space > tail) {
+    const n = Math.round(space * 0.25 * out.sampleRate);
+    for (let c = 0; c < out.numberOfChannels; c++) {
+      const x = out.getChannelData(c);
+      for (let i = 0; i < n; i++) x[x.length - 1 - i] *= Math.sin((Math.PI / 2) * (i / n)) ** 2;
+    }
+  }
+  return out;
 }
 
 /** Decode a recorded container blob (webm/ogg/mp4) and re-encode it as WAV. */

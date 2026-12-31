@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultProject, migrate } from '../src/model';
-import { cleanPump, DEFAULT_PUMP, drawPump, PUMP_EDGE, PUMP_POINTS, PUMP_SHAPES, pumpPoints, shapeId, type Pump } from '../src/pump';
+import { cleanPump, DEFAULT_PUMP, drawPump, plainPump, PUMP_EDGE, PUMP_POINTS, PUMP_SHAPES, pumpOf, pumpPoints, shapeId, type Pump } from '../src/pump';
 import { Store } from '../src/store/store';
 
 const pump = (over: Partial<Pump> = {}): Pump => ({ ...DEFAULT_PUMP, ...over });
@@ -82,5 +82,34 @@ describe('pump: in a project', () => {
   });
   it('the ready curves differ and are known by name', () => {
     for (const x of PUMP_SHAPES) expect(shapeId(pump({ shape: x.shape }))).toBe(x.id);
+  });
+});
+
+describe('pump: a track with its own curve', () => {
+  it('goes its own way, the others follow the project', () => {
+    const s = new Store();
+    s.setPump(pump({ len: 8 }));
+    s.setPump(pump({ len: 2, by: 'beat' }), undefined, 5);
+    expect(pumpOf(s.get(), 5)).toMatchObject({ len: 2, by: 'beat' });
+    expect(pumpOf(s.get(), 4)).toMatchObject({ len: 8, by: 'kick' });
+    s.setPump(undefined, undefined, 5);
+    expect('pump' in s.get().tracks[5]).toBe(false);
+    expect(pumpOf(s.get(), 5)).toMatchObject({ len: 8 });
+    s.undo();
+    expect(pumpOf(s.get(), 5)).toMatchObject({ len: 2 });
+  });
+  it('is saved with the track and cleaned', () => {
+    const p = defaultProject();
+    p.tracks[5].pump = pump({ len: 16 });
+    (p.tracks[4] as { pump?: unknown }).pump = 'x';
+    const q = migrate(JSON.parse(JSON.stringify(p)))!;
+    expect(q.tracks[5].pump).toEqual(p.tracks[5].pump);
+    expect('pump' in q.tracks[4]).toBe(false);
+  });
+  it('starts as the plain duck sounds', () => {
+    const own = plainPump(0.18, 0.125);
+    expect(own.shape[0]).toBe(0);
+    expect(at(pumpPoints(0, 1, own, 0.125), 0.09)).toBeCloseTo(0.5, 1);
+    expect(own.shape[32]).toBe(1);
   });
 });

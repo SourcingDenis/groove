@@ -864,15 +864,20 @@ export class Store {
 
   /** One parameter of a device; drags of the same knob share an undo step. */
   setDeviceParam(track: number, id: string, key: string, value: number) {
+    this.setDeviceParams(track, id, { [key]: value });
+  }
+
+  /** Several at once, as one step: a handle that moves two knobs. */
+  setDeviceParams(track: number, id: string, set: Record<string, number>) {
     this.edit(
       (p) => {
         const d = p.tracks[track].devices.find((x) => x.id === id);
-        if (d) d.params = clampParams(d.kind, { ...d.params, [key]: value });
+        if (d) d.params = clampParams(d.kind, { ...d.params, ...set });
       },
       true,
-      this.knobKey(`dev:${track}:${id}:${key}`),
+      this.knobKey(`dev:${track}:${id}:${Object.keys(set).join('+')}`),
     );
-    this.paramHook?.(track, `d:${id}.${key}`, value);
+    for (const [key, value] of Object.entries(set)) this.paramHook?.(track, `d:${id}.${key}`, value);
   }
 
   setQuant(steps: number) {
@@ -1210,9 +1215,15 @@ export class Store {
     this.editShallow((p) => { p.duckRelease = Math.min(0.5, Math.max(0.05, seconds)); }, 'knob:release');
   }
 
-  /** The sidechain's curve; undefined goes back to the plain duck. `key`: edits under one key are one undo step. */
-  setPump(pump: Pump | undefined, key = `pump:${Date.now()}:${this.past.length}`) {
-    this.editShallow((p) => { if (pump) p.pump = { ...pump, shape: [...pump.shape] }; else delete p.pump; }, key);
+  /**
+   * The sidechain's curve; undefined goes back to the plain duck. With a track: that track's own curve; undefined goes back to the
+   * project's. `key`: edits under one key are one undo step. */
+  setPump(pump: Pump | undefined, key = `pump:${Date.now()}:${this.past.length}`, track?: number) {
+    this.editShallow((p) => {
+      const on = track === undefined ? p : p.tracks[track];
+      if (pump) on.pump = { ...pump, shape: [...pump.shape] };
+      else delete on.pump;
+    }, key);
   }
 
   setSwing(amount: number) {

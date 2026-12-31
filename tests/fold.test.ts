@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { defaultProject, track } from '../src/model';
 import { atLevel, balanceOf, canFold, clipLen, columnMuted, columnSolo, columnVol, columns, hasClip, rollRows, thumb } from '../src/simple';
 import { Store } from '../src/store/store';
-import { KIT_KEY, readFolded, writeFolded } from '../src/ui/kitView';
+import { KIT_KEY, readAcross, readFolded, writeAcross, writeFolded } from '../src/ui/kitView';
 import { plainProject } from './fixtures';
 
 const beatOf = (p: ReturnType<typeof defaultProject>) => columns(p, true).find((c) => c.kind === 'beat')!;
@@ -138,5 +138,18 @@ describe('the choice', () => {
     expect(readFolded(bad, true)).toBe(true);
     expect(readFolded(null)).toBe(false);
     expect(() => writeFolded(bad, true)).not.toThrow();
+  });
+});
+
+describe('which way the grid of a computer lies', () => {
+  it('has the tracks on the left until someone turns it, and remembers that', () => {
+    const box = new Map<string, string>();
+    const st = { getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => void box.set(k, v) };
+    expect(readAcross(st)).toBe(true);
+    writeAcross(st, false);
+    expect(readAcross(st)).toBe(false);
+    writeAcross(st, true);
+    expect(readAcross(st)).toBe(true);
+    expect(readAcross(null)).toBe(true);
   });
 });
