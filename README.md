@@ -376,9 +376,10 @@ MIDI note out, versions in the account and in `.groove` files, reading `.dawproj
 Wide screens with a mouse (≥1024 px, `hover: hover`, `pointer: fine`) get a separate desktop shell
 (`src/ui/desktop/DesktopShell.svelte`) instead of the phone layout. The top bar is three groups: the project with
 undo and history; ▶, the bar and beat, loop, record and the tempo button (tempo, swing, key, metronome); Export,
-Visuals and Settings. A left rail holds Ideas, Muse, Clips, Rack, Song, Mix and Pads. On Clips the grid is in the main area,
-a resizable editor dock below it (step grid or piano roll plus automation, the dock height is remembered), and a
-right inspector with the sound panels (presets, Evolve, Voice, devices, sampler). Clicking a clip launches it and
+Visuals and Settings. A left rail holds Ideas, Muse, Clips, Rack, Song, Mix and Pads. Clips, Song and Mix share
+the notes of the chosen track under them (`ClipEditor.svelte`: step grid or piano roll, Develop, automation) and its sound on the right (presets, Evolve,
+Voice, devices, sampler). Either folds down to its name; each screen remembers what is open and how high (`panels.ts`, tested). In Song a double click
+or Enter opens a block's notes, and then they follow the chosen block. Clicking a clip launches it and
 shows it in the dock; right-click opens the clip menu; an empty slot shows **+** under the mouse or the keyboard.
 Clips and the blocks of the song show their notes (`src/ui/ClipPicture.svelte`, from `thumb` and `timeline` in `src/simple.ts`); a new track takes a colour
 that no other has (`freeColor`). Play is the one lit key of the top bar, amber while it plays; settings that are merely on are marked with a line (`.tgl`).

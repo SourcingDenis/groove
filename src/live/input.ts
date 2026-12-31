@@ -151,6 +151,7 @@ export const SHORTCUTS: { title: string; list: Shortcut[] }[] = [
     { keys: '← →', what: 'Move the block' },
     { keys: '↑ ↓', what: 'Choose the block on the next track' },
     { keys: 'Mod + C X V D', what: 'Copy, cut, paste, duplicate' },
+    { keys: 'Enter', what: 'Open its notes' },
     { keys: 'Mod + E', what: 'Split the block at the bar you clicked' },
     { keys: 'Mod + L', what: 'Loop the block', live: true },
     { keys: 'Delete', what: 'Delete' },
