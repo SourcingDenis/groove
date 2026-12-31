@@ -133,6 +133,15 @@
   }
   $effect(() => { if (route.name === 'make' && !MakePage) loadMake(); });
 
+  // two melodies heard blind
+  let ComparePage = $state<Component | null>(null);
+  let compareFailed = $state(false);
+  function loadCompare() {
+    compareFailed = false;
+    import('./site/ComparePage.svelte').then((m) => (ComparePage = m.default), () => (compareFailed = true));
+  }
+  $effect(() => { if (route.name === 'compare' && !ComparePage) loadCompare(); });
+
   $effect(() => {
     const base = tl('Groove — groovebox for jamming');
     if (route.name === 'feature') {
@@ -143,6 +152,7 @@
     else if (route.name === 'how') document.title = `${tl('How it works')} · Groove`;
     else if (route.name === 'privacy') document.title = `${tl('Privacy')} · Groove`;
     else if (route.name === 'make') document.title = `${tl('Make a track in your browser')} · Groove`;
+    else if (route.name === 'compare') document.title = `${tl('Which melody is better?')} · Groove`;
     else if (route.name === 'devices') document.title = `${tl('Devices for Ableton Live')} · Groove`;
     else if (route.name === 'help') { if (!route.id) document.title = `${tl('Knowledge base')} · Groove`; } // an article sets its own (HelpBrowser)
     else if (route.name !== 'beats' && route.name !== 'shared') document.title = base; // a beat sets its own (BeatsPage)
@@ -171,6 +181,10 @@
     {:else if route.name === 'make'}
       {#if MakePage}<MakePage />
       {:else if makeFailed}<div class="loading" role="alert"><p>{tl('The page did not load. Check the connection.')}</p><button onclick={loadMake}>{tl('Try again')}</button></div>
+      {:else}<div class="loading" role="status">Groove…</div>{/if}
+    {:else if route.name === 'compare'}
+      {#if ComparePage}<ComparePage />
+      {:else if compareFailed}<div class="loading" role="alert"><p>{tl('The page did not load. Check the connection.')}</p><button onclick={loadCompare}>{tl('Try again')}</button></div>
       {:else}<div class="loading" role="status">Groove…</div>{/if}
     {:else if route.name === 'help'}
       {#if HelpPage}<HelpPage id={route.id ?? null} />

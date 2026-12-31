@@ -65,6 +65,7 @@ describe('the address of the page', () => {
     expect(makePath('/groove/make/')).toEqual({ name: 'make' });
     expect(makePath('/groove/maker/')).toBeNull();
     expect(parseRoute('#/make', false, [], [])).toEqual({ name: 'make' });
+    expect(parseRoute('#/compare', false, [], [])).toEqual({ name: 'compare' });
     expect(parseRoute(TRACK_HASH, false, [], [])).toEqual({ name: 'app' });
   });
 });

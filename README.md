@@ -30,6 +30,10 @@ The site opens on a **landing page** (`src/ui/site/`), not the app. The features
 
 The track is kept in the browser for a day (`src/ui/site/made.ts`). **Sign in** or **Open in Groove** takes it to `#/app/track`, where it becomes a new project. A link from a sign-in letter opened in a new tab of the same browser gets there too; a cancelled sign-in comes back to the page. Without accounts set up (below) there is no sign-in: the button says **Open in Groove**.
 
+## Which melody is better
+
+`#/compare` (`src/ui/site/ComparePage.svelte`, no link leads to it) checks the critic against a person's ear. Two melodies play over one beat, bass and chords, equally loud; what they were is told after the round. A round is 20 questions (`src/lab/compare.ts`, tested): the shapes the critic marks down against the others, its favourite against a take it scores low, one source against another, and two questions again with the sides changed. The answers stay in the browser and teach nothing by themselves; **Copy the answers** gives them as JSON, notes included.
+
 ## Library of beats
 
 **48 beats to play and change**, four in each of twelve genres (`#/b`, published as `/b/`, linked in the site's header and footer). Each has a page of its own at `/b/<slug>/`: the cover, Play, every step of every instrument, what makes the genre, and **Open in Groove**, which makes a project of it without a sign-in (`#/app/b/<slug>`). It sounds there as on the page: `src/ui/site/beatplayer.ts` plays the app's own drums and struck or plucked notes from computed buffers, so Tone.js stays unloaded and only those sounds can be used in a beat.
