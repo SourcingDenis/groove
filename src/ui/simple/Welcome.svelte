@@ -68,7 +68,7 @@
 
   <footer>
     <button class="link" disabled={busy !== null} onclick={onSkip}>{tl('Skip')}</button>
-    <button class="link" disabled={busy !== null} onclick={onTour}>{tl('30-second tour')}</button>
+    <button class="link" disabled={busy !== null} onclick={onTour}>{tl('Quick tour')}</button>
   </footer>
 </div>
 

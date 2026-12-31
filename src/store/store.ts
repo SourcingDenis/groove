@@ -605,18 +605,21 @@ export class Store {
     });
   }
 
-  deleteClips(tracks: number[], scene: number) {
+  deleteClips(tracks: number[], scene: number) { this.clearClips(tracks.map((track) => ({ track, scene }))); }
+
+  /** Empties slots in any scenes, as one undo step. */
+  clearClips(slots: { track: number; scene: number }[]) {
     if (this.sketching()) return;
     this.edit((p) => {
-      const pt = p.patterns[scene];
-      if (!pt) return;
-      for (const t of tracks) {
-        pt.has[t] = false;
-        pt.steps[t] = Array.from({ length: pt.length }, emptyStep);
-        pt.trackLen[t] = pt.length;
-        if (pt.follow) pt.follow[t] = null;
+      for (const { track, scene } of slots) {
+        const pt = p.patterns[scene];
+        if (!pt) continue;
+        pt.has[track] = false;
+        pt.steps[track] = Array.from({ length: pt.length }, emptyStep);
+        pt.trackLen[track] = pt.length;
+        if (pt.follow) pt.follow[track] = null;
+        if (pt.auto) pt.auto = pt.auto.filter((e) => e.track !== track);
       }
-      if (pt.auto) pt.auto = pt.auto.filter((e) => !tracks.includes(e.track));
     });
   }
 

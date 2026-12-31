@@ -250,6 +250,11 @@
     more = false;
     goPlace('clips');
   }
+  /** a place asked for from outside: the tour walks through all four */
+  export function showPlace(to: Place) {
+    more = false;
+    goPlace(to);
+  }
   export function showSong() {
     goPlace('song');
   }
@@ -496,7 +501,6 @@
   const hintOn = $derived(tapHintOn || (p.hints && (songHintOn || !seen(PHONE_HINTS.grid.id) || !!installKind)));
 
   const recording = $derived(p.recNotes || p.recSet);
-  const TOUR_AT: Record<Place, string | undefined> = { clips: undefined, pads: 'simple-pads', song: 'simple-song-tab', mix: undefined };
 </script>
 
 {#snippet undo()}
@@ -527,7 +531,7 @@
 {/snippet}
 
 {#snippet tab(id: Place, icon: IconName, label: string)}
-  <button class="tool" class:cur={place === id} aria-current={place === id ? 'page' : undefined} data-tour={TOUR_AT[id]} onclick={() => goPlace(id)}><Icon name={icon} size={22} /><span>{label}</span></button>
+  <button class="tool" class:cur={place === id} aria-current={place === id ? 'page' : undefined} onclick={() => goPlace(id)}><Icon name={icon} size={22} /><span>{label}</span></button>
 {/snippet}
 
 {#snippet playKey()}
@@ -616,7 +620,7 @@
         onSound={(c) => openSound(c)} onAdd={() => (addOpen = true)} at={gridAt} foot={strip ? STRIP : 0} />
       {#if strip}
         {@const sel = strip}
-        <div class="strip" role="group" aria-label={tl('Clip: {name}, scene {n}', { name: colName(sel.col), n: sel.scene + 1 })} style:--c={color(sel.col)}>
+        <div class="strip" data-tour="simple-strip" role="group" aria-label={tl('Clip: {name}, scene {n}', { name: colName(sel.col), n: sel.scene + 1 })} style:--c={color(sel.col)}>
           <button class="end" disabled={!stripLive} onclick={() => p.engine.stopTracks(sel.col.tracks)} aria-label={tl('Stop this track')}><Icon name="stop" size={18} /></button>
           <!-- no way to the notes while they stand beside the grid -->
           {#if !(p.split && view.kind === 'clip')}<button onclick={() => openClip(sel.col, sel.scene)}><Icon name="pencil" size={18} /> {tl('Notes')}</button>{/if}
@@ -803,8 +807,8 @@
       <button class="mi" onclick={vary} disabled={!canVaryBelow(p.project, c, m.scene)}><Icon name="spark" /> {tl('4 variations below')}</button>
     {/if}
     <div class="colors" role="group" aria-label={tl('Colour')}>
-      {#each Array.from({ length: 8 }, (_, i) => i) as ci}
-        <button style:background={`var(--clip-${ci})`} class:cur={c.color % 8 === ci && c.color < CLIP_COLORS} aria-label={tl('Colour {n}', { n: ci + 1 })} onclick={() => recolor(ci)}></button>
+      {#each Array.from({ length: CLIP_COLORS }, (_, i) => i) as ci}
+        <button style:background={`var(--clip-${ci})`} class:cur={c.color === ci} aria-label={tl('Colour {n}', { n: ci + 1 })} onclick={() => recolor(ci)}></button>
       {/each}
     </div>
     <button class="mi danger" onclick={remove}><Icon name="close" /> {tl('Delete clip')}</button>
@@ -983,7 +987,7 @@
   .picks button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; color: var(--c); }
   .picks span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-label); color: var(--text-1); }
   .picks .cur { box-shadow: inset 0 0 0 2px var(--text-1); }
-  .colors { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; padding: 4px 0; }
+  .colors { display: grid; grid-template-columns: repeat(7, minmax(0, 44px)); justify-content: space-between; gap: 4px; padding: 4px 0; }
   .colors button { aspect-ratio: 1; min-width: 0; min-height: 0; padding: 0; border-radius: 50%; }
   .colors button.cur { box-shadow: inset 0 0 0 3px var(--surface-1), 0 0 0 2px var(--text-1); }
 

@@ -1,68 +1,96 @@
 /** The welcome tour: what to show, and when to offer it. Pure data and logic; the overlay is ui/Tour.svelte. */
 
 export type TourTab = 'ideas' | 'create' | 'arrange' | 'mix' | 'perform';
+/** A place of the phone's interface. */
+export type TourPlace = 'clips' | 'pads' | 'song' | 'mix';
+
+/**
+ * What the person is asked to do on a step. `play`: something sounds; `clip`: a clip is made; `edit`: the project changed;
+ * `menu`: a right-click menu was opened; `many`: several clips are selected; `find`: the command palette was opened; `hit`: a pad was played.
+ */
+export type TourDeed = 'play' | 'clip' | 'edit' | 'menu' | 'many' | 'find' | 'hit';
 
 export interface TourStep {
   id: string;
   /** view that must be open for the target to exist */
   tab: TourTab;
+  /** the same on a phone or tablet */
+  place?: TourPlace;
   /** `data-tour` value of the element to highlight; none = a centred card */
   target?: string;
-  /** skipped instead of shown centred when the target is not on this device (e.g. Motion without sensors) */
+  /** the card stands at the top of a phone: what is pressed is in the lower part */
+  high?: boolean;
+  /** tab of the sound page it is on */
+  sound?: 'sound' | 'effects' | 'create';
+  /** skipped instead of shown centred when the target is not on the screen (e.g. the strip under a grid without clips) */
   optional?: boolean;
+  /** the step is over once this is done; the way on without it is always there */
+  until?: TourDeed;
+  /** what to do, one line: shown apart from the text and ticked off */
+  task?: string;
+  /** in a project without a single clip there is nothing to press yet */
+  empty?: { task: string; until: TourDeed };
   /** tour version that introduced the step (default 1); returning visitors are shown only the newer ones */
   since?: number;
-  /** only in the "what's new" tour, as its opening card */
+  /** only in the "what's new" tour */
   newOnly?: boolean;
-  /** English source text; the overlay passes both through tl() */
+  /** English source text; the overlay passes all of it through tl(). `{find}` is the key of the palette, `{mod}` is Ctrl or ⌘ */
   title: string;
   body: string;
 }
 
 /** Raise this when steps are added: people who saw an older tour are offered just the new steps once. */
-export const TOUR_VERSION = 4;
+export const TOUR_VERSION = 5;
 
+/** The computer's tour: done with the hands, in the order a beat is made. What each thing is for in full is in the help. */
 export const TOUR: TourStep[] = [
-  { id: 'welcome', tab: 'create', title: 'Welcome to Groove', body: 'A groovebox for jamming and making beats on your phone or computer. This one-minute tour shows what each part does. You can skip it any time.' },
-  { id: 'whatsnew', tab: 'create', newOnly: true, since: 2, title: "What's new", body: 'Since your last visit: an Ideas sketchbook to record, spark and keep ideas, several projects and beat links, generated drums, bass, melody and chords, MIDI knob learn with clock sync, and a draggable arrangement with loop and launch recording. A few steps show where they are.' },
-  { id: 'ideas', tab: 'ideas', target: 'ideas', since: 3, title: 'Ideas: catch it first', body: 'Record a phrase or a hum in one tap, Spark a random line with a random sound, or keep the loop that is playing. Every idea plays back instantly; the good ones go into the sampler, into this project or start a project of their own.' },
-  { id: 'tabs', tab: 'create', target: 'tabs', title: 'The views', body: 'Ideas catches sketches, Clips launches clips and edits notes and sounds, on a computer Rack shows the parts as devices wired together, Song lays them out on a timeline, Mix balances tracks and Pads is for playing live.' },
-  { id: 'transport', tab: 'create', target: 'transport', title: 'Top bar', body: 'Play starts and stops, the counter shows bar.beat, and the tempo button opens tempo, swing, key and the metronome. The project name opens the project menu.' },
-  { id: 'clips', tab: 'create', target: 'clips', title: 'Clips and scenes', body: 'Each cell is a clip: a track in a scene. Tap a clip to launch it on the next beat or bar; ▶ launches a whole scene and ■ stops a track. Tap an empty slot to make a clip, hold a clip for more.' },
-  { id: 'arrangement', tab: 'arrange', target: 'arr-switch', title: 'Arrangement', body: 'Open Song to lay scenes out on a timeline and play it from the first bar.' },
-  { id: 'arrangement2', tab: 'arrange', target: 'arr-switch', since: 2, title: 'Edit the timeline', body: 'Tap a block, then drag it to move it or drag its right edge to stretch it. Drag across the bar numbers to loop part of the song. ● Record launches writes the clips you launch in Clips onto the timeline.' },
-  { id: 'grid', tab: 'create', target: 'grid', title: 'Steps', body: 'Tap steps to switch them on. Hold a step to open its editor: chance, ratchets, slide, accent, FILL and per-step sound changes. Melodic tracks also have a piano roll with long notes.' },
-  { id: 'develop', tab: 'create', target: 'develop', since: 4, title: 'Develop a clip', body: 'Under the steps, Develop turns a clip around (inverted, backwards, slower, faster), writes very different variations into the scenes below, lines up kick and bass, and freezes a clip to audio when it is done.' },
-  { id: 'shape', tab: 'arrange', target: 'arr-shape', since: 4, title: 'Arrange by taking away', body: 'Shape the song fills every clip in, layers them, marks a form or adds an ending; Erase cuts what is not needed. A timed sketch, in the project menu, keeps you from deleting while you write.' },
-  { id: 'automation', tab: 'create', target: 'automation', title: 'Automation', body: 'Draw a curve for a fader or knob under the clip and it repeats with the clip. With REC on, moving a control while playing records the curve for you.' },
-  { id: 'generate', tab: 'create', target: 'gen-steps', since: 2, title: 'Generate: bass, melody, chords, drums', body: 'Open Generate on an empty clip to get a line in the project key: it plays over the parts that are there, and Use puts it in a new clip. Generate all makes drums, chords, bass and melody that fit together; 🔒 keeps one while you re-roll the rest. A clip that has notes shows Develop instead.' },
-  { id: 'presets', tab: 'create', target: 'presets', title: 'Sound: presets', body: 'Pick a preset or a drum kit and shape it with the sliders. Your own sounds are saved under My presets.' },
-  { id: 'devices', tab: 'create', target: 'devices', title: 'Effects chain', body: 'Add up to six effects after the instrument: EQ, compressor, filter, saturation, bitcrusher, delay, reverb, chorus, phaser and stereo width. Reorder or bypass them with the buttons.' },
-  { id: 'evolve', tab: 'create', target: 'evolve', title: 'Evolve: breed sounds', body: 'Tap tiles to hear random variations, ♥ the ones you like and press Breed to grow the next generation from them.' },
-  { id: 'voice', tab: 'create', target: 'voice', title: 'Voice: play with your mouth', body: 'Beatbox a rhythm or hum a melody and it becomes steps in the current scene. Use headphones so the click stays out of the microphone.' },
-  { id: 'mixer', tab: 'mix', target: 'mixer', title: 'Mixer', body: 'Faders in dB, pan, delay and reverb sends, sidechain ducking from the kick, and Master.' },
-  { id: 'surface', tab: 'perform', target: 'play-surface', title: 'Play live', body: 'Pads and the keyboard play the selected track. With REC on they are written into the pattern; Quantize pulls them to the grid, even afterwards.' },
-  { id: 'xy', tab: 'perform', target: 'xy', title: 'Performance effects', body: 'Hold the XY pad for filter, delay or reverb sweeps. The FILL and repeat buttons below add fills and stutters on the fly.' },
-  { id: 'motion', tab: 'perform', target: 'motion', optional: true, title: 'Motion', body: 'Tilt the phone to drive the effect, knock on it to hit the selected instrument and shake it to change the sound.' },
-  { id: 'export', tab: 'perform', target: 'record', title: 'Record and export', body: 'Record keeps the notes you play or a whole live set. Export beside the settings renders the song to WAV, makes a Live set or a link.' },
-  { id: 'projects', tab: 'create', target: 'project', since: 2, title: 'Projects and sharing', body: 'The project name opens your beats: keep several, start from a style (Techno, House, Hip-hop…), export a .groove file with its samples, or share a beat as a link.' },
-  { id: 'midi', tab: 'create', target: 'settings', since: 2, title: 'MIDI controllers', body: 'In Settings, connect MIDI to play notes, learn knobs for the XY pad, master and mixer, and send or follow a tempo clock from other gear.' },
-  { id: 'done', tab: 'create', target: 'settings', title: "You're ready", body: 'Settings holds language, theme, MIDI and this tour. Start by clicking a clip in Clips, then press Play.' },
+  { id: 'welcome', tab: 'create', title: 'Welcome to Groove', body: 'Let us make a little music: a few short steps, and you do each one yourself. Whatever you change, Undo brings back.' },
+  { id: 'whatsnew', tab: 'create', newOnly: true, since: 5, title: "What's new", body: 'Clips show their notes, one search finds everything, the right button opens a menu, and the notes and the sound are at hand in Song and Mix. Try it in a minute.' },
+  { id: 'clips', tab: 'create', target: 'clips', until: 'play', title: 'Clips', body: 'Each cell is a clip: a track in a scene. A clip starts in time with the rest and goes round until you stop it.', task: 'Start a clip, or a whole scene with ▶', empty: { task: 'Click an empty slot to make a clip', until: 'clip' } },
+  { id: 'grid', tab: 'create', target: 'grid', until: 'edit', title: 'Its notes', body: 'The notes of the chosen clip are under the grid, and you can change them while it plays. Hold a step for its chance, accent and repeats.', task: 'Click a few empty steps' },
+  { id: 'presets', tab: 'create', target: 'presets', sound: 'sound', since: 5, until: 'edit', title: 'Its sound', body: 'The sound of the same track is on the right. The triangle only plays a preset, its name takes it. Effects and Create are the tabs beside it.', task: 'Take another preset' },
+  { id: 'menu', tab: 'create', target: 'clips', since: 5, until: 'menu', title: 'The right button', body: 'A clip, a scene number, a track name, a block of the song, a mixer strip: each has a menu of what can be done with it.', task: 'Right-click a clip' },
+  { id: 'many', tab: 'create', target: 'clips', since: 5, newOnly: true, until: 'many', title: 'Several clips at once', body: 'Move, copy or delete them together: one Undo brings all of them back. {mod} + click adds one at a time.', task: 'Click a clip, then Shift + click another slot' },
+  { id: 'song', tab: 'arrange', target: 'arr-switch', since: 5, until: 'edit', title: 'Song', body: 'Clips become blocks on a timeline. Double-click a block and its notes open right under it.', task: 'Take a ready-made track, or click an empty bar' },
+  { id: 'mixer', tab: 'mix', target: 'mixer', until: 'edit', title: 'Mix', body: 'A strip for every track: level, pan, delay, reverb and the kick’s push. Balance the mix sets the levels for you.', task: 'Move a fader' },
+  { id: 'tabs', tab: 'create', target: 'tabs', title: 'The other views', body: 'Ideas records a hum or a sound. Muse and Rack are other ways to look for music and to see it. Pads are for playing by hand, with effects.' },
+  { id: 'find', tab: 'create', target: 'find', since: 5, until: 'find', title: 'Find anything', body: 'A command, a track to mute, a sound, an article of the help: type a word or two and press Enter.', task: 'Press {find}' },
+  { id: 'done', tab: 'create', target: 'settings', title: "You're ready", body: 'This tour can be started again in Settings, and every screen has a ? that explains it. The project name on the left opens your other beats, Export takes the music out.' },
 ];
 
-/** The simple interface of phones and tablets has four places and one menu: a short tour of its own. */
+/** The simple interface of phones and tablets has four places and one menu: a short tour of its own, played with a finger. */
 export const PHONE_TOUR: TourStep[] = [
-  { id: 'p-welcome', tab: 'create', title: 'Welcome to Groove', body: 'Four places at the bottom, with ▶ between them: clips, pads, song and mix. Everything else is under ⋯.' },
-  { id: 'p-grid', tab: 'create', target: 'simple-grid', title: 'Clips', body: 'Each column is an instrument, each row a part of the song. Tap + to make a clip, tap a clip to play it. Its notes and sound are in the strip under the grid; hold a clip for more.' },
-  { id: 'p-rail', tab: 'create', target: 'simple-rail', title: 'Rows', body: 'Tap a row number to play the whole row at once; ■ at the top stops everything. Rows are the parts of your song.' },
-  { id: 'p-head', tab: 'create', target: 'simple-head', title: 'Sounds', body: 'Tap an instrument at the top of its column to pick a sound or a drum kit and try it on the pads.' },
-  { id: 'p-add', tab: 'create', target: 'simple-add', title: 'Add instruments', body: 'The + column adds a drum, a synth or audio.' },
-  { id: 'p-gen', tab: 'create', title: 'Let Groove write it', body: 'Open an empty clip and press ✨ Generate below: a line appears on the roll and plays. Roll again, or press Use: it goes on looping, and the next part is made over it. A clip that has notes shows Develop instead: turn it around or write variations. Beat, bass, chords and lead go in that order.' },
-  { id: 'p-pads', tab: 'create', target: 'simple-pads', title: 'Pads', body: 'Play any instrument with pads, keys, an XY pad or the scenes. ● records what you play into a clip, Capture keeps what you have just played.' },
-  { id: 'p-play', tab: 'create', target: 'simple-play', title: 'Play', body: 'Start and stop here. On the clips it plays the clips, on Song the song.' },
-  { id: 'p-song', tab: 'create', target: 'simple-song-tab', title: 'Song', body: 'Song lines your rows up as parts. Tap a scene to add it, tap a cell to switch an instrument on or off, tap a part’s name for its length, a copy or to remove it.' },
-  { id: 'p-more', tab: 'create', target: 'simple-more', title: 'Everything else', body: 'Ideas (hum or record a sound), sharing and export, tempo and key, tracks, history and settings.' },
+  { id: 'p-welcome', tab: 'create', place: 'clips', title: 'Welcome to Groove', body: 'Four places at the bottom: Clips, Pads, Song and Mix, with ▶ between them. Try each one: whatever you change, Undo brings back.' },
+  { id: 'p-grid', tab: 'create', place: 'clips', target: 'simple-grid', until: 'play', title: 'Clips', body: 'A column is an instrument, a row is a part of the song.', task: 'Tap a clip: it starts to play', empty: { task: 'Tap + to make a clip', until: 'clip' } },
+  { id: 'p-strip', tab: 'create', place: 'clips', target: 'simple-strip', optional: true, title: 'The clip you tapped', body: 'Stop it, open its notes, change its sound or copy it one row down. Holding a clip shows more.' },
+  { id: 'p-rail', tab: 'create', place: 'clips', target: 'simple-rail', title: 'Rows', body: 'A number with ▶ plays the whole row at once. ■ at the top stops everything.' },
+  { id: 'p-gen', tab: 'create', place: 'clips', target: 'simple-grid', title: 'Let Groove write it', body: 'In an empty clip press Generate: a line appears on the notes and plays. Another rolls again, Use keeps it. A clip that has notes shows Develop instead.' },
+  { id: 'p-pads', tab: 'create', place: 'pads', target: 'simple-surface', until: 'hit', title: 'Pads', body: 'Play along by hand: pads, keys, an XY pad for effects. ● records it into a clip, Capture keeps what you have just played.', task: 'Tap the pads' },
+  { id: 'p-song', tab: 'create', place: 'song', target: 'simple-song', high: true, until: 'edit', title: 'Song', body: 'Rows become parts, one under another. Tap a cell to switch an instrument on or off in a part.', task: 'Make a song from the rows, or tap a scene below' },
+  { id: 'p-mix', tab: 'create', place: 'mix', target: 'simple-mix', until: 'edit', title: 'Mix', body: 'A fader for every instrument, as many at once as you have fingers. A double tap returns it to 0 dB.', task: 'Move a fader' },
+  { id: 'p-more', tab: 'create', place: 'clips', target: 'simple-more', title: 'Everything else', body: 'Ideas, sharing and export, tempo and key, history, help and settings. This tour is in the settings too.' },
 ];
+
+/** The task of a step in this project, if it has one. A deed that is already done is not asked for. */
+export function taskOf(s: TourStep, hasClips: boolean): { task: string; until: TourDeed } | null {
+  if (s.empty && !hasClips) return s.empty;
+  return s.task && s.until ? { task: s.task, until: s.until } : null;
+}
+
+export interface Box { x: number; y: number; w: number; h: number }
+/** Where the card stands: beside what it is about, on the first side with room. null: over it, at the far end of the screen. */
+export function cardSpot(hole: Box, card: { w: number; h: number }, vw: number, vh: number, gap = 12): { x: number; y: number } | null {
+  const hold = (at: number, size: number, room: number) => Math.max(gap, Math.min(room - size - gap, at));
+  const midX = hold(hole.x + hole.w / 2 - card.w / 2, card.w, vw);
+  if (vw >= 600) {
+    const y = hold(hole.y, card.h, vh);
+    if (hole.x + hole.w + gap + card.w + gap <= vw) return { x: hole.x + hole.w + gap, y };
+    if (hole.x - gap - card.w >= gap) return { x: hole.x - gap - card.w, y };
+  }
+  if (hole.y + hole.h + gap + card.h + gap <= vh) return { x: midX, y: hole.y + hole.h + gap };
+  if (hole.y - gap - card.h >= gap) return { x: midX, y: hole.y - gap - card.h };
+  return null;
+}
 
 const KEY = 'groove.tour';
 const VERSION_KEY = 'groove.tour.v';
@@ -96,7 +124,7 @@ export type TourMode = 'full' | 'new';
 /** The whole tour for a first visit, only what came after the version seen for a returning one. */
 export function tourSteps(mode: TourMode, seen = 0): TourStep[] {
   if (mode === 'full') return TOUR.filter((s) => !s.newOnly);
-  return TOUR.filter((s) => (s.since ?? 1) > seen && s.id !== 'done');
+  return TOUR.filter((s) => (s.since ?? 1) > seen);
 }
 
 /** What to offer on start-up: the full tour once, the "what's new" steps once per tour version, else nothing. */

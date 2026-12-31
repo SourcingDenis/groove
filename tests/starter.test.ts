@@ -84,14 +84,14 @@ describe('what is new in the tour', () => {
     const steps = tourSteps('new', 1);
     expect(steps[0].id).toBe('whatsnew');
     expect(steps.every((s) => (s.since ?? 1) > 1)).toBe(true);
-    expect(steps.map((s) => s.id)).toEqual(expect.arrayContaining(['generate', 'projects', 'midi', 'arrangement2']));
+    expect(steps.map((s) => s.id)).toEqual(['whatsnew', 'presets', 'menu', 'many', 'song', 'find']);
     expect(steps.some((s) => s.id === 'welcome')).toBe(false);
   });
 
-  it('the full tour has every step except the what-is-new card', () => {
+  it('the full tour has every step except those only for returning visitors', () => {
     const full = tourSteps('full');
     expect(full.some((s) => s.newOnly)).toBe(false);
-    expect(full.length).toBe(TOUR.length - 1);
+    expect(full.length).toBe(TOUR.length - 2);
     expect(full[0].id).toBe('welcome');
     expect(full[full.length - 1].id).toBe('done');
   });

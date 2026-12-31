@@ -1,6 +1,8 @@
 <script lang="ts">
   import Help from './Help.svelte';
   import EqSheet from './EqSheet.svelte';
+  import { openMenu } from './menu.svelte';
+  import { trackMenu } from './trackmenu';
   import PumpPanel from './PumpPanel.svelte';
   import Sheet from './Sheet.svelte';
   import { PUMP_SHAPES, shapeId } from '../pump';
@@ -65,6 +67,23 @@
   const ms = (v: number) => `${Math.round(v * 1000)} ${tl('ms')}`;
   const pct = (v: number) => `${Math.round(v * 100)}%`;
   const pan = (v: number) => (Math.abs(v) < 0.05 ? 'C' : v < 0 ? `L${Math.round(-v * 100)}` : `R${Math.round(v * 100)}`);
+  // the right button on a strip
+  function stripMenu(e: MouseEvent, i: number) {
+    if (!dense) return;
+    trackMenu(e, store, i, { more: [
+      'line',
+      { name: tl('Volume to 0 dB'), icon: 'reset', run: () => store.setMix(i, 'vol', 0) },
+      { name: tl('Pan to the middle'), icon: 'reset', off: Math.abs(project.tracks[i].pan) < 0.001, run: () => store.setMix(i, 'pan', 0) },
+    ] });
+  }
+  function masterMenu(e: MouseEvent) {
+    if (!dense) return;
+    openMenu(e, 'Master', [
+      { name: tl('Volume to 0 dB'), icon: 'reset', run: () => store.setMaster(0) },
+      { name: tl('Glue'), on: !!project.glue, run: () => store.setGlue(!project.glue) },
+      { name: tl('Sidechain curve'), icon: 'wave', run: () => (pumping = true) },
+    ]);
+  }
   const color = (i: number) => trackColor(project.tracks[i]);
   const heard = $derived(audibleTracks(project));
 </script>
@@ -87,7 +106,7 @@
   <div class="board" style:--n={cols.length}>
     {#each cols as i}
       {@const t = project.tracks[i]}
-      <div class="strip" class:quiet={!heard[i]} style:--c={color(i)}>
+      <div class="strip" class:quiet={!heard[i]} style:--c={color(i)} role="presentation" oncontextmenu={(e) => stripMenu(e, i)}>
         {#if onTrack}<button class="name pick" class:cur={i === selTrack} aria-pressed={i === selTrack} title={t.name} onclick={() => onTrack(i)}>{t.name}</button>
         {:else}<span class="name" title={t.name}>{t.name}</span>{/if}
         {@render peak(peaks[i], t.name)}
@@ -109,7 +128,7 @@
       </div>
     {/each}
 
-    <div class="strip master">
+    <div class="strip master" role="presentation" oncontextmenu={masterMenu}>
       <span class="name">Master</span>
       {@render peak(peaks[project.tracks.length], 'Master')}
       <Fader height={dense ? 'fill' : 200} peak={peaks[project.tracks.length]?.line} label={tl('Master volume')} value={project.master} level={master.level} onChange={(v) => store.setMaster(v)} />
@@ -170,6 +189,8 @@
   .quiet > :global(.fader), .quiet .name, .quiet .knob { opacity: .45; }
   .dense .knob { height: 44px; }
   .dense .knob span { line-height: 20px; display: flex; justify-content: space-between; gap: 4px; }
+  /* on a computer it is a key among others, not a bar across the screen */
+  .dense .curve { align-self: flex-start; }
   .dense .gr { height: var(--ctl); line-height: var(--ctl); }
   .gr { font: 500 var(--fs-caption) var(--mono); letter-spacing: -.04em; text-align: center; color: var(--text-2); }
   .global { background: var(--surface-1); border-radius: var(--r-panel); padding: 4px 8px; display: flex; flex-direction: column; gap: 2px; }

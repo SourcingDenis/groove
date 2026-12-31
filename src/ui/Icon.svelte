@@ -4,7 +4,7 @@
     | 'play' | 'stop' | 'record' | 'close' | 'left' | 'right' | 'up' | 'down' | 'caret-down' | 'caret-right'
     | 'undo' | 'redo' | 'reset' | 'settings' | 'metronome' | 'heart' | 'spark' | 'dice' | 'pencil' | 'loop'
     | 'fullscreen' | 'mic' | 'scissors' | 'arrow-right' | 'arrow-left' | 'arrow-down' | 'dot' | 'help' | 'arrow-up' | 'to-top' | 'not-equal' | 'lock' | 'unlock' | 'diamond' | 'diamond-open' | 'wave'
-    | 'history' | 'folder' | 'user' | 'keys' | 'notes' | 'film' | 'nav-ideas' | 'nav-muse' | 'nav-create' | 'nav-rack' | 'nav-arrange' | 'nav-mix' | 'nav-perform' | 'pads' | 'copy' | 'more' | 'export';
+    | 'history' | 'folder' | 'user' | 'keys' | 'notes' | 'film' | 'nav-ideas' | 'nav-muse' | 'nav-create' | 'nav-rack' | 'nav-arrange' | 'nav-mix' | 'nav-perform' | 'pads' | 'copy' | 'more' | 'export' | 'search';
   const FILLED = new Set<IconName>(['play', 'stop', 'record', 'dot', 'diamond', 'caret-down', 'caret-right', 'more']);
   const PATHS: Record<IconName, string> = {
     play: 'M8 5v14l11-7z',
@@ -59,6 +59,7 @@
     pads: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
     export: 'M5 14v5h14v-5M12 15V4M7 9l5-5 5 5',
     copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+    search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20',
     more: 'M5 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM19 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
   };
 </script>

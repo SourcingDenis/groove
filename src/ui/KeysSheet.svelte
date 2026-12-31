@@ -2,15 +2,15 @@
   // Every shortcut on one sheet: what works now is listed, so it changes with the switch on top.
   import { tl } from '../i18n.svelte';
   import { SHORTCUTS } from '../live/input';
-  import { feel, isMac } from './feel.svelte';
+  import { feel } from './feel.svelte';
+  import { keyLabel } from './shortcut';
   import FeelSwitch from './FeelSwitch.svelte';
   import Sheet from './Sheet.svelte';
 
   let { onClose }: { onClose: () => void } = $props();
   const shown = $derived(SHORTCUTS.map((g) => ({ ...g, list: g.list.filter((k) => !k.live || feel.live) })));
   /** a command letter needs Shift while the letters play notes */
-  const label = (keys: string) => (keys === 'Delete' ? keys : tl((keys === 'S' || keys === 'O') && feel.notes ? `Shift + ${keys}` : keys)) // what is printed on the key
-    .replace(/Mod/g, isMac ? '⌘' : 'Ctrl').replace(/Alt/g, isMac ? '⌥' : 'Alt');
+  const label = (keys: string) => keyLabel((keys === 'S' || keys === 'O') && feel.notes ? `Shift + ${keys}` : keys);
 </script>
 
 <Sheet title={tl('Keyboard shortcuts')} wide {onClose}>

@@ -95,7 +95,7 @@
   const color = trackColor;
 </script>
 
-<div class="mixer">
+<div class="mixer" data-tour="simple-mix">
   <div class="cols" class:many={cols.length > 4}>
     {#each cols as c (c.id)}
       {@const vol = columnVol(project, c)}

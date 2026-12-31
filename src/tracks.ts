@@ -54,12 +54,19 @@ export function uniqueName(p: Project, base: string): string {
   for (let n = 2; ; n++) if (!used.has(`${base} ${n}`)) return `${base} ${n}`;
 }
 
+/** A colour no track has yet; when all are taken, the one fewest have. */
+export function freeColor(p: Project): number {
+  const count = Array.from({ length: CLIP_COLORS }, () => 0);
+  for (const t of p.tracks) count[t.color % CLIP_COLORS]++;
+  return count.indexOf(Math.min(...count));
+}
+
 export function addTrack(p: Project, what: NewTrack): boolean {
   if (p.tracks.length >= MAX_TRACKS) return false;
   const part = what in PARTS ? PARTS[what as Part] : null;
   const kind = part?.kind ?? (what as TrackKind);
   const st = START[kind];
-  const t = track(uniqueName(p, part?.label ?? KIND_LABEL[kind]), kind, part?.vol ?? st.vol, st.a, st.b, st.duck, p.tracks.length % CLIP_COLORS);
+  const t = track(uniqueName(p, part?.label ?? KIND_LABEL[kind]), kind, part?.vol ?? st.vol, st.a, st.b, st.duck, freeColor(p));
   t.preset = part?.preset ?? DEFAULT_PRESET[kind];
   p.tracks.push(t);
   for (const pt of p.patterns) {

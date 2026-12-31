@@ -1,3 +1,4 @@
+import { lookOf, type Mark } from '../cover';
 import { openDB } from 'idb';
 import { migrate, type Key, type Project } from '../model';
 import { compact, expand } from '../projects';
@@ -29,6 +30,9 @@ export interface ProjectMeta {
   /** tempo and key, for the projects screen (listing only) */
   bpm?: number;
   key?: Key;
+  /** its picture, and how long its song is (src/cover.ts; listing only) */
+  cover?: Mark[];
+  seconds?: number;
 }
 
 export interface ProjectRecord extends ProjectMeta {
@@ -98,7 +102,7 @@ export async function openCurrent(): Promise<{ meta: ProjectMeta; project: Proje
 export async function listProjects(): Promise<ProjectMeta[]> {
   try {
     const all = (await (await db()).getAll('projects')) as ProjectRecord[];
-    return all.map(({ id, name, updated, project }) => ({ id, name, updated, bpm: project?.bpm, key: project?.key })).sort((a, b) => b.updated - a.updated);
+    return all.map(({ id, name, updated, project }) => ({ id, name, updated, bpm: project?.bpm, key: project?.key, ...lookOf(project) })).sort((a, b) => b.updated - a.updated);
   } catch {
     return [];
   }
