@@ -4,6 +4,7 @@ import {
   emptyTaste, emptyTastes, FEATURES, judge, learn, likeness, loadLedger, loadTastes, partFeatures, rankPart, record, saveLedger, saveTastes,
   CLOSE, scorePart, settle, SETTLE_MS, signature, TERM_LABELS, tasteProbability, vecOf, type Part, type Source,
 } from '../src/lab/critic';
+import { earScore } from '../src/lab/ear';
 import type { DrumHits, GenHit, MoodId } from '../src/lab/generate';
 import { UK } from '../src/lang/uk';
 import { type Key } from '../src/model';
@@ -82,6 +83,43 @@ describe('critic: the prior hears what usually works', () => {
     expect(score('bass', [n(0, [33], 8), n(8, [33], 8), n(16, [29], 8), n(24, [29], 8)], ctx)).toBeGreaterThan(score('bass', [n(0, [34], 8), n(8, [34], 8), n(16, [30], 8), n(24, [30], 8)], ctx));
   });
 
+  it('a wrong note is heard; one that passes, comes back or belongs to the chord is not one', () => {
+    const line = (at: number, note: number, len = 2): GenHit[] => [69, 72, 76, 74, 72, 71, 69, 72].map((x, i) => n(i * 4, [i === at ? note : x], len));
+    const tuned = (h: GenHit[], ctx: SceneContext = { from: [] }) => partFeatures('lead', h, ctx, key, 2)['ear.tuned'];
+    expect(tuned(line(-1, 0))).toBe(1);
+    // C sharp on the way nowhere, and a last note that misses
+    expect(tuned(line(2, 73 + 5))).toBeLessThan(0.5);
+    expect(tuned(line(7, 73))).toBeLessThan(0.5);
+    // D sharp off the beat into E
+    expect(tuned([n(0, [69], 2), n(4, [72], 2), n(7, [75], 1), n(8, [76], 4)])).toBeGreaterThan(0.85);
+    // the same note twice is a colour; the chord under it may bring it
+    expect(tuned([...line(2, 78).slice(0, 5), n(20, [78], 2), n(24, [69], 2)])).toBe(1);
+    expect(tuned(line(2, 78), { chords: [[62, 66, 69]], from: ['chords'] })).toBe(1);
+    // the five notes of a pentatonic key do not make the rest of minor wrong
+    expect(partFeatures('lead', line(-1, 0), { from: [] }, { root: 9, scale: 'pentaMinor' }, 2)['ear.tuned']).toBe(1);
+  });
+
+  it('minds a note from outside the key less in the dark moods', () => {
+    const good = [69, 72, 76, 74, 72, 71, 69, 72].map((x, i) => n(i * 4, [x], 2));
+    const bad = good.map((h, i) => (i === 2 ? n(8, [78], 2) : h));
+    const cost = (m: MoodId) => { const s = (h: GenHit[]) => scorePart({ role: 'lead', ctx: { from: [] }, key, mood: m, bars: 2, density: 0.6 }, { ...partFeatures('lead', good, { from: [] }, key, 2), 'ear.tuned': partFeatures('lead', h, { from: [] }, key, 2)['ear.tuned'] }).score; return s(good) - s(bad); };
+    expect(cost('nostalgic')).toBeGreaterThan(0);
+    expect(cost('anxious')).toBeLessThan(cost('nostalgic') / 2);
+  });
+
+  it('an idea that comes back at another height is a motif, one bar copied over and over is not', () => {
+    const cell = [[0, 0], [3, 3], [6, 7], [10, 5]] as const;
+    const line = (up: number[]) => up.flatMap((u, b) => cell.map(([s, i]) => n(b * 16 + s, [69 + u + i], 2)));
+    const motif = (h: GenHit[], m: MoodId = 'nostalgic') => {
+      // what the term gives, seen by what the critic names: worst terms first
+      const s = scorePart({ role: 'lead', ctx: { from: [] }, key, mood: m, bars: 4, density: 0.6 }, partFeatures('lead', h, { from: [] }, key, 4));
+      return s.bad.includes('motif') ? 'bad' : 'fine';
+    };
+    expect(motif(line([0, -4, 3, 0]))).toBe('fine');
+    expect(motif(line([0, 0, 0, 0]))).toBe('bad');
+    expect(motif(line([0, 0, 0, 0]), 'hypnotic')).toBe('fine');
+  });
+
   it('a beat with a backbeat beats one without', () => {
     const kick = [0, 8, 16, 24].map((s) => n(s, []));
     const hat = Array.from({ length: 16 }, (_, i) => n(i * 2, [], 1, 0.5));
@@ -139,13 +177,12 @@ describe('critic: ranking', () => {
 
   it('every source has its share of six, the library no more than the rest leaves it', () => {
     const { lead: _, ...noLead } = full;
-    // the generator's bass is well behind the library's by the ear: one good enough is all that is asked of it
     const least: [Role, SceneContext, Partial<Record<Source, number>>][] = [
       ['beat', { from: [] }, { made: 2, library: 2 }],
       ['chords', { kick: [0, 6, 10], bassRoots: [9, 5], from: ['bass'] }, { made: 2, library: 2 }],
       ['lead', noLead, { made: 2, library: 2, walked: 2 }],
       ['bells', full, { made: 2, library: 2, walked: 2 }],
-      ['bass', { kick: [0, 6, 10], from: ['beat'] }, { library: 2, walked: 2 }],
+      ['bass', { kick: [0, 6, 10], from: ['beat'] }, { made: 2, library: 2, walked: 2 }],
     ];
     for (const [role, ctx, want] of least) for (const seed of [13, 5000, 77777]) {
       const r = rankPart(role, opts(seed), ctx, null, 120, 6);
@@ -153,6 +190,13 @@ describe('critic: ranking', () => {
       for (const [s, n] of Object.entries(want)) expect(r.filter((x) => x.source === s).length, `${role} ${seed} ${s}`).toBeGreaterThanOrEqual(n);
       expect(Math.min(...r.map((x) => x.scored.score)), role).toBeGreaterThan(Math.max(...r.map((x) => x.scored.score)) - 0.2);
     }
+  });
+
+  it('the generator’s own bass sounds like a phrase, near the library’s', () => {
+    // when every bar was made anew the ear gave it 0.45 on average, and the library's basses 0.7
+    const ears = (['nostalgic', 'hypnotic', 'melancholy', 'anxious', 'obscure'] as MoodId[]).flatMap((m) =>
+      Array.from({ length: 40 }, (_, i) => { const o = { ...opts(i * 7919 + 13), mood: m }; return earScore('bass', partFeatures('bass', buildPart('bass', o, full), full, key, 2))!; }));
+    expect(ears.reduce((a, b) => a + b, 0) / ears.length).toBeGreaterThan(0.58);
   });
 
   it('works in an empty scene too', () => {

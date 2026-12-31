@@ -5,6 +5,8 @@ import type { DrumHits, GenHit } from '../generate';
  * phrase's length and nearly all of its numbers (how many notes, how high, how loud), so only an ear for order tells them apart.
  */
 export type Spoil = 'shuffle' | 'wander' | 'late' | 'monotone' | 'flat';
+/** One small thing wrong in a line that is right: a note a semitone off, the last note so, two neighbours changed round. */
+export type Slip = 'sour' | 'end' | 'swap';
 export const SPOILS: Spoil[] = ['shuffle', 'wander', 'late', 'monotone', 'flat'];
 
 type Rng = () => number;
@@ -18,9 +20,19 @@ const tidy = (hits: GenHit[], total: number) => {
   return out.map((h, i) => ({ ...h, len: Math.max(1, Math.min(h.len, (out[i + 1]?.step ?? total) - h.step)) }));
 };
 
-export function spoilLine(hits: GenHit[], how: Spoil, rng: Rng, total: number): GenHit[] {
+export function spoilLine(hits: GenHit[], how: Spoil | Slip, rng: Rng, total: number): GenHit[] {
   const notes = hits.map((h) => h.notes);
   switch (how) {
+    case 'sour':
+    case 'end': {
+      const at = how === 'end' ? hits.length - 1 : 1 + Math.floor(rng() * (hits.length - 1));
+      const by = rng() < 0.5 ? 1 : -1;
+      return hits.map((h, i) => (i === at ? { ...h, notes: h.notes.map((n) => n + by) } : h));
+    }
+    case 'swap': {
+      const at = Math.floor(rng() * (hits.length - 1));
+      return hits.map((h, i) => (i === at ? { ...h, notes: notes[at + 1] } : i === at + 1 ? { ...h, notes: notes[at] } : h));
+    }
     // the same notes on the same steps, in another order
     case 'shuffle': { const n = shuffled(notes, rng); return hits.map((h, i) => ({ ...h, notes: n[i] })); }
     // any of the phrase's notes at any time

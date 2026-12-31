@@ -214,6 +214,39 @@ describe('bass', () => {
     expect(out.length).toBeGreaterThan(5);
   });
 
+  it('one idea comes back: every bar opens with the rhythm of the first, whatever the chord', () => {
+    const chords = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]];
+    const bar = (h: GenHit[], b: number, to: number) => h.filter((x) => x.step >= b * 16 && x.step < b * 16 + to).map((x) => x.step % 16);
+    for (const mood of moods) for (const style of ['pulse', 'walk', 'riff', 'kick']) {
+      let turned = 0;
+      for (let seed = 1; seed <= 20; seed++) {
+        const out = generateBass(base({ mood, style, bars: 4, seed, chords, density: 0.6 }));
+        for (const b of [1, 2, 3]) expect(bar(out, b, 10), `${mood} ${style} ${seed} bar ${b + 1}`).toEqual(bar(out, 0, 10));
+        // the third bar is the first again to its end; the last one may turn
+        expect(bar(out, 2, 16)).toEqual(bar(out, 0, 16));
+        if (bar(out, 3, 16).join() !== bar(out, 0, 16).join()) turned++;
+      }
+      if (style !== 'kick') expect(turned, `${mood} ${style}`).toBeGreaterThan(0);
+      expect(turned, `${mood} ${style}`).toBeLessThan(20);
+    }
+  });
+
+  it('a riff starts on the root, has holes, and never runs three sixteenths in a row', () => {
+    for (const mood of moods) for (const density of [0.2, 0.6, 1]) for (let seed = 1; seed <= 20; seed++) {
+      const out = generateBass(base({ mood, style: 'riff', bars: 1, seed, density, chords: [[53, 57, 60]] }));
+      expect(out[0].step).toBe(0);
+      expect(pc(out[0].notes[0])).toBe(5);
+      const at = out.map((h) => h.step);
+      expect(at.some((s) => at.includes(s + 1) && at.includes(s + 2)), `${mood} ${seed}`).toBe(false);
+      expect(out.reduce((n, h) => n + h.len, 0)).toBeLessThan(16);
+    }
+  });
+
+  it('a riff leans to the kick', () => {
+    const share = (kickSteps: number[], at: number) => Array.from({ length: 200 }, (_, i) => generateBass(base({ style: 'riff', bars: 1, seed: i, density: 0.5, kickSteps }))).filter((h) => h.some((x) => x.step === at)).length;
+    expect(share([0, 5, 12], 5)).toBeGreaterThan(share([0, 4, 8], 5) * 1.3);
+  });
+
   it('slides always glide into a next note', () => {
     let found = false;
     for (let seed = 1; seed < 30; seed++) {

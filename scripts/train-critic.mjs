@@ -30,16 +30,18 @@ const pc = (n) => ((n % 12) + 12) % 12;
 const mean = (a) => a.reduce((s, x) => s + x, 0) / Math.max(1, a.length);
 const r4 = (x) => Math.round(x * 1e4) / 1e4;
 const COPIES = 12;
-const LINE_SPOILS = ['shuffle', 'wander', 'late', 'monotone'];
+// ('end', the last note a semitone off, is taught to nobody: only the bench asks it)
+const LINE_SPOILS = ['shuffle', 'wander', 'late', 'monotone', ...(process.env.SLIPS === '0' ? [] : ['sour', 'swap'])];
 const BEAT_SPOILS = ['shuffle', 'wander', 'late', 'monotone', 'flat'];
-/** The measures a role's ear may use: those that depend on the order of the notes, and a few the critic had. */
+/** (`tuned` stays out: how much a note from outside the key matters is the mood's to say, critic.ts.)
+ * The measures a role's ear may use: those that depend on the order of the notes, and a few the critic had. */
 const USES = {
   lead: ['chordFit', 'movement', 'leaps', 'motif', 'ending'],
   bells: ['chordFit', 'movement', 'motif'],
   bass: ['movement', 'repeat', 'downbeat'],
   beat: ['backbeat', 'kickSync', 'turn'],
 };
-const uses = (role) => [...USES[role], ...FEATURES[role].filter((k) => k.startsWith('ear.') && (role === 'beat' || k !== 'ear.touch'))];
+const uses = (role) => [...USES[role], ...FEATURES[role].filter((k) => k.startsWith('ear.') && (role === 'beat' || !['ear.touch', 'ear.tuned'].includes(k)))];
 
 const logs = (row, k) => { const sum = row.reduce((a, b) => a + b, 0) + k * row.length; return row.map((x) => r4(Math.log2((x + k) / sum))); };
 const LAKH = JSON.parse(readFileSync(join(root, 'scripts/data/lakh-counts.json'), 'utf8'));

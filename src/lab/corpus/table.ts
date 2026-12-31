@@ -51,59 +51,59 @@ export const TABLE: EarTable = {
   },
   "bass": {
    "w": {
-    "movement": -1.4655,
-    "repeat": 2.2266,
-    "downbeat": 1.7003,
-    "ear.expect": 4.916,
-    "ear.place": 4.8994,
-    "ear.settle": 0.2811,
+    "movement": -1.4296,
+    "repeat": 2.9879,
+    "downbeat": 1.6168,
+    "ear.expect": 5.0187,
+    "ear.place": 5.9314,
+    "ear.settle": 0.1287,
     "ear.peak": 0,
-    "ear.turns": 2.1679,
-    "ear.rhyme": 5.0165,
-    "ear.fresh": 0.9565,
-    "ear.close": -0.0575,
-    "ear.rhythm": 3.4461
+    "ear.turns": 1.7378,
+    "ear.rhyme": 5.4445,
+    "ear.fresh": 0.1594,
+    "ear.close": -0.0597,
+    "ear.rhythm": 3.4074
    },
-   "mid": 13.2202,
-   "width": 2.3127
+   "mid": 13.7006,
+   "width": 2.5653
   },
   "lead": {
    "w": {
-    "chordFit": 0.7032,
-    "movement": -0.3469,
-    "leaps": -0.2595,
-    "motif": -1.1391,
-    "ending": -0.5072,
-    "ear.expect": 7.1522,
-    "ear.place": 4.5594,
-    "ear.settle": 0.6227,
-    "ear.peak": 2.6225,
-    "ear.turns": 1.746,
-    "ear.rhyme": 4.9794,
-    "ear.fresh": -0.196,
-    "ear.close": 0.3307,
-    "ear.rhythm": 4.3022
+    "chordFit": 0.9665,
+    "movement": -0.8444,
+    "leaps": -0.1403,
+    "motif": -0.5343,
+    "ending": -0.4424,
+    "ear.expect": 7.3914,
+    "ear.place": 6.8116,
+    "ear.settle": 0.4861,
+    "ear.peak": 2.4768,
+    "ear.turns": 1.3975,
+    "ear.rhyme": 4.7492,
+    "ear.fresh": -0.6338,
+    "ear.close": 0.1975,
+    "ear.rhythm": 4.328
    },
-   "mid": 13.0116,
-   "width": 2.5115
+   "mid": 13.6422,
+   "width": 2.6506
   },
   "bells": {
    "w": {
-    "chordFit": 0.7385,
-    "movement": -0.3573,
-    "motif": -1.1463,
-    "ear.expect": 7.2212,
-    "ear.place": 4.4332,
-    "ear.settle": 0.6652,
-    "ear.peak": 2.6299,
-    "ear.turns": 1.7418,
-    "ear.rhyme": 5.0766,
-    "ear.fresh": -0.14,
-    "ear.close": 0.3443,
-    "ear.rhythm": 4.3049
+    "chordFit": 0.9704,
+    "movement": -0.8252,
+    "motif": -0.5579,
+    "ear.expect": 7.4289,
+    "ear.place": 6.6571,
+    "ear.settle": 0.522,
+    "ear.peak": 2.496,
+    "ear.turns": 1.3816,
+    "ear.rhyme": 4.8276,
+    "ear.fresh": -0.5888,
+    "ear.close": 0.2123,
+    "ear.rhythm": 4.3352
    },
-   "mid": 13.4159,
-   "width": 2.5199
+   "mid": 13.953,
+   "width": 2.6537
   }
  }
 };

@@ -121,7 +121,7 @@ export const MOOD_DEFS: Record<MoodId, MoodDef> = {
       [[0, 1], [2, 1], [3, 2], [6, 1], [8, 1], [10, 1], [11, 2], [14, 2]],
     ],
     groups: [[3, 3, 2, 3, 3, 2], [3, 3, 3, 3, 2, 2], [3, 3, 2, 2, 3, 3]],
-    shapes: { bass: ['pulse', 'pulse', 'walk'], melody: ['motif', 'sequence', 'ostinato', 'callresponse', 'develop', 'displace'], chords: ['pulse', 'pad'], drums: ['broken', 'straight'] },
+    shapes: { bass: ['pulse', 'pulse', 'riff', 'walk'], melody: ['motif', 'sequence', 'ostinato', 'callresponse', 'develop', 'displace'], chords: ['pulse', 'pad'], drums: ['broken', 'straight'] },
     vel: [0.55, 0.95],
     spread: false,
   },
@@ -161,7 +161,7 @@ export const MOOD_DEFS: Record<MoodId, MoodDef> = {
       [[0, 2], [3, 3], [6, 2], [8, 6], [14, 2]],
     ],
     groups: [[3, 3, 4, 3, 3], [4, 4, 4, 4], [6, 4, 6]],
-    shapes: { bass: ['walk', 'walk', 'drone'], melody: ['motif', 'callresponse', 'question', 'arp', 'register', 'modulate'], chords: ['push', 'pad', 'push'], drums: ['half', 'broken'] },
+    shapes: { bass: ['walk', 'riff', 'riff', 'kick'], melody: ['motif', 'callresponse', 'question', 'arp', 'register', 'modulate'], chords: ['push', 'pad', 'push'], drums: ['half', 'broken'] },
     vel: [0.45, 0.8],
     spread: true,
   },
@@ -193,7 +193,7 @@ export const MOOD_DEFS: Record<MoodId, MoodDef> = {
       [[0, 3], [5, 2], [13, 3]],
     ],
     groups: [[5, 5, 6], [7, 9], [3, 5, 8]],
-    shapes: { bass: ['drone', 'drone', 'pulse'], melody: ['fragments', 'echo', 'arp', 'modulate', 'displace'], chords: ['swell', 'pad'], drums: ['poly', 'broken'] },
+    shapes: { bass: ['drone', 'drone', 'pulse', 'riff'], melody: ['fragments', 'echo', 'arp', 'modulate', 'displace'], chords: ['swell', 'pad'], drums: ['poly', 'broken'] },
     vel: [0.35, 0.8],
     spread: false,
   },
@@ -230,7 +230,7 @@ export const MOOD_DEFS: Record<MoodId, MoodDef> = {
       [[0, 4], [6, 2], [8, 2], [10, 6]],
     ],
     groups: [[4, 4, 4, 4], [6, 6, 4], [8, 8]],
-    shapes: { bass: ['walk', 'drone'], melody: ['motif', 'question', 'echo', 'fragments', 'develop', 'register'], chords: ['pad', 'push'], drums: ['half', 'half', 'broken'] },
+    shapes: { bass: ['walk', 'riff', 'drone', 'kick'], melody: ['motif', 'question', 'echo', 'fragments', 'develop', 'register'], chords: ['pad', 'push'], drums: ['half', 'half', 'broken'] },
     vel: [0.4, 0.8],
     spread: true,
   },
@@ -258,7 +258,7 @@ export const MOOD_DEFS: Record<MoodId, MoodDef> = {
     doubt: 0.25,
     cells: [[[0, 2], [3, 2], [6, 2], [9, 2], [12, 2]], [[0, 1], [2, 1], [3, 1], [5, 1], [6, 1], [8, 1], [10, 1], [11, 1], [13, 1], [14, 1]]],
     groups: [[3, 3, 3, 3, 4], [5, 5, 6], [3, 3, 2, 3, 3, 2]],
-    shapes: { bass: ['pulse', 'pulse', 'drone'], melody: ['ostinato', 'ostinato', 'sequence', 'arp', 'displace'], chords: ['pulse', 'swell'], drums: ['poly', 'straight'] },
+    shapes: { bass: ['pulse', 'riff', 'kick', 'drone'], melody: ['ostinato', 'ostinato', 'sequence', 'arp', 'displace'], chords: ['pulse', 'swell'], drums: ['poly', 'straight'] },
     vel: [0.5, 0.9],
     spread: false,
   },
@@ -276,6 +276,7 @@ export const BASS_STYLES: GenStyle[] = [
   { id: 'pulse', label: 'Pulse', hint: 'An ostinato in the mood’s grouping (3+3+2…), with neighbour notes on the group ends.' },
   { id: 'walk', label: 'Walking', hint: 'Roots on the beats and passing notes that lead into the next chord.' },
   { id: 'drone', label: 'Drone', hint: 'Long held notes, a pedal, the odd fifth or tritone swelling under it.' },
+  { id: 'riff', label: 'Riff', hint: 'A short hook with holes in it that comes back in every bar, on the kick and off the beat.' },
   { id: 'kick', label: 'With the kick', hint: 'Plays where the kick plays, and anticipates the next chord.' },
 ];
 export const MELODY_STYLES: GenStyle[] = [
@@ -628,6 +629,41 @@ function pickShape(kind: PartKind, style: string, m: MoodDef, rng: Rng): string 
 /** Onsets of a grouping (sizes in 16ths) inside one bar. */
 const groupOnsets = (g: number[]) => g.reduce<number[]>((acc, n, i) => [...acc, i ? acc[i - 1] + g[i - 1] : 0], []);
 
+interface RiffNote { at: number; rung: number; len: number; slide: boolean; up: boolean; sure: number }
+/** How much a riff likes each sixteenth of the bar: the pushes before the beats more than the beats themselves. */
+const PUSH = [0, 0.1, 0.3, 0.9, 0.35, 0.15, 1, 0.35, 0.6, 0.2, 0.9, 0.4, 0.35, 0.15, 0.8, 0.2];
+/** The root's place on a riff's ladder (see `rungs`), and its top. */
+const HOME = 2, TOP = 6;
+
+/** One bar of a riff: where it plays (the one, then the kick and the pushes), and a contour over the chord's rungs. */
+function riffOf(rng: Rng, kick: number[], density: number): RiffNote[] {
+  const count = Math.round(2.6 + density * 4 + rng());
+  const steps = [0];
+  while (steps.length < count) {
+    // three sixteenths in a row would leave no hole
+    const free = PUSH.map((w, s) => (steps.includes(s) || (steps.includes(s - 1) && (steps.includes(s - 2) || steps.includes(s + 1))) || (steps.includes(s + 1) && steps.includes(s + 2)) ? 0 : w * (kick.includes(s) ? 2.2 : 1)));
+    let left = rng() * free.reduce((a, b) => a + b, 0);
+    const s = free.findIndex((w) => w > 0 && (left -= w) <= 0);
+    if (s < 0) break;
+    steps.push(s);
+  }
+  steps.sort((a, b) => a - b);
+  const len = pick(rng, [1, 2, 2, 3]);
+  let rung = HOME, jump = 0;
+  return steps.map((at, i) => {
+    if (i) {
+      const was = rung;
+      // a leap is answered by a step back; else the line stays, steps, or now and then leaps
+      if (Math.abs(jump) > 1) rung -= Math.sign(jump);
+      else if (at === 8 && rng() < 0.5) rung = HOME;
+      else { const by = pick(rng, [0, 0, 1, 1, 2, 3]); rung += rung + by > TOP || (rung - by >= 0 && rng() < 0.45) ? -by : by; }
+      rung = clamp(rung, 0, TOP);
+      jump = rung - was;
+    }
+    return { at, rung, len: at === 0 ? Math.max(2, len) : len, slide: rng() < 0.15, up: rng() < 0.5, sure: rng() };
+  });
+}
+
 export function generateBass(o: GenOptions): GenHit[] {
   const rng = mulberry32(o.seed);
   const m = moodOf(o.mood);
@@ -649,7 +685,18 @@ export function generateBass(o: GenOptions): GenHit[] {
   const pal = new Set([...moodPalette(m.id, o.key), ...chords.flatMap((c) => c.pcs)]);
   const safe = (n: number, fallback: number) => (pal.has(pc(n)) && n >= range[0] && n <= range[1] ? n : fallback);
 
+  // One idea, not a new one in every bar: a bar rolls the same dice as the first, so its rhythm and contour come back on
+  // the chord it has. Eight bars leave for another idea in the third pair. The end of a pair may turn: its last beat and
+  // a half is its own, most often at the very end.
+  const turns = Array.from({ length: o.bars }, (_, b) => b % 2 === 1 && rng() < (b === o.bars - 1 ? 0.6 : 0.35));
+  let roll: Rng = rng;
+
   for (let bar = 0; bar < o.bars; bar++) {
+    const seed = o.seed ^ (o.bars >= 8 && bar % 8 >> 1 === 2 ? 0x2f6e2b1 : 0x71c9a35);
+    const idea = mulberry32(seed);
+    const own = mulberry32(o.seed ^ (0x4cf5ad4 + bar));
+    const on = (s: number) => { roll = turns[bar] && s >= 10 ? own : idea; };
+    on(0);
     const ch = chords[bar];
     const root = low(pedal ? o.key.root : ch.root);
     const next = chords[bar + 1] ?? chords[0];
@@ -661,61 +708,86 @@ export function generateBass(o: GenOptions): GenHit[] {
     const at = (s: number) => bar * 16 + s;
 
     if (shape === 'pulse') {
-      const on = groupOnsets(group);
+      const starts = groupOnsets(group);
       // eighths or sixteenths inside each group: denser settings fill the group
-      for (const [gi, start] of on.entries()) {
+      for (const [gi, start] of starts.entries()) {
         const size = group[gi];
         for (let s = start; s < start + size && s < 16; s += 2) {
+          on(s);
           const head = s === start;
-          if (!head && !chosen(rng, 0.55, o.density)) continue;
-          let n = head ? root : rng() < 0.6 ? root : pick(rng, [up, fifth]);
+          if (!head && !chosen(roll, 0.55, o.density)) continue;
+          let n = head ? root : roll() < 0.6 ? root : pick(roll, [up, fifth]);
           // the end of a group leans on a neighbour: a semitone above in anxious moods, a scale step otherwise
           const last = s + 2 >= start + size;
-          if (last && !head && rng() < 0.5) n = m.id === 'anxious' || m.id === 'obscure' ? safe(root + 1, stepIn(pool, root, 1)) : stepIn(pool, root, 1);
+          if (last && !head && roll() < 0.5) n = m.id === 'anxious' || m.id === 'obscure' ? safe(root + 1, stepIn(pool, root, 1)) : stepIn(pool, root, 1);
           const h: GenHit = { step: at(s), notes: [n], vel: vel(head), len: head ? Math.min(2, size) : 1 };
           if (head && expressive && gi === 0) h.accent = true;
-          if (!head && rng() < m.doubt) h.prob = r2(0.55 + rng() * 0.3);
+          if (!head && roll() < m.doubt) h.prob = r2(0.55 + roll() * 0.3);
           if (!head && m.feel) h.nudge = r2(m.feel);
           hits.push(h);
         }
       }
     } else if (shape === 'walk') {
       for (const s of [0, 4, 8, 12]) {
-        if (s && !chosen(rng, 0.75, o.density)) continue;
-        let n = s === 0 ? root : s === 8 ? pick(rng, [fifth, root, stepIn(pool, root, 2)]) : stepIn(pool, root, pick(rng, [1, 2, -1, 3]));
+        on(s);
+        if (s && !chosen(roll, 0.75, o.density)) continue;
+        let n = s === 0 ? root : s === 8 ? pick(roll, [fifth, root, stepIn(pool, root, 2)]) : stepIn(pool, root, pick(roll, [1, 2, -1, 3]));
         if (s === 12) {
           // lead into the next chord: a step (or a semitone, for darker moods) away from its root
-          const dir = rng() < 0.5 ? 1 : -1;
+          const dir = roll() < 0.5 ? 1 : -1;
           n = m.id === 'anxious' || m.id === 'obscure' ? safe(nextRoot + dir, stepIn(pool, nextRoot, dir)) : stepIn(pool, nextRoot, dir);
         }
         hits.push({ step: at(s), notes: [n], vel: vel(s === 0), len: s === 0 ? 3 : 4, ...(s && m.feel > 0 ? { nudge: r2(m.feel) } : {}) });
         // a passing eighth in front of the next beat
-        if (s < 12 && chosen(rng, 0.3, o.density)) {
-          const h: GenHit = { step: at(s + 3), notes: [stepIn(pool, n, rng() < 0.5 ? 1 : -1)], vel: vel(false), len: 1 };
-          if (expressive && rng() < 0.4) h.slide = true;
-          if (rng() < m.doubt) h.prob = 0.6;
+        if (s < 12 && chosen(roll, 0.3, o.density)) {
+          const h: GenHit = { step: at(s + 3), notes: [stepIn(pool, n, roll() < 0.5 ? 1 : -1)], vel: vel(false), len: 1 };
+          if (expressive && roll() < 0.4) h.slide = true;
+          if (roll() < m.doubt) h.prob = 0.6;
           hits.push(h);
         }
       }
+    } else if (shape === 'riff') {
+      // the same rungs over every chord: a fifth and a seventh under the root, the root, third, fifth, seventh, octave
+      const third = [3, 4].map((i) => pc(root + i)).find((p) => ch.pcs.includes(p)) ?? pc(stepIn(pool, root, 2));
+      const seventh = [10, 11, 9].map((i) => pc(root + i)).find((p) => ch.pcs.includes(p) || pal.has(p)) ?? pc(root + 10);
+      const above = (p: number) => safe(root + pc(p - root), root);
+      const below = (p: number) => safe(root - pc(root - p), above(p));
+      const rungs = [below(fifthPc), below(seventh), root, above(third), fifth, above(seventh), up];
+      const first = riffOf(mulberry32(seed), kick, o.density);
+      const line = turns[bar] ? [...first.filter((x) => x.at < 10), ...riffOf(own, kick, o.density).filter((x) => x.at >= 10)] : first;
+      line.forEach((x, i) => {
+        on(x.at);
+        const strong = x.at % 4 === 0;
+        const gap = (line[i + 1]?.at ?? 16) - x.at;
+        // the last note leans into a chord that changes
+        const lead = i === line.length - 1 && x.at >= 12 && next.root !== ch.root && !pedal;
+        const h: GenHit = { step: at(x.at), notes: [lead ? stepIn(pool, nextRoot, x.up ? 1 : -1) : rungs[x.rung]], vel: vel(strong), len: Math.min(gap, x.len) };
+        if (expressive && x.at === 0) h.accent = true;
+        if (expressive && x.slide && gap <= 3 && i < line.length - 1) { h.slide = true; h.len = gap; }
+        if (!strong && x.sure > 1 - m.doubt * 0.5) h.prob = 0.7;
+        if (!strong && m.feel) h.nudge = r2(m.feel);
+        hits.push(h);
+      });
     } else if (shape === 'drone') {
-      const holdsBar = bar > 0 && chords[bar - 1].root === ch.root && rng() < 0.6;
+      const holdsBar = bar > 0 && chords[bar - 1].root === ch.root && roll() < 0.6;
       if (!holdsBar) hits.push({ step: at(0), notes: [root], vel: vel(true), len: 16 });
       // a swell of the fifth, the tritone or the octave half-way, sometimes only on some passes
-      if (chosen(rng, 0.45, o.density)) {
-        const colour = m.id === 'obscure' || m.id === 'anxious' ? pick(rng, [root + 6, root + 1, fifth]) : pick(rng, [fifth, up]);
-        const h: GenHit = { step: at(pick(rng, [8, 10, 11])), notes: [safe(colour, fifth)], vel: vel(false), len: 6 };
-        if (rng() < m.doubt + 0.2) h.every = [2, 2];
-        if (expressive && rng() < 0.35) h.slide = true;
+      if (chosen(roll, 0.45, o.density)) {
+        const colour = m.id === 'obscure' || m.id === 'anxious' ? pick(roll, [root + 6, root + 1, fifth]) : pick(roll, [fifth, up]);
+        const h: GenHit = { step: at(pick(roll, [8, 10, 11])), notes: [safe(colour, fifth)], vel: vel(false), len: 6 };
+        if (roll() < m.doubt + 0.2) h.every = [2, 2];
+        if (expressive && roll() < 0.35) h.slide = true;
         hits.push(h);
       }
     } else {
       // with the kick: one note per kick, the last kick of the bar anticipates the next chord
       kick.forEach((s, i) => {
-        if (i && !chosen(rng, 0.85, o.density)) return;
+        on(s);
+        if (i && !chosen(roll, 0.85, o.density)) return;
         const lastOne = i === kick.length - 1 && s >= 10;
-        hits.push({ step: at(s), notes: [lastOne && rng() < 0.5 ? nextRoot : i % 2 && rng() < 0.4 ? up : root], vel: vel(i === 0), len: 2 });
+        hits.push({ step: at(s), notes: [lastOne && roll() < 0.5 ? nextRoot : i % 2 && roll() < 0.4 ? up : root], vel: vel(i === 0), len: 2 });
       });
-      if (chosen(rng, 0.4, o.density)) hits.push({ step: at(14 + (rng() < 0.5 ? 1 : 0)), notes: [nextRoot], vel: vel(false), len: 1, nudge: r2(m.feel) || undefined });
+      if (chosen(roll, 0.4, o.density)) hits.push({ step: at(14 + (roll() < 0.5 ? 1 : 0)), notes: [nextRoot], vel: vel(false), len: 1, nudge: r2(m.feel) || undefined });
     }
   }
   const out = fitLengths(hits, total);
