@@ -62,7 +62,7 @@ export interface SoundParams {
   tone: number; // 0..1 brightness (low-pass)
 }
 
-export type DeviceKind = 'eq8' | 'eq' | 'comp' | 'filter' | 'sat' | 'heat' | 'crush' | 'delay' | 'reverb' | 'chorus' | 'phaser' | 'width';
+export type DeviceKind = 'eq8' | 'eq' | 'comp' | 'filter' | 'sat' | 'heat' | 'crush' | 'delay' | 'reverb' | 'space' | 'chorus' | 'phaser' | 'width';
 
 /** One effect in a track's chain (see devices.ts for the parameters of each kind). */
 export interface Device {

@@ -1,5 +1,6 @@
 import { EQ_LABELS, EQ_START, EQ_TYPES, FLAT_Q } from './eq';
 import { tl } from './i18n.svelte';
+import { SPACE_START } from './space';
 import { type Device, type DeviceKind, MAX_DEVICES } from './model';
 
 export interface ParamDef {
@@ -115,6 +116,22 @@ export const DEVICE_DEFS: DeviceDef[] = [
     { key: 'bloomAmt', label: 'Tail bloom', min: -12, max: 12, step: 0.5, def: 0, unit: 'dB' },
     { ...MIX, def: 0.3 },
   ] },
+  { kind: 'space', name: 'Space', params: [
+    { key: 'mode', label: 'Reverb type', min: 0, max: 3, step: 1, def: SPACE_START.mode, options: ['Hall', 'Plate', 'Room', 'Cosmos'] },
+    { key: 'era', label: 'Era', min: 0, max: 2, step: 1, def: SPACE_START.era, options: ['70s', '80s', 'Now'] },
+    { key: 'decay', label: 'Tail', min: 0.3, max: 60, step: 0.1, def: SPACE_START.decay, unit: 's', log: true },
+    { key: 'size', label: 'Size', min: 0.3, max: 1.5, step: 0.01, def: SPACE_START.size, unit: '%' },
+    { key: 'predelay', label: 'Pre-delay', min: 0, max: 0.25, step: 0.005, def: SPACE_START.predelay, unit: 's' },
+    { key: 'mod', label: 'Movement', min: 0, max: 1, step: 0.01, def: SPACE_START.mod, unit: '%' },
+    { key: 'shimmer', label: 'Octave up', min: 0, max: 1, step: 0.01, def: SPACE_START.shimmer, unit: '%' },
+    { key: 'duck', label: 'Make way', min: 0, max: 1, step: 0.01, def: SPACE_START.duck, unit: '%' },
+    { key: 'bass', label: 'Length of lows', min: 0.3, max: 2.5, step: 0.05, def: SPACE_START.bass, unit: 'x' },
+    { key: 'damp', label: 'High damp', min: 600, max: 18000, step: 1, def: SPACE_START.damp, unit: 'Hz', log: true },
+    { key: 'lowcut', label: 'Low cut', min: 20, max: 1500, step: 1, def: SPACE_START.lowcut, unit: 'Hz', log: true },
+    { key: 'highcut', label: 'High cut', min: 1000, max: 18000, step: 1, def: SPACE_START.highcut, unit: 'Hz', log: true },
+    { key: 'freeze', label: 'Hold the tail', min: 0, max: 1, step: 1, def: SPACE_START.freeze, options: ['Off', 'On'] },
+    { ...MIX, def: SPACE_START.mix },
+  ] },
   { kind: 'chorus', name: 'Chorus', params: [
     { key: 'rate', label: 'Rate', min: 0.1, max: 8, step: 0.1, def: 1.5, unit: 'Hz' },
     { key: 'depth', label: 'Depth', min: 0, max: 1, step: 0.01, def: 0.5, unit: '%' },
@@ -203,7 +220,8 @@ export function formatParam(p: ParamDef, v: number): string {
     case '%': return `${Math.round(v * 100)}%`;
     case 'dB': return `${v > 0 ? '+' : ''}${Math.round(v * 10) / 10} dB`;
     case 'Hz': return v >= 1000 ? `${Math.round(v / 100) / 10} kHz` : `${Math.round(v * 10) / 10} Hz`;
-    case 's': return `${Math.round(v * 10) / 10} ${tl('s')}`;
+    case 's': if (p.max < 1) return `${Math.round(v * 1000)} ${tl('ms')}`;
+      return `${Math.round(v * 10) / 10} ${tl('s')}`;
     case 'ms': return `${Math.round(v)} ${tl('ms')}`;
     case 'x': return `${Math.round(v * 10) / 10}×`;
     default: return String(Math.round(v * 100) / 100);
@@ -224,7 +242,8 @@ export const SEND_DELAY_TIME = DELAY_TIMES.indexOf('8n.');
 export function chainTailSeconds(devices: Device[], bpm: number): number {
   let tail = 0;
   for (const d of devices) {
-    if (d.kind === 'reverb') tail = Math.max(tail, (d.params.decay ?? 0) + (d.params.predelay ?? 0));
+    if (d.kind === 'space' && d.params.freeze >= 0.5) tail = MAX_CHAIN_TAIL;
+    else if (d.kind === 'reverb' || d.kind === 'space') tail = Math.max(tail, (d.params.decay ?? 0) + (d.params.predelay ?? 0));
     else if (d.kind === 'delay') {
       const fb = Math.min(0.95, Math.max(0, d.params.feedback ?? 0));
       const t = delaySeconds(d.params.time ?? 0, bpm);

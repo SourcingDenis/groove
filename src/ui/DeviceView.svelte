@@ -7,6 +7,7 @@
   import { tl } from '../i18n.svelte';
   import { canAddDevice, DEVICE_DEFS, defOf, formatParam, fromSlider, toSlider } from '../devices';
   import { heatGain, heatPicture, HEATS, WARMTHS } from '../heat';
+  import { SPACE_PRESETS, SPACE_START } from '../space';
   import type { Device, DeviceKind, Track } from '../model';
   import type { Engine } from '../engine/engine';
   import type { Store } from '../store/store';
@@ -20,7 +21,11 @@
   let { track, index, store, engine }: Props = $props();
 
   /** devices with a colour × amount pad: the two parameters it moves */
-  const PADS: Partial<Record<DeviceKind, [string, string]>> = { delay: ['color', 'focus'], reverb: ['bloom', 'bloomAmt'] };
+  const PADS: Partial<Record<DeviceKind, [string, string]>> = { delay: ['color', 'focus'], reverb: ['bloom', 'bloomAmt'], space: ['size', 'decay'] };
+
+  /** a ready setting of Space, all of it but the Mix */
+  const spaceSet = (set: (typeof SPACE_PRESETS)[number]['set']) => { const { mix: _, ...all } = { ...SPACE_START, ...set }; return all; };
+  const isSet = (d: Device, set: Record<string, number>) => Object.entries(set).every(([k, v]) => Math.abs(d.params[k] - v) < 1e-6);
 
   /** what a drive does to one cycle of a loud tone; the classic saturator draws its own curve in the engine and shows none */
   function picture(d: Device): string {
@@ -61,13 +66,21 @@
         <div class="body"><EqPanel {engine} track={index} id={d.id} params={d.params} on={d.on} onSet={(set) => store.setDeviceParams(index, d.id, set)} /></div>
       {:else if open === d.id}
         <div class="body">
+          {#if d.kind === 'space'}
+            <div class="kinds" role="group" aria-label={tl('Presets')}>
+              {#each SPACE_PRESETS as x (x.id)}
+                {@const all = spaceSet(x.set)}
+                <button class:sel={isSet(d, all)} aria-pressed={isSet(d, all)} onclick={() => store.setDeviceParams(index, d.id, all)}>{tl(x.label)}</button>
+              {/each}
+            </div>
+          {/if}
           {#if PADS[d.kind]}
             {@const [kx, ky] = PADS[d.kind]!}
             {@const px = def.params.find((q) => q.key === kx)!}
             {@const py = def.params.find((q) => q.key === ky)!}
             <SpectralPad
               x={px} y={py} xv={d.params[kx]} yv={d.params[ky]}
-              onChange={(a, b) => { store.setDeviceParam(index, d.id, kx, a); store.setDeviceParam(index, d.id, ky, b); }}
+              onChange={(a, b) => store.setDeviceParams(index, d.id, { [kx]: a, [ky]: b })}
             />
           {/if}
           {#if picture(d)}

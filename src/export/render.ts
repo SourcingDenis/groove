@@ -3,6 +3,7 @@ import { Engine } from '../engine/engine';
 import { stemName, stemTracks } from './stems';
 import { arrBars, BAR_STEPS } from '../arrangement';
 import type { Project } from '../model';
+import { spaceTail } from '../space';
 import { Store } from '../store/store';
 import { removeTrack } from '../tracks';
 import { audioBufferToWav } from './wav';
@@ -94,7 +95,8 @@ export function renderOnly(project: Project, tracks: number[], opts: { sampleRat
 async function renderBuffer(p: Project, loopsIn?: number, { sampleRate = 44100, tail = TAIL_SECONDS } = {}): Promise<AudioBuffer> {
   p.mode = p.arr.length > 0 ? 'arrangement' : 'session';
   const loops = loopsIn ?? LOOPS_WITHOUT_ARR;
-  const duration = renderSeconds(p, loops) + tail;
+  const space = spaceTail(p);
+  const duration = renderSeconds(p, loops) + Math.max(tail, space);
 
   const buf = await Tone.Offline(async () => {
     const engine = new Engine(new Store(p), true);
@@ -104,7 +106,16 @@ async function renderBuffer(p: Project, loopsIn?: number, { sampleRate = 44100, 
     Tone.getTransport().stop(renderSeconds(p, loops));
   }, duration, 2, sampleRate);
 
-  return buf.get() as AudioBuffer;
+  const out = buf.get() as AudioBuffer;
+  // a tail longer than the file (a held one never ends) leaves quietly instead of being cut off
+  if (space > tail) {
+    const n = Math.round(space * 0.25 * out.sampleRate);
+    for (let c = 0; c < out.numberOfChannels; c++) {
+      const x = out.getChannelData(c);
+      for (let i = 0; i < n; i++) x[x.length - 1 - i] *= Math.sin((Math.PI / 2) * (i / n)) ** 2;
+    }
+  }
+  return out;
 }
 
 /** Decode a recorded container blob (webm/ogg/mp4) and re-encode it as WAV. */

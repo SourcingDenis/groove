@@ -164,7 +164,7 @@ export const sound = {
 
   effects: {
     title: 'Effects: every device and every knob',
-    summary: 'The effect chain of a track, all twelve devices, ready settings and an order that works.',
+    summary: 'The effect chain of a track, all thirteen devices, ready settings and an order that works.',
     keywords: 'fx plugin eq equalizer compressor filter saturator distortion bitcrusher delay echo reverb chorus phaser stereo width insert chain dub tape ping-pong',
     blocks: [
       art('chain'),
@@ -255,6 +255,22 @@ export const sound = {
         highcut: 'Lower is a darker, softer room.',
         bloom: 'The tone that is emphasised in the tail.',
         bloomAmt: 'How much it is raised, or, below zero, taken out.',
+        mix: '10–20% is a room, 50% is fog.',
+      }),
+      device('space', 'The big one: a reverb whose tail moves, can last a minute, climb in octaves or stand still for ever. The buttons on top are ready settings; the square changes size and length together. One on a track is enough: it works harder than the other devices.', {
+        mode: '**Hall** is wide and soft, **Plate** dense at once, **Room** small and near, **Cosmos** so large that its echoes grow into a cloud.',
+        era: 'How the machine sounds: **70s** is dark and wavering, **80s** warm, **Now** clean and open.',
+        decay: 'How long it rings. The level hardly changes with it, so go as far as you like.',
+        size: 'How far the walls are. A small room with a long tail sounds like metal, a large one with a short tail like a big quiet hall. Moving it bends the pitch.',
+        predelay: 'A pause before the room answers. 20–40 ms keeps a voice in front.',
+        mod: 'The tail drifts slightly out of tune, which makes it wide and alive. Little on a piano, a lot on pads.',
+        shimmer: 'The tail rises an octave with every turn, like a choir of strings. 30–50% with a long tail.',
+        duck: 'The reverb steps back while the track sounds and opens up in the gaps. A voice stays clear in a huge hall.',
+        bass: 'How much longer or shorter the lows ring than the rest. Below 1× keeps the mix clean, above it is warm.',
+        damp: 'Above this point the tail dies sooner. Lower is darker.',
+        lowcut: 'Removes lows from the reverb. 150–300 Hz almost always.',
+        highcut: 'Removes highs from the reverb.',
+        freeze: 'What rings now goes on without an end, and nothing new gets in. Play over it, or draw it as a curve in [Automation](automation).',
         mix: '10–20% is a room, 50% is fog.',
       }),
       h('Movement and width'),

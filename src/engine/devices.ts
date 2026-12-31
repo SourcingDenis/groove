@@ -4,7 +4,9 @@ import { bandsOf, nativeQ, stagesOf } from '../eq';
 import { HEAT_RANGE, HEATS, heatGain, heatMakeup, heatTable, WARMTHS, type Heat } from '../heat';
 import { crushCurve, softenCurve } from '../mixer';
 import type { Device } from '../model';
+import { SPACE_KEYS, SPACE_NODE } from '../space';
 import { barrier } from './barrier';
+import spaceUrl from './space.worklet.ts?worker&url';
 import { spaceFor } from './room';
 import { sideOf } from './strip';
 
@@ -142,9 +144,55 @@ function eqEight(): Core {
   };
 }
 
+/** Space: the reverb of spacetank.ts on the audio thread. Until its code has arrived there, only the dry sound is heard. */
+function bigSpace(first: Record<string, number>): Core {
+  const head = new Tone.Gain({ gain: 1 });
+  // both sides always, or a mono sound would come without its right half
+  const both = new Tone.Gain(1);
+  both.channelCount = 2;
+  both.channelCountMode = 'explicit';
+  const back = new Tone.Gain(1);
+  const mixer = new Tone.CrossFade(0);
+  head.connect(mixer.a);
+  head.connect(both);
+  back.connect(mixer.b);
+  const context = head.context;
+  let node: AudioWorkletNode | null = null;
+  let gone = false;
+  let now = first;
+  const sent = new Map<string, number>();
+  const send = (p: Record<string, number>, at?: number) => {
+    now = p;
+    if (!node) return;
+    for (const k of SPACE_KEYS) {
+      if (sent.get(k) === p[k]) continue;
+      sent.set(k, p[k]);
+      node.parameters.get(k)!.setValueAtTime(p[k], at ?? context.currentTime);
+    }
+    mixer.fade.rampTo(p.mix, RAMP, at);
+  };
+  const ready = context.addAudioWorkletModule(spaceUrl).then(() => {
+    if (gone) return;
+    node = context.createAudioWorkletNode(SPACE_NODE, { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit', parameterData: Object.fromEntries(SPACE_KEYS.map((k) => [k, now[k]])) });
+    for (const k of SPACE_KEYS) sent.set(k, now[k]);
+    Tone.connect(both, node);
+    Tone.connect(node, back);
+    send(now);
+  }).catch((e: unknown) => console.warn('Space needs a newer browser: only the dry sound is heard', e));
+  return {
+    head, tail: mixer, nodes: [head, both, back, mixer], ready, apply: send,
+    stop: () => {
+      gone = true;
+      node?.port.postMessage('end');
+      if (node) { Tone.disconnect(both, node); node.disconnect(); }
+    },
+  };
+}
+
 function core(d: Device): Core {
   switch (d.kind) {
     case 'eq8': return eqEight();
+    case 'space': return bigSpace(d.params);
     case 'eq': {
       const fx = new Tone.EQ3();
       return {
