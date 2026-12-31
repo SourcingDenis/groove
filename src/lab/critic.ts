@@ -301,6 +301,7 @@ export const TERM_LABELS: Record<string, string> = {
   settle: 'leaps that settle',
   peak: 'one clear high point',
   rhyme: 'bars that rhyme',
+  tuned: 'in tune',
   touch: 'a played touch',
   chordMove: 'chords that lead on',
   topline: 'a top line you can sing',
@@ -312,7 +313,7 @@ type Terms = Record<string, [score: number, weight: number]>;
  * What the ear adds to the hand-set terms. How the whole line flows weighs a little more than all of them together: they
  * say whether a part fits the scene and the settings, the ear says whether it is a phrase at all.
  */
-function earTerms(role: Role, f: Features): Terms {
+function earTerms(role: Role, f: Features, mood: MoodId): Terms {
   const ear = earScore(role, f);
   const e = (k: string) => f[heard(k)] ?? 0.5;
   if (role === 'chords') return { chordMove: [e('expect'), 8], topline: [e('topline'), 5], touch: [e('touch'), 2] };
@@ -321,10 +322,22 @@ function earTerms(role: Role, f: Features): Terms {
     phrase: [ear ?? 0.5, role === 'bells' ? 50 : 65],
     settle: [e('settle'), 3],
     peak: [e('peak'), role === 'bass' ? 0 : 3],
-    rhyme: [e('rhyme'), 3],
+    // a lead's and the bells' bars that rhyme are their motif (`ideaBack`)
+    rhyme: [e('rhyme'), role === 'bass' ? 3 : 0],
     touch: [e('touch'), 4],
+    // notes from outside the key are what the dark moods are made of
+    tuned: [e('tuned'), mood === 'obscure' || mood === 'anxious' ? 5 : 16],
   };
 }
+
+/**
+ * An idea that comes back at any height: its rhythm and contour (`ear.rhyme`), not only the same notes on the same steps.
+ * The same bar over and over is no development, unless the mood is made of it.
+ */
+const ideaBack = (f: Features, loops: boolean) => {
+  const copied = f.motif ?? 0;
+  return Math.min(sweet(f[heard('rhyme')] ?? 0.5, 0.1, 0.45, 1, 1.01), loops ? 1 : 1 - clamp((copied - 0.8) / 0.2, 0, 1));
+};
 
 /** How busy a mood likes a part, as a shift of the density target. */
 const BUSY: Record<string, number> = { anxious: 0.06, hypnotic: 0.02, nostalgic: 0, melancholy: -0.05, obscure: -0.03 };
@@ -392,7 +405,7 @@ function priorTerms(role: Role, f: Features, ctx: SceneContext, mood: MoodId, de
         leaps: [1 - clamp((f.leaps - (dark ? 0.25 : 0.15)) / 0.3, 0, 1), 5],
         span: [sweet(f.range, 0.1, 0.25, 0.6, 0.9), 4],
         variety: [hyp ? sweet(f.repeat, -0.01, 0.1, 0.7, 0.95) : sweet(f.repeat, -0.01, 0.05, 0.4, 0.7), 4],
-        motif: [sweet(f.motif, 0.05, hyp ? 0.5 : 0.25, hyp ? 1 : 0.8, 1.01), 7],
+        motif: [ideaBack(f, hyp), 10],
         ending: [f.ending, 5],
         mud: [1 - f.bassRoom, 5],
         lengths: [sweet(f.lenVar, 0.05, 0.2, 0.7, 1.01), 3],
@@ -411,7 +424,7 @@ function priorTerms(role: Role, f: Features, ctx: SceneContext, mood: MoodId, de
         register: [f.register, ctx.chords ? 10 : 0],
         flow: [sweet(f.movement, 0.05, 0.15, 0.6, 0.9), 3],
         span: [sweet(f.range, 0.05, 0.15, 0.55, 0.85), 3],
-        motif: [sweet(f.motif, 0.05, 0.3, 1, 1.01), 4],
+        motif: [ideaBack(f, true), 7],
         doubt: [sweet(f.uncertain, -0.01, 0.05, 0.4, 0.7), 2],
       };
     }
@@ -493,7 +506,7 @@ export interface Scored {
 export interface CriticContext { role: Role; ctx: SceneContext; key: Key; mood: MoodId; bars: number; density: number }
 
 export function scorePart(c: CriticContext, f: Features, taste?: PartTaste | null): Scored {
-  const terms = { ...priorTerms(c.role, f, c.ctx, c.mood, c.density), ...earTerms(c.role, f) };
+  const terms = { ...priorTerms(c.role, f, c.ctx, c.mood, c.density), ...earTerms(c.role, f, c.mood) };
   let sw = 0, w = 0;
   for (const [s, wt] of Object.values(terms)) { sw += s * wt; w += wt; }
   const prior = w ? sw / w : 0;

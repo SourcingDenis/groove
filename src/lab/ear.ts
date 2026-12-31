@@ -1,6 +1,7 @@
 import type { Key } from '../model';
 import type { Role, SceneContext } from './build';
 import type { DrumHits, GenHit } from './generate';
+import { SCALES } from '../notes';
 import { TABLE } from './corpus/table';
 
 /**
@@ -25,7 +26,7 @@ export interface EarTable {
   model: Partial<Record<Role, { w: Record<string, number>; mid: number; width: number }>>;
 }
 
-export const EAR_LINE = ['expect', 'place', 'settle', 'peak', 'turns', 'rhyme', 'fresh', 'close', 'touch', 'rhythm'] as const;
+export const EAR_LINE = ['expect', 'place', 'settle', 'peak', 'turns', 'rhyme', 'fresh', 'close', 'touch', 'rhythm', 'tuned'] as const;
 export const EAR_CHORDS = ['expect', 'topline', 'touch'] as const;
 export const EAR_BEAT = ['expect', 'rhyme', 'touch'] as const;
 
@@ -98,8 +99,28 @@ function rhyme(hits: GenHit[], line: number[], bars: number): number {
   return best.length ? mean(best) : 0;
 }
 
+/**
+ * In tune: 1, less for every wrong note. A note is wrong when neither the key nor the chord under it has it, the line has
+ * it only once (a colour that comes back is meant) and it does not lead on. One that slips by off the beat on its way to
+ * a neighbour hardly counts, one leant on before it moves counts half.
+ */
+export function tunedOf(hits: GenHit[], line: number[], roots: number[], ctx: SceneContext, key: Key): number {
+  // five and six notes are a choice out of the minor scale: the rest of it is not wrong
+  const steps = new Set([...SCALES[key.scale].steps, ...(key.scale === 'pentaMinor' || key.scale === 'blues' ? SCALES.minor.steps : [])]);
+  const times = new Map<number, number>();
+  for (const n of line) times.set(pc(n), (times.get(pc(n)) ?? 0) + 1);
+  const wrong = line.map((n, i) => {
+    if (steps.has(pc(n - key.root)) || times.get(pc(n))! > 1 || pc(n) === roots[i]) return 0;
+    if (ctx.chords?.[Math.floor(hits[i].step / 16) % ctx.chords.length]?.some((x) => pc(x) === pc(n))) return 0;
+    const by = i + 1 < line.length ? Math.abs(line[i + 1] - n) : 0;
+    if (by === 0 || by > 2) return 1;
+    return hits[i].len <= 2 && hits[i].step % 4 ? 0.2 : 0.5;
+  });
+  return clamp(1 - 0.6 * wrong.reduce<number>((a, b) => a + b, 0), 0, 1);
+}
+
 export function lineEar(hits: GenHit[], bass: boolean, ctx: SceneContext, key: Key, bars: number, t: EarTable = TABLE): Record<(typeof EAR_LINE)[number], number> {
-  if (hits.length < 2) return { expect: 0, place: 0, settle: 0.5, peak: 0, turns: 0, rhyme: 0, fresh: 0, close: 0, touch: 0.5, rhythm: 0.5 };
+  if (hits.length < 2) return { expect: 0, place: 0, settle: 0.5, peak: 0, turns: 0, rhyme: 0, fresh: 0, close: 0, touch: 0.5, rhythm: 0.5, tuned: 1 };
   const line = lineOf(hits, bass);
   const iv = line.slice(1).map((n, i) => n - line[i]);
   const moves = iv.map(moveOf);
@@ -130,6 +151,7 @@ export function lineEar(hits: GenHit[], bass: boolean, ctx: SceneContext, key: K
     close: last <= 2 ? 1 : last <= 4 ? 0.7 : 0.3,
     touch: touchOf(hits),
     rhythm: clamp(0.6 + mean(hits.map((h) => t.onset[bass ? 1 : 0][h.step % 16])) / 2.5, 0, 1),
+    tuned: tunedOf(hits, line, roots, ctx, key),
   };
 }
 

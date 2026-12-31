@@ -842,6 +842,7 @@ export const UK: Record<string, string> = {
   "Long held notes, a pedal, the odd fifth or tritone swelling under it.": "Довгі витримані ноти, органний пункт, під ним час від часу наростає квінта чи тритон.",
   "With the kick": "З бочкою",
   "Riff": "Риф",
+  "in tune": "жодної фальшивої ноти",
   "A short hook with holes in it that comes back in every bar, on the kick and off the beat.": "Короткий хук із паузами, що повертається в кожному такті: разом із бочкою та повз долю.",
   "Plays where the kick plays, and anticipates the next chord.": "Грає разом із бочкою й випереджає наступний акорд.",
   "Motif": "Мотив",

@@ -83,6 +83,43 @@ describe('critic: the prior hears what usually works', () => {
     expect(score('bass', [n(0, [33], 8), n(8, [33], 8), n(16, [29], 8), n(24, [29], 8)], ctx)).toBeGreaterThan(score('bass', [n(0, [34], 8), n(8, [34], 8), n(16, [30], 8), n(24, [30], 8)], ctx));
   });
 
+  it('a wrong note is heard; one that passes, comes back or belongs to the chord is not one', () => {
+    const line = (at: number, note: number, len = 2): GenHit[] => [69, 72, 76, 74, 72, 71, 69, 72].map((x, i) => n(i * 4, [i === at ? note : x], len));
+    const tuned = (h: GenHit[], ctx: SceneContext = { from: [] }) => partFeatures('lead', h, ctx, key, 2)['ear.tuned'];
+    expect(tuned(line(-1, 0))).toBe(1);
+    // C sharp on the way nowhere, and a last note that misses
+    expect(tuned(line(2, 73 + 5))).toBeLessThan(0.5);
+    expect(tuned(line(7, 73))).toBeLessThan(0.5);
+    // D sharp off the beat into E
+    expect(tuned([n(0, [69], 2), n(4, [72], 2), n(7, [75], 1), n(8, [76], 4)])).toBeGreaterThan(0.85);
+    // the same note twice is a colour; the chord under it may bring it
+    expect(tuned([...line(2, 78).slice(0, 5), n(20, [78], 2), n(24, [69], 2)])).toBe(1);
+    expect(tuned(line(2, 78), { chords: [[62, 66, 69]], from: ['chords'] })).toBe(1);
+    // the five notes of a pentatonic key do not make the rest of minor wrong
+    expect(partFeatures('lead', line(-1, 0), { from: [] }, { root: 9, scale: 'pentaMinor' }, 2)['ear.tuned']).toBe(1);
+  });
+
+  it('minds a note from outside the key less in the dark moods', () => {
+    const good = [69, 72, 76, 74, 72, 71, 69, 72].map((x, i) => n(i * 4, [x], 2));
+    const bad = good.map((h, i) => (i === 2 ? n(8, [78], 2) : h));
+    const cost = (m: MoodId) => { const s = (h: GenHit[]) => scorePart({ role: 'lead', ctx: { from: [] }, key, mood: m, bars: 2, density: 0.6 }, { ...partFeatures('lead', good, { from: [] }, key, 2), 'ear.tuned': partFeatures('lead', h, { from: [] }, key, 2)['ear.tuned'] }).score; return s(good) - s(bad); };
+    expect(cost('nostalgic')).toBeGreaterThan(0);
+    expect(cost('anxious')).toBeLessThan(cost('nostalgic') / 2);
+  });
+
+  it('an idea that comes back at another height is a motif, one bar copied over and over is not', () => {
+    const cell = [[0, 0], [3, 3], [6, 7], [10, 5]] as const;
+    const line = (up: number[]) => up.flatMap((u, b) => cell.map(([s, i]) => n(b * 16 + s, [69 + u + i], 2)));
+    const motif = (h: GenHit[], m: MoodId = 'nostalgic') => {
+      // what the term gives, seen by what the critic names: worst terms first
+      const s = scorePart({ role: 'lead', ctx: { from: [] }, key, mood: m, bars: 4, density: 0.6 }, partFeatures('lead', h, { from: [] }, key, 4));
+      return s.bad.includes('motif') ? 'bad' : 'fine';
+    };
+    expect(motif(line([0, -4, 3, 0]))).toBe('fine');
+    expect(motif(line([0, 0, 0, 0]))).toBe('bad');
+    expect(motif(line([0, 0, 0, 0]), 'hypnotic')).toBe('fine');
+  });
+
   it('a beat with a backbeat beats one without', () => {
     const kick = [0, 8, 16, 24].map((s) => n(s, []));
     const hat = Array.from({ length: 16 }, (_, i) => n(i * 2, [], 1, 0.5));
