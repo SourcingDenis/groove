@@ -4,6 +4,7 @@ import {
   emptyTaste, emptyTastes, FEATURES, judge, learn, likeness, loadLedger, loadTastes, partFeatures, rankPart, record, saveLedger, saveTastes,
   CLOSE, scorePart, settle, SETTLE_MS, signature, TERM_LABELS, tasteProbability, vecOf, type Part, type Source,
 } from '../src/lab/critic';
+import { earScore } from '../src/lab/ear';
 import type { DrumHits, GenHit, MoodId } from '../src/lab/generate';
 import { UK } from '../src/lang/uk';
 import { type Key } from '../src/model';
@@ -139,13 +140,12 @@ describe('critic: ranking', () => {
 
   it('every source has its share of six, the library no more than the rest leaves it', () => {
     const { lead: _, ...noLead } = full;
-    // the generator's bass is well behind the library's by the ear: one good enough is all that is asked of it
     const least: [Role, SceneContext, Partial<Record<Source, number>>][] = [
       ['beat', { from: [] }, { made: 2, library: 2 }],
       ['chords', { kick: [0, 6, 10], bassRoots: [9, 5], from: ['bass'] }, { made: 2, library: 2 }],
       ['lead', noLead, { made: 2, library: 2, walked: 2 }],
       ['bells', full, { made: 2, library: 2, walked: 2 }],
-      ['bass', { kick: [0, 6, 10], from: ['beat'] }, { library: 2, walked: 2 }],
+      ['bass', { kick: [0, 6, 10], from: ['beat'] }, { made: 2, library: 2, walked: 2 }],
     ];
     for (const [role, ctx, want] of least) for (const seed of [13, 5000, 77777]) {
       const r = rankPart(role, opts(seed), ctx, null, 120, 6);
@@ -153,6 +153,13 @@ describe('critic: ranking', () => {
       for (const [s, n] of Object.entries(want)) expect(r.filter((x) => x.source === s).length, `${role} ${seed} ${s}`).toBeGreaterThanOrEqual(n);
       expect(Math.min(...r.map((x) => x.scored.score)), role).toBeGreaterThan(Math.max(...r.map((x) => x.scored.score)) - 0.2);
     }
+  });
+
+  it('the generator’s own bass sounds like a phrase, near the library’s', () => {
+    // when every bar was made anew the ear gave it 0.45 on average, and the library's basses 0.7
+    const ears = (['nostalgic', 'hypnotic', 'melancholy', 'anxious', 'obscure'] as MoodId[]).flatMap((m) =>
+      Array.from({ length: 40 }, (_, i) => { const o = { ...opts(i * 7919 + 13), mood: m }; return earScore('bass', partFeatures('bass', buildPart('bass', o, full), full, key, 2))!; }));
+    expect(ears.reduce((a, b) => a + b, 0) / ears.length).toBeGreaterThan(0.58);
   });
 
   it('works in an empty scene too', () => {

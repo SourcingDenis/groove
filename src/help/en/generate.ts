@@ -82,6 +82,7 @@ export const generate = {
         pulse: 'The default for electronic music: it drives without asking for attention.',
         walk: 'House, soul, jazz. Needs chords that change.',
         drone: 'Ambient, or a breakdown where the drums are out.',
+        riff: 'Funk, hip-hop, house, trap: when the bass is the hook. The holes leave room for the kick and the voice.',
         kick: 'When the low end is muddy: kick and bass become one instrument.',
       }),
       h('Melody and bells'),
