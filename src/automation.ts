@@ -1,4 +1,4 @@
-import { DEVICE_DEFS, type ParamDef } from './devices';
+import { DEVICE_DEFS, groupOf, type ParamDef } from './devices';
 import { type Envelope, MACROS, type Pattern, type Track } from './model';
 
 export interface AutoParam {
@@ -29,7 +29,7 @@ export function paramList(track: Track): AutoParam[] {
   for (const d of track.devices) {
     const def = DEVICE_DEFS.find((x) => x.kind === d.kind)!;
     for (const p of def.params) {
-      out.push({ id: `d:${d.id}.${p.key}`, label: p.label, group: def.name, min: p.min, max: p.max, step: p.step, log: p.log, unit: p.unit, options: p.options });
+      out.push({ id: `d:${d.id}.${p.key}`, label: p.label, group: groupOf(def, p), min: p.min, max: p.max, step: p.step, log: p.log, unit: p.unit, options: p.options });
     }
   }
   return out;

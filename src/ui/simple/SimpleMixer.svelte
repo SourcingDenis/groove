@@ -6,6 +6,7 @@
   import { dbToFader, faderToDb, formatDb, snapDb, FADER_MIN } from '../../mixer';
   import { atLevel, balanceOf, columnMuted, columnSolo, columnVol, type Column } from '../../simple';
   import type { Store } from '../../store/store';
+  import EqSheet from '../EqSheet.svelte';
   import PumpPanel from '../PumpPanel.svelte';
   import Sheet from '../Sheet.svelte';
   import KindIcon from './KindIcon.svelte';
@@ -19,6 +20,9 @@
 
   let pumping = $state(false);
   let checking = $state(false);
+  /** the track whose EQ is open */
+  let eq = $state<number | null>(null);
+  const hasEq = (c: Column) => c.tracks.some((t) => project.tracks[t].devices.some((d) => d.kind === 'eq8' && d.on));
 
   // meters
   let levels = $state<number[]>([]);
@@ -101,6 +105,7 @@
         <div class="msrow">
           <button class="ms" class:on={muted} aria-pressed={muted} onclick={() => mute(c)} aria-label={tl('Mute {name}', { name: name(c) })}>M</button>
           <button class="ms" class:on={columnSolo(project, c)} aria-pressed={columnSolo(project, c)} onclick={() => solo(c)} aria-label={tl('Solo {name}', { name: name(c) })}>S</button>
+          <button class="eq" class:used={hasEq(c)} onclick={() => (eq = c.tracks[0])} aria-label={tl('EQ {name}', { name: name(c) })}>EQ</button>
         </div>
         <div
           class="fader"
@@ -131,6 +136,7 @@
     <button class="more" onclick={() => (pumping = true)}>{tl('Sidechain')} ›</button>
     <button class="more" onclick={onMore}>{tl('Pan, sends, sidechain, master, analyser')} ›</button>
   </div>
+  {#if eq !== null && project.tracks[eq]}<EqSheet {project} {store} {engine} track={eq} onTrack={(t) => (eq = t)} onClose={() => (eq = null)} />{/if}
   {#if checking}<Sheet title={tl('What is missing')} onClose={() => (checking = false)}><Balance {project} {store} /></Sheet>{/if}
   {#if pumping}<Sheet title={tl('Sidechain')} onClose={() => (pumping = false)}><PumpPanel {project} {store} {engine} /></Sheet>{/if}
 </div>
@@ -143,9 +149,11 @@
   .many .col { flex-basis: clamp(88px, calc(100% / 3.6), 128px); }
   .head { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 4px 2px; background: var(--surface-1); }
   .head small { font-size: var(--fs-caption); color: var(--text-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .msrow { flex: 0 0 auto; display: flex; gap: 1px; border-top: 1px solid var(--surface-0); }
+  .msrow { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 1px; border-top: 1px solid var(--surface-0); }
   .ms { flex: 1 1 0; min-width: 0; min-height: 48px; padding: 0; border: 0; border-radius: 0; background: var(--surface-1); color: var(--text-2); font-size: var(--fs-title); font-weight: 700; }
   .ms.on { background: var(--on); color: var(--on-text); }
+  .eq { flex: 1 0 100%; min-width: 0; min-height: 44px; padding: 0; border: 0; border-top: 1px solid var(--surface-0); border-radius: 0; background: var(--surface-1); color: var(--text-2); font-size: var(--fs-label); font-weight: 600; }
+  .eq.used { color: var(--c); box-shadow: inset 0 -3px 0 var(--c); }
   .fader { position: relative; flex: 1 1 auto; min-height: 160px; background: var(--surface-2); border-top: 1px solid var(--surface-0); touch-action: pan-x; overflow: hidden; cursor: ns-resize; }
   .fader:focus-visible { outline-offset: -2px; }
   .fill { position: absolute; left: 0; right: 0; bottom: 0; background: color-mix(in srgb, var(--c) 75%, var(--surface-1)); }
@@ -157,12 +165,17 @@
   /* white on a dark pill: legible over the fill, over the empty track and in both themes */
   .db { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 2px 8px; border-radius: 999px; background: rgba(0, 0, 0, .72); color: #fff; white-space: nowrap; font-family: var(--mono); font-size: var(--fs-caption); letter-spacing: -.02em; pointer-events: none; }
   @media (max-width: 359px) { .db { padding: 2px 5px; } }
-  .extra { flex: 0 0 auto; display: flex; flex-direction: column; }
+  /* the two short ones share a row: the faders need the height */
+  .extra { flex: 0 0 auto; display: grid; grid-template-columns: 1fr 1fr; }
+  .more:first-child, .more:last-child { grid-column: 1 / -1; }
+  .more:nth-child(3) { border-left: 1px solid var(--surface-0); }
   .auto { font-weight: 600; }
   .more { flex: 0 0 auto; min-height: 44px; border: 0; border-radius: 0; border-top: 1px solid var(--surface-0); background: var(--surface-1); color: var(--text-2); }
   /* sideways the three keys share a row and the faders get the height */
   @media (orientation: landscape) and (max-height: 500px) {
-    .extra { flex-direction: row; }
+    .extra { display: flex; }
+    .msrow { flex-wrap: nowrap; }
+    .eq { flex: 1 1 0; min-height: 48px; border-top: 0; }
     .more { flex: 1 1 0; min-width: 0; padding: 0 6px; line-height: 1.15; font-size: var(--fs-label); }
     .head { flex-direction: row; justify-content: center; gap: 6px; padding: 4px; }
     .fader { min-height: 96px; }

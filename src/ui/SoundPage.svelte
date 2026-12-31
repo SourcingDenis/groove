@@ -225,7 +225,7 @@
     </details>
   {/if}
 
-  <DeviceView {track} index={selected} {store} />
+  <DeviceView {track} index={selected} {store} {engine} />
   <LfoView {track} index={selected} {store} />
 </section>
 

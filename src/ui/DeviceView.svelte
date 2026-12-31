@@ -2,19 +2,22 @@
   import Help from './Help.svelte';
   import { notifyUndo } from './toast.svelte';
   import Icon from './Icon.svelte';
+  import EqPanel from './EqPanel.svelte';
   import SpectralPad from './SpectralPad.svelte';
   import { tl } from '../i18n.svelte';
   import { canAddDevice, DEVICE_DEFS, defOf, formatParam, fromSlider, toSlider } from '../devices';
   import { heatGain, heatPicture, HEATS, WARMTHS } from '../heat';
   import type { Device, DeviceKind, Track } from '../model';
+  import type { Engine } from '../engine/engine';
   import type { Store } from '../store/store';
 
   interface Props {
     track: Track;
     index: number;
     store: Store;
+    engine: Engine;
   }
-  let { track, index, store }: Props = $props();
+  let { track, index, store, engine }: Props = $props();
 
   /** devices with a colour × amount pad: the two parameters it moves */
   const PADS: Partial<Record<DeviceKind, [string, string]>> = { delay: ['color', 'focus'], reverb: ['bloom', 'bloomAmt'] };
@@ -54,7 +57,9 @@
         <button aria-label={`${def.name}: ${tl('later')}`} disabled={k === track.devices.length - 1} onclick={() => store.moveDevice(index, d.id, 1)}><Icon name="down" /></button>
         <button class="danger" aria-label={tl('Delete {name}', { name: def.name })} onclick={() => { store.removeDevice(index, d.id); notifyUndo(tl('{name} removed', { name: def.name }), store); }}><Icon name="close" /></button>
       </div>
-      {#if open === d.id}
+      {#if open === d.id && d.kind === 'eq8'}
+        <div class="body"><EqPanel {engine} track={index} id={d.id} params={d.params} on={d.on} onSet={(set) => store.setDeviceParams(index, d.id, set)} /></div>
+      {:else if open === d.id}
         <div class="body">
           {#if PADS[d.kind]}
             {@const [kx, ky] = PADS[d.kind]!}

@@ -1,5 +1,6 @@
 <script lang="ts">
   import Help from './Help.svelte';
+  import EqSheet from './EqSheet.svelte';
   import PumpPanel from './PumpPanel.svelte';
   import Sheet from './Sheet.svelte';
   import { PUMP_SHAPES, shapeId } from '../pump';
@@ -19,6 +20,9 @@
 
   let { project, store, engine, playing, selTrack = -1, onTrack, onFill }: { project: Project; store: Store; engine: Engine; playing: boolean; /** the track the keys act on */ selTrack?: number; onTrack?: (track: number) => void; onFill?: (track: number, scene: number) => void } = $props();
   let pumping = $state(false);
+  /** the track whose EQ is open */
+  let eq = $state<number | null>(null);
+  const hasEq = (i: number) => project.tracks[i].devices.some((d) => d.kind === 'eq8' && d.on);
 
   let levels = $state<number[]>([]);
   let master = $state({ level: 0, reduction: 0 });
@@ -93,6 +97,7 @@
           <button class="m" class:on={t.muted} onclick={() => store.toggleMute(i)} aria-pressed={t.muted} aria-label={`Mute ${t.name}`}>M</button>
           <button class="s" class:on={t.solo} onclick={() => store.toggleSolo(i)} aria-pressed={t.solo} aria-label={`Solo ${t.name}`}>S</button>
         </div>
+        <button class="eq" class:used={hasEq(i)} aria-label={tl('EQ {name}', { name: t.name })} onclick={() => (eq = i)}>EQ</button>
         <label class="knob"><span><b>{tl('Pan')}</b> {pan(t.pan)}</span><input class="mid" type="range" min="-1" max="1" step="0.05" value={t.pan} data-reset="0" aria-label={tl('Pan {name}', { name: t.name })} oninput={(e) => store.setMix(i, 'pan', +e.currentTarget.value)} /></label>
         <label class="knob"><span><b>{tl('Delay')}</b> {pct(t.sendA)}</span><input type="range" min="0" max="1" step="0.01" value={t.sendA} data-reset={START[t.kind].a} aria-label={tl('Delay {name}', { name: t.name })} oninput={(e) => store.setMix(i, 'sendA', +e.currentTarget.value)} /></label>
         <label class="knob"><span><b>{tl('Reverb')}</b> {pct(t.sendB)}</span><input type="range" min="0" max="1" step="0.01" value={t.sendB} data-reset={START[t.kind].b} aria-label={tl('Reverb {name}', { name: t.name })} oninput={(e) => store.setMix(i, 'sendB', +e.currentTarget.value)} /></label>
@@ -109,6 +114,8 @@
       {@render peak(peaks[project.tracks.length], 'Master')}
       <Fader height={dense ? 'fill' : 200} peak={peaks[project.tracks.length]?.line} label={tl('Master volume')} value={project.master} level={master.level} onChange={(v) => store.setMaster(v)} />
       <button class="db" aria-label={tl('Master: reset to 0 dB')} onclick={() => store.setMaster(0)}>{formatDb(project.master)}</button>
+      <!-- level with the EQ keys of the tracks -->
+      <div class="eq" aria-hidden="true"></div>
       <div class="gr" aria-label={tl('Compressor gain reduction')}>GR {master.reduction.toFixed(1)}</div>
       <div class="knob"><button class="glue" class:on={project.glue} aria-pressed={!!project.glue} title={tl('Warmth, mono lows and a room reverb for the whole mix')} onclick={() => store.setGlue(!project.glue)}>{tl('Glue')}</button></div>
       {#if dense}
@@ -126,6 +133,7 @@
   {/if}
   <button class="curve" onclick={() => (pumping = true)}>{tl('Sidechain curve')} · {project.pump ? tl(PUMP_SHAPES.find((s) => s.id === shapeId(project.pump))?.label ?? 'Drawn') : tl('Plain')} ›</button>
   {#if pumping}<Sheet title={tl('Sidechain')} onClose={() => (pumping = false)}><PumpPanel {project} {store} {engine} /></Sheet>{/if}
+  {#if eq !== null && project.tracks[eq]}<EqSheet {project} {store} {engine} track={eq} onTrack={(t) => (eq = t)} onClose={() => (eq = null)} />{/if}
   <Help article="mixer" text={tl('The number over a fader is its highest peak in dB: tap it to start over. Double-click a fader, or tap the number under it, to return it to 0 dB. Double-click a slider for its default; hold Shift for fine moves.')} />
 </section>
 
@@ -147,6 +155,9 @@
   .ms button { min-width: 0; padding: 0; }
   /* a phone column is too narrow for two 44px buttons side by side */
   @media (max-width: 759px) { .ms { grid-template-columns: 1fr; } }
+  .eq { min-width: 0; min-height: var(--ctl); padding: 0; }
+  /* a lit key is a switch; this one opens a window, so an EQ at work shows as a line in the track's colour */
+  .eq.used { box-shadow: inset 0 -3px 0 var(--c); }
   .glue { min-width: 0; padding: 0; font-size: var(--fs-label); overflow: hidden; text-overflow: ellipsis; }
   .knob { display: flex; flex-direction: column; height: 76px; min-width: 0; }
   .knob span { font-size: var(--fs-label); line-height: 16px; text-align: center; color: var(--text-2); white-space: nowrap; overflow: hidden; }

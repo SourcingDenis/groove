@@ -1,5 +1,6 @@
 import * as Tone from 'tone';
 import { delaySeconds, FILTER_TYPES } from '../devices';
+import { bandsOf, nativeQ, stagesOf } from '../eq';
 import { HEAT_RANGE, HEATS, heatGain, heatMakeup, heatTable, WARMTHS, type Heat } from '../heat';
 import { crushCurve, softenCurve } from '../mixer';
 import type { Device } from '../model';
@@ -81,8 +82,69 @@ function straight() {
   return { into, line, nodes: [into, line] as Tone.ToneAudioNode[] };
 }
 
+/**
+ * EQ Eight. Only the bands that are on have filters. A knob moves them in place; another lineup (a band switched,
+ * another shape) is built beside the old one and faded in, because a filter that changes its kind clicks.
+ */
+function eqEight(): Core {
+  const head = new Tone.Gain(1);
+  const tail = new Tone.Gain(1);
+  interface Row { key: string; filters: Tone.BiquadFilter[]; set: string[]; gate: Tone.Gain; timer?: number }
+  const rows = new Map<string, Row>();
+  let now: Row | null = null;
+  const drop = (r: Row) => {
+    rows.delete(r.key);
+    [...r.filters, r.gate].forEach((n) => n.dispose());
+  };
+  return {
+    head, tail, nodes: [head, tail],
+    apply: (p, at) => {
+      const context = head.context;
+      const bands = bandsOf(p).filter((b) => b.on);
+      const stages = bands.flatMap(stagesOf);
+      const key = bands.map((b) => `${b.n}${b.type}`).join();
+      const sets = stages.map((s) => `${s.freq}:${s.gain}:${s.q}`);
+      const old = now;
+      let row = rows.get(key);
+      if (row) {
+        const { filters, set } = row;
+        stages.forEach((s, i) => {
+          if (set[i] === sets[i]) return;
+          set[i] = sets[i];
+          filters[i].frequency.rampTo(s.freq, RAMP, at);
+          // decibels cross zero: only a straight line can
+          filters[i].gain.linearRampTo(s.gain, RAMP, at);
+          filters[i].Q.linearRampTo(nativeQ(s), RAMP, at);
+        });
+      } else {
+        const filters = stages.map((s) => new Tone.BiquadFilter({ context, type: s.type, frequency: s.freq, Q: nativeQ(s), gain: s.gain }));
+        row = { key, filters, set: sets, gate: new Tone.Gain({ context, gain: old ? 0 : 1 }) };
+        head.chain(...filters, row.gate, tail);
+        rows.set(key, row);
+      }
+      if (old && old !== row) {
+        if (row.timer !== undefined) context.clearTimeout(row.timer);
+        row.timer = undefined;
+        row.gate.gain.linearRampTo(1, RAMP, at);
+        old.gate.gain.linearRampTo(0, RAMP, at);
+        // an export plans the whole song before it renders any of it: nothing is freed until it ends
+        if (!(context instanceof Tone.OfflineContext)) old.timer = context.setTimeout(() => drop(old), (at === undefined ? 0 : Math.max(0, at - context.currentTime)) + 0.3);
+      }
+      now = row;
+      tail.gain.rampTo(Tone.dbToGain(p.out), RAMP, at);
+    },
+    stop: () => {
+      for (const r of [...rows.values()]) {
+        if (r.timer !== undefined) head.context.clearTimeout(r.timer);
+        drop(r);
+      }
+    },
+  };
+}
+
 function core(d: Device): Core {
   switch (d.kind) {
+    case 'eq8': return eqEight();
     case 'eq': {
       const fx = new Tone.EQ3();
       return {

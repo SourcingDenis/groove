@@ -694,6 +694,31 @@ export class Engine {
     this.trace = undefined;
   }
 
+  /**
+   * The spectrum (dB) after one effect of a track, or, with no id, after all of them. It follows a chain that is
+   * rebuilt; `stop` when nobody looks any more.
+   */
+  spectrumOf(track: number, id: string | null): { read(): { bins: Float32Array; hz: number } | null; stop(): void } {
+    let from: Tone.ToneAudioNode | undefined;
+    let tap: Tone.Analyser | undefined;
+    const stop = () => { tap?.dispose(); tap = from = undefined; };
+    return {
+      stop,
+      read: () => {
+        const chain = this.built ? this.chains[track] : undefined;
+        const node = chain && (id ? chain.devices[chain.ids.indexOf(id)]?.output : chain.devices.at(-1)?.output ?? chain.entry);
+        if (!node) { stop(); return null; }
+        if (node !== from) {
+          stop();
+          tap = new Tone.Analyser({ context: node.context, type: 'fft', size: 2048, smoothing: 0.8 });
+          node.connect(tap);
+          from = node;
+        }
+        return { bins: tap!.getValue() as Float32Array, hz: node.context.sampleRate };
+      },
+    };
+  }
+
   /** FFT bins in dB (64), or null before the graph exists. */
   bins(): Float32Array | null {
     return this.analyser ? (this.analyser.getValue() as Float32Array) : null;

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tl } from '../../i18n.svelte';
-  import { DEVICE_DEFS, formatParam, type ParamDef } from '../../devices';
+  import { DEVICE_DEFS, explained, formatParam, type ParamDef } from '../../devices';
   import type { ArticleMeta } from '../../help';
   import { optionsOf } from '../../help/sets';
   import { labelOf } from '../../help/text';
@@ -77,9 +77,9 @@
         <h3>{def.name}</h3>
         <p><HelpText text={b.lead} {go} /></p>
         <dl class="rows">
-          {#each def.params as q (q.key)}
+          {#each explained(def) as q (q.key)}
             <div>
-              <dt>{tl(q.label)}<small>{range(q)}<br />{tl('at the start: {v}', { v: start(q) })}</small></dt>
+              <dt>{tl(q.label)}<small>{range(q)}{#if !q.band}<br />{tl('at the start: {v}', { v: start(q) })}{/if}</small></dt>
               <dd><HelpText text={b.notes[q.key] ?? ''} {go} /></dd>
             </div>
           {/each}

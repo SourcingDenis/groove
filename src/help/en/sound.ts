@@ -164,7 +164,7 @@ export const sound = {
 
   effects: {
     title: 'Effects: every device and every knob',
-    summary: 'The effect chain of a track, all eleven devices, ready settings and an order that works.',
+    summary: 'The effect chain of a track, all twelve devices, ready settings and an order that works.',
     keywords: 'fx plugin eq equalizer compressor filter saturator distortion bitcrusher delay echo reverb chorus phaser stereo width insert chain dub tape ping-pong',
     blocks: [
       art('chain'),
@@ -183,7 +183,15 @@ export const sound = {
       h('An order that works'),
       p('EQ or Filter → Compressor → Saturator, Analog drive or Bitcrusher → Chorus or Phaser → Delay → Reverb → Stereo width. First clean up, then add colour, then space. Breaking the order is an effect too: a filter **after** the reverb closes the whole room.'),
       h('Tone and level'),
-      device('eq', 'Three bands: turn the low, the middle and the high part of a sound up or down. Cutting usually helps more than boosting.', {
+      device('eq8', 'The main equalizer: eight bands on one curve, with the live spectrum of the track behind it. Drag a numbered handle: sideways is the frequency, up and down the gain (for a cut or a notch, the resonance). A double click or tap on a handle switches it on or off, the mouse wheel changes the resonance. On a new EQ handle 1 is a low cut and handle 8 a high cut, both off. The **EQ** button of a track in the mixer opens it too.', {
+        on1: 'Each of the eight is switched by itself. One that is off costs nothing.',
+        type1: '**Low cut** and **High cut** take away everything beyond the point, at 12 or 48 dB per octave. A **shelf** turns a whole end up or down, a **Peak** lifts or dips one place, a **Notch** cuts out a thin slice.',
+        freq1: 'Low cut: 80–150 Hz on everything but the kick and the bass. To find an ugly tone, lift a narrow peak, sweep until it is worst, then dip it there.',
+        gain1: '2–4 dB is plenty in most cases. Cuts and notches have no gain.',
+        q1: 'Narrow for repairs, wide for colour. On a cut it lifts the edge: 0.7× is flat. Shelves have one slope.',
+        out: 'Gives back what the bands took, or takes what they added. Compare at equal loudness.',
+      }),
+      device('eq', 'The simple one, three bands: turn the low, the middle and the high part of a sound up or down. Cutting usually helps more than boosting.', {
         low: 'Take it down on everything except the kick and the bass. This one move cleans up a mix.',
         mid: 'Mud lives here, and so does the voice. −3 dB on chords makes room for a lead.',
         high: 'Air and sharpness. Up on a dull hat, down on a harsh lead.',

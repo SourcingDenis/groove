@@ -1,3 +1,4 @@
+import { EQ_LABELS, EQ_START, EQ_TYPES, FLAT_Q } from './eq';
 import { tl } from './i18n.svelte';
 import { type Device, type DeviceKind, MAX_DEVICES } from './model';
 
@@ -16,6 +17,8 @@ export interface ParamDef {
   log?: boolean;
   /** a stepped choice instead of a number: value is the index */
   options?: string[];
+  /** one of several alike bands (EQ Eight), counted from 1: lists group its settings under this number */
+  band?: number;
 }
 
 export interface DeviceDef {
@@ -30,6 +33,19 @@ export const FILTER_TYPES = ['lowpass', 'highpass', 'bandpass'] as const;
 export const DELAY_TIMES = ['16n', '8n', '8n.', '4n', '4n.', '2n'] as const;
 
 export const DEVICE_DEFS: DeviceDef[] = [
+  { kind: 'eq8', name: 'EQ Eight', params: [
+    ...EQ_START.flatMap((b, i): ParamDef[] => {
+      const band = i + 1;
+      return [
+        { band, key: `on${band}`, label: 'Band', min: 0, max: 1, step: 1, def: b.on ? 1 : 0, options: ['Off', 'On'] },
+        { band, key: `type${band}`, label: 'Shape', min: 0, max: EQ_TYPES.length - 1, step: 1, def: EQ_TYPES.indexOf(b.type), options: EQ_LABELS },
+        { band, key: `freq${band}`, label: 'Frequency', min: 20, max: 20000, step: 1, def: b.freq, unit: 'Hz', log: true },
+        { band, key: `gain${band}`, label: 'Gain', min: -15, max: 15, step: 0.1, def: 0, unit: 'dB' },
+        { band, key: `q${band}`, label: 'Resonance', min: 0.1, max: 18, step: 0.01, def: FLAT_Q, unit: 'x', log: true },
+      ];
+    }),
+    { key: 'out', label: 'Level', min: -12, max: 12, step: 0.1, def: 0, unit: 'dB' },
+  ] },
   { kind: 'eq', name: 'EQ Three', params: [
     { key: 'low', label: 'Low', min: -12, max: 12, step: 0.5, def: 0, unit: 'dB' },
     { key: 'mid', label: 'Mid', min: -12, max: 12, step: 0.5, def: 0, unit: 'dB' },
@@ -117,6 +133,11 @@ export const DEVICE_DEFS: DeviceDef[] = [
     { key: 'mono', label: 'Mono below', min: 20, max: 500, step: 1, def: 150, unit: 'Hz', log: true },
   ] },
 ];
+
+/** The settings an article explains: of several alike bands, the first stands for all. */
+export const explained = (def: DeviceDef): ParamDef[] => def.params.filter((p) => !p.band || p.band === 1);
+/** A device's name in a list of settings, with the band. */
+export const groupOf = (def: DeviceDef, p: ParamDef) => (p.band ? `${def.name} · ${p.band}` : def.name);
 
 export const defOf = (kind: DeviceKind): DeviceDef => DEVICE_DEFS.find((d) => d.kind === kind)!;
 
