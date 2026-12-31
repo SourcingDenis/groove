@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { CLIP_COLORS } from '../src/model';
 import { densityFor } from '../src/ui/layout';
 import { NOW, TEXT, TRACK_COLORS } from '../src/visual/palette';
 
@@ -46,7 +47,7 @@ const apart = (a: string, b: string, eye = 'any') => {
   return Math.hypot(...x.map((v, i) => v - y[i]));
 };
 
-const TRACKS = Array.from({ length: 8 }, (_, i) => `track-${i}`);
+const TRACKS = Array.from({ length: CLIP_COLORS }, (_, i) => `track-${i}`);
 
 for (const theme of ['dark', 'light']) {
   describe(`${theme} theme`, () => {

@@ -5,13 +5,14 @@
   import { untrack } from 'svelte';
   import { trackIdeas, type TrackIdea } from '../trackideas';
   import Popover from './Popover.svelte';
+  import ClipPicture from './ClipPicture.svelte';
+  import { clipLen, columns, isDrum, timeline, type Thumb } from '../simple';
   import { doublePress } from './range';
   import { keysFree, usesArrows } from './keys';
   import { copyDrag, feel } from './feel.svelte';
   import { isDesktop } from './layout.svelte';
-  import { densityFor } from './layout';
   import { tl } from '../i18n.svelte';
-  import type { ArrBlock, Project } from '../model';
+  import { CLIP_COLORS, type ArrBlock, type Project } from '../model';
   import type { Store } from '../store/store';
   import type { Engine, PlayPosition } from '../engine/engine';
   import { arrBars, blockAt, blockEnd, clipBar, clipBars, loopBetween, MAX_BARS, skeleton, validLoop, type FormId } from '../arrangement';
@@ -56,6 +57,25 @@
   const selBlock = $derived(sel ? arr.find((b) => b.track === sel!.track && b.start === sel!.start) : undefined);
   const nowBar = $derived(playing && project.mode === 'arrangement' ? pos.bar : -1);
   const scene = (i: number) => `${i + 1} · ${project.patterns[i]?.name ?? ''}`;
+
+  // --- the notes of every block, its clip repeated along it ---
+  const cols1 = $derived(columns(project));
+  /** a clip is drawn once, however many blocks play it */
+  const drawn = $derived.by(() => {
+    const out = new Map<string, { len: number; notes: Thumb[] }>();
+    for (const b of arr) {
+      const id = `${b.track}:${b.scene}`;
+      const c = cols1[b.track];
+      if (c && !out.has(id)) out.set(id, { len: clipLen(project, c, b.scene), notes: timeline(project, c, b.scene) });
+    }
+    return out;
+  });
+  function pictures(b: ArrBlock) {
+    const { len, notes } = drawn.get(`${b.track}:${b.scene}`) ?? { len: 16, notes: [] };
+    const steps = b.bars * 16;
+    const skip = ((b.from ?? 0) * 16) % len;
+    return { len, notes, steps, skip, times: notes.length ? Math.ceil((skip + steps) / len) : 0 };
+  }
 
   // --- the cut: the bar clicked last, in a block or on the numbers; Ctrl+E splits the block there ---
   let cutBar = $state<number | null>(null);
@@ -160,9 +180,8 @@
   }
 
   // --- dragging the selected block: the body moves it, the last bar's right edge stretches it ---
-  const CELL = $derived((densityFor(isDesktop()) === 'pointer' ? 24 : 44) + 1); // --ctl cell + 1 px gap
   const EDGE = 14;
-  let drag = $state<{ track: number; start: number; bars: number; x0: number; resize: boolean; d: number; id: number; copy: boolean } | null>(null);
+  let drag = $state<{ track: number; start: number; bars: number; x0: number; /** px from one bar to the next */ bar: number; resize: boolean; d: number; id: number; copy: boolean } | null>(null);
   let dragged = false;
   const ghost = $derived.by(() => {
     if (!drag || !drag.d) return null;
@@ -180,12 +199,12 @@
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const resize = bar === blockEnd(b) - 1 && e.clientX > r.right - EDGE;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    drag = { track, start: b.start, bars: b.bars, x0: e.clientX, resize, d: 0, id: e.pointerId, copy: false };
+    drag = { track, start: b.start, bars: b.bars, x0: e.clientX, bar: r.width + 1, resize, d: 0, id: e.pointerId, copy: false };
     dragged = false;
   }
   function dragMove(e: PointerEvent) {
     if (!drag || e.pointerId !== drag.id) return;
-    const d = Math.round((e.clientX - drag.x0) / CELL);
+    const d = Math.round((e.clientX - drag.x0) / drag.bar);
     const copy = !drag.resize && copyDrag(e);
     if (d !== drag.d || copy !== drag.copy) { if (d !== drag.d) dragged = true; drag = { ...drag, d, copy }; }
   }
@@ -427,7 +446,7 @@
                 <span class="dim">{clock(idea.seconds)} · {tl('{n} bars', { n: idea.bars })}</span>
                 <svg viewBox="0 0 {idea.bars} {project.tracks.length}" preserveAspectRatio="none" aria-hidden="true">
                   {#each idea.arr as b (`${b.track}:${b.start}`)}
-                    <rect x={b.start} y={b.track + 0.1} width={b.bars - 0.25} height="0.8" style:fill="var(--clip-{project.tracks[b.track].color})" />
+                    <rect x={b.start} y={b.track + 0.1} width={b.bars - 0.25} height="0.8" style:fill="var(--clip-{project.tracks[b.track].color % CLIP_COLORS})" />
                   {/each}
                 </svg>
               </button>
@@ -458,8 +477,22 @@
           aria-label={m ? tl('Section {label} at bar {bar}', { label: m.label, bar: bar + 1 }) : tl('Name a section at bar {bar}', { bar: bar + 1 })}
           onclick={() => tapMark(bar)}>{#if m}<span>{m.label}</span>{/if}</button>
       {/each}
+      <!-- the blocks lie under the cells, which keep the clicks and the marks -->
+      {#each arr as b (`${b.track}:${b.start}`)}
+        {@const picked = !!sel && sel.track === b.track && sel.start === b.start}
+        {@const clip = pictures(b)}
+        <div class="block" class:picked class:faint={!!drag && !drag.copy && drag.track === b.track && drag.start === b.start} aria-hidden="true"
+          style:grid-row="{b.track + 3} / {b.track + 4}" style:grid-column="{b.start + 2} / span {b.bars}" style:--c="var(--clip-{(project.tracks[b.track]?.color ?? 0) % CLIP_COLORS})">
+          <span class="bname">{b.scene + 1}{#if b.bars > 1}&ensp;{project.patterns[b.scene]?.name}{/if}</span>
+          <div class="notes">
+            {#each { length: clip.times } as _, i (i)}
+              <span style:left="{(i * clip.len - clip.skip) / clip.steps * 100}%" style:width="{clip.len / clip.steps * 100}%"><ClipPicture notes={clip.notes} tall={isDrum(project.tracks[b.track]?.kind)} /></span>
+            {/each}
+          </div>
+        </div>
+      {/each}
       {#each project.tracks as tr, track (track)}
-        <button class="name tr" class:cur={isDesktop() && track === selTrack} style:--c="var(--clip-{tr.color})" title={tr.name} onclick={() => onTrack(track)}>{tr.name}</button>
+        <button class="name tr" class:cur={isDesktop() && track === selTrack} style:--c="var(--clip-{tr.color % CLIP_COLORS})" title={tr.name} onclick={() => onTrack(track)}>{tr.name}</button>
         {#each Array.from({ length: cols }, (_, i) => i) as bar (bar)}
           {@const b = blockAt(arr, track, bar)}
           <button
@@ -467,16 +500,14 @@
             class:blk={!!b}
             class:first={b && b.start === bar}
             class:last={b && blockEnd(b) - 1 === bar}
-            class:cur={b && sel && sel.track === track && sel.start === b.start}
             class:ghost={inGhost(track, bar)}
-            class:dragging={!!drag && !drag.copy && b && drag.track === track && drag.start === b.start}
             class:grab={b && sel && sel.track === track && sel.start === b.start}
             class:cut={cut?.track === track && cut.at === bar}
             class:now={bar === nowBar}
             class:wipe={inWipe(track, bar)}
             class:erasing={erase}
             data-bar={bar}
-            style:--c="var(--clip-{tr.color})"
+            style:--c="var(--clip-{tr.color % CLIP_COLORS})"
             aria-label={b ? tl('{name}, scene {n}, bar {bar}', { name: tr.name, n: b.scene + 1, bar: bar + 1 }) : tl('{name}, bar {bar}: empty', { name: tr.name, bar: bar + 1 })}
             onclick={() => cellClick(track, bar)}
             ondblclick={() => { if (live && !erase && !b) tapCell(track, bar, true); }}
@@ -484,7 +515,7 @@
             onpointermove={(e) => (erase ? wipeMove(e) : dragMove(e))}
             onpointerup={(e) => (erase ? wipeUp(e) : dragEnd(e))}
             onpointercancel={() => { drag = null; wipe = null; }}
-          >{#if b && b.start === bar}{b.scene + 1}{/if}</button>
+          ></button>
         {/each}
       {/each}
     </div>
@@ -514,7 +545,9 @@
       </div>
     {:else}
       {#if live && !note}<p class="hint">{tl('Click an empty bar: Play starts there. Double-click it: the chosen scene’s clip goes there.')}</p>{/if}
-      {#if note}<p class="hint">{note}</p>{/if}<Help article="arrangement" text={tl('Tap an empty bar to place the chosen scene’s clip there. Tap a block to edit it, then drag it to move or drag its right edge to stretch it. Tap a bar number to start from there, tap it twice to play at once, drag across the numbers to loop.')} />
+      {#if note}<p class="hint">{note}</p>{/if}
+      {@const how = tl('Tap an empty bar to place the chosen scene’s clip there. Tap a block to edit it, then drag it to move or drag its right edge to stretch it. Tap a bar number to start from there, tap it twice to play at once, drag across the numbers to loop.')}
+      {#if isDesktop() && !live && !note}<div class="how"><p class="hint">{how}</p><Help article="arrangement" /></div>{:else}<Help article="arrangement" text={how} />{/if}
     {/if}
   </div>
 </section>
@@ -541,7 +574,7 @@
   .probe { position: absolute; visibility: hidden; width: calc(var(--cell) + 1px); height: 0; }
   .grid > * { background: var(--surface-1); }
   .corner, .name { position: sticky; left: 0; z-index: 1; }
-  .name { display: flex; align-items: center; padding: 0 4px; height: var(--cell); font-size: var(--fs-label); border-left: 4px solid var(--c); overflow: hidden; white-space: nowrap; }
+  .name { display: flex; align-items: center; padding: 0 4px; height: var(--lane, var(--cell)); font-size: var(--fs-label); border-left: 4px solid var(--c); overflow: hidden; white-space: nowrap; }
   button.tr { min-height: 0; border-width: 0 0 0 4px; border-radius: 0; background: var(--surface-1); color: inherit; font-weight: 400; justify-content: flex-start; }
   button.tr.cur { background: var(--surface-3); font-weight: 700; }
   .num { display: grid; place-items: center; height: 28px; color: var(--text-2); }
@@ -551,7 +584,6 @@
   .num.now { background: var(--on); color: var(--on-text); }
   .cell.grab { touch-action: none; cursor: grab; }
   .cell.grab.last { box-shadow: inset -5px 0 0 rgba(0, 0, 0, 0.35); cursor: ew-resize; }
-  .cell.dragging { opacity: 0.45; }
   .cell.ghost { outline: 2px dashed var(--on); outline-offset: -2px; }
   .shape { display: flex; gap: 6px; align-items: center; padding: 4px; }
   .shape select { flex: 1; min-width: 0; }
@@ -571,15 +603,21 @@
   .markf button { padding: 0 10px; }
   .recarr.on { background: var(--record); color: var(--on-record); }
   .rec-hint { color: var(--danger); }
-  .cell { height: var(--cell); width: 100%; min-width: var(--cell); padding: 0; border: 0; border-radius: 0; background: var(--surface-1); font-size: var(--fs-label); color: var(--on-track); font-weight: 600; }
-  .cell.blk { background: var(--c); }
-  .cell.blk:not(.last) { margin-right: -1px; }
+  .cell { height: var(--lane, var(--cell)); width: 100%; min-width: var(--cell); padding: 0; border: 0; border-radius: 0; background: var(--surface-1); font-size: var(--fs-label); color: var(--on-track); font-weight: 600; }
+  /* a block is one piece: its cells are clear and lie over it */
+  .cell.blk { background: transparent; z-index: 0; }
+  .grid > .block { position: absolute; inset: 1px; z-index: 0; overflow: hidden; border-radius: var(--r-cell); background: color-mix(in srgb, var(--c) 34%, var(--surface-1)); color: var(--c); pointer-events: none; }
+  .block.picked { box-shadow: 0 0 0 2px var(--text-1); }
+  .block.faint { opacity: .45; }
+  .bname { position: absolute; inset: 0 0 auto; height: 15px; padding: 0 5px; background: var(--c); color: var(--on-track); font-size: var(--fs-caption); line-height: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .notes { position: absolute; inset: 18px 0 3px; overflow: hidden; }
+  .notes span { position: absolute; top: 0; bottom: 0; }
   .cell.now:not(.blk) { background: var(--surface-2); }
-  .cell.now.blk { filter: brightness(1.25); }
+  .cell.now.blk { background-color: color-mix(in srgb, var(--text-1) 22%, transparent); }
   /* where Ctrl+E cuts */
-  .cell.cut { background-image: repeating-linear-gradient(var(--on-track) 0 5px, transparent 5px 8px); background-size: 3px 100%; background-position: 4px 0; background-repeat: no-repeat; }
-  .cell.cur { outline: 3px solid var(--on); outline-offset: -3px; z-index: 0; }
+  .cell.cut { background-image: repeating-linear-gradient(var(--text-1) 0 5px, transparent 5px 8px); background-size: 3px 100%; background-position: 4px 0; background-repeat: no-repeat; }
   .panel { min-height: 140px; display: flex; flex-direction: column; gap: 6px; }
+  .how { display: flex; align-items: flex-start; gap: 6px; }
   .what { font-size: var(--fs-body); }
   .btns { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
   button:disabled { opacity: 0.4; }

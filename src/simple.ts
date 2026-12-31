@@ -157,6 +157,13 @@ export function thumb(p: Project, c: Column, scene: number): Thumb[] {
   return out;
 }
 
+/** One track's clip as it lies on the song's timeline: a drum is one line there, not a line per bar. */
+export function timeline(p: Project, c: Column, scene: number): Thumb[] {
+  if (!isDrum(c.kind)) return thumb(p, c, scene);
+  const total = clipLen(p, c, scene);
+  return (p.patterns[scene]?.steps[c.tracks[0]] ?? []).slice(0, total).flatMap((s, i) => (s.on ? [{ x: i / total, y: 0.5, w: 1 / total }] : []));
+}
+
 /** Notes on these kinds have a length you can drag; drum hits are one step. */
 export const canStretch = (kind: TrackKind) => isMelodic(kind) || kind === 'sampler';
 

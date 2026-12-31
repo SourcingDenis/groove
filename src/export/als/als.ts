@@ -35,7 +35,7 @@ const BAR = BAR_STEPS / 4; // beats
 export const TAIL = 2;
 
 /** `--clip-N` colours (see app.css) as the nearest of Live's 70 */
-const COLORS = [8, 29, 18, 39, 30, 7, 33, 40];
+const COLORS = [8, 29, 18, 39, 30, 7, 33, 40, 12, 2, 25, 10, 11, 22];
 const SCALE: Record<ScaleId, string> = { chromatic: 'Major', major: 'Major', minor: 'Minor', dorian: 'Dorian', phrygian: 'Phrygian', pentaMinor: 'Minor', blues: 'Minor' };
 const FOLLOW: Record<Follow['action'], number> = { stop: 1, prev: 3, next: 4, first: 5, random: 7, other: 8 };
 

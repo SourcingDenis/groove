@@ -1324,7 +1324,16 @@
     nextOpen={!!step}
     onNext={toggleNext}
   />
-  {#if section === 'create' || section === 'arrange' || section === 'mix'}{@render nextBar()}{/if}
+  {#if section === 'create' || section === 'arrange' || section === 'mix'}
+    <!-- one line at a time: the mouse and keys are asked about once, then the suggestions have the place -->
+    {#if desktop && !feel.chosen && !touring}
+      <div class="offer" role="region" aria-label={tl('Mouse and keys')}>
+        <span>{tl('Used to Ableton Live? Groove can take its mouse and keys.')}</span>
+        <button onclick={() => { setFeel('live'); sheet = 'keys'; }}>{tl('As in Ableton Live')}</button>
+        <button onclick={() => setFeel('groove')}>{tl('No, thanks')}</button>
+      </div>
+    {:else}{@render nextBar()}{/if}
+  {/if}
 {/snippet}
 
 {#snippet nextBar()}
@@ -1448,14 +1457,6 @@
   </div>
 {/if}
 
-{#if desktop && !feel.chosen && !home && !guide && !touring && !welcome && sheet === null && !updateReady && !notice && !failure}
-  <div class="update offer" role="region" aria-label={tl('Mouse and keys')}>
-    <span>{tl('Used to Ableton Live? Groove can take its mouse and keys.')}</span>
-    <button onclick={() => { setFeel('live'); sheet = 'keys'; }}>{tl('As in Ableton Live')}</button>
-    <button onclick={() => setFeel('groove')}>{tl('No, thanks')}</button>
-  </div>
-{/if}
-
 {#if updateReady && !playing}
   <div class="update" role="status">
     <span>{tl('A new version is available')}</span>
@@ -1516,7 +1517,8 @@
   /* on a narrow phone the message wraps, never the buttons: squeezed, their words ran over the edge */
   .update span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .update button { flex: none; }
-  .offer { max-width: 620px; bottom: 14px; }
+  .offer { display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 12px; border-radius: var(--r-panel); background: var(--surface-2); --key: var(--surface-3); font-size: var(--fs-label); }
+  .offer span { flex: 1; min-width: 0; }
   .veil { position: fixed; inset: 0; z-index: 40; background: var(--surface-0); }
   .back { align-self: flex-start; }
   .ce-track { font-weight: 600; max-width: 12em; }

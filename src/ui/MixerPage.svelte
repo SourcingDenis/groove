@@ -159,6 +159,8 @@
   .quiet > :global(.fader), .quiet .name, .quiet .knob { opacity: .45; }
   .dense .knob { height: 44px; }
   .dense .knob span { line-height: 20px; display: flex; justify-content: space-between; gap: 4px; }
+  /* on a computer it is a key among others, not a bar across the screen */
+  .dense .curve { align-self: flex-start; }
   .dense .gr { height: var(--ctl); line-height: var(--ctl); }
   .gr { font: 500 var(--fs-caption) var(--mono); letter-spacing: -.04em; text-align: center; color: var(--text-2); }
   .global { background: var(--surface-1); border-radius: var(--r-panel); padding: 4px 8px; display: flex; flex-direction: column; gap: 2px; }

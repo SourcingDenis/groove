@@ -9,7 +9,8 @@
   import type { Engine, PlayPosition } from '../engine/engine';
   import { CLIP_COLORS, FOLLOW_ACTIONS, FOLLOW_BARS, QUANTS, type Follow, type FollowAction, type Project } from '../model';
   import Slider from './Slider.svelte';
-  import { canFold, clipLen, columns, hasClip, type Column } from '../simple';
+  import { canFold, clipLen, columns, hasClip, thumb, type Column } from '../simple';
+  import ClipPicture from './ClipPicture.svelte';
   import { kitView, setFolded } from './kitView.svelte';
   import type { ClipCopy, Store } from '../store/store';
   import { STOP } from '../engine/sequencer';
@@ -413,6 +414,7 @@
           ondblclick={() => double(c, s)}
         >
           {#if has}
+            <span class="pic"><ClipPicture notes={thumb(project, c, s)} /></span>
             <span class="glyph"><Icon name="play" size={14} /></span>
             {#if f}<i class="fol" aria-hidden="true"><Icon name={FOLLOW_ICON[f.action]} size={12} /></i>{/if}
             {#if isPlaying(c, s)}<i class="prog" style:width={`${progress(c, s) * 100}%`}></i>{/if}
@@ -514,6 +516,12 @@
   .slot { position: relative; min-width: 0; min-height: 52px; padding: 0; overflow: hidden; border-radius: var(--r-cell); -webkit-touch-callout: none; user-select: none; }
   .slot.has { background: color-mix(in srgb, var(--c) 30%, var(--surface-1)); }
   .slot.playing { background: var(--c); color: var(--on-track); }
+  .pic { position: absolute; inset: 5px 6px 7px; color: var(--c); }
+  .slot.playing .pic { color: var(--on-track); opacity: .72; }
+  .live .pic { left: 36px; }
+  /* a click anywhere launches: the triangle comes with the pointer, the notes are what there is to see */
+  .page:not(.live) .glyph { position: absolute; left: 4px; top: 50%; translate: 0 -50%; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--surface-0); color: var(--text-1); opacity: 0; }
+  .slot:hover .glyph, .slot:focus-visible .glyph { opacity: 1 !important; }
   .slot.picked { box-shadow: inset 0 0 0 2px var(--text-1); }
   /* the clips were touched last: the keys act on this one */
   .scene.picked { box-shadow: inset 0 0 0 2px var(--text-1); }

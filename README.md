@@ -323,7 +323,7 @@ One idea: the body is neutral, and **colour is sound**. Only a track has a colou
 | State | How it looks |
 |---|---|
 | Chosen or switched on | A light fill with dark letters (`--on`): `.sel`, `.on`, and the one `.primary` of a screen |
-| The track sounds | Its full colour (`--track-0…7`, `trackColor()` in `src/ui/color.ts`) |
+| The track sounds | Its full colour (`--track-0…13`, `trackColor()` in `src/ui/color.ts`) |
 | A clip is there but silent | The same colour at 30 % |
 | This step or bar, a clip that waits | Amber (`--now`); it blinks while it waits |
 | Recording, deleting | Red (`--record`, `--danger`) |
@@ -380,6 +380,8 @@ Visuals and Settings. A left rail holds Ideas, Muse, Clips, Rack, Song, Mix and 
 a resizable editor dock below it (step grid or piano roll plus automation, the dock height is remembered), and a
 right inspector with the sound panels (presets, Evolve, Voice, devices, sampler). Clicking a clip launches it and
 shows it in the dock; right-click opens the clip menu; an empty slot shows **+** under the mouse or the keyboard.
+Clips and the blocks of the song show their notes (`src/ui/ClipPicture.svelte`, from `thumb` and `timeline` in `src/simple.ts`); a new track takes a colour
+that no other has (`freeColor`). Play is the one lit key of the top bar, amber while it plays; settings that are merely on are marked with a line (`.tgl`).
 Phones, tablets and computers share one store and engine, and the panes are the same components. Override the
 choice in Settings → Advanced → Layout (Auto / Desktop / Mobile).
 

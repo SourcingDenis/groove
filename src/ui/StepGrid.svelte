@@ -332,7 +332,7 @@
           <button class:sel={i === shown} aria-pressed={i === shown} aria-label={tl('Steps {a}–{b}', { a: i * PAGE + 1, b: i * PAGE + PAGE })} onclick={() => { page = i; follow = false; }}>{pages > 4 ? i + 1 : `${i * PAGE + 1}–${i * PAGE + PAGE}`}</button>
         {/each}
       </div>
-      <button class="follow" class:sel={follow} aria-pressed={follow} onclick={() => (follow = !follow)}>{tl('Follow')}</button>
+      <button class="follow tgl" class:on={follow} aria-pressed={follow} onclick={() => (follow = !follow)}>{tl('Follow')}</button>
     {/if}
   </div>
   <details class="tools" data-tour="step-tools">

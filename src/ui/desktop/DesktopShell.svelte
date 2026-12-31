@@ -133,7 +133,9 @@
   /* a mouse needs less room than a finger: the clip grid shrinks so a whole scene list fits */
   .main :global(.slot), .main :global(button.scene) { min-height: 36px; }
   /* bars a mouse can hit comfortably; the timeline fills the width */
-  .main :global(.arr) { --cell: 32px; }
+  .main :global(.arr) { --cell: 32px; --lane: 40px; }
+  .main :global(.arr .panel) { min-height: 0; }
+  .main :global(.arr .btns) { display: flex; flex-wrap: wrap; }
   .main :global(.arr .mode) { flex: 0 0 auto; }
   .main :global(.arr .bar .dim) { margin-right: auto; }
   /* launching and the track list share one line, so the clips start higher */

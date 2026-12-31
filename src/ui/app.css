@@ -6,7 +6,7 @@
    - on: what is chosen or switched on, and the one main action of a screen (a lit key);
    - now: the step, bar or clip that sounds now or waits for its turn (amber, the hot step of the logo);
    - record: recording, and what throws something away (red; --danger is the same red as text).
-   track-0..7: identity of a track only (3:1 against surfaces 0-2, checked in tests/tokens.test.ts).
+   track-0..13: identity of a track only (3:1 against surfaces 0-2, checked in tests/tokens.test.ts).
    Keys have no outline; only fields one types into do.
    Density (data-density on <html>, set from the Layout setting): touch = 44 px targets, pointer = 24 px.
    Everything else is a 4 px grid. */
@@ -32,6 +32,7 @@
   --danger: #ff8f85;
   --track-0: #67abfe; --track-1: #fc8b5d; --track-2: #43d792; --track-3: #9f7cea;
   --track-4: #ef98d7; --track-5: #75eefc; --track-6: #b6f77b; --track-7: #cccccc;
+  --track-8: #e2388d; --track-9: #c67523; --track-10: #c27ba7; --track-11: #b9b6fe; --track-12: #d25cd0; --track-13: #0697d0;
   --on-track: #000000;
   --scrim: rgba(0, 0, 0, .6);
   --canvas: #060607;          /* the screens of the instrument: waves, curves, the XY pad */
@@ -62,11 +63,11 @@
   --ctl-pad: var(--s-3);
   --bar: 20px;         /* thickness of a slider */
 
-  /* legacy clip indices (a track stores 0-13) fold onto the 8 track colours */
+  /* the colour a track stores (0-13), by its number */
   --clip-0: var(--track-0); --clip-1: var(--track-1); --clip-2: var(--track-2); --clip-3: var(--track-3);
   --clip-4: var(--track-4); --clip-5: var(--track-5); --clip-6: var(--track-6); --clip-7: var(--track-7);
-  --clip-8: var(--track-0); --clip-9: var(--track-1); --clip-10: var(--track-2); --clip-11: var(--track-3);
-  --clip-12: var(--track-4); --clip-13: var(--track-5);
+  --clip-8: var(--track-8); --clip-9: var(--track-9); --clip-10: var(--track-10);
+  --clip-11: var(--track-11); --clip-12: var(--track-12); --clip-13: var(--track-13);
   color-scheme: dark;
 }
 :root[data-density='pointer'] {
@@ -97,6 +98,7 @@
   --danger: #b3201a;
   --track-0: #1979c2; --track-1: #c4533f; --track-2: #005c25; --track-3: #6937ae;
   --track-4: #bd4190; --track-5: #127670; --track-6: #637f31; --track-7: #454545;
+  --track-8: #690d61; --track-9: #843a0e; --track-10: #784664; --track-11: #381ea0; --track-12: #8365a3; --track-13: #054683;
   --on-track: #ffffff;
   --scrim: rgba(0, 0, 0, .45);
   --canvas: var(--surface-2);
@@ -134,6 +136,8 @@ button:disabled { opacity: .4; cursor: default; }
 button.on { background: var(--on); color: var(--on-text); }
 button:is(.sel, .primary, #_), .btn:is(.primary, #_) { background: var(--on); color: var(--on-text); }
 button.primary, .btn.primary { font-weight: 600; }
+/* a setting that is merely on, among other keys: marked, not lit, so it does not compete with the main action */
+button.tgl.on { background: var(--surface-3); color: var(--text-1); box-shadow: inset 0 -2px 0 var(--on); }
 /* recording */
 button.rec { color: var(--danger); }
 button.rec.on { background: var(--record); color: var(--on-record); }
@@ -146,7 +150,7 @@ button.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger
 /* --- groups of keys ------------------------------------------------------------------------------- */
 /* one of a few: keys in one channel */
 .seg { display: flex; gap: 2px; min-width: 0; padding: 2px; border-radius: var(--r-ctl); background: var(--well); }
-.seg > button { flex: 1 1 0; min-width: 0; padding: 0 var(--s-2); border-radius: calc(var(--r-ctl) - 2px); background: transparent; color: var(--text-2); }
+.seg > button { flex: 1 1 0; min-width: 0; padding: 0 var(--s-2); border-radius: calc(var(--r-ctl) - 2px); background: transparent; color: var(--text-2); white-space: nowrap; }
 /* one of many: a row that scrolls sideways, or .wrap */
 .chips { display: flex; gap: var(--s-1); min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }

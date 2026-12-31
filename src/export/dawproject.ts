@@ -1,3 +1,4 @@
+import { TRACK_COLORS } from '../visual/palette';
 import { BAR_STEPS } from '../arrangement';
 import { clipsOf } from '../engine/sequencer';
 import type { Project, Track } from '../model';
@@ -26,8 +27,7 @@ const el = (tag: string, attrs: Attrs, ...inside: string[]): string => {
 };
 
 /** Groove's track colours (`--track-N` of the dark theme): a clip colour goes round them, as on the screen. */
-const COLORS = ['#67abfe', '#fc8b5d', '#43d792', '#9f7cea', '#ef98d7', '#75eefc', '#b6f77b', '#cccccc'];
-const colorOf = (t: Track) => COLORS[t.color % COLORS.length] ?? COLORS[0];
+const colorOf = (t: Track) => TRACK_COLORS[t.color % TRACK_COLORS.length] ?? TRACK_COLORS[0];
 
 /** With no arrangement the timeline gets the open scene four times over, as in every other export. */
 export function withTimeline(p: Project): Project {

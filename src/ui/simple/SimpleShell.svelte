@@ -803,8 +803,8 @@
       <button class="mi" onclick={vary} disabled={!canVaryBelow(p.project, c, m.scene)}><Icon name="spark" /> {tl('4 variations below')}</button>
     {/if}
     <div class="colors" role="group" aria-label={tl('Colour')}>
-      {#each Array.from({ length: 8 }, (_, i) => i) as ci}
-        <button style:background={`var(--clip-${ci})`} class:cur={c.color % 8 === ci && c.color < CLIP_COLORS} aria-label={tl('Colour {n}', { n: ci + 1 })} onclick={() => recolor(ci)}></button>
+      {#each Array.from({ length: CLIP_COLORS }, (_, i) => i) as ci}
+        <button style:background={`var(--clip-${ci})`} class:cur={c.color === ci} aria-label={tl('Colour {n}', { n: ci + 1 })} onclick={() => recolor(ci)}></button>
       {/each}
     </div>
     <button class="mi danger" onclick={remove}><Icon name="close" /> {tl('Delete clip')}</button>
@@ -983,7 +983,7 @@
   .picks button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; color: var(--c); }
   .picks span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-label); color: var(--text-1); }
   .picks .cur { box-shadow: inset 0 0 0 2px var(--text-1); }
-  .colors { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; padding: 4px 0; }
+  .colors { display: grid; grid-template-columns: repeat(7, minmax(0, 44px)); justify-content: space-between; gap: 4px; padding: 4px 0; }
   .colors button { aspect-ratio: 1; min-width: 0; min-height: 0; padding: 0; border-radius: 50%; }
   .colors button.cur { box-shadow: inset 0 0 0 3px var(--surface-1), 0 0 0 2px var(--text-1); }
 
