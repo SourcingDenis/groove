@@ -99,8 +99,8 @@
 {/if}
 
 <style>
-  .behind { position: fixed; inset: 0; z-index: 44; }
-  .menu { position: fixed; z-index: 45; min-width: 208px; max-width: 320px; max-height: calc(100dvh - 16px); overflow: auto; padding: 4px; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); box-shadow: 0 8px 28px rgba(0, 0, 0, .45); outline: none; }
+  .behind { position: fixed; inset: 0; z-index: 54; }
+  .menu { position: fixed; z-index: 55; min-width: 208px; max-width: 320px; max-height: calc(100dvh - 16px); overflow: auto; padding: 4px; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-panel); box-shadow: 0 8px 28px rgba(0, 0, 0, .45); outline: none; }
   .title { margin: 0; padding: 4px 8px 6px; font-size: var(--fs-label); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 28px; padding: 0 8px; background: transparent; border: 0; text-align: left; font-weight: 400; }
   .row:focus { background: var(--surface-3); outline: none; }

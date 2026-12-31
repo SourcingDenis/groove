@@ -11,6 +11,9 @@ interface Open { x: number; y: number; title: string; entries: MenuEntry[]; /** 
 /** The one menu of the app, opened by the right button, the Menu key or Shift + F10 (`ContextMenu.svelte`). */
 export const menu = $state<{ open: Open | null }>({ open: null });
 
+/** Several clips are selected in the grid: the tour waits for it. */
+export const picked = $state({ many: false });
+
 const place = (at: MouseEvent | HTMLElement) => {
   // a menu opened from the keyboard has no pointer to stand at
   if (at instanceof MouseEvent && (at.clientX || at.clientY)) return { x: at.clientX, y: at.clientY };

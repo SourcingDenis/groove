@@ -8,7 +8,7 @@
   import { beatProject } from '../beats/project';
   import { decodeSound } from '../lab/firstsound';
   import Toast from './Toast.svelte';
-  import { notify, notifyUndo, revalidateToast, showToast } from './toast.svelte';
+  import { dismissToast, notify, notifyUndo, revalidateToast, showToast } from './toast.svelte';
   import Icon from './Icon.svelte';
   import { i18n, tl } from '../i18n.svelte';
   import { onMount, tick, untrack } from 'svelte';
@@ -42,7 +42,7 @@
   import CommandPalette from './desktop/CommandPalette.svelte';
   import { commandsOf, type Doors } from './desktop/commands';
   import ContextMenu from './ContextMenu.svelte';
-  import { menu } from './menu.svelte';
+  import { menu, picked } from './menu.svelte';
   import { trackDoors } from './trackmenu';
   import StepEditor from './StepEditor.svelte';
   import type { ViewId } from './Nav.svelte';
@@ -81,7 +81,7 @@
   import type { SoundItem } from '../soundlist';
   import { panels, setPanel } from './desktop/panels.svelte';
   import { isDesktop, layout } from './layout.svelte';
-  import { dismissHint, hintSeen, markTourSeen, PHONE_TOUR, tourSeenVersion, tourSteps, tourToOffer, type TourMode, type TourStep } from '../tour';
+  import { dismissHint, hintSeen, markTourSeen, PHONE_TOUR, tourSeenVersion, tourSteps, tourToOffer, type TourDeed, type TourMode, type TourStep } from '../tour';
   import { countLaunch, markWelcomeSeen, phoneHintsOn, phoneProject, PHONE_HINTS, welcomeLikely, welcomeToOffer, type WelcomeEnv } from '../welcome';
   import { starterProject, type Genre } from '../lab/starter';
   import { Performer } from '../live/perform';
@@ -230,6 +230,8 @@
     visuals = !(visuals && section === 'perform');
     section = 'perform';
   }
+  /** the command palette is open */
+  let palette = $state(false);
   let sheet = $state<'project' | 'settings' | 'account' | 'history' | 'release' | 'keys' | 'publish' | null>(null);
   // the generator, opened from Steps or Clips on a track
   let genFor = $state<number | null>(null);
@@ -276,6 +278,13 @@
   let touring = $state(false);
   let tourFrom: ViewId = 'create';
   let tourList = $state<TourStep[]>([]);
+  let hits = $state(0);
+  performer.onDown = () => { if (touring) hits++; };
+  /** what the steps of the tour wait for */
+  const deeds = $derived<Record<TourDeed, unknown>>({
+    play: playing, clip: project.patterns.some((pt) => pt.has.some(Boolean)), edit: (void project, store.undoStamp),
+    menu: menu.open !== null, many: picked.many, find: palette, hit: hits,
+  });
   function startTour(mode: TourMode = 'full') {
     tourFrom = section;
     let storage: Storage | null = null;
@@ -288,16 +297,17 @@
     // what it points at has to be on the screen
     if (desktop && isDocked(s.tab)) setPanel(s.tab, { dock: s.tab === 'create' || panels[s.tab].dock, sound: s.tab === 'create' || panels[s.tab].sound }, false);
     if (s.sound) soundTab.at = s.sound;
+    dismissToast(); // the message about the step before would lie on the card
     sheet = null;
     visuals = false;
-    // the simple interface's steps all point at the clip screen
-    if (!desktop) shell?.home();
+    if (!desktop) shell?.showPlace(s.place ?? 'clips');
     section = s.tab;
   }
   function endTour() {
     touring = false;
     try { markTourSeen(localStorage); } catch { /* storage blocked */ }
     section = tourFrom;
+    if (!desktop) shell?.home();
     window.scrollTo(0, 0);
   }
   // the tour points into a project, so it waits for one to be on screen
@@ -349,9 +359,11 @@
   function onKey(e: KeyboardEvent) {
     const el = e.target as HTMLElement | null;
     if (menu.open || palette) return; // both have keys of their own
-    if (home || guide || editing || touring || help.open !== null || sheet === 'project' || sheet === 'account' || sheet === 'history' || sheet === 'release' || sheet === 'keys') return; // the step editor, the tour and these sheets have their own keys
+    if (home || guide || editing || help.open !== null || sheet === 'project' || sheet === 'account' || sheet === 'history' || sheet === 'release' || sheet === 'keys') return; // the step editor, the tour and these sheets have their own keys
     const a = keyAction(e, { notes: feel.notes, live: feel.live && desktop });
     if (!a) return;
+    // on the tour the music, undo and the search go on working; on its card Space presses the button
+    if (touring && !(a.type === 'undo' || a.type === 'redo' || a.type === 'palette' || (a.type === 'play' && !el?.closest('.tour')))) return;
     // from anywhere, a text field too: the browser would offer to save the page
     if (a.type === 'save') { e.preventDefault(); if (!e.repeat) void saveNow(); return; }
     // from a text field as well
@@ -412,7 +424,6 @@
   }
 
   // --- the command palette, and what the menu of a track opens ---
-  let palette = $state(false);
   function openSound(tab: SoundTab, t = gridTrack) {
     if (!isDocked(section)) section = 'create';
     if (isDocked(section)) setPanel(section, { sound: true });
@@ -1116,8 +1127,11 @@
   const launches = countLaunch(localStore());
   function answerWelcome() {
     welcome = null;
-    markWelcomeSeen(localStore());
-    hints = true;
+    // the start screen is the phone's: someone who brought a beat from the site to a computer is still offered the tour
+    if (phone) {
+      markWelcomeSeen(localStore());
+      hints = true;
+    }
     showProject(); // the answer is a project: no stop at the projects screen
   }
   /** whatever the answer, the first project is trimmed for the phone: Beat, Bass, Chords, Lead */
@@ -1508,7 +1522,7 @@
 {/if}
 
 {#if touring}
-  <Tour steps={tourList} onShow={showTourStep} onClose={endTour} />
+  <Tour steps={tourList} {deeds} busy={palette || menu.open !== null || editing !== null} onShow={showTourStep} onClose={endTour} />
 {/if}
 
 <style>

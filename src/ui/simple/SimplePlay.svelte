@@ -93,7 +93,7 @@
   }
 </script>
 
-<section class="play" class:wide bind:clientWidth={width} bind:clientHeight={height} style:--c={trackColor(col)}>
+<section class="play" data-tour="simple-surface" class:wide bind:clientWidth={width} bind:clientHeight={height} style:--c={trackColor(col)}>
   <div class="top">
     <div class="seg" role="tablist" aria-label={tl('What to play')}>
       {#each MODES as m (m.id)}<button role="tab" class:sel={mode === m.id} aria-selected={mode === m.id} onclick={() => (chosen = m.id)}>{tl(m.label)}</button>{/each}

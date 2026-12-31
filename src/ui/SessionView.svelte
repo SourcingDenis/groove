@@ -3,7 +3,7 @@
   import { notify, notifyUndo } from './toast.svelte';
   import { byKeyboard, keysFree, usesArrows } from './keys';
   import { copyDrag, feel, forClips, isMac } from './feel.svelte';
-  import { openMenu, type MenuEntry } from './menu.svelte';
+  import { openMenu, picked, type MenuEntry } from './menu.svelte';
   import { trackMenu } from './trackmenu';
   import { boxOf, landing, roomBelow, type Cell } from '../clipset';
   import Icon, { type IconName } from './Icon.svelte';
@@ -171,6 +171,7 @@
   /** the corner that Shift + arrows move */
   let corner: Cell | null = null;
   const chosen = $derived(!onScene && many.length > 1 && here && many.includes(`${here.id}:${project.current}`) ? new Set(many) : null);
+  $effect(() => { picked.many = !!chosen; });
   const isMany = (c: Column | string, s: number) => !!chosen?.has(`${typeof c === 'string' ? c : c.id}:${s}`);
   function reach(from: Cell, to: Cell) {
     corner = to;
@@ -753,8 +754,8 @@
   @keyframes blink { 50% { outline-color: transparent; } }
   @media (prefers-reduced-motion: reduce) { .slot.queued, .scene.queued, .stop.stopping { animation: none; } }
 
-  .scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 30; }
-  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; max-width: 480px; margin: 0 auto; background: var(--surface-1); border-radius: var(--r-panel) var(--r-panel) 0 0; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
+  .scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 52; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 53; max-width: 480px; margin: 0 auto; background: var(--surface-1); border-radius: var(--r-panel) var(--r-panel) 0 0; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
   header { display: flex; align-items: center; gap: 6px; }
   header .close { margin-left: auto; }
   .actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px; }
