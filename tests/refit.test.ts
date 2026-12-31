@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advance, buildChain, emptyChain, readChain, reroll, STYLE_IDS, type Chain } from '../src/lab/chain';
+import { advance, buildChain, emptyChain, readChain, reroll, STYLE_IDS, styleOf, type Chain } from '../src/lab/chain';
 import { kickStepsOf, type DrumHits, type GenHit } from '../src/lab/generate';
 import { onKick, refit, WAYS } from '../src/lab/refit';
 
@@ -14,24 +14,23 @@ const downs = (b: GenHit[]) => b.filter((h) => h.step % 16 === 0).map((h) => `${
 const pitches = (b: GenHit[], bar: number) => new Set(b.filter((h) => h.step >> 4 === bar).flatMap((h) => h.notes));
 
 describe('a bass moved to another kick', () => {
-  it('goes with every new beat, on its own notes', () => {
-    for (const style of STYLE_IDS) {
-      let old = 0, now = 0, n = 0;
-      for (const seed of [40, 340, 640]) {
-        let c = upTo(style, 4, seed);
-        const written = bassOf(c);
-        for (let i = 0; i < 4; i++) {
-          c = reroll(c, 'beat', 900 + i + seed);
-          const bass = bassOf(c);
-          expect(downs(bass)).toEqual(downs(written));
-          for (let b = 0; b < c.bars; b++) for (const p of pitches(bass, b)) expect(pitches(written, b).has(p)).toBe(true);
-          old += onKick(written, kickOf(c)); now += onKick(bass, kickOf(c)); n++;
-        }
+  // a style with a bass line of its own: pagestyles.test.ts
+  it.each(STYLE_IDS.filter((s) => !styleOf(s).lines))('%s: goes with every new beat, on its own notes', (style) => {
+    let old = 0, now = 0, n = 0;
+    for (const seed of [40, 340, 640]) {
+      let c = upTo(style, 4, seed);
+      const written = bassOf(c);
+      for (let i = 0; i < 4; i++) {
+        c = reroll(c, 'beat', 900 + i + seed);
+        const bass = bassOf(c);
+        expect(downs(bass)).toEqual(downs(written));
+        for (let b = 0; b < c.bars; b++) for (const p of pitches(bass, b)) expect(pitches(written, b).has(p)).toBe(true);
+        old += onKick(written, kickOf(c)); now += onKick(bass, kickOf(c)); n++;
       }
-      expect(now / n, style).toBeGreaterThan(0.5);
-      expect(now, style).toBeGreaterThan(old);
     }
-  }, 20000);
+    expect(now / n, style).toBeGreaterThan(0.5);
+    expect(now, style).toBeGreaterThan(old);
+  });
 
   it('leaves the other parts alone, and the project plays the moved bass', () => {
     const c = upTo('techno', 4);

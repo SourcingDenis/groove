@@ -3,7 +3,8 @@
  * project is asked for on every step, so a part that was just added joins without the music stopping.
  */
 import { renderDrum, takesOf, velLayer, type DrumCfg } from '../../engine/drums';
-import { rootOf, renderTone, toneLayer, type ToneCfg } from '../../engine/tones';
+import { canRender, fadeOf, renderSynth } from '../../engine/softsynth';
+import { isTone, rootOf, renderTone, toneLayer, type ToneCfg } from '../../engine/tones';
 import { RATCHET_DECAY } from '../../engine/sequencer';
 import { arrBars } from '../../arrangement';
 import { stepTime } from '../../beats/beat';
@@ -19,7 +20,9 @@ export interface Playing {
 
 /** `struck` in engine/instruments.ts */
 function levelOf(t: Track): number {
-  const cfg = getPreset(t.kind, t.preset).config as { level?: number };
+  const cfg = getPreset(t.kind, t.preset).config as { kind: string; level?: number };
+  // its level is in the patch already
+  if (canRender(cfg)) return 1;
   if (t.kind === 'bass') return 0.75;
   if (t.kind === 'lead') return 1.2;
   if (t.kind === 'chord') return 1.15 * 10 ** ((cfg.level ?? 0) / 20);
@@ -61,29 +64,64 @@ function sample(key: string, rate: number, render: () => Float32Array[]): Float3
 
 const isDrum = (t: Track) => t.kind === 'kick' || t.kind === 'snare' || t.kind === 'hat';
 
-function drumSound(t: Track, vel: number, take: number, rate: number) {
+function drumSound(t: Track, vel: number, take: number, rate: number): Sound {
   const cfg = getPreset(t.kind, t.preset).config as DrumCfg;
   const layer = velLayer(vel), n = take % takesOf(cfg);
   const key = `${t.kind}|${t.preset}|${layer}|${n}`;
-  return { key, data: () => sample(key, rate, () => [renderDrum(cfg, 1, layer, n, rate)]) };
+  return { key, rate, data: () => sample(key, rate, () => [renderDrum(cfg, 1, layer, n, rate)]) };
 }
-function toneSound(t: Track, root: number, vel: number, rate: number) {
+/** What a synth is computed at: its filter leaves nothing for a higher rate to carry. */
+const SYNTH_RATE = 32000;
+/** How long a synth note is computed for, by the seconds it is held: a few lengths, so that notes share them. */
+const HOLDS = [0.3, 0.75, 1.6, 3.2, 6.4];
+const holdOf = (seconds: number) => HOLDS.find((h) => h >= seconds) ?? HOLDS[HOLDS.length - 1];
+
+interface Sound { key: string; rate: number; data: () => Float32Array[] }
+function toneSound(t: Track, root: number, vel: number, rate: number, seconds: number): Sound {
   const cfg = getPreset(t.kind, t.preset).config as ToneCfg;
+  if (!isTone(cfg) && canRender(cfg)) {
+    // it goes on while it fades
+    const hold = holdOf(seconds + fadeOf(cfg) * 5);
+    // the notes of a chord are many and long: one strength of them
+    const layer = cfg.kind === 'chord' ? 1 : toneLayer(vel);
+    const key = `${t.kind}|${t.preset}|${root}|${layer}|${hold}`;
+    return { key, rate: SYNTH_RATE, data: () => sample(key, SYNTH_RATE, () => renderSynth(cfg, root, layer ? 0.9 : 0.5, hold, SYNTH_RATE)) };
+  }
   const key = `${t.kind}|${t.preset}|${root}|${toneLayer(vel)}`;
-  return { key, data: () => sample(key, rate, () => renderTone(cfg, root, toneLayer(vel), 1, rate)) };
+  return { key, rate, data: () => sample(key, rate, () => renderTone(cfg, root, toneLayer(vel), 1, rate)) };
 }
 
-/** Computes every sound a project needs, so that none is made while it should already be heard. */
-export function prerender({ project: p, scene }: Playing, rate: number) {
+/** Every sound a project needs, once. */
+function soundsOf({ project: p, scene }: Playing, rate: number): Sound[] {
   const pt = p.patterns[scene ?? 0];
+  const all = new Map<string, Sound>();
+  const add = (x: Sound) => { if (!samples.has(`${x.key}|${x.rate}`)) all.set(x.key, x); };
   p.tracks.forEach((t, i) => {
     if (!pt.has[i]) return;
     for (const s of pt.steps[i]) {
       if (!s.on) continue;
-      if (isDrum(t)) for (let take = 0; take < takesOf(getPreset(t.kind, t.preset).config as DrumCfg); take++) drumSound(t, s.vel, take, rate).data();
-      else for (const midi of s.notes) toneSound(t, rootOf(midi), s.vel, rate).data();
+      if (isDrum(t)) for (let take = 0; take < takesOf(getPreset(t.kind, t.preset).config as DrumCfg); take++) add(drumSound(t, s.vel, take, rate));
+      else for (const midi of s.notes) add(toneSound(t, rootOf(midi), s.vel, rate, (s.len ?? 1) * stepTime(1, p.bpm)));
     }
   });
+  return [...all.values()];
+}
+
+/** Computes them, so that none is made while it should already be heard. */
+export function prerender(state: Playing, rate: number) {
+  soundsOf(state, rate).forEach((x) => x.data());
+}
+
+/** The same a few at a time, so that what plays goes on playing. `wanted` false stops it. */
+export async function prerenderSoftly(state: Playing, rate: number, wanted: () => boolean = () => true) {
+  let since = performance.now();
+  for (const x of soundsOf(state, rate)) {
+    if (!wanted()) return;
+    x.data();
+    if (performance.now() - since < 16) continue;
+    await new Promise((next) => setTimeout(next, 0));
+    since = performance.now();
+  }
 }
 
 export class ChainPlayer extends StepPlayer {
@@ -122,8 +160,8 @@ export class ChainPlayer extends StepPlayer {
     if (step === this.length() - 1) this.lap++;
   }
 
-  private load({ key, data }: { key: string; data: () => Float32Array[] }) {
-    return this.buffer(key, data);
+  private load({ key, rate, data }: Sound) {
+    return this.buffer(key, data, rate);
   }
 
   private strike(t: Track, strip: number, s: Step, vel: number, time: number) {
@@ -134,9 +172,14 @@ export class ChainPlayer extends StepPlayer {
     }
     // a string under one finger: a new note stops the last, as in the app
     if (t.kind === 'bass' || t.kind === 'lead') this.last.get(strip)?.gain.setTargetAtTime(0, time, 0.004);
+    const cfg = getPreset(t.kind, t.preset).config as ToneCfg;
+    const seconds = (s.len ?? 1) * this.stepSeconds();
     for (const midi of s.notes) {
       const root = rootOf(midi);
-      this.last.set(strip, this.sound(this.load(toneSound(t, root, vel, this.ctx.sampleRate)), strip, time, level, 2 ** ((midi - root) / 12)));
+      const gate = this.sound(this.load(toneSound(t, root, vel, this.ctx.sampleRate, seconds)), strip, time, level, 2 ** ((midi - root) / 12));
+      // a string rings on by itself, a synth is let go
+      if (!isTone(cfg) && canRender(cfg)) gate.gain.setTargetAtTime(0, time + seconds, fadeOf(cfg));
+      this.last.set(strip, gate);
     }
   }
 

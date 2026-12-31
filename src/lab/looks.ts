@@ -37,6 +37,10 @@ export const HATS: Record<string, Hats> = {
   threes: { closed: 'X..X..X..X..X.X.', odd: { closed: 'X..X..X..X..X...', open: '..............X.' } },
   // one long open hat a bar, and room around it
   splash: { closed: 'x...x...x...x...', open: '......X.........', odd: { closed: 'x...x...x.......', open: '..........X...X.' } },
+  // the shuffle of garage: the beat is stepped around
+  skip: { closed: '..X..xX...X..xX.', odd: { closed: '..X..xX..xX...X.' } },
+  // a machine that stumbles: rolls where nothing is expected, and holes
+  glitch: { closed: 'x..t.X...r.x..Xt', odd: { closed: '.X.rx....t.X.x.r', open: '.......X........' } },
   // no hats: the toms carry it
   toms: { tom: '...x..x....x..x.', odd: { tom: '...x..x...x.xx..' } },
 };
@@ -65,6 +69,46 @@ export const LOOKS: Record<string, Style> = {
     kicks: ['X..x......X.....', 'X......xX.x.....', 'X.x.......X..x..', 'X.....x...X....x', 'X..X..X...x.....'],
     back: [TWO_FOUR, THREE],
     hats: ['eighths', 'open', 'rolls', 'splash', 'sixteen', 'ticks', 'shuffle'],
+  },
+  progtrance: {
+    kicks: ['X...X...X...X...', 'X...X...X...X.x.', 'X...X...X...X..x', 'X...X...X..xX...'],
+    back: [TWO_FOUR],
+    hats: ['open', 'sixteen', 'full', 'eighths', 'threes', 'splash', 'ticks'],
+  },
+  trancetechno: {
+    kicks: ['X...X...X...X...', 'X...X...X...X.xx', 'X...X..xX...X...', 'X..xX...X..xX...'],
+    back: [TWO_FOUR],
+    hats: ['sixteen', 'open', 'rolls', 'threes', 'full', 'ticks', 'toms'],
+  },
+  downtempo: {
+    kicks: ['X......X..X.....', 'X..x......X.....', 'X.....x...X..x..', 'X.........x....x', 'X...x..X..X.....'],
+    back: [TWO_FOUR, THREE],
+    hats: ['eighths', 'open', 'shuffle', 'toms', 'splash', 'ticks', 'threes'],
+  },
+  idm: {
+    kicks: ['X..x..X....x....', 'X......X.x....X.', 'X.x....X....x..x', 'X....X....X..x..', 'X...x.....X.x...'],
+    back: [TWO_FOUR, '....X.....X.....', '......X.....X...', '....X......X..x.'],
+    hats: ['glitch', 'rolls', 'open', 'threes', 'toms', 'shuffle', 'ticks'],
+  },
+  electro: {
+    kicks: ['X.....X...X.....', 'X..X..X...X.....', 'X.....X..XX...x.', 'X.X....X..X.....'],
+    back: [TWO_FOUR],
+    hats: ['sixteen', 'open', 'rolls', 'ticks', 'toms', 'eighths', 'glitch'],
+  },
+  breaks: {
+    kicks: ['X.X.......X..X..', 'X.x.......XX....', 'X......X..X.....', 'X..X..x...X..x..'],
+    back: [TWO_FOUR],
+    hats: ['eighths', 'open', 'shuffle', 'sixteen', 'toms', 'ticks', 'full'],
+  },
+  garage: {
+    kicks: ['X.........X.....', 'X......X..X.....', 'X.....X...X..x..', 'X..X......X....x'],
+    back: [TWO_FOUR],
+    hats: ['skip', 'eighths', 'open', 'shuffle', 'toms', 'full', 'rolls'],
+  },
+  dnb: {
+    kicks: ['X.........X.....', 'X.X.......X.....', 'X......X..X.....', 'X.x.......XX....'],
+    back: [TWO_FOUR],
+    hats: ['eighths', 'open', 'sixteen', 'shuffle', 'ticks', 'rolls', 'toms'],
   },
   lofi: {
     kicks: ['X.....x...X.....', 'X.........x..x..', 'X..X......X.....', 'X......X.X......', 'X.x.....x.X.....'],

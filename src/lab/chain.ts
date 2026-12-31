@@ -2,7 +2,7 @@
  * The page that makes a track one press at a time (ui/site/MakePage.svelte): beat, bass, chords, melody, a variation
  * of the melody, the song. The state holds the parts that were picked, so a press changes its own link and nothing
  * else, and it is plain JSON, so it survives the way to a sign-in. The project is always built from it anew.
- * Only sounds that are computed into buffers are used (engine/tones.ts): the page needs no engine of the app.
+ * Only sounds that are computed into buffers are used (engine/tones.ts, engine/softsynth.ts): the page needs no engine of the app.
  */
 import { emptyPattern, type Project, type Step } from '../model';
 import { macroDefaults } from '../presets';
@@ -17,7 +17,8 @@ import { kickStepsOf, MOOD_DEFS, newSeed, type DrumHits, type GenHit } from './g
 import { partFeatures, scorePart, type Part } from './critic';
 import { astray, onKick, refit, WAYS } from './refit';
 import { firstTurn, lookAt, playLook, voices, type Kit } from './looks';
-import { GENRES, type Genre } from './starter';
+import { layLine } from './bassline';
+import { castOf, PAGE_STYLES, TRIM, type Cast, type PageStyle } from './pagestyles';
 
 export type LinkId = 'beat' | 'bass' | 'chords' | 'lead' | 'develop' | 'song';
 export const LINKS: LinkId[] = ['beat', 'bass', 'chords', 'lead', 'develop', 'song'];
@@ -25,12 +26,8 @@ export type PageRole = Exclude<Role, 'bells'>;
 export const ROLES: PageRole[] = ['beat', 'bass', 'chords', 'lead'];
 export const isRoleLink = (l: LinkId): l is 'beat' | 'bass' | 'chords' | 'lead' => (ROLES as LinkId[]).includes(l);
 
-/** Styles of the page: the app's own, with instruments the page can play by itself. */
-export const CHAIN_STYLES: Record<string, { chord: string }> = {
-  house: { chord: 'harpx' }, techno: { chord: 'pizzx' }, lofi: { chord: 'guitarx' }, hiphop: { chord: 'guitarx' },
-};
-export const STYLE_IDS = Object.keys(CHAIN_STYLES);
-export const styleOf = (id: string): Genre => GENRES.find((g) => g.id === id)!;
+export const STYLE_IDS = PAGE_STYLES.map((s) => s.id);
+export const styleOf = (id: string): PageStyle => PAGE_STYLES.find((g) => g.id === id)!;
 
 /** Bars of every part: a whole phrase, not a loop. */
 export const BARS = 8;
@@ -42,6 +39,8 @@ const TRANSFORM: Partial<Record<ToolId, TransformOp>> = { invert: 'invert', retr
 export interface Chain {
   v: 1;
   style: string;
+  /** the tempo, the key and the sounds it was given; without it the style's own */
+  cast?: Cast;
   /** links done, 0..LINKS.length */
   depth: number;
   parts: Partial<Record<Role, Part>>;
@@ -60,25 +59,30 @@ export interface Chain {
   idea?: { bass: GenHit[]; kick: number[] };
 }
 
+/** A new track: its own tempo, key and sounds within the style. */
+export const freshChain = (style: string, seed = newSeed()): Chain => ({ ...emptyChain(style), cast: castOf(styleOf(style), seed) });
+
 export const emptyChain = (style = STYLE_IDS[0], bars = BARS): Chain => ({ v: 1, style, depth: 0, parts: {}, why: {}, variants: [], pick: 0, tools: [], bars });
 
 /** The style's project with nothing in it: the guide's, with page-playable sounds and no effects of the engine. */
-export function chainBase(style: string): Project {
-  const p = guideProject(styleOf(style));
+export function chainBase(style: string, cast?: Cast): Project {
+  const g = styleOf(style);
+  const p = guideProject(cast ? { ...g, bpm: cast.bpm, key: { ...g.key, root: cast.root } } : g);
+  const sounds = g.sounds[cast?.sounds ?? 0] ?? g.sounds[0];
   for (const t of p.tracks) {
-    if (t.kind === 'bass') t.preset = 'pickx';
-    else if (t.kind === 'chord') t.preset = CHAIN_STYLES[style].chord;
-    else if (t.kind === 'lead') { t.preset = 'pluckx'; t.vol = -12; }
+    if (t.kind === 'bass' || t.kind === 'chord' || t.kind === 'lead') t.preset = sounds[t.kind];
     else if (t.kind === 'bell') t.preset = 'bellx';
+    // levels of the style that were set for other instruments
+    if (t.kind === 'chord') t.vol = -8;
+    if (t.kind === 'lead') t.vol = -12;
     if (t.kind === 'bass' || t.kind === 'chord' || t.kind === 'lead' || t.kind === 'bell') delete t.patch;
+    t.vol += TRIM[`${t.kind} ${t.preset}`] ?? 0;
     t.params = macroDefaults(t);
     t.devices = [];
     delete t.lfos;
     t.duck = 0;
     t.sendA = 0;
     t.sendB = 0;
-    // a level of the style that was set for another instrument
-    if (t.kind === 'chord') t.vol = -8;
   }
   // the clap carries the backbeat alone in a third of the beats: as loud to the ear as the snare
   const clap = kitParts(p.tracks).clap;
@@ -104,7 +108,7 @@ function writeParts(store: Store, c: Chain, roles: Role[]) {
 /** The next beat: another look every time, and of a few ways to play it the one the critic likes. */
 function nextBeat(c: Chain, seed: number): Chain {
   const g = styleOf(c.style);
-  const store = new Store(chainBase(c.style));
+  const store = new Store(chainBase(c.style, c.cast));
   writeParts(store, c, ROLES.filter((r) => r !== 'beat'));
   const p = store.get();
   const ctx = sceneContext(p, 0, c.bars, roleTracks(p, 'beat'));
@@ -123,11 +127,13 @@ function nextBeat(c: Chain, seed: number): Chain {
 function follow(c: Chain, before: Chain, seed: number): Chain {
   const bass = c.parts.bass as GenHit[] | undefined;
   if (!bass?.length) return c;
+  const g = styleOf(c.style);
+  // a line of its own goes between the kicks of any beat: another beat brings another of them
+  if (g.lines) return { ...c, idea: before.idea ?? { bass, kick: [] }, parts: { ...c.parts, bass: layLine((before.idea?.bass ?? bass), g.lines[(c.turn ?? 0) % g.lines.length], c.bars) } };
   const idea = before.idea ?? { bass, kick: kickStepsOf((before.parts.beat as DrumHits).kick) };
   const now = kickStepsOf((c.parts.beat as DrumHits).kick);
   if (now.join() === idea.kick.join()) return { ...c, idea, parts: { ...c.parts, bass: idea.bass } };
-  const g = styleOf(c.style);
-  const store = new Store(chainBase(c.style));
+  const store = new Store(chainBase(c.style, c.cast));
   writeParts(store, c, ROLES.filter((r) => r !== 'bass'));
   const p = store.get();
   const ctx = sceneContext(p, 0, c.bars, roleTracks(p, 'bass'));
@@ -143,16 +149,16 @@ function follow(c: Chain, before: Chain, seed: number): Chain {
 /** A take of `role` fitted to the parts before and after it, and not like the one that is there. */
 function take(c: Chain, role: Role, seed: number): { part: Part; why: string[] } | null {
   const g = styleOf(c.style);
-  const store = new Store(chainBase(c.style));
+  const store = new Store(chainBase(c.style, c.cast));
   writeParts(store, c, ROLES.filter((r) => r !== role));
-  const style = { beat: g.styles.drums, bass: g.styles.bass, chords: g.styles.chords, lead: g.styles.melody, bells: undefined }[role];
+  const style = { beat: g.styles.drums, bass: g.styles.bass, chords: g.styles.chords, lead: g.melodies[(c.cast ? seed : 0) % g.melodies.length], bells: undefined }[role];
   const best = takesFor(store.get(), role, 0, { mood: g.mood, bars: c.bars, density: g.density, style: style ?? 'auto', seed }, null, 1, c.parts[role] ? [c.parts[role]!] : []).items[0];
   return best ? { part: best.part, why: best.scored.good } : null;
 }
 
 /** Three ways on for the melody that is there. */
 function variantsOf(c: Chain, seed: number): Developed[] {
-  const store = new Store(chainBase(c.style));
+  const store = new Store(chainBase(c.style, c.cast));
   writeParts(store, c, ROLES);
   const p = store.get();
   const t = trackOf(p, 'lead');
@@ -166,7 +172,15 @@ const withPart = (c: Chain, role: Role, seed: number): Chain => {
   const got = take(c, role, seed);
   if (!got) return c;
   const next: Chain = { ...c, parts: { ...c.parts, [role]: got.part }, why: { ...c.why, [role]: got.why } };
-  if (role === 'bass') delete next.idea;
+  if (role === 'bass') {
+    delete next.idea;
+    const lines = styleOf(c.style).lines;
+    if (lines) {
+      // the notes are kept as they were written: the next beat lays them in another rhythm
+      next.idea = { bass: got.part as GenHit[], kick: [] };
+      next.parts.bass = layLine(got.part as GenHit[], lines[(seed >>> 3) % lines.length], c.bars);
+    }
+  }
   // the variations are of the melody that was: make them again
   return role === 'lead' && c.depth > LINKS.indexOf('develop') ? { ...next, variants: variantsOf(next, seed), pick: 0 } : next;
 };
@@ -191,9 +205,9 @@ export function reroll(c: Chain, link: LinkId, seed = newSeed()): Chain {
   return c;
 }
 
-/** The same chain in another style: every link that was done is made again. */
+/** The same chain in another style: every link that was done is made again, at a tempo and in a key of its own. */
 export function restyle(c: Chain, style: string, seed = newSeed()): Chain {
-  let out = emptyChain(style);
+  let out = freshChain(style, seed);
   while (out.depth < c.depth) {
     const next = advance(out, seed + out.depth * 101);
     if (next === out) break;
@@ -212,7 +226,7 @@ export interface Built {
 
 /** `label`: the section names in the person's language; they become the project's own text. */
 export function buildChain(c: Chain, label: (en: string) => string = (s) => s): Built {
-  const store = new Store(chainBase(c.style));
+  const store = new Store(chainBase(c.style, c.cast));
   writeParts(store, c, ROLES.filter((r) => LINKS.indexOf(r) < c.depth));
   const lead = trackOf(store.get(), 'lead');
   const drums = store.get().tracks.flatMap((t, i) => (t.kind === 'kick' || t.kind === 'snare' || t.kind === 'hat' ? [i] : []));
@@ -266,8 +280,9 @@ export function firstNewBar(c: Chain): number {
 /** A state read back from storage, or null. */
 export function readChain(x: unknown): Chain | null {
   const c = x as Chain | null;
-  if (!c || c.v !== 1 || !CHAIN_STYLES[c.style] || !Number.isInteger(c.depth) || c.depth < 0 || c.depth > LINKS.length) return null;
+  if (!c || c.v !== 1 || !STYLE_IDS.includes(c.style) || !Number.isInteger(c.depth) || c.depth < 0 || c.depth > LINKS.length) return null;
   if (!c.parts || !c.why || !Array.isArray(c.variants) || !Array.isArray(c.tools)) return null;
+  if (c.cast && ![c.cast.bpm, c.cast.root, c.cast.sounds].every(Number.isInteger)) return null;
   const out = { ...c, tools: c.tools.filter((t) => TOOLS.includes(t)) };
   return out.bars ? out : longer(out);
 }

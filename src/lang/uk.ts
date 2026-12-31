@@ -2731,4 +2731,10 @@ export const UK: Record<string, string> = {
   "Next: make it a song": "Далі: скласти пісню",
   "Kick and bass apart": "Розвести бочку й бас",
   "Drums one at a time": "Барабани по одному",
+  "Progressive trance": "Прогресив-транс",
+  "Trance techno": "Транс-техно",
+  "Downtempo": "Даунтемпо",
+  "IDM": "IDM",
+  "UK garage": "UK garage",
+  "Another style": "Інший стиль",
 };

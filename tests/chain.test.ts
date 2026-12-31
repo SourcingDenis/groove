@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { canRender } from '../src/engine/softsynth';
 import { isTone } from '../src/engine/tones';
 import { holdsNotes } from '../src/engine/sequencer';
-import { advance, buildChain, chainBase, emptyChain, firstNewBar, LINKS, readChain, reroll, restyle, STYLE_IDS, toggleTool, TOOLS, type Chain } from '../src/lab/chain';
+import { advance, buildChain, chainBase, emptyChain, firstNewBar, LINKS, readChain, reroll, restyle, STYLE_IDS, styleOf, toggleTool, TOOLS, type Chain } from '../src/lab/chain';
 import { roleTracks } from '../src/lab/guide';
 import { migrate } from '../src/model';
-import { getPreset } from '../src/presets';
+import { getPreset, PRESETS } from '../src/presets';
 import { decodeShare, encodeShare, MAX_SHARE_URL } from '../src/projects';
 
 const upTo = (n: number, style = 'house'): Chain => {
@@ -15,21 +16,24 @@ const upTo = (n: number, style = 'house'): Chain => {
 const lead = (p: ReturnType<typeof buildChain>['project']) => roleTracks(p, 'lead')[0];
 
 describe('the chain of the make page', () => {
-  it('every style goes through all its links to a song', () => {
-    for (const style of STYLE_IDS) {
-      const c = upTo(LINKS.length, style);
-      expect(c.depth, style).toBe(LINKS.length);
-      expect(c.variants, style).toHaveLength(3);
-      const { project: p } = buildChain(c);
-      for (const role of ['beat', 'bass', 'chords', 'lead'] as const) expect(roleTracks(p, role).some((t) => holdsNotes(p.patterns[0], t)), `${style} ${role}`).toBe(true);
-      expect(p.mode).toBe('arrangement');
-      expect(p.marks!.map((m) => m.label)).toEqual(['Intro', 'Drop', 'Break', 'Drop']);
-      expect(migrate(JSON.parse(JSON.stringify(p)))).not.toBeNull();
-    }
+  it.each(STYLE_IDS)('%s goes through all its links to a song', (style) => {
+    const c = upTo(LINKS.length, style);
+    expect(c.depth, style).toBe(LINKS.length);
+    expect(c.variants, style).toHaveLength(3);
+    const { project: p } = buildChain(c);
+    for (const role of ['beat', 'bass', 'chords', 'lead'] as const) expect(roleTracks(p, role).some((t) => holdsNotes(p.patterns[0], t)), `${style} ${role}`).toBe(true);
+    expect(p.mode).toBe('arrangement');
+    expect(p.marks!.map((m) => m.label)).toEqual(['Intro', 'Drop', 'Break', 'Drop']);
+    expect(migrate(JSON.parse(JSON.stringify(p)))).not.toBeNull();
   });
   it('plays only sounds that are computed into buffers', () => {
-    for (const style of STYLE_IDS) for (const t of chainBase(style).tracks) {
-      if (t.kind === 'bass' || t.kind === 'chord' || t.kind === 'lead' || t.kind === 'bell') expect(isTone(getPreset(t.kind, t.preset).config), `${style} ${t.name}`).toBe(true);
+    for (const style of STYLE_IDS) for (let sounds = 0; sounds < styleOf(style).sounds.length; sounds++) for (const t of chainBase(style, { bpm: 120, root: 3, sounds }).tracks) {
+      if (t.kind === 'bass' || t.kind === 'chord' || t.kind === 'lead' || t.kind === 'bell') {
+        // the name is a real one: an unknown one would fall back to another sound
+        expect(PRESETS[t.kind].some((x) => x.id === t.preset), `${style} ${t.kind} ${t.preset}`).toBe(true);
+        const cfg = getPreset(t.kind, t.preset).config;
+        expect(isTone(cfg) || canRender(cfg), `${style} ${t.name}`).toBe(true);
+      }
       expect(t.devices).toEqual([]);
     }
   });
@@ -68,7 +72,9 @@ describe('the chain of the make page', () => {
   it('another style makes the same links again', () => {
     const c = restyle(toggleTool(upTo(3), 'retrograde'), 'techno', 5);
     expect([c.style, c.depth, c.tools]).toEqual(['techno', 3, ['retrograde']]);
-    expect(buildChain(c).project.bpm).toBe(130);
+    const [lo, hi] = styleOf('techno').tempo;
+    expect(buildChain(c).project.bpm).toBe(c.cast!.bpm);
+    expect(c.cast!.bpm >= lo && c.cast!.bpm <= hi).toBe(true);
   });
   it('every tool changes the track, and off again it is as before', () => {
     const c = upTo(4, 'techno');

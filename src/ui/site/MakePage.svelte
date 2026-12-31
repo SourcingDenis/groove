@@ -11,9 +11,11 @@
   import { arrBars } from '../../arrangement';
   import { encodeShare } from '../../projects';
   import { TERM_LABELS } from '../../lab/critic';
-  import { advance, buildChain, emptyChain, firstNewBar, isRoleLink, LINKS, readChain, reroll, restyle, STYLE_IDS, styleOf, toggleTool, type Built, type Chain, type LinkId, type PageRole, type ToolId } from '../../lab/chain';
+  import { advance, buildChain, firstNewBar, freshChain, isRoleLink, LINKS, readChain, reroll, restyle, STYLE_IDS, styleOf, toggleTool, type Built, type Chain, type LinkId, type PageRole, type ToolId } from '../../lab/chain';
+  import { drawStyle } from '../../lab/pagestyles';
+  import { newSeed } from '../../lab/generate';
   import { statistics, measuring } from '../consent.svelte';
-  import { ChainPlayer, lapOf, prerender, type Playing } from './chainplayer';
+  import { ChainPlayer, lapOf, prerender, prerenderSoftly, type Playing } from './chainplayer';
   import { audible, audio, closeAudio } from './mine.svelte';
   import { loadMade, saveMade } from './made';
   import { TRACK_HASH } from './route';
@@ -22,7 +24,17 @@
   import SiteBar from './SiteBar.svelte';
 
   const stored = readChain(loadMade()?.chain);
-  let chain = $state.raw<Chain>(stored ?? emptyChain());
+  /** the styles that were drawn, the latest first: a new one is not one of those just heard */
+  let seen: string[] = [];
+  /** a style asked for by name stays until another is; else every new track draws its own */
+  let chosen = false;
+  function draw(): string {
+    const id = drawStyle(seen, newSeed());
+    seen = [id, ...seen];
+    return id;
+  }
+  if (stored) seen = [stored.style];
+  let chain = $state.raw<Chain>(stored ?? freshChain(draw()));
   let before = $state.raw<Chain | null>(null);
   /** the project of a state is built once: the one computed ahead is there when it is asked for */
   const made = new WeakMap<Chain, Record<string, Built>>();
@@ -101,7 +113,7 @@
       const next = advance(from);
       ready = { from, next };
       // before the first press there is no context to ask: the usual rate of one
-      prerender({ project: builtOf(next).project, scene: builtOf(next).loop }, rate);
+      void prerenderSoftly({ project: builtOf(next).project, scene: builtOf(next).loop }, rate, () => chain === from);
     }, 250);
   }
 
@@ -147,10 +159,25 @@
     track('make_roll', { link: l, style: next.style });
   }
 
-  function pickStyle(id: string) {
-    if (id === chain.style) return;
-    const next = done ? restyle(chain, id) : emptyChain(id);
+  let turning = $state(false);
+  /** Another style, or the same one again at another tempo, in another key, with other sounds. */
+  async function pickStyle(id: string, own = true) {
+    if (turning) return;
+    chosen = own;
+    seen = [id, ...seen];
+    if (!done) { void set(freshChain(id), null); return; }
+    const from = chain;
+    turning = true;
+    // the press is seen first
+    await new Promise((next) => setTimeout(next, 30));
+    const next = restyle(from, id);
+    // every sound is another one: the old track plays until they are ready
+    const b = builtOf(next);
+    await prerenderSoftly({ project: b.project, scene: finished ? null : b.loop }, rate);
+    turning = false;
+    if (chain !== from) return;
     void set(next, null);
+    track('make_roll', { link: 'style', style: id });
   }
 
   function undo() {
@@ -163,7 +190,7 @@
 
   function again() {
     stop();
-    void set(emptyChain(chain.style), null);
+    void set(freshChain(chosen ? chain.style : draw()), null);
   }
 
   function pickVariant(i: number) {
@@ -181,6 +208,14 @@
   function jump(bar: number) {
     start(bar * 16);
   }
+
+  let strip = $state<HTMLElement>();
+  /** the style that plays is in sight, also when it was drawn */
+  $effect(() => {
+    const id = chain.style;
+    const b = strip?.children[STYLE_IDS.indexOf(id)] as HTMLElement | undefined;
+    if (b && strip) strip.scrollTo({ left: b.offsetLeft - strip.offsetLeft - (strip.clientWidth - b.offsetWidth) / 2, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  });
 
   const NEXT: Record<LinkId, string> = { beat: 'Start with a beat', bass: 'Next: bass', chords: 'Next: chords', lead: 'Next: melody', develop: 'Next: variation', song: 'Next: make it a song' };
   const STEP: Record<LinkId, string> = { beat: 'Beat', bass: 'Bass', chords: 'Chords', lead: 'Melody', develop: 'Variation', song: 'Song' };
@@ -235,10 +270,15 @@
   </header>
 
   <section id="stage" aria-label={tl('Your track')}>
-    <div class="styles" role="group" aria-label={tl('Style')}>
-      {#each STYLE_IDS as id (id)}
-        <button aria-pressed={chain.style === id} class:sel={chain.style === id} onclick={() => pickStyle(id)}>{tl(styleOf(id).label)}</button>
-      {/each}
+    <div class="styles">
+      <div class="strip" role="group" aria-label={tl('Style')} bind:this={strip}>
+        {#each STYLE_IDS as id (id)}
+          <button aria-pressed={chain.style === id} class:sel={chain.style === id} disabled={turning} onclick={() => pickStyle(id)}>{tl(styleOf(id).label)}</button>
+        {/each}
+      </div>
+      <button class="any" class:turning disabled={turning} onclick={() => pickStyle(draw(), false)} aria-label={tl('Another style')} title={tl('Another style')}>
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="2" /><circle cx="9" cy="9" r="1.5" fill="currentColor" /><circle cx="12" cy="12" r="1.5" fill="currentColor" /><circle cx="15" cy="15" r="1.5" fill="currentColor" /></svg>
+      </button>
     </div>
 
     <ol class="rail" aria-label={tl('The chain')}>
@@ -341,8 +381,16 @@
   h2 { margin: 0 0 var(--s-2); font: 700 clamp(20px, 3vw, 26px)/1.15 var(--font); letter-spacing: -0.02em; }
 
   #stage { min-height: calc(100dvh - 76px); align-content: start; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-3); scroll-margin-top: 68px; }
-  .styles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-1); }
-  .styles button { min-height: var(--ctl); padding: 0 var(--s-1); font: 600 var(--fs-body) var(--font); }
+  .styles { display: grid; grid-template-columns: minmax(0, 1fr) var(--ctl); gap: var(--s-2); }
+  /* one row that moves sideways: the last one in sight is cut, so it is seen that there are more */
+  .strip { display: flex; gap: var(--s-1); overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; border-radius: var(--r-ctl, 8px); }
+  .strip::-webkit-scrollbar { display: none; }
+  .styles button { min-height: var(--ctl); font: 600 var(--fs-body) var(--font); }
+  .strip button { flex: none; padding: 0 var(--s-3); white-space: nowrap; }
+  .strip button:disabled { opacity: 1; }
+  .any { display: grid; place-items: center; padding: 0; color: var(--text-1); }
+  .any.turning svg { animation: turn .8s linear infinite; }
+  @keyframes turn { to { transform: rotate(360deg); } }
 
   .rail { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--s-1); margin: 0; padding: 0; list-style: none; }
   .rail i { display: block; height: 4px; border-radius: 2px; background: var(--surface-3); transition: background .3s ease; }
@@ -392,5 +440,5 @@
   /* a short screen: the words step aside for the instrument */
   @media (max-height: 700px) { header p { display: none; } header { padding-top: var(--s-2); } #stage { gap: var(--s-2); } .picks button { min-height: var(--ctl); padding-block: var(--s-1); } .picks small { -webkit-line-clamp: 1; line-clamp: 1; } .why { min-height: 20px; margin-bottom: var(--s-1); } .side, .go { height: 48px; min-height: 48px; } }
   @media (max-width: 380px) { .rail { gap: 2px; } .go { padding-inline: var(--s-2); font-size: var(--fs-title); } }
-  @media (prefers-reduced-motion: reduce) { .rail i, .go { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .rail i, .go { transition: none; } .any.turning svg { animation: none; opacity: .5; } }
 </style>

@@ -43,11 +43,11 @@ export abstract class StepPlayer {
   /** everything that sounds on this step */
   protected abstract write(step: number, time: number): void;
 
-  protected buffer(key: string, render: () => Float32Array[]): AudioBuffer {
+  protected buffer(key: string, render: () => Float32Array[], rate = this.ctx.sampleRate): AudioBuffer {
     let b = this.buffers.get(key);
     if (!b) {
       const sides = render();
-      b = this.ctx.createBuffer(sides.length, sides[0].length, this.ctx.sampleRate);
+      b = this.ctx.createBuffer(sides.length, sides[0].length, rate);
       sides.forEach((x, ch) => b!.copyToChannel(x as Float32Array<ArrayBuffer>, ch));
       this.buffers.set(key, b);
     }

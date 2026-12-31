@@ -74,19 +74,17 @@ describe('the die of the beat', () => {
 });
 
 describe('the make page writes eight bars', () => {
-  it('in every part, and they are a phrase and not two bars going round', () => {
-    for (const style of STYLE_IDS) {
-      let c = emptyChain(style);
-      for (let i = 0; i < 5; i++) c = advance(c, 100 + i);
-      const p = buildChain(c).project;
-      for (const role of ['beat', 'bass', 'chords', 'lead'] as const) {
-        const rows = roleTracks(p, role).filter((t) => p.patterns[0].has[t]).map((t) => p.patterns[0].steps[t]);
-        for (const t of roleTracks(p, role)) if (p.patterns[0].has[t]) expect(p.patterns[0].trackLen[t], `${style} ${role}`).toBe(128);
-        const two = [0, 1, 2, 3].map((q) => JSON.stringify(rows.map((r) => r.slice(q * 32, q * 32 + 32).map((s) => (s.on ? s.notes.join('+') || 'x' : '.')))));
-        expect(new Set(two).size, `${style} ${role}`).toBeGreaterThan(1);
-      }
-      for (const v of c.variants) expect(v.row.length).toBeGreaterThanOrEqual(128);
+  it.each(STYLE_IDS)('in every part of %s, and they are a phrase and not two bars going round', (style) => {
+    let c = emptyChain(style);
+    for (let i = 0; i < 5; i++) c = advance(c, 100 + i);
+    const p = buildChain(c).project;
+    for (const role of ['beat', 'bass', 'chords', 'lead'] as const) {
+      const rows = roleTracks(p, role).filter((t) => p.patterns[0].has[t]).map((t) => p.patterns[0].steps[t]);
+      for (const t of roleTracks(p, role)) if (p.patterns[0].has[t]) expect(p.patterns[0].trackLen[t], `${style} ${role}`).toBe(128);
+      const two = [0, 1, 2, 3].map((q) => JSON.stringify(rows.map((r) => r.slice(q * 32, q * 32 + 32).map((s) => (s.on ? s.notes.join('+') || 'x' : '.')))));
+      expect(new Set(two).size, `${style} ${role}`).toBeGreaterThan(1);
     }
+    for (const v of c.variants) expect(v.row.length).toBeGreaterThanOrEqual(128);
   });
 
   it('a track kept from the two-bar page goes on, repeated', () => {
