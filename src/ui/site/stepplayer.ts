@@ -76,9 +76,10 @@ export abstract class StepPlayer {
 
   get playing() { return this.timer !== undefined; }
 
-  play() {
+  /** `from`: the step it begins on */
+  play(from = 0) {
     if (this.playing) return;
-    this.at = 0;
+    this.at = from;
     this.heard = -1;
     this.queue = [];
     this.next = this.ctx.currentTime + 0.06;

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { makeTrackPage, isMake, sitemap } from '../beats-plugin';
-import { advance, buildChain, emptyChain, LINKS } from '../src/lab/chain';
+import { advance, buildChain, emptyChain, LINKS, STYLE_IDS } from '../src/lab/chain';
 import { decodeShare, encodeShare } from '../src/projects';
-import { lapOf, prerender, stepAt } from '../src/ui/site/chainplayer';
+import { ChainPlayer, lapOf, prerender, stepAt } from '../src/ui/site/chainplayer';
 import { clearMade, isWaiting, KEEP_MS, loadMade, saveMade, WAIT_MS, waitForSignIn } from '../src/ui/site/made';
 import { makePath, parseRoute, TRACK_HASH } from '../src/ui/site/route';
 
@@ -47,6 +47,34 @@ describe('what the page plays', () => {
   it('has every sound of it computed, none silent or out of range', () => {
     const { project, loop } = buildChain(full());
     expect(() => prerender({ project, scene: loop }, 8000)).not.toThrow();
+  });
+});
+
+describe('where the player begins', () => {
+  // just enough of a context for the clock and the graph
+  const node = (): any => new Proxy(function () {}, { get: (_, k) => (k === 'connect' ? node : k === Symbol.toPrimitive ? () => 0 : node()), set: () => true, apply: () => node() });
+  const ctx = (): any => ({ currentTime: 0, sampleRate: 8000, destination: node(), createDynamicsCompressor: node, createGain: node, createBufferSource: node, createBuffer: node });
+  const firstOf = (from?: number) => {
+    const { project } = buildChain(full());
+    const p = new ChainPlayer(ctx(), () => ({ project, scene: null }));
+    const steps: number[] = [];
+    (p as any).write = (s: number) => steps.push(s);
+    p.play(from);
+    p.stop();
+    return steps[0];
+  };
+  it('begins at the section that was asked for, else at the start', () => {
+    expect(firstOf()).toBe(0);
+    expect(firstOf(4 * 16)).toBe(64);
+  });
+  it('has a kick in the way in, and none in the break', () => {
+    for (const style of STYLE_IDS) {
+      const { project } = buildChain(LINKS.reduce((c, _, i) => advance(c, 7 + i), emptyChain(style)));
+      const kick = project.tracks.findIndex((t) => t.kind === 'kick');
+      const hits = (bar: number) => Array.from({ length: 64 }, (_, s) => stepAt({ project, scene: null }, kick, bar * 16 + s, 0)).filter(Boolean).length;
+      expect(hits(0), style).toBeGreaterThan(0);
+      expect(hits(12), style).toBe(0);
+    }
   });
 });
 

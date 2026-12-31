@@ -26,3 +26,11 @@ node promo/reels/rec.cjs how-bass cover 655                    # the picture for
 ```
 
 The voice reels (`voc-hook`, `voc-line`, `voc-chop`, `voc-dark`, `voc-word`) are lessons too, made with the same commands. What they say is in `beats/voice.js`: two recorded voices (`assets/voices`, cut and tuned by its `make.py`) through Groove's own vocal effects, eight bars per clip. `stems.sh` renders the clips that are missing; after a change to `beats/voice.js` run `node promo/voice.cjs voc-hook` again.
+
+`how-make` shows the site's Make page itself: `reels/make-page.js` opens it with a clock, a chance and an AudioContext that the reel holds, and the presses are real clicks. It needs no beat; its one stem is what the page's own player wrote.
+
+```sh
+node promo/reels/rec.cjs how-make sound                        # again after every change to the presses
+promo/reels/make.sh how-make
+node promo/reels/rec.cjs how-make cover 30
+```
