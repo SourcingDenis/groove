@@ -13,8 +13,9 @@ import { repeatHits, sceneContext, type Role } from './build';
 import { tonalKey } from './corpus/phrase';
 import { develop, type Developed } from './develop';
 import { guideProject, planSong, roleTracks, takesFor, takeWrites } from './guide';
-import { MOOD_DEFS, newSeed } from './generate';
+import { kickStepsOf, MOOD_DEFS, newSeed, type DrumHits, type GenHit } from './generate';
 import { partFeatures, scorePart, type Part } from './critic';
+import { astray, onKick, refit, WAYS } from './refit';
 import { firstTurn, lookAt, playLook, voices, type Kit } from './looks';
 import { GENRES, type Genre } from './starter';
 
@@ -55,6 +56,8 @@ export interface Chain {
   /** the beat drum by drum, and which turn of the die it is (looks.ts); `parts.beat` is the same in three voices */
   kit?: Kit;
   turn?: number;
+  /** the bass as it was written, and the kick it was written to: every new beat moves this one, not the last copy of it */
+  idea?: { bass: GenHit[]; kick: number[] };
 }
 
 export const emptyChain = (style = STYLE_IDS[0], bars = BARS): Chain => ({ v: 1, style, depth: 0, parts: {}, why: {}, variants: [], pick: 0, tools: [], bars });
@@ -113,7 +116,28 @@ function nextBeat(c: Chain, seed: number): Chain {
     return { kit, part, scored: scorePart({ role: 'beat', ctx, key: p.key, mood: g.mood, bars: c.bars, density: g.density }, partFeatures('beat', part, ctx, p.key, c.bars)) };
   });
   const best = ways.reduce((a, b) => (b.scored.score > a.scored.score ? b : a));
-  return { ...c, turn, kit: best.kit, parts: { ...c.parts, beat: best.part }, why: { ...c.why, beat: best.scored.good } };
+  return follow({ ...c, turn, kit: best.kit, parts: { ...c.parts, beat: best.part }, why: { ...c.why, beat: best.scored.good } }, c, seed);
+}
+
+/** The bass goes with the new kick: its own notes in the rhythm the critic likes best (refit.ts). */
+function follow(c: Chain, before: Chain, seed: number): Chain {
+  const bass = c.parts.bass as GenHit[] | undefined;
+  if (!bass?.length) return c;
+  const idea = before.idea ?? { bass, kick: kickStepsOf((before.parts.beat as DrumHits).kick) };
+  const now = kickStepsOf((c.parts.beat as DrumHits).kick);
+  if (now.join() === idea.kick.join()) return { ...c, idea, parts: { ...c.parts, bass: idea.bass } };
+  const g = styleOf(c.style);
+  const store = new Store(chainBase(c.style));
+  writeParts(store, c, ROLES.filter((r) => r !== 'bass'));
+  const p = store.get();
+  const ctx = sceneContext(p, 0, c.bars, roleTracks(p, 'bass'));
+  const ways = WAYS(seed).map((way) => {
+    const part = refit(idea.bass, idea.kick, now, c.bars, way);
+    return { part, off: astray(onKick(part, now)), scored: scorePart({ role: 'bass', ctx, key: p.key, mood: g.mood, bars: c.bars, density: g.density }, partFeatures('bass', part, ctx, p.key, c.bars)) };
+  });
+  // first that it is neither loose from the kick nor a copy of it, then what the critic says
+  const best = ways.reduce((a, b) => (b.scored.score - 2 * b.off > a.scored.score - 2 * a.off ? b : a));
+  return { ...c, idea, parts: { ...c.parts, bass: best.part }, why: { ...c.why, bass: best.scored.good } };
 }
 
 /** A take of `role` fitted to the parts before and after it, and not like the one that is there. */
@@ -141,7 +165,8 @@ const withPart = (c: Chain, role: Role, seed: number): Chain => {
   if (role === 'beat') return nextBeat(c, seed);
   const got = take(c, role, seed);
   if (!got) return c;
-  const next = { ...c, parts: { ...c.parts, [role]: got.part }, why: { ...c.why, [role]: got.why } };
+  const next: Chain = { ...c, parts: { ...c.parts, [role]: got.part }, why: { ...c.why, [role]: got.why } };
+  if (role === 'bass') delete next.idea;
   // the variations are of the melody that was: make them again
   return role === 'lead' && c.depth > LINKS.indexOf('develop') ? { ...next, variants: variantsOf(next, seed), pick: 0 } : next;
 };
