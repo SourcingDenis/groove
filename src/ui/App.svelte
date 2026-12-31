@@ -38,7 +38,12 @@
   import SessionView from './SessionView.svelte';
   import ArrangementView from './ArrangementView.svelte';
   import SoundPage from './SoundPage.svelte';
-  import { soundTab } from './soundtab.svelte';
+  import { soundTab, type SoundTab } from './soundtab.svelte';
+  import CommandPalette from './desktop/CommandPalette.svelte';
+  import { commandsOf, type Doors } from './desktop/commands';
+  import ContextMenu from './ContextMenu.svelte';
+  import { menu } from './menu.svelte';
+  import { trackDoors } from './trackmenu';
   import StepEditor from './StepEditor.svelte';
   import type { ViewId } from './Nav.svelte';
   import TopBar from './TopBar.svelte';
@@ -70,6 +75,10 @@
   import DesktopShell from './desktop/DesktopShell.svelte';
   import ClipEditor from './desktop/ClipEditor.svelte';
   import { isDocked } from './desktop/panels';
+  import { applyTheme, theme } from './theme.svelte';
+  import { applyUserSound } from './ownsound';
+  import { padNotes } from '../simple';
+  import type { SoundItem } from '../soundlist';
   import { panels, setPanel } from './desktop/panels.svelte';
   import { isDesktop, layout } from './layout.svelte';
   import { dismissHint, hintSeen, markTourSeen, PHONE_TOUR, tourSeenVersion, tourSteps, tourToOffer, type TourMode, type TourStep } from '../tour';
@@ -339,11 +348,14 @@
   }
   function onKey(e: KeyboardEvent) {
     const el = e.target as HTMLElement | null;
+    if (menu.open || palette) return; // both have keys of their own
     if (home || guide || editing || touring || help.open !== null || sheet === 'project' || sheet === 'account' || sheet === 'history' || sheet === 'release' || sheet === 'keys') return; // the step editor, the tour and these sheets have their own keys
     const a = keyAction(e, { notes: feel.notes, live: feel.live && desktop });
     if (!a) return;
     // from anywhere, a text field too: the browser would offer to save the page
     if (a.type === 'save') { e.preventDefault(); if (!e.repeat) void saveNow(); return; }
+    // from a text field as well
+    if (a.type === 'palette') { if (desktop && sheet === null && genFor === null) { e.preventDefault(); palette = true; } return; }
     // the timeline loops the block that is selected there
     if (a.type === 'loop' && section === 'arrange') return;
     // the settings, the generator or a list has the focus: letters are not notes there, but play and undo always work
@@ -398,6 +410,38 @@
       }
     }
   }
+
+  // --- the command palette, and what the menu of a track opens ---
+  let palette = $state(false);
+  function openSound(tab: SoundTab, t = gridTrack) {
+    if (!isDocked(section)) section = 'create';
+    if (isDocked(section)) setPanel(section, { sound: true });
+    visuals = false;
+    pickTrack(t);
+    soundTab.at = tab;
+  }
+  const canGenerate = (t: number) => GEN_KINDS.includes(project.tracks[t]?.kind);
+  const generateFor = (t: number) => { pickTrack(t); genFor = t; };
+  trackDoors.sound = (t) => openSound('sound', t);
+  trackDoors.generate = generateFor;
+  trackDoors.canGenerate = canGenerate;
+  trackDoors.pick = (t) => pickTrack(t);
+  async function takeSound(s: SoundItem) {
+    const t = soundTrack;
+    if (!s.user) store.setPreset(t, s.id);
+    else if (!(await applyUserSound(store, engine, t, s.user))) { notify(tl('The audio of this sound is not in this browser any more.')); return; }
+    if (!engine.isPlaying) void engine.audition(t, padNotes(store.get(), t, 4));
+  }
+  const doors: Doors = {
+    view: (v) => { section = v; visuals = false; }, notes: () => openNotes(gridTrack, project.current), sound: openSound, visuals: showVisuals,
+    toggle: () => void toggle(), goOn: () => void goOn(), fromStart: () => { if (project.arr.length) void playFrom(0); else notify(tl('Add blocks in Song first.')); }, loop: toggleLoop, metro: toggleMetro, rec: () => void toggleRec(), capture, stopClips: () => engine.stopAll(),
+    undo: () => store.undo(), redo: () => store.redo(), save: () => void saveNow(), saveCopy: () => void saveCopy(), newProject: () => void newProject(), projects: () => (sheet = 'project'), history: () => (sheet = 'history'), settings: () => (sheet = 'settings'), keys: () => (sheet = 'keys'),
+    theme: () => applyTheme(theme.now === 'light' ? 'dark' : 'light'), noteKeys: toggleNoteKeys,
+    wav: () => void renderSong(), stems: () => void renderStemsZip(), release: () => (sheet = 'release'), ableton: () => void exportToLive(), share: () => shareTheBeat(),
+    pick: (t) => editClip(t, project.current), mute: (t) => store.toggleMute(t), solo: (t) => store.toggleSolo(t), generate: generateFor, canGenerate, develop,
+    quantize: () => store.quantize([{ pattern: project.current, track: gridTrack }], 1), addTrack,
+    scene: (s) => { store.selectPattern(s); engine.launchScene(s, true); }, take: (s) => void takeSound(s), help: (id) => (help.open = id as typeof help.open),
+  };
 
   // --- what the keys do beyond the transport ---
   async function saveNow() {
@@ -1236,6 +1280,7 @@
     noteKeys={feel.notes}
     onNoteKeys={desktop ? toggleNoteKeys : undefined}
     onKeys={desktop ? () => (sheet = 'keys') : undefined}
+    onFind={desktop ? () => (palette = true) : undefined}
     {canUndo}
     {canRedo}
     recNotes={rec}
@@ -1413,6 +1458,12 @@
     <button onclick={applyUpdate}>{tl('Update')}</button>
   </div>
 {/if}
+
+{#if palette}
+  <CommandPalette onClose={() => (palette = false)}
+    list={(titles) => commandsOf(project, gridTrack, { playing, loop: loopOn, metro, rec, notes: feel.notes, light: theme.now === 'light', canUndo, canRedo, live: feel.live, busy }, userPresets, titles, doors)} />
+{/if}
+<ContextMenu />
 
 {#if sheet === 'project'}
   <ProjectSheet onShare={() => shareTheBeat()} {library} {libVersion} store={desktop ? store : undefined} onNew={() => openGuide(true)} onGuide={() => openGuide(false)} onAll={showProjects} onClose={() => (sheet = null)} />

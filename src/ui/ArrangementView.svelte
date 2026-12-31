@@ -1,6 +1,8 @@
 <script lang="ts">
   import { notifyUndo } from './toast.svelte';
   import Help from './Help.svelte';
+  import { askName, openMenu, type MenuEntry } from './menu.svelte';
+  import { trackMenu } from './trackmenu';
   import Icon from './Icon.svelte';
   import { tick, untrack } from 'svelte';
   import { trackIdeas, type TrackIdea } from '../trackideas';
@@ -140,20 +142,24 @@
   // --- keys: the selected block is worked on as in the clip grid ---
   let section: HTMLElement;
   let copied: ArrBlock | null = null;
+  function copy() { if (selBlock) { copied = { ...selBlock }; feel.copied = 'clips'; } }
+  function pasteAt(start: number): boolean {
+    if (!copied || !project.tracks[copied.track] || start >= MAX_BARS) return false;
+    store.arrPlace({ ...copied, start });
+    sel = { track: copied.track, start };
+    return true;
+  }
   function key(e: KeyboardEvent) {
     if (!keysFree(e, section) || e.altKey || e.shiftKey) return;
     // cutting and looping are only for blocks; the rest goes to the notes when they were touched last
     if (editing && !forClips(e) && !((e.ctrlKey || e.metaKey) && (e.code === 'KeyE' || e.code === 'KeyL'))) return;
     if (e.code.startsWith('Arrow') && usesArrows(e.target as HTMLElement | null)) return;
     const b = selBlock;
-    const copy = () => { if (b) { copied = { ...b }; feel.copied = 'clips'; } };
     const paste = () => {
       if (!copied) return;
       const { track } = copied;
       const start = songFrom ?? (b && b.track === track ? blockEnd(b) : blockEnd(copied));
-      if (start >= MAX_BARS) return;
-      store.arrPlace({ ...copied, start });
-      sel = { track, start };
+      if (!pasteAt(start)) return;
       // the next one goes after it, not on top
       if (songFrom !== null) onSongFrom(Math.min(MAX_BARS - 1, start + copied.bars));
     };
@@ -177,6 +183,49 @@
     const fn = keys[e.code];
     if (fn) { e.preventDefault(); fn(); }
   }
+
+  // --- the right button: a menu at the pointer ---
+  const looped = (b: { start: number; bars: number }) => !!loop && loop.start === b.start && loop.bars === b.bars;
+  const barEntries = (bar: number): MenuEntry[] => [
+    { name: tl('Play from bar {n}', { n: bar + 1 }), icon: 'play', run: () => onPlayFrom(bar) },
+    { name: markAt(bar) ? tl('Rename the section') : tl('Name a section here'), icon: 'pencil', run: () => askName(tl('Section at bar {bar}', { bar: bar + 1 }), markAt(bar)?.label ?? '', (v) => setMark(bar, v)) },
+    ...(markAt(bar) ? [{ name: tl('Remove the section name'), icon: 'close' as const, run: () => setMark(bar, '') }] : []),
+    ...(loop ? [{ name: tl('Loop off'), icon: 'loop' as const, run: () => store.arrSetLoop(null) }] : []),
+  ];
+  function cellMenu(e: MouseEvent, track: number, bar: number) {
+    note = '';
+    feel.pane = 'clips';
+    const b = blockAt(arr, track, bar);
+    onTrack(track);
+    cutBar = bar;
+    sel = b ? { track, start: b.start } : null;
+    const name = project.tracks[track].name;
+    if (!b) {
+      openMenu(e, `${name} · ${tl('bar {n}', { n: bar + 1 })}`, [
+        { name: tl('Put the clip here: {scene}', { scene: scene(brush) }), icon: 'nav-create', off: !project.patterns[brush]?.has[track], run: () => tapCell(track, bar, true) },
+        { name: tl('Paste'), keys: 'Mod + V', off: !copied, run: () => pasteAt(bar) },
+        'line', ...barEntries(bar),
+      ]);
+      return;
+    }
+    follow(b);
+    openMenu(e, `${name} · ${scene(b.scene)}`, [
+      ...(onOpen ? [{ name: tl('Edit notes'), icon: 'pencil' as const, keys: 'Enter', run: () => open(b) }] : []),
+      { name: tl('Play from here'), icon: 'play', run: () => onPlayFrom(bar) },
+      looped(b) ? { name: tl('Loop off'), icon: 'loop', run: () => store.arrSetLoop(null) } : { name: tl('Loop the block'), icon: 'loop', run: () => store.arrSetLoop({ start: b.start, bars: b.bars }) },
+      'line',
+      { name: tl('Cut'), keys: 'Mod + X', run: () => { copy(); remove(); } },
+      { name: tl('Copy'), icon: 'copy', keys: 'Mod + C', run: copy },
+      { name: tl('Duplicate'), icon: 'arrow-right', keys: 'Mod + D', off: blockEnd(b) >= MAX_BARS, run: duplicate },
+      { name: tl('Split at bar {n}', { n: bar + 1 }), icon: 'scissors', keys: 'Mod + E', off: bar === b.start, run: split },
+      'line',
+      { name: tl('Later scene'), icon: 'arrow-down', off: b.scene >= project.patterns.length - 1, run: () => setScene(b, b.scene + 1) },
+      { name: tl('Earlier scene'), icon: 'arrow-up', off: b.scene <= 0, run: () => setScene(b, b.scene - 1) },
+      'line', { name: tl('Delete'), icon: 'close', keys: 'Delete', danger: true, run: remove },
+    ]);
+  }
+  /** the numbers and the section names have one menu */
+  const barMenu = (e: MouseEvent, bar: number) => openMenu(e, tl('bar {n}', { n: bar + 1 }), barEntries(bar));
 
   function duplicate() {
     if (!selBlock) return;
@@ -270,6 +319,7 @@
   let wipe = $state<{ track: number; from: number; to: number; id: number } | null>(null);
   const inWipe = (track: number, bar: number) => !!wipe && wipe.track === track && bar >= Math.min(wipe.from, wipe.to) && bar <= Math.max(wipe.from, wipe.to);
   function wipeDown(e: PointerEvent, track: number, bar: number) {
+    if (e.button > 0) return;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     wipe = { track, from: bar, to: bar, id: e.pointerId };
   }
@@ -330,11 +380,13 @@
     markBar = bar;
     markText = markAt(bar)?.label ?? '';
   }
+  function setMark(at: number, label: string) {
+    const rest = marks.filter((m) => m.bar !== at);
+    store.arrSetMarks(label.trim() ? [...rest, { bar: at, label: label.trim() }] : rest);
+  }
   function saveMark() {
     if (markBar === null) return;
-    const at = markBar;
-    const rest = marks.filter((m) => m.bar !== at);
-    store.arrSetMarks(markText.trim() ? [...rest, { bar: at, label: markText.trim() }] : rest);
+    setMark(markBar, markText);
     markBar = null;
   }
   const sectionOf = (bar: number) => [...marks].reverse().find((m) => m.bar <= bar);
@@ -352,6 +404,7 @@
     return v === undefined ? null : Number(v);
   }
   function loopDown(e: PointerEvent, bar: number) {
+    if (e.button > 0) return;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     loopFrom = bar;
     loopTo = bar;
@@ -493,13 +546,14 @@
       {#each Array.from({ length: cols }, (_, i) => i) as bar (bar)}
         <span class="num" class:now={bar === nowBar} class:loop={inLoop(bar)} class:from={bar === songFrom} data-bar={bar}
           role="button" tabindex="-1" aria-label={tl('Bar {bar}: tap to start here, drag to set the loop', { bar: bar + 1 })}
-          onpointerdown={(e) => loopDown(e, bar)} onpointermove={loopMove} onpointerup={loopUp} onpointercancel={() => (loopFrom = null)}>{bar + 1}</span>
+          onpointerdown={(e) => loopDown(e, bar)} onpointermove={loopMove} onpointerup={loopUp} onpointercancel={() => (loopFrom = null)} oncontextmenu={(e) => { if (isDesktop()) barMenu(e, bar); }}>{bar + 1}</span>
       {/each}
       <span class="name mk-name">{tl('Sections')}</span>
       {#each Array.from({ length: cols }, (_, i) => i) as bar (bar)}
         {@const m = markAt(bar)}
         <button class="mk" class:start={!!m} class:in={!m && !!sectionOf(bar)} class:cur={markBar === bar}
           aria-label={m ? tl('Section {label} at bar {bar}', { label: m.label, bar: bar + 1 }) : tl('Name a section at bar {bar}', { bar: bar + 1 })}
+          oncontextmenu={(e) => { if (isDesktop()) barMenu(e, bar); }}
           onclick={() => tapMark(bar)}>{#if m}<span>{m.label}</span>{/if}</button>
       {/each}
       <!-- the blocks lie under the cells, which keep the clicks and the marks -->
@@ -517,7 +571,7 @@
         </div>
       {/each}
       {#each project.tracks as tr, track (track)}
-        <button class="name tr" class:cur={isDesktop() && track === selTrack} style:--c="var(--clip-{tr.color % CLIP_COLORS})" title={tr.name} onclick={() => onTrack(track)}>{tr.name}</button>
+        <button class="name tr" class:cur={isDesktop() && track === selTrack} style:--c="var(--clip-{tr.color % CLIP_COLORS})" title={tr.name} onclick={() => onTrack(track)} oncontextmenu={(e) => { if (isDesktop()) trackMenu(e, store, track); }}>{tr.name}</button>
         {#each Array.from({ length: cols }, (_, i) => i) as bar (bar)}
           {@const b = blockAt(arr, track, bar)}
           <button
@@ -535,6 +589,7 @@
             style:--c="var(--clip-{tr.color % CLIP_COLORS})"
             aria-label={b ? tl('{name}, scene {n}, bar {bar}', { name: tr.name, n: b.scene + 1, bar: bar + 1 }) : tl('{name}, bar {bar}: empty', { name: tr.name, bar: bar + 1 })}
             onclick={() => cellClick(track, bar)}
+            oncontextmenu={(e) => { if (isDesktop() && !erase) cellMenu(e, track, bar); }}
             ondblclick={() => { if (erase) return; if (b) open(b); else if (live) tapCell(track, bar, true); }}
             onpointerdown={(e) => (erase ? wipeDown(e, track, bar) : dragStart(e, track, bar))}
             onpointermove={(e) => (erase ? wipeMove(e) : dragMove(e))}

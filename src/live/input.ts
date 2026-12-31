@@ -26,6 +26,7 @@ export type KeyAction =
   | { type: 'quantize' }
   // --- the rest only when the keys are Live's: a browser uses them for something else ---
   | { type: 'view' }
+  | { type: 'palette' }
   | { type: 'saveas' }
   | { type: 'open' }
   | { type: 'new' }
@@ -71,6 +72,7 @@ export function keyAction(e: KeyLike, mode: KeyMode = { notes: true, live: false
   if (e.altKey) return null;
   if (mod) {
     if (!e.shiftKey && e.code === 'KeyS') return { type: 'save' };
+    if (!e.shiftKey && e.code === 'KeyK') return { type: 'palette' };
     if (!e.shiftKey && e.code === 'Comma') return { type: 'settings' };
     if (!e.shiftKey && e.code === 'KeyU') return { type: 'quantize' };
     return (mode.live && (e.shiftKey ? LIVE_MOD_SHIFT : LIVE_MOD)[e.code]) || null;
@@ -132,6 +134,7 @@ export const SHORTCUTS: { title: string; list: Shortcut[] }[] = [
     { keys: 'Mod + Enter', what: 'Stop its track' },
     { keys: 'Mod + C / X / V', what: 'Copy, cut, paste' },
     { keys: 'Mod + D', what: 'Duplicate' },
+    { keys: 'Shift + ← → ↑ ↓', what: 'Select several clips' },
     { keys: 'Delete', what: 'Delete' },
     { keys: 'Mod + Shift + M', what: 'New empty clip', live: true },
     { keys: 'Mod + Shift + I', what: 'What plays now, as a new scene', live: true },
@@ -159,6 +162,7 @@ export const SHORTCUTS: { title: string; list: Shortcut[] }[] = [
   { title: 'Project', list: [
     { keys: 'Mod + Z', what: 'Undo' },
     { keys: 'Mod + Shift + Z', what: 'Redo' },
+    { keys: 'Mod + K', what: 'Find a command, a track, a sound' },
     { keys: 'Mod + S', what: 'Save' },
     { keys: 'Mod + ,', what: 'Settings' },
     { keys: 'Shift + ?', what: 'This list' },
@@ -171,6 +175,9 @@ export const SHORTCUTS: { title: string; list: Shortcut[] }[] = [
   { title: 'Mouse', list: [
     { keys: '2 × click', what: 'knob, slider, fader: back to default' },
     { keys: 'Shift + drag', what: 'knob, slider, fader: fine moves' },
+    { keys: 'Right click', what: 'Menu: clips, scenes, tracks, song blocks' },
+    { keys: 'Shift + click', what: 'clips: select all up to this one' },
+    { keys: 'Mod + click', what: 'clips: add one to the selection' },
     { keys: 'Alt + drag', what: 'clips, notes, blocks: leave a copy' },
   ] },
 ];

@@ -63,6 +63,7 @@ export const start = {
         ['Tempo and key', 'The number is the BPM. It opens [[Tap]] to set it in time with a track you hear, [[Swing]] (every second 16th note a little late), [[Key]] for the root and scale the generator, keyboard and piano roll follow, and the [[Metronome]].'],
         ['[[Export]]', 'A link to the beat, a WAV, stems or a Live set. See [Projects and export](projects).'],
         ['[[Visuals]]', 'A picture that moves with the music, for a screen or a projector.'],
+        ['Magnifier, Ctrl + K', 'Finds anything by a word or two: a command, a view, a track to mute, a scene, a sound for the chosen track, an article here. On a Mac it is ⌘ + K. What you used last stands on top.'],
         ['[[History]]', 'Earlier moments of this beat, to hear and to go back to. It lasts until the project is closed.'],
       ),
       h('Phone and tablet: four places and ▶'),

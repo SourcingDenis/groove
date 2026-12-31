@@ -14,6 +14,7 @@ export const song = {
         'Choose a scene with ◀ ▶ and press [[+ Add to end]]. Repeat for the next scenes.',
         'Or tap an empty bar on a track: only the clip of that track is placed there.',
         'Double-click a block to open its notes under the timeline. If the same clip plays in several blocks, a change is heard in all of them.',
+        'Right-click a block to loop, split, copy or delete it, and a bar number to play from it or name a section.',
         'Tap a block to edit it, drag it to move it, pull its right edge to make it longer.',
         'Tap a bar number to start from there, tap it twice to play at once, drag across the numbers to loop that part.',
       ),

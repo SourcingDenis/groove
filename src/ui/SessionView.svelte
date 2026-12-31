@@ -2,7 +2,10 @@
   import Help from './Help.svelte';
   import { notify, notifyUndo } from './toast.svelte';
   import { byKeyboard, keysFree, usesArrows } from './keys';
-  import { copyDrag, feel, forClips } from './feel.svelte';
+  import { copyDrag, feel, forClips, isMac } from './feel.svelte';
+  import { openMenu, type MenuEntry } from './menu.svelte';
+  import { trackMenu } from './trackmenu';
+  import { boxOf, landing, roomBelow, type Cell } from '../clipset';
   import Icon, { type IconName } from './Icon.svelte';
   import { tl } from '../i18n.svelte';
   import { onMount, tick } from 'svelte';
@@ -53,6 +56,8 @@
   const pages = $derived(narrow ? Math.ceil(all.length / PER_PAGE) : 1);
   const shown = $derived(Math.min(page, pages - 1));
   const cols = $derived(narrow ? all.slice(shown * PER_PAGE, shown * PER_PAGE + PER_PAGE) : all);
+  /** by its id: the columns are made anew after every edit */
+  const nth = (c: Column) => all.findIndex((x) => x.id === c.id);
   const nameOf = (c: Column) => (c.kind === 'beat' ? tl(c.name) : c.name);
   /** the track an editor opens on: the first of the column with a clip here */
   const lead = (c: Column, s: number) => c.tracks.find((t) => project.patterns[s].has[t]) ?? c.tracks[0];
@@ -78,34 +83,51 @@
     menu = null;
     setFolded(!kitView.folded);
   }
-  interface Press { c: Column; s: number; x: number; y: number; timer: ReturnType<typeof setTimeout>; long: boolean; /** began on the launch triangle */ go: boolean }
+  interface Press { c: Column; s: number; x: number; y: number; /** Shift or Ctrl/⌘ was down: the press selects and starts nothing */ pick: '' | 'range' | 'one'; timer: ReturnType<typeof setTimeout>; long: boolean; /** began on the launch triangle */ go: boolean }
   let press: Press | null = null;
   /** a clip a mouse is carrying to another slot */
+  /** a rectangle being drawn from an empty slot */
+  let band = $state.raw<Cell | null>(null);
   let carry = $state<{ from: string; s: number; to: { col: string; s: number } | null; copy: boolean } | null>(null);
 
   function down(e: PointerEvent, c: Column, s: number) {
     if (e.button > 0) return;
-    onScene = false;
+    const pick = !onSelect || e.pointerType !== 'mouse' ? '' : e.shiftKey ? 'range' : (isMac ? e.metaKey : e.ctrlKey) ? 'one' : '';
+    if (!pick) onScene = false;
     if (e.pointerType === 'mouse' && onSelect) (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     const timer = setTimeout(() => {
-      if (!press || (live && e.pointerType === 'mouse')) return;
+      if (!press || pick || (live && e.pointerType === 'mouse')) return;
       press.long = true;
       navigator.vibrate?.(15);
       menu = { col: c.id, scene: s };
     }, LONG_PRESS_MS);
-    press = { c, s, x: e.clientX, y: e.clientY, timer, long: false, go: !!(e.target as HTMLElement).closest('.glyph') };
+    press = { c, s, x: e.clientX, y: e.clientY, pick, timer, long: false, go: !!(e.target as HTMLElement).closest('.glyph') };
   }
+  const slotAt = (e: PointerEvent) => document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-slot]')?.dataset.slot?.split(':');
   function move(e: PointerEvent) {
+    if (band) {
+      const slot = slotAt(e);
+      const col = slot ? all.findIndex((c) => c.id === slot[0]) : -1;
+      if (slot && col >= 0) reach(band, { col, scene: +slot[1] });
+      return;
+    }
     if (carry) {
-      const slot = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-slot]')?.dataset.slot?.split(':');
+      const slot = slotAt(e);
       carry = { ...carry, to: slot ? { col: slot[0], s: +slot[1] } : null, copy: copyDrag(e) };
       return;
     }
-    if (press && !press.long && onSelect && e.pointerType === 'mouse' && hasClip(project, press.c, press.s)) {
+    if (press && !press.long && onSelect && e.pointerType === 'mouse') {
       if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < 6) return;
-      const { c, s } = press;
+      const { c, s, pick } = press;
       cancel();
       menu = null;
+      // from an empty slot, or with Shift, the drag draws a rectangle; from a clip it takes the clip along
+      if (pick === 'range' || !hasClip(project, c, s)) {
+        select(c, s);
+        band = { col: nth(c), scene: s };
+        return;
+      }
+      if (!isMany(c, s)) many = [];
       carry = { from: c.id, s, to: null, copy: copyDrag(e) };
       return;
     }
@@ -113,12 +135,14 @@
     if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) cancel();
   }
   function up() {
+    if (band) { band = null; return; }
     if (carry) { drop(); return; }
     if (!press) return;
     clearTimeout(press.timer);
     const p = press;
     press = null;
     if (p.long) return;
+    if (p.pick) { add(p.c, p.s, p.pick); return; }
     if (live && !p.go) select(p.c, p.s);
     else tap(p.c, p.s);
   }
@@ -126,11 +150,114 @@
     if (press) clearTimeout(press.timer);
     press = null;
     carry = null;
+    band = null;
   }
   /** The clip is on screen in the editor, and the keys act on it; nothing starts or stops. */
   function select(c: Column, s: number) {
     onScene = false;
+    many = [];
     onSelect?.(lead(c, s), s);
+  }
+
+  /** the row's head is selected instead of a slot: the keys take the whole scene */
+  let onScene = $state(false);
+  const everything = $derived<Column>({ id: 'scene', kind: 'beat', tracks: project.tracks.map((_, i) => i), color: 0, name: '' });
+  const here = $derived(all.find((c) => c.tracks.includes(selTrack)) ?? all[0]);
+
+  // --- several clips at once: the chosen slot is the corner a selection grows from ---
+  const idOf = (c: Cell) => `${all[c.col].id}:${c.scene}`;
+  /** slots selected together, by `data-slot`; the chosen one is always among them, so a choice made elsewhere ends it */
+  let many = $state.raw<string[]>([]);
+  /** the corner that Shift + arrows move */
+  let corner: Cell | null = null;
+  const chosen = $derived(!onScene && many.length > 1 && here && many.includes(`${here.id}:${project.current}`) ? new Set(many) : null);
+  const isMany = (c: Column | string, s: number) => !!chosen?.has(`${typeof c === 'string' ? c : c.id}:${s}`);
+  function reach(from: Cell, to: Cell) {
+    corner = to;
+    many = boxOf(from, to).map(idOf);
+  }
+  function add(c: Column, s: number, how: 'range' | 'one') {
+    const id = `${c.id}:${s}`;
+    if (onScene) { select(c, s); return; }
+    if (how === 'range') { reach({ col: nth(here), scene: project.current }, { col: nth(c), scene: s }); return; }
+    const now = `${here.id}:${project.current}`;
+    const was = chosen ? many : [now];
+    const next = was.includes(id) ? was.filter((x) => x !== id) : [...was, id];
+    corner = null;
+    if (id === now) {
+      // the chosen one was taken out: another takes its place
+      const [col, scene] = (next.at(-1) ?? id).split(':');
+      select(all.find((x) => x.id === col)!, +scene);
+    }
+    many = next;
+  }
+  /** The clips a command is about: all that are selected, or those of the chosen slot, or of the whole scene. */
+  function spots(): { track: number; scene: number }[] {
+    const slots = onScene ? [{ c: everything, scene: project.current }]
+      : chosen ? many.map((id) => { const [col, s] = id.split(':'); return { c: all.find((x) => x.id === col), scene: +s }; })
+        : [{ c: here, scene: project.current }];
+    return slots.flatMap(({ c, scene }) => (c?.tracks ?? []).filter((track) => project.patterns[scene]?.has[track]).map((track) => ({ track, scene })));
+  }
+  const taken = (track: number, scene: number) => !!project.patterns[scene]?.has[track];
+  const colOf = (track: number) => all.findIndex((c) => c.tracks.includes(track));
+  /** Clips of several slots, put down as far from where they were as `by` says; those that moved are the selection then. */
+  function putMany(clips: SetCopy[], by: Cell, from: { track: number; scene: number }[] = []) {
+    const at = landing(clips.map((x) => ({ track: x.clip.track, scene: x.scene })), by, all, project.patterns.length);
+    if (at === 'room') { notify(tl('Not all of them fit there: the grid ends.')); return; }
+    if (at === 'fit' || !at.every((x, i) => store.clipFits(clips[i].clip, x.track))) { notify(tl('That clip does not fit this track: drums go on drums, notes on melodic tracks.')); return; }
+    const covered = at.some((x) => taken(x.track, x.scene) && !from.some((f) => f.track === x.track && f.scene === x.scene));
+    if (!store.putClips(at.map((x, i) => ({ ...x, clip: clips[i].clip })), from)) return;
+    if (covered) notifyUndo(tl('Clip replaced'), store);
+    if (onScene) { selectScene(at[0].scene); return; }
+    const ids = [...new Set(at.map((x) => `${all[colOf(x.track)].id}:${x.scene}`))];
+    select(all[colOf(at[0].track)], at[0].scene);
+    if (ids.length > 1) many = ids;
+    void tick().then(() => section.querySelector('.slot.picked')?.scrollIntoView({ block: 'nearest' }));
+  }
+  const taking = (list: { track: number; scene: number }[]): SetCopy[] => list.flatMap((x) => { const clip = store.takeClip(x.track, x.scene); return clip ? [{ clip, scene: x.scene }] : []; });
+  function copy() {
+    clipboard = taking(spots());
+    if (clipboard.length) feel.copied = 'clips';
+  }
+  function erase() {
+    const list = spots();
+    if (!list.length) return;
+    const n = chosen ? new Set(list.map((x) => `${colOf(x.track)}:${x.scene}`)).size : 1;
+    store.clearClips(list);
+    notifyUndo(onScene ? tl('Scene cleared') : n > 1 ? tl('Clips deleted: {n}', { n }) : tl('Clip deleted'), store);
+  }
+  /** The top left clip of what was copied goes into the chosen slot, a scene into the chosen scene. */
+  function paste() {
+    if (!clipboard.length || !here) return;
+    const col = Math.min(...clipboard.map((x) => colOf(x.clip.track)));
+    const own = clipboard.every((x) => x.clip.track in project.tracks && project.tracks[x.clip.track].kind === x.clip.kind);
+    if (col < 0) return;
+    // a scene, or the drums on their own column: each clip goes on its own track
+    const same = onScene || (own && clipboard.every((x) => here.tracks.includes(x.clip.track)));
+    putMany(clipboard, { col: same ? 0 : nth(here) - col, scene: project.current - Math.min(...clipboard.map((x) => x.scene)) });
+  }
+  function duplicate() {
+    const list = spots();
+    if (!list.length) return;
+    if (!chosen) {
+      const tracks = onScene ? everything.tracks : here.tracks;
+      const to = store.duplicateClips(tracks, project.current);
+      if (to < 0) notify(tl('No empty slot below.'));
+      else if (onScene) selectScene(to);
+      else select(here, to);
+      return;
+    }
+    const by = roomBelow(list, taken, project.patterns.length);
+    if (by) putMany(taking(list), { col: 0, scene: by });
+    else notify(tl('No empty slot below.'));
+  }
+  /** One clip of a track at a time can sound: of several under each other the top one starts. */
+  function launch() {
+    const list = spots().sort((a, b) => a.scene - b.scene);
+    for (const s of new Set(list.map((x) => x.scene))) {
+      const tracks = list.filter((x) => x.scene === s && list.find((y) => y.track === x.track) === x).map((x) => x.track);
+      if (tracks.length) engine.launchClips(tracks, s);
+    }
   }
   function drop() {
     const d = carry;
@@ -138,35 +265,38 @@
     const from = d && all.find((c) => c.id === d.from);
     const to = d?.to && all.find((c) => c.id === d.to!.col);
     if (!d?.to || !from || !to || (to.id === from.id && d.to.s === d.s)) return;
-    const clips = from.tracks.flatMap((t) => store.takeClip(t, d.s) ?? []);
-    put(clips, to, d.to.s, d.copy ? [] : from.tracks.map((track) => ({ track, scene: d.s })));
+    // a clip of a selection takes the others along
+    if (!isMany(from, d.s)) select(from, d.s);
+    const list = spots();
+    putMany(taking(list), { col: nth(to) - nth(from), scene: d.to.s - d.s }, d.copy ? [] : list);
   }
-  /** Puts copied clips into a column: each on its own track when it is the one they came from, a single one on any track it fits. */
-  function put(clips: ClipCopy[], to: Column, s: number, from: { track: number; scene: number }[] = []) {
-    const same = clips.every((c) => to.tracks.includes(c.track));
-    const list = same ? clips.map((clip) => ({ clip, track: clip.track, scene: s })) : clips.length === 1 && to.tracks.length === 1 ? [{ clip: clips[0], track: to.tracks[0], scene: s }] : [];
-    const covered = list.some((x) => project.patterns[s].has[x.track]);
-    if (!list.length || !list.every((x) => store.clipFits(x.clip, x.track))) { notify(tl('That clip does not fit this track: drums go on drums, notes on melodic tracks.')); return; }
-    if (!store.putClips(list, from)) return;
-    if (covered) notifyUndo(tl('Clip replaced'), store);
-    if (onScene) selectScene(s);
-    else select(to, s);
-  }
+  /** where the clips would land, while they are dragged */
+  const targets = $derived.by(() => {
+    if (!carry?.to) return null;
+    const [f, t] = [carry.from, carry.to.col].map((id) => all.findIndex((c) => c.id === id));
+    const ids = many.includes(`${carry.from}:${carry.s}`) && chosen ? many : [`${carry.from}:${carry.s}`];
+    return new Set(ids.flatMap((id) => {
+      const [col, s] = id.split(':');
+      const i = all.findIndex((c) => c.id === col);
+      return all[i + t - f] && hasClip(project, all[i], +s) ? [`${all[i + t - f].id}:${+s + carry!.to!.s - carry!.s}`] : [];
+    }));
+  });
 
   // --- the keys: they act on the selected slot, or on a whole scene, while the clips were touched last ---
   let section: HTMLElement;
-  /** the row's head is selected instead of a slot: the keys take the whole scene */
-  let onScene = $state(false);
-  const everything = $derived<Column>({ id: 'scene', kind: 'beat', tracks: project.tracks.map((_, i) => i), color: 0, name: '' });
-  const here = $derived(all.find((c) => c.tracks.includes(selTrack)) ?? all[0]);
   const focused = $derived(!!onSelect && feel.pane === 'clips');
-  let clipboard: ClipCopy[] = [];
+  /** a copied clip and the scene it came from: several keep their places among each other */
+  interface SetCopy { clip: ClipCopy; scene: number }
+  let clipboard = $state.raw<SetCopy[]>([]);
   function selectScene(s: number) {
     onScene = true;
+    many = [];
     if (project.current !== s) onSelect?.(selTrack >= 0 ? selTrack : 0, s);
   }
   function key(e: KeyboardEvent) {
-    if (!onSelect || !here || menu || !keysFree(e, section) || !forClips(e) || e.altKey) return;
+    // while several are selected, "select all" is about clips too
+    const every = (e.ctrlKey || e.metaKey) && e.code === 'KeyA' && !!chosen && feel.pane === 'clips';
+    if (!onSelect || !here || menu || !keysFree(e, section) || !(every || forClips(e)) || e.altKey) return;
     if (e.code.startsWith('Arrow') && usesArrows(e.target as HTMLElement | null)) return;
     // a button reached with Tab is pressed with Enter
     if (e.code.endsWith('Enter') && byKeyboard()) return;
@@ -181,23 +311,30 @@
       void tick().then(() => section.querySelector('.slot.picked, .scene.picked')?.scrollIntoView({ block: 'nearest' }));
     };
     const side = (d: number) => {
-      const i = onScene ? -1 : all.indexOf(here);
+      const i = onScene ? -1 : nth(here);
       if (i + d < 0) selectScene(s);
       else if (all[i + d]) select(all[i + d], s);
     };
-    const copy = () => { clipboard = c.tracks.flatMap((t) => store.takeClip(t, s) ?? []); feel.copied = 'clips'; };
-    const erase = () => { store.deleteClips(c.tracks, s); notifyUndo(onScene ? tl('Scene cleared') : tl('Clip deleted'), store); };
+    const extend = (dc: number, ds: number) => {
+      const from = { col: nth(here), scene: s };
+      const at = (chosen && corner) || from;
+      reach(from, { col: Math.max(0, Math.min(all.length - 1, at.col + dc)), scene: Math.max(0, Math.min(scenes - 1, at.scene + ds)) });
+      const id = idOf(corner!);
+      void tick().then(() => section.querySelector(`[data-slot="${id}"]`)?.scrollIntoView({ block: 'nearest' }));
+    };
     // with Shift a browser has uses of its own for these two
     const keys: Record<string, () => void> = mod && e.shiftKey
       ? !live ? {} : { KeyM: () => { if (!onScene) { store.createClips(c.tracks, s); select(here, s); } }, KeyI: capture }
       : mod
         ? {
             Enter: () => { for (const t of c.tracks) engine.stopTrack(t); },
-            KeyV: () => { if (clipboard.length) put(clipboard, c, s); },
-            ...(has ? {
-              KeyC: copy, KeyX: () => { copy(); erase(); },
-              KeyD: () => { const to = store.duplicateClips(c.tracks, s); if (to >= 0) go(to - s); else notify(tl('No empty slot below.')); },
-            } : {}),
+            KeyV: paste,
+            ...(every ? { KeyA: () => {
+              const ids = all.flatMap((c) => project.patterns.flatMap((_, i) => (hasClip(project, c, i) ? [`${c.id}:${i}`] : [])));
+              const now = `${here.id}:${s}`;
+              many = ids.includes(now) ? ids : [...ids, now];
+            } } : {}),
+            ...(has || chosen ? { KeyC: copy, KeyX: () => { copy(); erase(); }, KeyD: duplicate } : {}),
             ...(live && !onScene && here.tracks.length === 1 ? { KeyR: () => void rename(here.tracks[0]) } : {}),
           }
         : {
@@ -205,13 +342,19 @@
             PageUp: () => go(-8), PageDown: () => go(8),
             Enter: () => {
               if (onScene) engine.launchScene(s, true);
+              else if (chosen) launch();
               else if (has) for (const t of c.tracks) engine.launchClip(t, s);
               else if (live) for (const t of c.tracks) engine.stopTrack(t);
               else store.createClips(c.tracks, s);
             },
-            ...(has ? { Delete: erase, Backspace: erase } : {}),
+            ...(has || chosen ? { Delete: erase, Backspace: erase } : {}),
+            ...(chosen ? { Escape: () => { many = []; } } : {}),
           };
-    if (!mod && e.shiftKey) return;
+    if (!mod && e.shiftKey) {
+      const d = ({ ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] } as Record<string, [number, number]>)[e.code];
+      if (d && !onScene) { e.preventDefault(); extend(...d); }
+      return;
+    }
     const fn = keys[e.code === 'NumpadEnter' ? 'Enter' : e.code];
     if (!fn) return;
     e.preventDefault();
@@ -263,7 +406,7 @@
   // keyboard / assistive tech: a click with no pointer launches (Shift opens the menu)
   function click(e: MouseEvent, c: Column, s: number) {
     if (e.detail !== 0) return;
-    if (e.shiftKey) menu = { col: c.id, scene: s };
+    if (e.shiftKey) { const el = e.currentTarget as HTMLElement; menu = null; select(c, s); el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); }
     else tap(c, s);
   }
   function double(c: Column, s: number) {
@@ -280,6 +423,62 @@
   function setFollow(t: number, s: number, patch: Partial<Follow> | null) {
     const cur = followOf(t, s);
     store.setFollow(t, s, patch === null ? null : { action: 'next', bars: 4, chance: 1, ...cur, ...patch });
+  }
+
+  // --- the right button: a menu at the pointer, about the clip under it or about all that are selected ---
+  const doSelected = (): MenuEntry[] => {
+    const any = spots().length > 0;
+    return [
+      { name: tl('Cut'), icon: 'scissors', keys: 'Mod + X', off: !any, run: () => { copy(); erase(); } },
+      { name: tl('Copy'), icon: 'copy', keys: 'Mod + C', off: !any, run: copy },
+      { name: tl('Paste'), keys: 'Mod + V', off: !clipboard.length, run: paste },
+      { name: tl('Duplicate down'), icon: 'arrow-down', keys: 'Mod + D', off: !any, run: duplicate },
+    ];
+  };
+  const doDelete = (name: string): MenuEntry[] => ['line', { name, icon: 'close', keys: 'Delete', danger: true, off: !spots().length, run: erase }];
+  function slotMenu(e: MouseEvent, c: Column, s: number) {
+    e.preventDefault();
+    // a finger that holds a clip has the large menu, which its own timer opens
+    if (press?.long || menu || (e as PointerEvent).pointerType === 'touch') return;
+    cancel();
+    feel.pane = 'clips';
+    if (!isMany(c, s)) select(c, s);
+    const has = hasClip(project, c, s);
+    if (chosen) {
+      openMenu(e, tl('Clips selected: {n}', { n: new Set(spots().map((x) => `${colOf(x.track)}:${x.scene}`)).size }), [
+        { name: tl('Launch it'), icon: 'play', keys: 'Enter', off: !spots().length, run: launch }, 'line', ...doSelected(), ...doDelete(tl('Delete')),
+      ]);
+      return;
+    }
+    openMenu(e, `${nameOf(c)} · ${project.patterns[s].name}`, [
+      ...(has ? [
+        { name: tl('Launch it'), icon: 'play' as const, keys: 'Enter', run: launch },
+        { name: tl('Edit notes'), icon: 'pencil' as const, run: () => onEdit(lead(c, s), s) },
+      ] : [{ name: tl('New clip'), icon: 'pencil' as const, run: () => { store.createClips(c.tracks, s); onEdit(c.tracks[0], s); } }]),
+      ...(c.tracks.some((t) => ts(t)?.clip != null) ? [{ name: tl('Stop the track'), icon: 'stop' as const, keys: 'Mod + Enter', run: () => engine.stopTracks(c.tracks) }] : []),
+      'line', ...doSelected(),
+      ...(has && c.tracks.length === 1 ? ['line' as const, { name: tl('What plays after it…'), icon: 'loop' as const, run: () => { menu = { col: c.id, scene: s }; } }] : []),
+      ...(has ? doDelete(tl('Delete')) : []),
+    ]);
+  }
+  function sceneMenu(e: MouseEvent, s: number) {
+    feel.pane = 'clips';
+    selectScene(s);
+    const any = project.patterns[s].has.some(Boolean);
+    openMenu(e, tl('Scene {n}: {name}', { n: s + 1, name: project.patterns[s].name }), [
+      { name: tl('Launch it'), icon: 'play', keys: 'Enter', off: !any, run: () => engine.launchScene(s, true) },
+      { name: tl('What plays now, as a new scene'), icon: 'record', off: !playing, run: capture },
+      { name: tl('Add to the end of the song'), icon: 'nav-arrange', off: !any, run: () => {
+        const at = store.arrAppendScene(s);
+        if (at < 0) notify(tl('Nothing to add: the scene is empty or the timeline is full.'));
+        else notifyUndo(tl('In the song from bar {bar}', { bar: at + 1 }), store);
+      } },
+      'line', ...doSelected(), ...doDelete(tl('Clear the scene')),
+    ]);
+  }
+  function headMenu(e: MouseEvent, c: Column) {
+    if (c.tracks.length === 1) trackMenu(e, store, c.tracks[0], { rename: () => void rename(c.tracks[0]) });
+    else openMenu(e, nameOf(c), [{ name: tl('Unfold drums'), run: fold }, 'line', { colours: c.color, pick: (n) => store.setTrackColors(c.tracks, n) }]);
   }
 
   function menuDuplicate() {
@@ -360,7 +559,7 @@
   <div class="grid" style:--n={cols.length}>
     <div class="corner"></div>
     {#each cols as c (c.id)}
-      <div class="head" style:--c={color(c)}>
+      <div class="head" style:--c={color(c)} role="presentation" oncontextmenu={(e) => { if (naming === null) headMenu(e, c); }}>
         {#if naming !== null && c.tracks.length === 1 && c.tracks[0] === naming}
           <input class="name nameedit" bind:this={nameBox} value={project.tracks[naming].name} maxlength="24" aria-label={tl('Track name {n}', { n: naming + 1 })} onkeydown={nameKey} onblur={() => named(true)} />
         {:else if onSelect}
@@ -386,6 +585,7 @@
         class:queued={sceneQueued(s)}
         class:picked={onScene && project.current === s}
         aria-label={tl('Launch scene {n}: {name}', { n: s + 1, name: pt.name })}
+        oncontextmenu={(e) => sceneMenu(e, s)}
         onclick={() => { engine.launchScene(s, true); if (onSelect) selectScene(s); }}
       >
         <span class="tri"><Icon name="play" size={12} /></span><span class="num">{s + 1}</span>
@@ -399,8 +599,9 @@
           class:playing={isPlaying(c, s)}
           class:queued={isQueued(c, s)}
           class:picked={!onScene && c.tracks.includes(selTrack) && project.current === s}
-          class:carried={carry?.from === c.id && carry.s === s && !carry.copy}
-          class:target={carry?.to?.col === c.id && carry.to.s === s}
+          class:many={isMany(c, s)}
+          class:carried={!!carry && !carry.copy && ((carry.from === c.id && carry.s === s) || (isMany(carry.from, carry.s) && isMany(c, s)))}
+          class:target={targets?.has(`${c.id}:${s}`)}
           data-slot={`${c.id}:${s}`}
           style:--c={color(c)}
           aria-label={`${nameOf(c)}, ${pt.name}: ${has ? tl('clip') : tl('empty')}`}
@@ -409,7 +610,7 @@
           onpointerup={up}
           onpointercancel={cancel}
           onpointerleave={cancel}
-          oncontextmenu={(e) => { e.preventDefault(); if (onSelect) menu = { col: c.id, scene: s }; }}
+          oncontextmenu={(e) => slotMenu(e, c, s)}
           onclick={(e) => click(e, c, s)}
           ondblclick={() => double(c, s)}
         >
@@ -523,6 +724,9 @@
   .page:not(.live) .glyph { position: absolute; left: 4px; top: 50%; translate: 0 -50%; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--surface-0); color: var(--text-1); opacity: 0; }
   .slot:hover .glyph, .slot:focus-visible .glyph { opacity: 1 !important; }
   .slot.picked { box-shadow: inset 0 0 0 2px var(--text-1); }
+  .slot.many { box-shadow: inset 0 0 0 2px var(--text-1); }
+  .slot.many:not(.has) { box-shadow: inset 0 0 0 1px var(--text-3); }
+  .focused .slot.many.picked { box-shadow: inset 0 0 0 3px var(--text-1); }
   /* the clips were touched last: the keys act on this one */
   .scene.picked { box-shadow: inset 0 0 0 2px var(--text-1); }
   .focused .slot.picked, .focused .scene.picked { box-shadow: inset 0 0 0 3px var(--text-1); }

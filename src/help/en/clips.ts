@@ -14,7 +14,15 @@ export const clips = {
         'Tap a clip to start it. It blinks until its moment comes.',
         'Tap ▶ with a scene number to start the whole row. Tracks with nothing in that row stop.',
         'Tap ■ under a track name to stop one track, or [[All]] to stop everything.',
-        'Hold a clip, or right-click it, for its menu.',
+        'Right-click a clip, a scene number or a track name for its menu. Hold a clip for the large one, with follow actions and colours.',
+      ),
+      h('Several clips at once'),
+      p('On a computer, with a mouse:'),
+      steps(
+        '**Shift + click** takes every slot from the chosen one to this one, **Ctrl + click** (⌘ on a Mac) adds or drops one. Neither starts a clip.',
+        'Or press on an empty slot and drag: a rectangle takes in what it covers. **Shift + arrows** do it from the keyboard.',
+        'Drag any of them to move them all, with Alt to leave a copy. Copy, cut, paste, duplicate and Delete work on all of them, and one [[Undo]] brings everything back.',
+        '**Esc** lets them go.',
       ),
       h('On a phone or tablet'),
       steps(

@@ -382,7 +382,13 @@ the notes of the chosen track under them (`ClipEditor.svelte`: step grid or pian
 `src/soundlist.ts`, tested; then macros, Synth, arpeggiator, or the sampler), **Effects** (devices, sidechain, LFOs; the number is how many are on) and
 **Create** (Sound from words, Evolve, Generate, Voice, transpose; speech and vocals on an audio track). Each shows only what suits the kind of track. Either folds down to its name; each screen remembers what is open and how high (`panels.ts`, tested). In Song a double click
 or Enter opens a block's notes, and then they follow the chosen block. Clicking a clip launches it and
-shows it in the dock; right-click opens the clip menu; an empty slot shows **+** under the mouse or the keyboard.
+shows it in the dock; an empty slot shows **+** under the mouse or the keyboard.
+**Finding things**: Ctrl/⌘ + K or the magnifier opens the command palette (`CommandPalette.svelte`). What it holds is listed in `desktop/commands.ts` and done by
+`App.svelte` (`doors`); searching and the five used last are in `src/commands.ts`, tested. English words find a command in Ukrainian too.
+**The right button** opens one menu everywhere (`ContextMenu.svelte`, opened with `openMenu` from `menu.svelte.ts`): clips, scenes, track names in Clips, Song, Mix and the
+steps (`trackmenu.ts`, one menu for all four), mixer strips, song blocks, empty bars and bar numbers. In the notes it still deletes. The Menu key and Shift + F10 open it too.
+**Several clips**: Shift + click or Shift + arrows, Ctrl/⌘ + click, or a drag from an empty slot. They move, copy, paste, duplicate and go as one undo step
+(`src/clipset.ts` works out where they land; `putClips` and `clearClips` in the store).
 Clips and the blocks of the song show their notes (`src/ui/ClipPicture.svelte`, from `thumb` and `timeline` in `src/simple.ts`); a new track takes a colour
 that no other has (`freeColor`). Play is the one lit key of the top bar, amber while it plays; settings that are merely on are marked with a line (`.tgl`).
 Phones, tablets and computers share one store and engine, and the panes are the same components. Override the
