@@ -11,7 +11,7 @@
   import { arrBars } from '../../arrangement';
   import { encodeShare } from '../../projects';
   import { TERM_LABELS } from '../../lab/critic';
-  import { advance, buildChain, emptyChain, isRoleLink, LINKS, readChain, reroll, restyle, STYLE_IDS, styleOf, toggleTool, type Built, type Chain, type LinkId, type PageRole, type ToolId } from '../../lab/chain';
+  import { advance, buildChain, emptyChain, firstNewBar, isRoleLink, LINKS, readChain, reroll, restyle, STYLE_IDS, styleOf, toggleTool, type Built, type Chain, type LinkId, type PageRole, type ToolId } from '../../lab/chain';
   import { statistics, measuring } from '../consent.svelte';
   import { ChainPlayer, lapOf, prerender, type Playing } from './chainplayer';
   import { audible, audio, closeAudio } from './mine.svelte';
@@ -50,11 +50,14 @@
 
   const sounding = (): Playing => ({ project: built.project, scene: done === LINKS.length ? null : built.loop });
 
-  const scene = $derived.by(() => {
-    if (!finished) return built.loop;
+  const phrase = $derived(chain.bars * 16);
+  /** the block of the song that is heard: which scene is drawn, and where the playhead is in it */
+  const block = $derived.by(() => {
+    if (!finished) return null;
     const bar = Math.max(0, head) >> 4;
-    return built.project.arr.find((b) => bar >= b.start && bar < b.start + b.bars)?.scene ?? built.loop;
+    return built.project.arr.find((b) => bar >= b.start && bar < b.start + b.bars) ?? null;
   });
+  const scene = $derived(block?.scene ?? built.loop);
   const sections = $derived.by(() => {
     if (!finished) return [];
     const marks = built.project.marks ?? [];
@@ -123,8 +126,8 @@
     failed = '';
     const made = link;
     const first = done === 0;
-    // the song is heard from its first bar
-    start(made === 'song' ? 0 : undefined);
+    // the song is heard from its first bar, a variation from where it is another melody
+    start(made === 'song' ? 0 : made === 'develop' ? firstNewBar(next) * 16 : undefined);
     void set(next, made);
     track('make_step', { step: next.depth, link: made, style: next.style });
     if (next.depth === LINKS.length) track('make_ready', { style: next.style });
@@ -164,8 +167,9 @@
   }
 
   function pickVariant(i: number) {
-    start();
-    void set({ ...chain, pick: i }, null);
+    const next = { ...chain, pick: i };
+    start(finished ? undefined : firstNewBar(next) * 16);
+    void set(next, null);
   }
 
   function tool(id: ToolId) {
@@ -243,7 +247,7 @@
       {/each}
     </ol>
 
-    <ChainGrid project={built.project} {scene} head={head < 0 ? -1 : head % 32} {done} {fresh} onRoll={roll} />
+    <ChainGrid project={built.project} {scene} steps={phrase} head={head < 0 ? -1 : (head - (block?.start ?? 0) * 16) % phrase} {done} {fresh} onRoll={roll} />
 
     {#if done > LINKS.indexOf('develop') && chain.variants.length}
       <div class="variants">
@@ -285,7 +289,7 @@
     </div>
     {#if done}
       <p class="meta">
-        <span>{built.project.bpm} BPM · {finished ? tl('{n} seconds of song', { n: seconds }) : tl('2 bars, going round')}</span>
+        <span>{built.project.bpm} BPM · {finished ? tl('{n} seconds of song', { n: seconds }) : tl('{n} bars, going round', { n: chain.bars })}</span>
         <button onclick={again}>{tl('Start over')}</button>
       </p>
     {/if}

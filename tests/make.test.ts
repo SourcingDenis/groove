@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { makeTrackPage, isMake, sitemap } from '../beats-plugin';
+import { UK } from '../src/lang/uk';
 import { advance, buildChain, emptyChain, LINKS, STYLE_IDS } from '../src/lab/chain';
 import { decodeShare, encodeShare } from '../src/projects';
 import { ChainPlayer, lapOf, prerender, stepAt } from '../src/ui/site/chainplayer';
@@ -31,7 +33,7 @@ describe('what the page plays', () => {
   it('plays the finished song along its timeline, and the loop before that', async () => {
     const { project, loop } = buildChain(full());
     expect(lapOf({ project, scene: null })).toBe(24 * 16);
-    expect(lapOf({ project, scene: loop })).toBe(32);
+    expect(lapOf({ project, scene: loop })).toBe(128);
     const hits = (scene: number | null, step: number) => project.tracks.filter((_, t) => stepAt({ project, scene }, t, step, 0)).length;
     expect(hits(loop, 0)).toBeGreaterThan(0);
     for (let bar = 0; bar < 24; bar++) {
@@ -95,5 +97,15 @@ describe('the address of the page', () => {
     expect(parseRoute('#/make', false, [], [])).toEqual({ name: 'make' });
     expect(parseRoute('#/compare', false, [], [])).toEqual({ name: 'compare' });
     expect(parseRoute(TRACK_HASH, false, [], [])).toEqual({ name: 'app' });
+  });
+});
+
+describe('the words of the make page', () => {
+  it('the buttons that are named in tables have a Ukrainian entry too', () => {
+    const src = readFileSync('src/ui/site/MakePage.svelte', 'utf8');
+    const tables = [...src.matchAll(/const (?:NEXT|STEP|TOOL)\b[^\n]*(?:\n    \{[^\n]*)*/g)].map((m) => m[0]).join('\n');
+    const words = [...tables.matchAll(/(?:label|beat|bass|chords|lead|develop|song): '([^']+)'/g)].map((m) => m[1]);
+    expect(words.length).toBe(19);
+    expect(words.filter((w) => !(w in UK))).toEqual([]);
   });
 });

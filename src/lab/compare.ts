@@ -8,7 +8,7 @@
  */
 import type { Project } from '../model';
 import { sceneContext, type SceneContext, type PartOptions, buildPart } from './build';
-import { advance, BARS, buildChain, emptyChain, STYLE_IDS, styleOf, type Chain } from './chain';
+import { advance, buildChain, emptyChain, STYLE_IDS, styleOf, type Chain } from './chain';
 import { partFeatures, scorePart, signature } from './critic';
 import { MELODY_STYLES, mulberry32, type GenHit } from './generate';
 import { roleTracks, takesFor } from './guide';
@@ -76,6 +76,8 @@ const ownSeed = (seed: number, k: number) => (seed * 31 + k * 7177) % 1_000_000;
 export const turned = (seed: number, n: number) => mulberry32(ownSeed(seed, specAt(seed, n)) ^ 0x2f6e2b1)() < 0.5;
 
 const TRIES = 40;
+/** short enough to hear both twice */
+const BARS = 2;
 export function question(seed: number, n: number): Question {
   if (AGAIN[n] !== undefined) {
     const q = question(seed, AGAIN[n]);
@@ -86,7 +88,7 @@ export function question(seed: number, n: number): Question {
   const own = ownSeed(seed, k);
   const rng = mulberry32(own);
   const style = STYLE_IDS[(k + (k >> 2) + seed) % STYLE_IDS.length];
-  let backing = emptyChain(style);
+  let backing = emptyChain(style, BARS);
   for (let i = 0; i < 3; i++) backing = advance(backing, own + i * 101);
 
   const g = styleOf(style);
