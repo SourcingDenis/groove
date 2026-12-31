@@ -39,11 +39,41 @@ export const aim = ([x, y, w, h], cap = 9) => ({ s: Math.min(STAGE.w / w, STAGE.
 export const fill = (m, size = 620) => ({ s: clamp(size / Math.max(m.w, m.h), 0.8, 7), x: m.x + m.w / 2, y: m.y + m.h / 2 });
 export const between = (a, b, k) => { const s = a.s * (b.s / a.s) ** k, q = Math.abs(b.s - a.s) < 1e-4 ? k : (1 / a.s - 1 / s) / (1 / a.s - 1 / b.s); return { s, x: lerp(a.x, b.x, q), y: lerp(a.y, b.y, q) }; };
 
-/** one device under the camera */
+/** a box `w` wide around a point, kept inside the screen: for a hit close up */
+export const near = (kind, x, y, w) => { const [W0, H0] = VIEW[kind], h = w * (STAGE.h / STAGE.w); return [clamp(x - w / 2, -8, W0 - w + 8), clamp(y - h / 2, -8, H0 - h + 8), w, h]; };
+/** all of the speed on the first frame, a little too far, and back */
+export const slam = (k) => k <= 0 ? 0 : k >= 1 ? 1 : 1 - Math.exp(-6.5 * k) * Math.cos(5 * k) * (1 - k ** 4);
+const HIT = 0.3, WIND = 0.09; // bars: a hit settles in this, and is wound up in that
+/** the camera at bar `b`, over [bar, aim] keys: it stands, winds up away from where it will go, and hits on the key */
+export function rig(keys, b, from = keys[0][1]) {
+  let cam = from;
+  for (let i = 0; i < keys.length; i++) {
+    const [at, to] = keys[i]; if (b < at - WIND) break;
+    if (b < at) { const k = seg(b, at - WIND, at) ** 2; return { ...cam, s: cam.s * (to.s > cam.s ? 1 - 0.07 * k : 1 + 0.07 * k) }; }
+    cam = between(cam, to, slam(Math.min(1, (b - at) / HIT)));
+  }
+  return cam;
+}
+/** what the beat and the presses do to the camera: a push that dies away */
+export const kick = (tk, t, kind, bar) => {
+  const p = tk.presses.findLast((h) => h.t <= t && h.kind === kind);
+  return 1 + 0.022 * Math.exp(-(t % (bar / 4)) * 14) + (p ? 0.06 * Math.exp(-(t - p.t) * 13) : 0);
+};
+/** the device through an open shutter: a fast move smears. `at(back)` is the camera `back` frames ago */
+export function filmed(g, kind, pic, at) {
+  const a = at(0), z = at(0.6), far = Math.hypot((a.x - z.x) * a.s, (a.y - z.y) * a.s) + Math.abs(a.s / z.s - 1) * 600, n = far < 14 ? 1 : clamp(Math.ceil(far / 5), 3, 18);
+  for (let i = 0; i < n; i++) device(g, kind, pic, n > 1 ? at((0.6 * i) / (n - 1)) : a, i ? { alpha: 1 / (i + 1), ground: C.bg } : {});
+}
+
+const spare = new OffscreenCanvas(W, H).getContext('2d');
+/** one device under the camera; a pale one is painted whole beside it first, or its frame would show through its screen */
 export function device(g, kind, pic, cam, o = {}) {
+  if ((o.alpha ?? 1) < 1) {
+    spare.clearRect(0, 0, W, H); if (o.ground) { spare.fillStyle = o.ground; spare.fillRect(0, 0, W, H); }
+    device(spare, kind, pic, cam); g.globalAlpha = o.alpha; g.drawImage(spare.canvas, 0, 0); g.globalAlpha = 1; return;
+  }
   const [w, h] = VIEW[kind], phone = kind === 'phone';
   g.save();
-  g.globalAlpha = o.alpha ?? 1;
   g.translate(STAGE.x, STAGE.y); g.scale(cam.s, cam.s); g.translate(-cam.x, -cam.y);
   g.fillStyle = '#26272b'; g.strokeStyle = '#4a4c53'; g.lineWidth = 1.5;
   g.beginPath(); if (phone) g.roundRect(-9, -11, w + 18, h + 22, 40); else g.roundRect(-7, -40, w + 14, h + 47, 14); g.fill(); g.stroke();
