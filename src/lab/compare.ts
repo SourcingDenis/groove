@@ -2,9 +2,11 @@
  * Two melodies over the same beat, bass and chords, and nothing that says which is which: what a person's ear says
  * where the critic can only guess (ui/site/ComparePage.svelte). A round asks three things: are the shapes the critic
  * marks down weak to the ear as well, does it put a better take above a worse one of the same source, and which source
- * is liked. Two questions come back with the sides changed, to show how steady the answers are.
+ * is liked. Four questions come back with the sides changed, to show how steady the answers are.
+ * What is heard last is liked better, whatever it is: each plays twice, by turns, and A begins as often as B.
  * A question is made from the round's seed and its number alone. The answers teach nothing by themselves.
  */
+import type { Project } from '../model';
 import { sceneContext, type SceneContext, type PartOptions, buildPart } from './build';
 import { advance, BARS, buildChain, emptyChain, STYLE_IDS, styleOf, type Chain } from './chain';
 import { partFeatures, scorePart, signature } from './critic';
@@ -18,7 +20,7 @@ export type Choice = 'a' | 'b' | 'same';
 export type From = 'made' | 'library' | 'walked';
 /** `by`: the shape's id, or the source */
 export interface Take { by: string; score: number; hits: GenHit[] }
-export interface Question { n: number; kind: Kind; style: string; a: Take; b: Take; /** the question this one repeats, sides changed */ again?: number; backing: Chain; ctx: SceneContext }
+export interface Question { n: number; kind: Kind; style: string; a: Take; b: Take; /** the question this one repeats, sides changed */ again?: number; /** the side that is heard first */ first: 'a' | 'b'; backing: Chain; ctx: SceneContext }
 
 /** The shapes the critic scores lowest. */
 export const DOUBTED = ['ostinato', 'displace', 'arp', 'fragments'];
@@ -31,19 +33,36 @@ const SPECS: Spec[] = [
   ...([['made', 'library'], ['made', 'walked'], ['library', 'walked'], ['made', 'library']] as [From, From][]).map((by) => ({ kind: 'source' as const, by })),
 ];
 /** place in the round: the place whose question comes back there */
-const AGAIN: Record<number, number> = { 13: 2, 19: 7 };
+const AGAIN: Record<number, number> = { 12: 1, 15: 4, 18: 6, 21: 9 };
 export const ROUND = SPECS.length + Object.keys(AGAIN).length;
 
-/** Which question of SPECS stands at a place of the round. */
-function specAt(seed: number, n: number): number {
-  const rng = mulberry32(seed ^ 0x5bd1e995);
-  const order = SPECS.map((_, i) => i);
-  for (let i = order.length - 1; i > 0; i--) {
+function shuffled<T>(list: readonly T[], seed: number): T[] {
+  const rng = mulberry32(seed);
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
-    [order[i], order[j]] = [order[j], order[i]];
+    [out[i], out[j]] = [out[j], out[i]];
   }
-  return order[n - Object.keys(AGAIN).filter((x) => +x < n).length];
+  return out;
 }
+
+/** Which question of SPECS stands at a place of the round. */
+const specAt = (seed: number, n: number): number =>
+  shuffled(SPECS.map((_, i) => i), seed ^ 0x5bd1e995)[n - Object.keys(AGAIN).filter((x) => +x < n).length];
+
+/**
+ * The side heard first: A in exactly half of the round. A question that comes back begins with the same letter, and as
+ * its sides are changed, with the other melody.
+ */
+export function firstOf(seed: number, n: number): 'a' | 'b' {
+  if (AGAIN[n] !== undefined) return firstOf(seed, AGAIN[n]);
+  const twice = Object.values(AGAIN);
+  const once = Array.from({ length: ROUND }, (_, i) => i).filter((i) => AGAIN[i] === undefined && !twice.includes(i));
+  return shuffled(twice.includes(n) ? twice : once, seed ^ 0x3c6ef372).indexOf(n) % 2 ? 'b' : 'a';
+}
+/** laps heard before the choice opens: first, second, first, second */
+export const HEARINGS = 4;
+export const sideAt = (first: 'a' | 'b', lap: number): 'a' | 'b' => (lap % 2 ? (first === 'a' ? 'b' : 'a') : first);
 
 /** How loud every melody is on average: the louder of two is liked better, whatever it plays. */
 const LOUD = 0.72;
@@ -98,20 +117,26 @@ export function question(seed: number, n: number): Question {
     pair = [all[0], all[Math.floor(all.length * 0.8)]];
   }
   if (turned(seed, n)) pair.reverse();
-  return { n, kind: spec.kind, style, a: pair[0], b: pair[1], backing, ctx };
+  return { n, first: firstOf(seed, n), kind: spec.kind, style, a: pair[0], b: pair[1], backing, ctx };
 }
 
-/** The project one side of a question is heard in. */
-export const hear = (q: Question, side: 'a' | 'b') => {
+/** The project one side of a question is heard in. Every pass is the same: a note left to chance or to every other pass would tell the sides apart. */
+export const hear = (q: Question, side: 'a' | 'b'): Project => {
   const c: Chain = { ...q.backing, depth: 4, parts: { ...q.backing.parts, lead: level(q[side].hits) } };
-  return buildChain(c).project;
+  const p = structuredClone(buildChain(c).project);
+  for (const row of p.patterns[0].steps) for (const s of row) {
+    if (s.prob < 0.5 || (s.every && s.every[0] !== 1)) s.on = false;
+    s.prob = 1;
+    delete s.every;
+  }
+  return p;
 };
 
 // ---------------------------------------------------------------- answers
 
 /** An answer keeps the notes and what was under them, so that it says as much after the generator has changed. */
 export interface Answer {
-  round: number; n: number; again?: number; kind: Kind; style: string; choice: Choice;
+  round: number; n: number; again?: number; kind: Kind; style: string; first: 'a' | 'b'; choice: Choice;
   a: { by: string; score: number; line: string[] }; b: { by: string; score: number; line: string[] };
   chords: number[][]; roots: (number | null)[];
 }
@@ -119,7 +144,7 @@ export interface Saved { v: 1; seed: number; at: number; answers: Answer[] }
 
 const kept = (t: Take) => ({ by: t.by, score: Math.round(t.score * 1000) / 1000, line: signature(t.hits).map((s, i) => `${s}:${t.hits[i]?.len ?? 1}`) });
 export const answerOf = (round: number, q: Question, choice: Choice): Answer => ({
-  round, n: q.n, ...(q.again !== undefined ? { again: q.again } : {}), kind: q.kind, style: q.style, choice, a: kept(q.a), b: kept(q.b),
+  round, n: q.n, ...(q.again !== undefined ? { again: q.again } : {}), kind: q.kind, style: q.style, first: q.first, choice, a: kept(q.a), b: kept(q.b),
   chords: q.ctx.chords ?? [], roots: q.ctx.bassRoots ?? [],
 });
 
@@ -129,11 +154,13 @@ const add = (s: Score, side: 'a' | 'b', choice: Choice) => { s[choice === 'same'
 
 /** A smaller gap in the critic's scores is no opinion. */
 const GAP = 0.03;
-export interface Tally { critic: Score; shapes: Record<string, Score>; sources: Record<From, Score>; steady: { same: number; of: number } }
+export interface Tally { critic: Score; shapes: Record<string, Score>; sources: Record<From, Score>; steady: { same: number; of: number }; /** how often A was chosen (won) and B (lost) */ letter: Score; /** the same for the one heard first and the one heard second */ order: Score }
 
 export function tally(answers: Answer[]): Tally {
-  const t: Tally = { critic: none(), shapes: Object.fromEntries(DOUBTED.map((s) => [s, none()])), sources: { made: none(), library: none(), walked: none() }, steady: { same: 0, of: 0 } };
+  const t: Tally = { critic: none(), shapes: Object.fromEntries(DOUBTED.map((s) => [s, none()])), sources: { made: none(), library: none(), walked: none() }, steady: { same: 0, of: 0 }, letter: none(), order: none() };
   for (const x of answers) {
+    add(t.letter, 'a', x.choice);
+    add(t.order, x.first, x.choice);
     if (x.again !== undefined) {
       // asked before: it says how steady the ear is and is not counted twice
       const first = answers.find((y) => y.round === x.round && y.n === x.again);
@@ -164,14 +191,18 @@ export function clear({ won, lost }: Pick<Score, 'won' | 'lost'>): boolean {
   return n > 0 && (2 * sum) / 2 ** n < 0.05;
 }
 
-const KEY = 'groove.compare.v1';
+/** Do the answers lean to a letter or to a place in the order? Then they say little about the melodies. */
+export const leans = (t: Tally): boolean => clear(t.letter) || clear(t.order);
+
+// v1 always began with A, and its answers leaned to B: they are not counted with these
+const KEY = 'groove.compare.v2';
 /** rounds of answers that are kept: 20 */
 const MAX = ROUND * 20;
 type Box = Pick<Storage, 'getItem' | 'setItem'>;
 const local = (): Box | undefined => { try { return globalThis.localStorage; } catch { return undefined; } };
 
 const isAnswer = (x: Answer) => !!x && ['a', 'b', 'same'].includes(x.choice) && ['shape', 'critic', 'source'].includes(x.kind)
-  && Number.isFinite(x.a?.score) && Number.isFinite(x.b?.score) && Number.isInteger(x.n);
+  && ['a', 'b'].includes(x.first) && Number.isFinite(x.a?.score) && Number.isFinite(x.b?.score) && Number.isInteger(x.n);
 export function loadSaved(box = local()): Saved | null {
   try {
     const s = JSON.parse(box?.getItem(KEY) ?? 'null') as Saved | null;

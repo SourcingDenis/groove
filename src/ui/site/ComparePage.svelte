@@ -6,7 +6,7 @@
   import { onMount } from 'svelte';
   import { tl } from '../../i18n.svelte';
   import { newSeed, STYLES } from '../../lab/generate';
-  import { answerOf, clear, hear, loadSaved, question, ROUND, save, tally, type Choice, type From, type Question, type Saved, type Score } from '../../lab/compare';
+  import { answerOf, clear, hear, HEARINGS, leans, loadSaved, question, ROUND, save, sideAt, tally, type Choice, type From, type Question, type Saved, type Score } from '../../lab/compare';
   import { ChainPlayer, lapOf, prerender, type Playing } from './chainplayer';
   import { audible, audio, closeAudio } from './mine.svelte';
   import SiteBar from './SiteBar.svelte';
@@ -19,14 +19,23 @@
   let side = $state<Side>('a');
   let playing = $state(false);
   let step = $state(-1);
-  /** steps heard of each */
-  let heard = $state({ a: 0, b: 0 });
+  /** laps heard to the end; the first ones change sides by themselves (lab/compare.ts, sideAt) */
+  let laps = $state(0);
+  /** the side pressed once the choice is open: it goes round until another is pressed */
+  let free = $state(false);
   let copied = $state('');
   let raw = $state('');
 
   const over = $derived(saved.at >= ROUND);
   const lap = $derived(now ? lapOf(now.a) : 32);
-  const ready = $derived(heard.a >= lap && heard.b >= lap);
+  const ready = $derived(laps >= HEARINGS);
+  /** how much of its two turns a side has had */
+  const had = (s: Side) => {
+    if (!now) return 0;
+    let n = 0;
+    for (let k = 0; k < Math.min(laps, HEARINGS); k++) if (sideAt(now.q.first, k) === s) n++;
+    return (n + (!ready && playing && side === s ? (step + 1) / lap : 0)) / (HEARINGS / 2);
+  };
 
   let player: ChainPlayer | null = null;
   let frame = 0;
@@ -44,15 +53,16 @@
   /** Shows the question the round has come to; the one after it is made while this one is listened to. */
   function show(play: boolean) {
     clearTimeout(timer);
-    heard = { a: 0, b: 0 };
-    side = 'a';
+    laps = 0;
+    free = false;
     if (over) { now = null; return; }
     const { seed, at } = saved;
     now = null;
     // the screen first: a question takes a moment to write
     timer = setTimeout(() => {
       now = make(seed, at);
-      if (play) start('a');
+      side = now.q.first;
+      if (play) start(side);
       timer = setTimeout(() => {
         if (at + 1 >= ROUND) return;
         const ahead = make(seed, at + 1);
@@ -66,22 +76,38 @@
   function follow() {
     const at = player?.step() ?? -1;
     if (at !== step) {
-      if (at >= 0) heard[side]++;
+      if (at < step && !free) {
+        laps++;
+        if (!ready) side = sideAt(now!.q.first, laps);
+      }
       step = at;
     }
+    // the turns are over: the last notes ring out, then it is quiet
+    if (ready && !free && step >= 8) { stop(); return; }
     if (player?.playing) frame = requestAnimationFrame(follow);
   }
-  /** Changing sides keeps the place in the bar: only the melody is another. */
+  /** the turn the player was started from */
+  let from = 0;
+  /** What is written ahead: the turns, silence after them, or the side that was pressed. */
+  function written(lap: number): Playing {
+    if (free) return now![side];
+    const k = from + lap;
+    const p = now![sideAt(now!.q.first, Math.min(k, HEARINGS - 1))];
+    return k < HEARINGS ? p : { ...p, project: { ...p.project, tracks: p.project.tracks.map((t) => ({ ...t, muted: true })) } };
+  }
+  /** Before the choice is open the turns go on from the one that was cut; after it a press changes the melody on the spot. */
   function start(which: Side) {
     if (!now) return;
     const ctx = audio();
     rate = ctx.sampleRate;
     side = which;
+    free = ready;
     prerender(now.a, rate);
     prerender(now.b, rate);
-    player ??= new ChainPlayer(ctx, () => now![side]);
     playing = true;
-    if (player.playing) return;
+    if (player?.playing) return;
+    from = laps;
+    player ??= new ChainPlayer(ctx, written);
     player.play();
     cancelAnimationFrame(frame);
     follow();
@@ -129,7 +155,8 @@
     { title: tl('Shapes the critic marks down'), note: tl('Won against the other shapes'), rows: Object.entries(sum.shapes).map(([id, s]) => ({ name: shapeName(id), s })) },
     { title: tl('Where a melody comes from'), note: tl('Won against the other sources'), rows: Object.entries(sum.sources).map(([id, s]) => ({ name: tl(SOURCE[id as From]), s })) },
   ]);
-  const verdict = (s: Score) => (!clear(s) ? tl('too early to tell') : s.won > s.lost ? tl('liked more') : tl('liked less'));
+  const tilted = $derived(leans(sum));
+  const verdict = (s: Score) => (tilted || !clear(s) ? tl('too early to tell') : s.won > s.lost ? tl('liked more') : tl('liked less'));
 
   onMount(() => {
     show(false);
@@ -150,7 +177,7 @@
   {#if !over}
     <header>
       <h1>{tl('Which melody is better?')}</h1>
-      <p>{tl('The beat, bass and chords are the same. Only the melody changes. Hear both to the end, then choose.')}</p>
+      <p>{tl('The beat, bass and chords are the same. Only the melody changes. Each plays twice, by turns, then choose.')}</p>
     </header>
 
     <div class="bar" role="progressbar" aria-label={tl('Question {n} of {all}', { n: saved.at + 1, all: ROUND })} aria-valuemin={0} aria-valuemax={ROUND} aria-valuenow={saved.at}><i style:width="{(saved.at / ROUND) * 100}%"></i></div>
@@ -159,10 +186,10 @@
     <div class="sides">
       {#each ['a', 'b'] as const as s (s)}
         {@const on = playing && side === s}
-        <button class="side" class:on disabled={!now} aria-pressed={on} aria-label={on ? tl('Stop') : tl('Hear {side}', { side: s.toUpperCase() })} onclick={() => press(s)}>
+        <button class="side" class:on disabled={!now || (!ready && side !== s)} aria-pressed={on} aria-label={on ? tl('Stop') : tl('Hear {side}', { side: s.toUpperCase() })} onclick={() => press(s)}>
           <b>{s.toUpperCase()}</b>
           <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path fill="currentColor" d={on ? 'M6 6h12v12H6z' : 'M8 5.5v13l10.5-6.5z'} /></svg>
-          <span class="heard"><i style:width="{Math.min(1, heard[s] / lap) * 100}%"></i></span>
+          <span class="heard"><i style:width="{had(s) * 100}%"></i></span>
         </button>
       {/each}
     </div>
@@ -172,7 +199,7 @@
       <button disabled={!ready} onclick={() => vote('same')}>{tl('No difference')}</button>
       <button disabled={!ready} onclick={() => vote('b')}>{tl('{side} is better', { side: 'B' })}</button>
     </div>
-    <p class="hint" aria-live="polite">{ready ? tl('Trust the first impression.') : tl('The choice opens when both have been heard once.')}</p>
+    <p class="hint" aria-live="polite">{ready ? tl('Trust the first impression. You can hear either again.') : tl('The choice opens when both have played twice.')}</p>
   {:else}
     <header>
       <h1>{tl('The round is over')}</h1>
@@ -181,8 +208,9 @@
 
     <section>
       <h2>{tl('The critic and you')}</h2>
+      {#if tilted}<p class="lean">{tl('Your answers lean to one side: A {a}, B {b}; heard first {f}, heard second {s}. Until that evens out, the numbers below say little.', { a: sum.letter.won, b: sum.letter.lost, f: sum.order.won, s: sum.order.lost })}</p>{/if}
       <p>{#if sum.critic.won + sum.critic.lost}{tl('It agreed with you in {n} of {all}.', { n: sum.critic.won, all: sum.critic.won + sum.critic.lost })}{/if}
-        {!clear(sum.critic) ? tl('That is still too few to tell from chance.') : sum.critic.won > sum.critic.lost ? tl('That is more than chance.') : tl('It hears the opposite of what you do.')}</p>
+        {tilted ? '' : !clear(sum.critic) ? tl('That is still too few to tell from chance.') : sum.critic.won > sum.critic.lost ? tl('That is more than chance.') : tl('It hears the opposite of what you do.')}</p>
       {#if sum.steady.of}<p>{tl('Questions that came back and got the same answer: {n} of {all}.', { n: sum.steady.same, all: sum.steady.of })}</p>{/if}
     </section>
 
@@ -227,6 +255,7 @@
   .votes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); margin-top: var(--s-4); }
   .votes button { min-height: 56px; padding: var(--s-1); font: 600 var(--fs-body)/1.2 var(--font); }
   .hint { margin: var(--s-3) 0 0; font-size: var(--fs-body); line-height: 1.5; color: var(--text-2); text-align: center; }
+  .lean { padding: var(--s-3); color: var(--text-1); background: var(--surface-2); border-radius: var(--r-ctl); }
   section { padding: var(--s-4) 0; border-top: 1px solid var(--divider); }
   table { width: 100%; border-collapse: collapse; font-size: var(--fs-body); }
   caption { padding-bottom: var(--s-2); text-align: left; color: var(--text-2); }

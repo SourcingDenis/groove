@@ -91,7 +91,8 @@ export class ChainPlayer extends StepPlayer {
   private take = 0;
   private last = new Map<number, GainNode>();
 
-  constructor(ctx: AudioContext, private now: () => Playing) {
+  /** `now` is asked for every step, and told how many laps have been written */
+  constructor(ctx: AudioContext, private now: (lap: number) => Playing) {
     // levels go into each note, as another style has other ones; the strips only leave room for them all at once
     super(ctx, new Array(32).fill(-2.5));
   }
@@ -100,11 +101,11 @@ export class ChainPlayer extends StepPlayer {
     if (!this.playing) this.lap = 0;
     super.play(from);
   }
-  protected length() { return lapOf(this.now()); }
-  protected stepSeconds() { return stepTime(1, this.now().project.bpm); }
+  protected length() { return lapOf(this.now(this.lap)); }
+  protected stepSeconds() { return stepTime(1, this.now(this.lap).project.bpm); }
 
   protected write(step: number, time: number) {
-    const state = this.now();
+    const state = this.now(this.lap);
     const p = state.project;
     const seconds = this.stepSeconds();
     const swung = time + stepTime(step, p.bpm, p.swing) - step * seconds;

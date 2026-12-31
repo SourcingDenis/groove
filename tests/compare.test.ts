@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answerOf, clear, DOUBTED, hear, level, loadSaved, question, ROUND, save, tally, TRUSTED, turned, type Answer, type Question } from '../src/lab/compare';
+import { answerOf, clear, DOUBTED, firstOf, hear, HEARINGS, leans, level, loadSaved, question, ROUND, save, sideAt, tally, TRUSTED, turned, type Answer, type Question } from '../src/lab/compare';
 import { roleTracks } from '../src/lab/guide';
 import type { GenHit } from '../src/lab/generate';
 
@@ -8,10 +8,10 @@ const round: Question[] = [];
 const at = (n: number) => (round[n] ??= question(SEED, n));
 
 describe('a round of blind questions', () => {
-  it('asks what it is for: doubted shapes, the critic, the sources, and two questions again', () => {
+  it('asks what it is for: doubted shapes, the critic, the sources, and four questions again', () => {
     const all = Array.from({ length: ROUND }, (_, n) => at(n));
     const fresh = all.filter((q) => q.again === undefined);
-    expect(all.length).toBe(20);
+    expect(all.length).toBe(22);
     expect(['shape', 'critic', 'source'].map((k) => fresh.filter((q) => q.kind === k).length)).toEqual([8, 6, 4]);
     for (const q of fresh) {
       expect(q.a.hits.length && q.b.hits.length).toBeTruthy();
@@ -26,7 +26,7 @@ describe('a round of blind questions', () => {
 
   it('brings a question back with the sides changed', () => {
     const back = Array.from({ length: ROUND }, (_, n) => at(n)).filter((q) => q.again !== undefined);
-    expect(back.length).toBe(2);
+    expect(back.length).toBe(4);
     for (const q of back) {
       expect(q.again!).toBeLessThan(q.n);
       expect(q.a).toEqual(at(q.again!).b);
@@ -52,6 +52,31 @@ describe('a round of blind questions', () => {
     for (const n of fresh.filter((n) => at(n).kind === 'shape')) expect(DOUBTED.includes(at(n).a.by)).toBe(!turned(SEED, n));
   }, 20_000);
 
+  it('A begins in exactly half of a round, and a question that comes back begins with the other melody', () => {
+    for (let seed = 0; seed < 50; seed++) {
+      const first = Array.from({ length: ROUND }, (_, n) => firstOf(seed, n));
+      expect(first.filter((s) => s === 'a').length).toBe(ROUND / 2);
+    }
+    for (const q of Array.from({ length: ROUND }, (_, n) => at(n))) {
+      expect(q.first).toBe(firstOf(SEED, q.n));
+      if (q.again !== undefined) expect(q[q.first].hits).not.toEqual(at(q.again)[at(q.again).first].hits);
+    }
+  });
+
+  it('each is heard twice, by turns', () => {
+    const laps = (first: 'a' | 'b') => Array.from({ length: HEARINGS }, (_, k) => sideAt(first, k)).join('');
+    expect(laps('a')).toBe('abab');
+    expect(laps('b')).toBe('baba');
+  });
+
+  it('nothing in what is heard is left to chance or to every other pass', () => {
+    for (let n = 0; n < 6; n++) for (const side of ['a', 'b'] as const) {
+      const steps = hear(at(n), side).patterns[0].steps.flat();
+      expect(steps.some((s) => s.on)).toBe(true);
+      expect(steps.filter((s) => s.prob !== 1 || s.every)).toEqual([]);
+    }
+  });
+
   it('only the melody differs between the sides, and it is as loud', () => {
     const q = at(0);
     const [a, b] = [hear(q, 'a'), hear(q, 'b')];
@@ -69,7 +94,7 @@ describe('a round of blind questions', () => {
 
 describe('answers', () => {
   const ans = (o: Partial<Answer> & { sa?: number; sb?: number; ba?: string; bb?: string }): Answer => ({
-    round: 1, n: 0, kind: 'shape', style: 'house', choice: 'a', chords: [], roots: [],
+    round: 1, n: 0, kind: 'shape', style: 'house', first: 'a', choice: 'a', chords: [], roots: [],
     a: { by: o.ba ?? 'arp', score: o.sa ?? 0.5, line: [] }, b: { by: o.bb ?? 'motif', score: o.sb ?? 0.8, line: [] }, ...o,
   });
 
@@ -93,6 +118,16 @@ describe('answers', () => {
     expect(t.critic.won + t.critic.lost).toBe(1);
   });
 
+  it('says when the answers lean to a letter or to what was heard last', () => {
+    const many = (n: number, o: Partial<Answer>) => Array.from({ length: n }, (_, i) => ans({ n: i, ...o }));
+    // the first round anyone did: always A first, B chosen 14 times of 17
+    expect(leans(tally([...many(14, { choice: 'b' }), ...many(3, { choice: 'a' })]))).toBe(true);
+    // the letters are even, but the second heard wins
+    expect(leans(tally([...many(7, { first: 'a', choice: 'b' }), ...many(7, { first: 'b', choice: 'a' }), ...many(1, { choice: 'a' })]))).toBe(true);
+    expect(leans(tally([...many(5, { first: 'a', choice: 'b' }), ...many(4, { first: 'b', choice: 'b' }), ...many(4, { first: 'a' }), ...many(4, { first: 'b' })]))).toBe(false);
+    expect(leans(tally([]))).toBe(false);
+  });
+
   it('calls nothing clear that chance would give', () => {
     expect(clear({ won: 0, lost: 0 })).toBe(false);
     expect(clear({ won: 5, lost: 0 })).toBe(false);
@@ -111,9 +146,9 @@ describe('answers', () => {
     expect(a.a.line.length).toBe(at(0).a.hits.length);
     save({ v: 1, seed: SEED, at: 1, answers: [a, { choice: 'maybe' } as unknown as Answer] }, store);
     expect(loadSaved(store)).toEqual({ v: 1, seed: SEED, at: 1, answers: [a] });
-    box.set('groove.compare.v1', '{"v":1,"seed":1,"at":99,"answers":[]}');
+    box.set('groove.compare.v2', '{"v":1,"seed":1,"at":99,"answers":[]}');
     expect(loadSaved(store)).toBeNull();
-    box.set('groove.compare.v1', 'not json');
+    box.set('groove.compare.v2', 'not json');
     expect(loadSaved(store)).toBeNull();
   });
 });

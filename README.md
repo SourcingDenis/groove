@@ -32,7 +32,7 @@ The track is kept in the browser for a day (`src/ui/site/made.ts`). **Sign in** 
 
 ## Which melody is better
 
-`#/compare` (`src/ui/site/ComparePage.svelte`, no link leads to it) checks the critic against a person's ear. Two melodies play over one beat, bass and chords, equally loud; what they were is told after the round. A round is 20 questions (`src/lab/compare.ts`, tested): the shapes the critic marks down against the others, its favourite against a take it scores low, one source against another, and two questions again with the sides changed. The answers stay in the browser and teach nothing by themselves; **Copy the answers** gives them as JSON, notes included.
+`#/compare` (`src/ui/site/ComparePage.svelte`, no link leads to it) checks the critic against a person's ear. Two melodies play over one beat, bass and chords, equally loud; what they were is told after the round. Each plays twice, by turns, and A begins as often as B, because what is heard last is liked better; the results say so when the answers still lean to one side. A round is 22 questions (`src/lab/compare.ts`, tested): the shapes the critic marks down against the others, its favourite against a take it scores low, one source against another, and four questions again with the sides changed. The answers stay in the browser and teach nothing by themselves; **Copy the answers** gives them as JSON, notes included.
 
 ## Library of beats
 
