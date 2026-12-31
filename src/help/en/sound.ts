@@ -217,13 +217,15 @@ export const sound = {
         out: 'Distortion makes things louder. Turn it down here so that loudness does not fool you.',
         mix: 'On a bass try 50%: the clean low end stays under the dirt.',
       }),
-      device('heat', 'The rough one: five analog circuits pushed until they give in, with filters around them. The picture shows what is left of a clean tone.', {
+      device('heat', 'The rough one: five analog circuits pushed until they give in, with filters around them. The buttons on top are ready settings. The picture shows what is left of a clean tone.', {
         style: '**Tape** is round and dark, **Console** firm and clear, **Transistor** buzzes, **Triode** is thick and soft, **Pentode** growls like a guitar amp.',
         drive: '10–30% colours a drum bus or a bass, 50% is heard at once, 100% is a wall.',
         push: '20 dB more into the same circuit. For a kick or a synth that must fall apart.',
         lowcut: 'Keeps the lows out of the circuit. On a bass from 100–150 Hz up the distortion stays clear.',
+        thump: 'Lifts the lows right at the low cut. Cut the mud and keep the punch: the two belong together.',
         tone: 'To the left darker, to the right brighter.',
         highcut: 'Takes the fizz off. 5–8 kHz sounds like a speaker cabinet.',
+        steep: 'The high cut becomes a wall: nothing is left above it. For fizz that a gentle cut does not take away.',
         auto: 'Turns the output down as the drive goes up, so that you hear the character and not the volume.',
         out: 'The final level.',
         mix: 'Crush a drum all the way and bring it in at 20–40%: the hit stays, the body grows.',

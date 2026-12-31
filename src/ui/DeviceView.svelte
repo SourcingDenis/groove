@@ -6,8 +6,8 @@
   import SpectralPad from './SpectralPad.svelte';
   import { tl } from '../i18n.svelte';
   import { canAddDevice, DEVICE_DEFS, defOf, formatParam, fromSlider, toSlider } from '../devices';
-  import { heatGain, heatPicture, HEATS, WARMTHS } from '../heat';
-  import { SPACE_PRESETS, SPACE_START } from '../space';
+  import { HEAT_PRESETS, heatGain, heatPicture, HEATS, WARMTHS } from '../heat';
+  import { SPACE_PRESETS } from '../space';
   import type { Device, DeviceKind, Track } from '../model';
   import type { Engine } from '../engine/engine';
   import type { Store } from '../store/store';
@@ -23,8 +23,12 @@
   /** devices with a colour × amount pad: the two parameters it moves */
   const PADS: Partial<Record<DeviceKind, [string, string]>> = { delay: ['color', 'focus'], reverb: ['bloom', 'bloomAmt'], space: ['size', 'decay'] };
 
-  /** a ready setting of Space, all of it but the Mix */
-  const spaceSet = (set: (typeof SPACE_PRESETS)[number]['set']) => { const { mix: _, ...all } = { ...SPACE_START, ...set }; return all; };
+  /** ready settings, and the one parameter they leave alone */
+  const READY: Partial<Record<DeviceKind, { list: { id: string; label: string; set: Record<string, number> }[]; keep: string }>> = {
+    space: { list: SPACE_PRESETS, keep: 'mix' }, heat: { list: HEAT_PRESETS, keep: 'out' },
+  };
+  const whole = (kind: DeviceKind, set: Record<string, number>, keep: string) =>
+    Object.fromEntries(defOf(kind).params.filter((p) => p.key !== keep).map((p) => [p.key, set[p.key] ?? p.def]));
   const isSet = (d: Device, set: Record<string, number>) => Object.entries(set).every(([k, v]) => Math.abs(d.params[k] - v) < 1e-6);
 
   /** what a drive does to one cycle of a loud tone; the classic saturator draws its own curve in the engine and shows none */
@@ -66,10 +70,11 @@
         <div class="body"><EqPanel {engine} track={index} id={d.id} params={d.params} on={d.on} onSet={(set) => store.setDeviceParams(index, d.id, set)} /></div>
       {:else if open === d.id}
         <div class="body">
-          {#if d.kind === 'space'}
+          {#if READY[d.kind]}
+            {@const { list, keep } = READY[d.kind]!}
             <div class="kinds" role="group" aria-label={tl('Presets')}>
-              {#each SPACE_PRESETS as x (x.id)}
-                {@const all = spaceSet(x.set)}
+              {#each list as x (x.id)}
+                {@const all = whole(d.kind, x.set, keep)}
                 <button class:sel={isSet(d, all)} aria-pressed={isSet(d, all)} onclick={() => store.setDeviceParams(index, d.id, all)}>{tl(x.label)}</button>
               {/each}
             </div>

@@ -2762,4 +2762,12 @@ export const UK: Record<string, string> = {
   "Drum room": "Кімната для ударних",
   "Dark dub": "Темний даб",
   "Endless cosmos": "Безмежний космос",
+  "Thump": "Удар низу",
+  "Steep cut": "Крутий зріз",
+  "Torn kick": "Рвана бочка",
+  "Warm bass": "Теплий бас",
+  "Drum glue": "Клей для ударних",
+  "Angry synth": "Злий синт",
+  "Rough voice": "Шорсткий голос",
+  "Old radio": "Старе радіо",
 };

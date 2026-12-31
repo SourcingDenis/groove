@@ -1,7 +1,7 @@
 import * as Tone from 'tone';
 import { delaySeconds, FILTER_TYPES } from '../devices';
 import { bandsOf, nativeQ, stagesOf } from '../eq';
-import { HEAT_RANGE, HEATS, heatGain, heatMakeup, heatTable, WARMTHS, type Heat } from '../heat';
+import { HEAT_RANGE, HEATS, heatGain, heatMakeup, heatTable, WARMTHS, type Heat, thumpHz } from '../heat';
 import { crushCurve, softenCurve } from '../mixer';
 import type { Device } from '../model';
 import { SPACE_KEYS, SPACE_NODE } from '../space';
@@ -279,15 +279,33 @@ function core(d: Device): Core {
       const dark = new Tone.Filter({ frequency: 700, type: 'lowshelf' });
       const light = new Tone.Filter({ frequency: 700, type: 'highshelf' });
       const top = new Tone.Filter({ frequency: 18000, type: 'lowpass', Q: 0.7 });
+      // at 0 dB it changes nothing at all
+      const thump = new Tone.Filter({ frequency: 50, type: 'peaking', Q: 1.1, gain: 0 });
+      const gentle = new Tone.Gain(1);
       const wet = new Tone.Gain(1);
       const dry = straight();
       const plain = new Tone.Gain(0);
       head.chain(cut, stage.into);
-      stage.back.chain(...body, dark, light, top, wet, tail);
+      stage.back.chain(...body, dark, light, thump, top, gentle, wet, tail);
       head.connect(dry.into);
       dry.line.chain(plain, tail);
+      const nodes: Tone.ToneAudioNode[] = [head, tail, cut, ...stage.nodes, ...body, dark, light, thump, top, gentle, wet, ...dry.nodes, plain];
+      // the steep cut stands beside the gentle one, built when it is first wanted: three filters that are level up to the edge (36 dB an octave)
+      let steep: { filters: Tone.BiquadFilter[]; gate: Tone.Gain } | null = null;
+      const cutTop = (hz: number, on: boolean, at?: number) => {
+        if (on && !steep) {
+          // the Q of a low-pass is in dB here
+          steep = { filters: [0.518, 0.707, 1.932].map((q) => new Tone.BiquadFilter({ type: 'lowpass', frequency: hz, Q: 20 * Math.log10(q) })), gate: new Tone.Gain(0) };
+          thump.chain(...steep.filters, steep.gate, wet);
+          nodes.push(...steep.filters, steep.gate);
+        }
+        top.frequency.rampTo(hz, RAMP, at);
+        steep?.filters.forEach((f) => f.frequency.rampTo(hz, RAMP, at));
+        steep?.gate.gain.rampTo(on ? 1 : 0, RAMP, at);
+        gentle.gain.rampTo(on ? 0 : 1, RAMP, at);
+      };
       return {
-        head, tail, nodes: [head, tail, cut, ...stage.nodes, ...body, dark, light, top, wet, ...dry.nodes, plain],
+        head, tail, nodes,
         apply: (p, at) => {
           const h = HEATS[Math.round(p.style)] ?? HEATS[0];
           cut.frequency.rampTo(p.lowcut, RAMP, at);
@@ -295,7 +313,9 @@ function core(d: Device): Core {
           [h.low, h.mid, h.high].forEach(([hz, db], i) => { body[i].frequency.value = hz; body[i].gain.rampTo(db * p.drive, RAMP, at); });
           dark.gain.rampTo(-7 * p.tone, RAMP, at);
           light.gain.rampTo(7 * p.tone, RAMP, at);
-          top.frequency.rampTo(p.highcut, RAMP, at);
+          thump.frequency.rampTo(thumpHz(p.lowcut), RAMP, at);
+          thump.gain.rampTo(p.thump >= 0.5 ? 7 : 0, RAMP, at);
+          cutTop(p.highcut, p.steep >= 0.5, at);
           wet.gain.rampTo(p.mix, RAMP, at);
           plain.gain.rampTo(1 - p.mix, RAMP, at);
         },
