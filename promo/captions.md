@@ -271,7 +271,7 @@
 
 # В самом приложении
 
-## Дата не назначена: «The 60-second tour of Groove»
+## 03.02: «The 60-second tour of Groove»
 Файл `tour.mp4`, обложка `tour-cover.jpg`. Paper Moon, 132 BPM. Звук и экран: само приложение, его приветственный тур на телефоне и на компьютере.
 
 > Your first minute in Groove, step by step.
@@ -299,7 +299,7 @@
 >
 > #beatmaking #musicproduction #groovebox #musicapp #producertips
 
-## Дата не назначена: «One studio. Any screen.»
+## 05.02: «One studio. Any screen.»
 Файл `jump.mp4`, обложка `jump-cover.jpg`. First Light, 124 BPM. Звук и экран: само приложение; один сеанс, у которого меняется экран. Про синхронизацию между устройствами ролик ничего не обещает.
 
 > One beat. Two screens. The music never stops.
