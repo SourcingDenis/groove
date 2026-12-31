@@ -1,6 +1,31 @@
 # Рилсы под новый звук
 
-Даты взяты из прежнего расписания, где стояли ролики со старым звуком. Тексты постов на английском, их можно копировать целиком.
+Тексты постов на английском, их можно копировать целиком. Даты – по календарю ниже.
+
+## Календарь
+
+Воронка: охват и вовлечение приводят людей, уроки дают повод сохранить и подписаться, ролики о продукте зовут в приложение. Продукт стоит раз в две недели по пятницам: сначала сделать трек, потом разобраться в приложении, потом взять его на любой экран.
+
+| Дата | Ступень | Ролик |
+|---|---|---|
+| 28.12 пн | охват | `draw` – бас, нарисованный пальцем |
+| 01.01 пт | охват | `countdown` – Новый год |
+| 04.01 пн | охват | `layers` – синт из восьми слоёв |
+| 06.01 ср | вовлечение | `six` – выбери свой бит |
+| 08.01 пт | продукт | `how-make` – трек за 6 нажатий |
+| 11.01 пн | польза | `how-drums` – барабаны |
+| 13.01 ср | польза | `voc-chop` – нарезка вокала |
+| 15.01 пт | польза | `how-bass` – бас |
+| 18.01 пн | охват | `voc-word` – 5 эффектов из слова |
+| 20.01 ср | польза | `how-sidechain` – кик и бас |
+| 22.01 пт | продукт | `tour` – тур по приложению |
+| 25.01 пн | польза | `voc-hook` – вокодер |
+| 27.01 ср | польза | `how-swing` – свинг |
+| 29.01 пт | вовлечение | `keep` – оставить или выкинуть |
+| 01.02 пн | польза | `how-drop` – дроп |
+| 03.02 ср | польза | `voc-dark` – тёмный голос |
+| 05.02 пт | продукт | `jump` – любой экран |
+| 08.02 пн | польза | `voc-line` – вокальная фраза |
 
 ## 28.12, 21:00: «I don't pick my bass. I draw it.»
 Файл `draw.mp4`, обложка `draw-cover.jpg`. Музыка: Undertow, 126 BPM.
@@ -60,7 +85,7 @@
 >
 > #techno #acid #dubtechno #housemusic #beatmaker
 
-## 08.01: «Keep or scrap?»
+## 29.01: «Keep or scrap?»
 Файл `keep.mp4`, обложка `keep-cover.jpg`. Музыка: Paper Moon, 132 BPM.
 
 > The machine wrote 11,180 takes for this beat. A built-in critic scored every one, and this lead got 95 out of 100.
@@ -73,7 +98,7 @@
 
 Один приём на ролик: схема, драм-машина и призыв подписаться. Рисунки шагов в тексте повторяют экран, чтобы пост хотелось сохранить: `x` удар, `o` тише, `-` совсем тихо, `.` пусто.
 
-## 11.01: «How to make a rolling tech house bassline»
+## 15.01: «How to make a rolling tech house bassline»
 Файл `how-bass.mp4`, обложка `how-bass-cover.jpg`. 126 BPM.
 
 > How to make a rolling tech house bassline.
@@ -93,7 +118,7 @@
 >
 > #techhouse #bassline #musicproduction #producertips #housemusic
 
-## 13.01: «How to make drums that don't get boring»
+## 11.01: «How to make drums that don't get boring»
 Файл `how-drums.mp4`, обложка `how-drums-cover.jpg`. 126 BPM.
 
 > Your drums get boring because all eight bars are the same bar.
@@ -109,7 +134,7 @@
 >
 > #techhouse #drumprogramming #beatmaking #producertips #musicproduction
 
-## 15.01: «Kick and bass fighting?»
+## 20.01: «Kick and bass fighting?»
 Файл `how-sidechain.mp4`, обложка `how-sidechain-cover.jpg`. 126 BPM.
 
 > Kick and bass fighting? Red is where both sound at once.
@@ -124,7 +149,7 @@
 >
 > #sidechain #mixingtips #techhouse #musicproduction #producertips
 
-## 18.01: «Your drums sound like a robot?»
+## 27.01: «Your drums sound like a robot?»
 Файл `how-swing.mp4`, обложка `how-swing-cover.jpg`. 124 BPM.
 
 > Your drums sound like a robot? Four small moves.
@@ -143,7 +168,7 @@
 >
 > #swing #groove #drumprogramming #housemusic #producertips
 
-## 20.01: «How to turn one loop into a drop»
+## 01.02: «How to turn one loop into a drop»
 Файл `how-drop.mp4`, обложка `how-drop-cover.jpg`. 128 BPM.
 
 > You have a good loop. Here is how it becomes a drop.
@@ -164,7 +189,7 @@
 
 Голоса записаны в vidIQ: Lily (женский) и Brian (мужской). Эффекты и биты сделаны в Groove.
 
-## 22.01: «How to make a vocoder hook»
+## 25.01: «How to make a vocoder hook»
 Файл `voc-hook.mp4`, обложка `voc-hook-cover.jpg`. 124 BPM.
 
 > A flat voice plus one synth chord. That is a vocoder hook.
@@ -180,7 +205,7 @@
 >
 > #vocoder #techhouse #vocals #musicproduction #producertips
 
-## 25.01: «How to write a catchy vocal line»
+## 08.02: «How to write a catchy vocal line»
 Файл `voc-line.mp4`, обложка `voc-line-cover.jpg`. 126 BPM.
 
 > The best club vocals are three words long.
@@ -196,7 +221,7 @@
 >
 > #techhouse #vocals #songwriting #musicproduction #producertips
 
-## 27.01: «How to chop a vocal»
+## 13.01: «How to chop a vocal»
 Файл `voc-chop.mp4`, обложка `voc-chop-cover.jpg`. 128 BPM.
 
 > "Turn it up" is a boring line. Until you cut it.
@@ -212,7 +237,7 @@
 >
 > #vocalchops #sampling #techhouse #musicproduction #producertips
 
-## 29.01: «How to make a dark club voice»
+## 03.02: «How to make a dark club voice»
 Файл `voc-dark.mp4`, обложка `voc-dark-cover.jpg`. 130 BPM.
 
 > From elevator to basement in four steps.
@@ -228,7 +253,7 @@
 >
 > #techno #vocals #sounddesign #musicproduction #producertips
 
-## 01.02: «One word, 5 sound effects»
+## 18.01: «One word, 5 sound effects»
 Файл `voc-word.mp4`, обложка `voc-word-cover.jpg`. 130 BPM.
 
 > You do not need an FX pack. You need one word.
@@ -247,7 +272,7 @@
 
 # Make
 
-## Дата не назначена: «Make a song in 6 presses»
+## 08.01: «Make a song in 6 presses»
 Файл `how-make.mp4`, обложка `how-make-cover.jpg`. Techno, 130 BPM. Звук и экран: сама страница Make.
 
 > 6 presses. 1 whole song.
@@ -271,7 +296,7 @@
 
 # В самом приложении
 
-## 03.02: «The 60-second tour of Groove»
+## 22.01: «The 60-second tour of Groove»
 Файл `tour.mp4`, обложка `tour-cover.jpg`. Paper Moon, 132 BPM. Звук и экран: само приложение, его приветственный тур на телефоне и на компьютере.
 
 > Your first minute in Groove, step by step.
