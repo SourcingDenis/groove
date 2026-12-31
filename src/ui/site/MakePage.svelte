@@ -66,15 +66,17 @@
     head = player?.playing ? player.step() : -1;
     if (player?.playing) frame = requestAnimationFrame(follow);
   }
-  function start() {
+  /** `from`: the step to go on from; without it what plays goes on, and what stands still begins at the start */
+  function start(from?: number) {
     // the context has to be asked for inside the press; the first notes may wait for the screen
     const ctx = audio();
     rate = ctx.sampleRate;
     player ??= new ChainPlayer(ctx, sounding);
+    if (from !== undefined && player.playing) player.seek(from);
     playing = true;
     clearTimeout(begin);
     begin = setTimeout(() => {
-      player?.play();
+      player?.play(from);
       cancelAnimationFrame(frame);
       follow();
     }, 30);
@@ -121,10 +123,9 @@
     failed = '';
     const made = link;
     const first = done === 0;
-    start();
-    void set(next, made);
     // the song is heard from its first bar
-    if (made === 'song') { player!.seek(0); }
+    start(made === 'song' ? 0 : undefined);
+    void set(next, made);
     track('make_step', { step: next.depth, link: made, style: next.style });
     if (next.depth === LINKS.length) track('make_ready', { style: next.style });
     // the headline has done its work: the instrument takes the screen
@@ -174,11 +175,10 @@
   }
 
   function jump(bar: number) {
-    start();
-    player!.seek(bar * 16);
+    start(bar * 16);
   }
 
-  const NEXT: Record<LinkId, string> = { beat: 'Start with a beat', bass: 'Next: bass', chords: 'Next: chords', lead: 'Next: melody', develop: 'Next: take the melody further', song: 'Next: make it a song' };
+  const NEXT: Record<LinkId, string> = { beat: 'Start with a beat', bass: 'Next: bass', chords: 'Next: chords', lead: 'Next: melody', develop: 'Next: variation', song: 'Next: make it a song' };
   const STEP: Record<LinkId, string> = { beat: 'Beat', bass: 'Bass', chords: 'Chords', lead: 'Melody', develop: 'Variation', song: 'Song' };
   const TOOL: { id: ToolId; label: string; needs: LinkId }[] = [
     { id: 'invert', label: 'Invert', needs: 'lead' },

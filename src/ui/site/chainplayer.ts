@@ -96,9 +96,9 @@ export class ChainPlayer extends StepPlayer {
     super(ctx, new Array(32).fill(-2.5));
   }
 
-  play() {
+  play(from = 0) {
     if (!this.playing) this.lap = 0;
-    super.play();
+    super.play(from);
   }
   protected length() { return lapOf(this.now()); }
   protected stepSeconds() { return stepTime(1, this.now().project.bpm); }

@@ -95,6 +95,12 @@
   import { usedScenes } from '../simple';
   import { used, track } from '../analytics';
   import { countStore } from '../analytics/features';
+  import { ensureRole, roleTracks } from '../lab/guide';
+  import { newSeed } from '../lab/generate';
+  import { makeSong, nextStep, type NextStep } from '../next';
+  import { answerNext, forgetNext, next, nextProject, showNext } from './next.svelte';
+  import { autoMix, mixing } from './mixHelp.svelte';
+  import NextBar from './NextBar.svelte';
 
   const store = new Store();
   countStore(store);
@@ -953,6 +959,55 @@
     genFor = track;
   }
 
+  // --- "What next?": one suggestion at a time (src/next.ts) ---
+  $effect.pre(() => { void libVersion; nextProject(library.current?.id ?? ''); });
+  const step = $derived(next.on && !home && !guide ? nextStep(project, next.past) : null);
+  // balanced from the mixer: no need to suggest it
+  $effect(() => { if (mixing.done && mixing.done.stamp === store.undoStamp) untrack(() => { if (!next.past.includes('mix')) answerNext('mix'); }); });
+  /** The button that opens and closes the bar. With nothing left to suggest it starts over. */
+  function toggleNext() {
+    if (step) { showNext(false); return; }
+    showNext(true);
+    if (!nextStep(project, next.past)) forgetNext();
+  }
+  function goSong() {
+    if (desktop) { section = 'arrange'; visuals = false; } else shell?.showSong();
+  }
+  async function doNext(s: NextStep) {
+    switch (s.id) {
+      case 'beat': case 'bass': case 'chords': case 'melody': {
+        if (!ensureRole(store, s.role)) { notify(tl('Up to {n} tracks.', { n: MAX_TRACKS })); return; }
+        const t = roleTracks(store.get(), s.role)[0];
+        visuals = false;
+        if (desktop) fillPart(t, s.scene);
+        else shell?.write(t, s.scene);
+        return;
+      }
+      case 'song':
+        if (!makeSong(store, newSeed(), tl)) return;
+        setSongFrom(null);
+        goSong();
+        notifyUndo(tl('Song made: {n} bars', { n: arrBars(store.get().arr) }), store);
+        return;
+      case 'longer': goSong(); return;
+      case 'break':
+        if (!store.arrOneOff(s.bar, 'drums')) return;
+        goSong();
+        notifyUndo(tl('The drums are out in bar {n}', { n: s.bar + 1 }), store);
+        return;
+      case 'mix': {
+        const id = library.current?.id;
+        await autoMix(store);
+        if (library.current?.id === id) answerNext('mix');
+        return;
+      }
+      case 'share':
+        answerNext('share');
+        if (desktop) shareTheBeat();
+        else shell?.goPage('share');
+    }
+  }
+
   async function saveUser(name: string, config?: VoiceConfig) {
     const t = project.tracks[soundTrack];
     const cfg = config ?? t.patch;
@@ -1266,7 +1321,16 @@
     onLetGo={() => hearNow(engine)}
     onHistory={() => (sheet = 'history')}
     onSettings={() => (sheet = 'settings')}
+    nextOpen={!!step}
+    onNext={toggleNext}
   />
+  {#if section === 'create' || section === 'arrange' || section === 'mix'}{@render nextBar()}{/if}
+{/snippet}
+
+{#snippet nextBar()}
+  {#if step}
+    <NextBar {step} live={desktop} busy={busy || recSet} onDo={(s) => void doNext(s)} onLive={() => { answerNext('share'); void exportToLive(); }} onSkip={answerNext} onClose={() => showNext(false)} />
+  {/if}
 {/snippet}
 
 {#snippet createPane()}
@@ -1346,6 +1410,8 @@
       arrange={arrangePane}
       sound={soundPane}
       visuals={visualsPane}
+      next={step ? nextBar : undefined}
+      onNext={() => { if (!step) toggleNext(); }}
     />
   </div>
 {/if}

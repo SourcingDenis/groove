@@ -52,6 +52,10 @@ export function level(hits: GenHit[]): GenHit[] {
   return hits.map((h) => ({ ...h, vel: Math.min(1, h.vel * k) }));
 }
 
+const ownSeed = (seed: number, k: number) => (seed * 31 + k * 7177) % 1_000_000;
+/** Do the two of a question change places? Drawn apart from the melodies, so that the side says nothing about them. */
+export const turned = (seed: number, n: number) => mulberry32(ownSeed(seed, specAt(seed, n)) ^ 0x2f6e2b1)() < 0.5;
+
 const TRIES = 40;
 export function question(seed: number, n: number): Question {
   if (AGAIN[n] !== undefined) {
@@ -60,7 +64,7 @@ export function question(seed: number, n: number): Question {
   }
   const k = specAt(seed, n);
   const spec = SPECS[k];
-  const own = (seed * 31 + k * 7177) % 1_000_000;
+  const own = ownSeed(seed, k);
   const rng = mulberry32(own);
   const style = STYLE_IDS[(k + (k >> 2) + seed) % STYLE_IDS.length];
   let backing = emptyChain(style);
@@ -93,7 +97,7 @@ export function question(seed: number, n: number): Question {
     const all = from(spec.by);
     pair = [all[0], all[Math.floor(all.length * 0.8)]];
   }
-  if (rng() < 0.5) pair.reverse();
+  if (turned(seed, n)) pair.reverse();
   return { n, kind: spec.kind, style, a: pair[0], b: pair[1], backing, ctx };
 }
 

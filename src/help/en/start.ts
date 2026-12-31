@@ -29,6 +29,7 @@ export const start = {
       ),
       tip('You cannot break anything. Undo takes back every change, one step at a time, and the project saves itself as you go.'),
       p('Not sure a change made it better? While the beat plays, **hold** the undo button: you hear it without the last change until you let go. [[History]] (the clock in the top bar, on a phone ⋯) lists the earlier moments of the beat. Tap one to hear it, and [[Go back to this version]] if it was better.'),
+      p('Stuck? A line above the clips, the song and the mix suggests one next step: a part that is missing, a song out of the clips, the mix. Its button does it, [[Not now]] moves on to the next one. Closed by mistake? [[What next?]] brings it back: the arrow in the top bar, on a phone ⋯.'),
       h('If something is off'),
       fix(
         ['There is no sound', 'Press ▶ once more: browsers allow sound only after a tap. Then check that the track is not muted (**M**) and that no other track is on solo (**S**).'],

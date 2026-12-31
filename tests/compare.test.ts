@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answerOf, clear, DOUBTED, hear, level, loadSaved, question, ROUND, save, tally, TRUSTED, type Answer, type Question } from '../src/lab/compare';
+import { answerOf, clear, DOUBTED, hear, level, loadSaved, question, ROUND, save, tally, TRUSTED, turned, type Answer, type Question } from '../src/lab/compare';
 import { roleTracks } from '../src/lab/guide';
 import type { GenHit } from '../src/lab/generate';
 
@@ -38,17 +38,18 @@ describe('a round of blind questions', () => {
     expect(question(SEED, 5)).toEqual(at(5));
   });
 
-  it('the side tells nothing: a doubted shape is A about as often as B', () => {
-    let a = 0, all = 0;
-    for (let seed = 1; seed <= 8; seed++) for (let n = 0; n < 5; n++) {
-      const q = question(seed, n);
-      if (q.kind !== 'shape') continue;
-      all++;
-      if (DOUBTED.includes(q.a.by)) a++;
+  it('the side tells nothing: the two change places in half of the questions, wherever they stand', () => {
+    const fresh = Array.from({ length: ROUND }, (_, n) => n).filter((n) => at(n).again === undefined);
+    let all = 0;
+    for (const n of fresh) {
+      const share = Array.from({ length: 400 }, (_, seed) => turned(seed, n)).filter(Boolean).length / 400;
+      expect(share, `question ${n}`).toBeGreaterThan(0.4);
+      expect(share, `question ${n}`).toBeLessThan(0.6);
+      all += share / fresh.length;
     }
-    expect(all).toBeGreaterThan(8);
-    expect(a / all).toBeGreaterThan(0.2);
-    expect(a / all).toBeLessThan(0.8);
+    expect(Math.abs(all - 0.5)).toBeLessThan(0.05);
+    // and that is what decides: a doubted shape comes first unless they changed places
+    for (const n of fresh.filter((n) => at(n).kind === 'shape')) expect(DOUBTED.includes(at(n).a.by)).toBe(!turned(SEED, n));
   }, 20_000);
 
   it('only the melody differs between the sides, and it is as loud', () => {

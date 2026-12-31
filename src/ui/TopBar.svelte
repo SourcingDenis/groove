@@ -67,6 +67,9 @@
     onHistory: () => void;
     onEndSketch: () => void;
     onSettings: () => void;
+    /** the bar with a suggestion is open */
+    nextOpen: boolean;
+    onNext: () => void;
   }
   let p: Props = $props();
 
@@ -103,6 +106,7 @@
     {#if sketch.until !== null}
       <button class="sketch" onclick={p.onEndSketch} aria-label={tl('Sketching: {time} left. End now', { time: sketchClock() })} title={tl('End the sketch now')}>✎ {sketchClock()}</button>
     {/if}
+    <button class:on={p.nextOpen} aria-pressed={p.nextOpen} onclick={p.onNext} title={tl('What next?')} aria-label={tl('What next?')}><Icon name="arrow-right" size={18} /></button>
     <ExportMenu busy={p.busy} recSet={p.recSet} renderHint={p.renderHint} stemsHint={p.stemsHint} onShareLink={p.onShareLink} onSendFile={p.onSendFile} onRender={p.onRender} onStems={p.onStems} onRelease={p.onRelease} onLive={p.onLive} onDaw={p.onDaw} />
     <button class:on={p.visuals} aria-pressed={p.visuals} onclick={p.onVisuals} title={tl('Visuals')}><Icon name="spark" size={18} /><span class="word">&nbsp;{tl('Visuals')}</span></button>
     {#if p.onKeys}<button onclick={p.onKeys} aria-haspopup="dialog" aria-label={tl('Keyboard shortcuts')} title={tl('Keyboard shortcuts (Shift + ?)')}><Icon name="help" size={18} /></button>{/if}
