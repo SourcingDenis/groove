@@ -184,7 +184,9 @@ export function buildChain(c: Chain, label: (en: string) => string = (s) => s): 
   }
   if (c.depth <= LINKS.indexOf('song')) return { project: two.get(), loop: 1 };
 
-  const plan = planSong(two.get(), 0, 'short', 1, 1);
+  // hats and a chord alone are close to silence with the page's sounds: the kick carries the way in
+  const kicks = new Map(two.get().tracks.flatMap((t, i) => (t.kind === 'kick' ? [[i, ['Intro', 'Drop']] as const] : [])));
+  const plan = planSong(two.get(), 0, 'short', 1, 1, kicks);
   if (!plan) return { project: two.get(), loop: 1 };
   // the later sections play the variation that was picked, not random changes
   const src = two.get().patterns[1];
