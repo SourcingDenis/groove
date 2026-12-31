@@ -244,3 +244,27 @@
 > Follow for more tips and tricks.
 >
 > #sounddesign #soundeffects #techno #musicproduction #producertips
+
+# Make
+
+## Дата не назначена: «Make a song in 6 presses»
+Файл `how-make.mp4`, обложка `how-make-cover.jpg`. 124 BPM. Звук и экран: сама страница Make.
+
+> 6 presses. 1 whole song.
+>
+> 1. Beat
+> 2. Bass that fits the kick
+> 3. Chords
+> 4. Melody
+> 5. Pick a variation: A, B or C
+> 6. Make it a song
+>
+> Don't like a part? Roll the dice next to it, the rest stays.
+>
+> You hear every step without an account. Sign in for free to open the track and change any note.
+>
+> House, techno, lo-fi or hip-hop: which one do you start with?
+>
+> groovebox.online/make
+>
+> #beatmaking #musicproduction #housemusic #songwriting #producertips
