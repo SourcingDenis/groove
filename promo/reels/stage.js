@@ -7,7 +7,8 @@ const reel = await (await import(`./${q.get('reel')}.js`)).default({ dry: q.has(
 const [back, front] = [g('back'), g('front')];
 window.total = reel.frames;
 window.reel = reel;
-window.frame = (n) => {
+// a reel made of pictures (`still`) waits for them, and keeps nothing between two frames
+window.frame = reel.still ? async (n) => { back.clearRect(0, 0, 1080, 1920); front.clearRect(0, 0, 1080, 1920); await reel.draw(n / 30, back, front, n); } : (n) => {
   clock.to((n * 1000) / 30);
   back.clearRect(0, 0, 1080, 1920); front.clearRect(0, 0, 1080, 1920);
   reel.draw(n / 30, back, front, n);

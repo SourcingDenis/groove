@@ -268,3 +268,48 @@
 > groovebox.online/make
 >
 > #beatmaking #musicproduction #housemusic #songwriting #producertips
+
+# В самом приложении
+
+## Дата не назначена: «The 60-second tour of Groove»
+Файл `tour.mp4`, обложка `tour-cover.jpg`. Paper Moon, 132 BPM. Звук и экран: само приложение, его приветственный тур на телефоне и на компьютере.
+
+> Your first minute in Groove, step by step.
+>
+> On your phone:
+> 1. Tap a clip
+> 2. Tap a row
+> 3. Swap the drum kit
+> 4. Let Groove write the chords
+> 5. Play the pads
+> 6. Sweep the filter
+> 7. Turn rows into a song
+>
+> On your computer:
+> 8. The same clips, with a step sequencer
+> 9. The rack
+> 10. The timeline
+> 11. Automation
+> 12. The mixer
+> 13. Export to your DAW
+>
+> Save it for your first session. Which step would you start with?
+>
+> groovebox.online
+>
+> #beatmaking #musicproduction #groovebox #musicapp #producertips
+
+## Дата не назначена: «One studio. Any screen.»
+Файл `jump.mp4`, обложка `jump-cover.jpg`. First Light, 124 BPM. Звук и экран: само приложение; один сеанс, у которого меняется экран. Про синхронизацию между устройствами ролик ничего не обещает.
+
+> One beat. Two screens. The music never stops.
+>
+> Drums on the computer, pads on the phone. Bass with a mouse, chords with a thumb. Same knob, same filter, same drop.
+>
+> Nothing to install: it runs in the browser you already have.
+>
+> Where do you make beats: desk, sofa or bus?
+>
+> groovebox.online
+>
+> #beatmaking #musicproduction #mobilemusic #groovebox #producerlife

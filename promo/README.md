@@ -34,3 +34,13 @@ node promo/reels/rec.cjs how-make sound                        # again after eve
 promo/reels/make.sh how-make
 node promo/reels/rec.cjs how-make cover 30
 ```
+
+`tour` and `jump` are filmed in the real app. `film/film.js` runs it on a clock and an audio context that the camera holds, so every frame, playhead and meter belongs to the sound under it, and the sound is the app's own. `film/takes.cjs` says what the hands do; `film/cam.cjs` clicks, drags and flips one running session between a computer and a phone.
+
+```sh
+node promo/beats/render.cjs                                    # Paper Moon and First Light
+node promo/film/takes.cjs jump dry                             # pictures only, to check the hands
+for t in tour-phone tour-desk jump; do node promo/film/takes.cjs $t; done    # frames in promo/out/film, sound in promo/out/stems
+promo/reels/make.sh tour && promo/reels/make.sh jump
+node promo/reels/rec.cjs jump cover 99
+```

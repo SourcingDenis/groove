@@ -24,13 +24,13 @@ const dir = path.join(__dirname, '../out/frames', reel);
     fs.writeFileSync(`${to}/page.s16`, Buffer.from(b64, 'base64'));
   } else if (what === 'still' || what === 'cover') {
     const want = a.split(',').map(Number);
-    for (let n = 0; n <= Math.max(...want); n++) { await page.evaluate((n) => frame(n), n); if (want.includes(n)) await page.screenshot({ path: `${dir}/still-${String(n).padStart(4, '0')}.jpg`, type: 'jpeg', quality: 80 }); }
+    for (const n of await page.evaluate('!!reel.still') ? want : Array.from({ length: Math.max(...want) + 1 }, (_, n) => n)) { await page.evaluate((n) => frame(n), n); if (want.includes(n)) await page.screenshot({ path: `${dir}/still-${String(n).padStart(4, '0')}.jpg`, type: 'jpeg', quality: 80 }); }
     console.log('total', total);
   } else {
     const [k, m] = [+a, +bb];
     // each worker records one stretch: what came before is played without pictures, so that the panel's state is right
     const from = Math.floor((total * k) / m), to = Math.floor((total * (k + 1)) / m);
-    await page.evaluate((to) => { for (let n = 0; n < to; n++) frame(n); }, from);
+    await page.evaluate((to) => { if (reel.still) return; for (let n = 0; n < to; n++) frame(n); }, from);
     for (let n = from; n < to; n++) { await page.evaluate((n) => frame(n), n); await page.screenshot({ path: `${dir}/${String(n).padStart(5, '0')}.jpg`, type: 'jpeg', quality: 93 }); }
   }
   await br.close();
