@@ -2805,4 +2805,6 @@ export const UK: Record<string, string> = {
   "Ideas, sharing and export, tempo and key, history, help and settings. This tour is in the settings too.": "Ідеї, поширення й експорт, темп і тональність, історія, довідка та налаштування. Цей тур теж у налаштуваннях.",
   "Quick tour": "Короткий тур",
   "Done!": "Готово!",
+  "Find": "Знайти",
+  "Make": "Робити",
 };

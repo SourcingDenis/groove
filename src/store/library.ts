@@ -150,6 +150,15 @@ export class Library {
 
   duplicate(name: string) { return this.create(name, this.store.get()); }
 
+  /** A copy of any saved project, not only of the open one. The copy becomes the open one, as with every new project. */
+  async copy(id: string, name: string): Promise<boolean> {
+    const rec = await this.snapshot(id);
+    const project = rec && migrate(rec.rec.project);
+    if (!project) return false;
+    await this.create(name, project);
+    return true;
+  }
+
   async rename(id: string, name: string) {
     await renameProject(id, name);
     if (this.current?.id === id && name.trim()) this.current = { ...this.current, name: name.trim() };
