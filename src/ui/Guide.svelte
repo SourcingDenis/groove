@@ -22,7 +22,7 @@
   import { pitchClassName, SCALES } from '../notes';
   import { KITS, shelvesOf } from '../presets';
   import type { Store } from '../store/store';
-  import { passedOver, tasteOf, wrote } from './critic.svelte';
+  import { passedOver, recentOf, shown, tasteOf, wrote } from './critic.svelte';
   import Icon from './Icon.svelte';
   import KindIcon from './simple/KindIcon.svelte';
   import { DENSITY, gen, genFromStyle } from './simple/gen.svelte';
@@ -107,11 +107,12 @@
     const o = settings(role);
     const sig = JSON.stringify([role, o, p.key, p.patterns[scene]]);
     if (!queue?.items.length || queue.sig !== sig) {
-      const r = takesFor(p, role, scene, o, tasteOf(role));
+      const r = takesFor(p, role, scene, o, tasteOf(role), 6, recentOf(role));
       queue = { sig, items: r.items, from: r.ctx.from };
     }
     const take = queue.items.shift();
     if (!take) return;
+    shown(role, take.part);
     const c: Cand = { id: ++counter, bars: o.bars, take, from: queue.from, parts: takeWrites(p, role, take.part), taught: false };
     history = [c, ...history].slice(0, 12);
     show(c);

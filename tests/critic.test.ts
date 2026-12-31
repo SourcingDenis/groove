@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildPart, sceneContext, type Role, type SceneContext } from '../src/lab/build';
 import {
   emptyTaste, emptyTastes, FEATURES, judge, learn, likeness, loadLedger, loadTastes, partFeatures, rankPart, record, saveLedger, saveTastes,
-  scorePart, settle, SETTLE_MS, TERM_LABELS, tasteProbability, vecOf, type Part,
+  CLOSE, scorePart, settle, SETTLE_MS, signature, TERM_LABELS, tasteProbability, vecOf, type Part,
 } from '../src/lab/critic';
 import type { DrumHits, GenHit, MoodId } from '../src/lab/generate';
 import { UK } from '../src/lang/uk';
@@ -98,15 +98,42 @@ describe('critic: the prior hears what usually works', () => {
 });
 
 describe('critic: ranking', () => {
-  it('hands out the best takes, better than a typical one, none alike, the same for the same seed', () => {
+  it('hands out takes close to the best, better than a typical one, none alike, the same for the same seed', () => {
     for (const role of ROLES) {
       const r = rankPart(role, opts(77), full, null, 80, 4);
       expect(r.length).toBeGreaterThan(0);
-      for (let i = 1; i < r.length; i++) expect(r[i - 1].scored.score).toBeGreaterThanOrEqual(r[i].scored.score);
+      const best = Math.max(...rankPart(role, opts(77), full, null, 80, 24).map((x) => x.scored.score));
+      expect(best - r[0].scored.score, role).toBeLessThanOrEqual(CLOSE);
       for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) expect(likeness(r[i].part, r[j].part)).toBeLessThan(role === 'beat' ? 0.85 : 0.6);
       const typical = Array.from({ length: 40 }, (_, i) => score(role, buildPart(role, opts(5000 + i), full))).sort((a, b) => a - b)[20];
       expect(r[0].scored.score, role).toBeGreaterThanOrEqual(typical);
       expect(rankPart(role, opts(77), full, null, 80, 4).map((x) => x.seed)).toEqual(r.map((x) => x.seed));
+    }
+  });
+
+  const around: [Role, SceneContext][] = [['beat', { from: [] }], ['bass', { kick: [0, 6, 10], from: ['beat'] }], ['lead', { ...full, lead: undefined }]];
+  it.each(around)('other seeds put another %s first, in every mood', (role, ctx) => {
+    // the best alone was one and the same bass for 40 seeds in a melancholy scene
+    const SEEDS = 20;
+    for (const m of ['nostalgic', 'hypnotic', 'melancholy', 'anxious', 'obscure'] as MoodId[]) {
+      const times = new Map<string, number>();
+      for (let i = 0; i < SEEDS; i++) {
+        const k = signature(rankPart(role, { ...opts((i * 104729 + 13) % 1_000_000), mood: m }, ctx, null, 120, 1)[0].part).join();
+        times.set(k, (times.get(k) ?? 0) + 1);
+      }
+      expect(times.size, `${m}: different`).toBeGreaterThanOrEqual(6);
+      expect(Math.max(...times.values()), `${m}: the commonest`).toBeLessThanOrEqual(SEEDS / 2);
+    }
+  }, 20_000);
+
+  it('a take shown lately does not come first again while there are others', () => {
+    for (const role of ROLES) {
+      const shown: Part[] = [];
+      for (let i = 0; i < 4; i++) {
+        const [r] = rankPart(role, opts(77), full, null, 80, 1, shown);
+        for (const x of shown) expect(likeness(x, r.part), role).toBeLessThan(role === 'beat' ? 0.85 : 0.6);
+        shown.push(r.part);
+      }
     }
   });
 
@@ -151,7 +178,7 @@ describe('critic: verdicts from what happens to a written part', () => {
       : [{ track, hits: part as GenHit[] }];
     s.setPhrase(1, 2, writes);
     const f = partFeatures(role, part, { from: [] }, key, 2);
-    const ledger = record([], role, 1, tracks, part, f, 1000);
+    const ledger = record([], 'mine', role, 1, tracks, part, f, 1000);
     return { s, ledger, f };
   }
 
@@ -185,15 +212,27 @@ describe('critic: verdicts from what happens to a written part', () => {
 
   it('settling teaches the part’s taste and keeps the undecided', () => {
     const { s, ledger } = written('chords', 5);
-    const pending = settle(emptyTastes(), ledger, s.get(), 1500);
+    const pending = settle(emptyTastes(), ledger, 'mine', s.get(), 1500);
     expect(pending.ledger.length).toBe(1);
     expect(pending.tastes.chords.n).toBe(0);
     s.deleteClips([5], 1);
-    const done = settle(emptyTastes(), ledger, s.get(), 1500);
+    const done = settle(emptyTastes(), ledger, 'mine', s.get(), 1500);
     expect(done.ledger.length).toBe(0);
     expect(done.decided).toBe(1);
     expect(done.tastes.chords.n).toBe(1);
     expect(done.tastes.bass.n).toBe(0);
+  });
+
+  it('while another project is open the verdict waits, and nothing is learnt', () => {
+    const { s, ledger } = written('lead', 4);
+    const other = new Store(plainProject()).get();
+    // the same clip in the other project is empty: without the id it read as removed
+    expect(judge(ledger[0], other, 1500)).toBe('removed');
+    const away = settle(emptyTastes(), ledger, 'other', other, 1000 + SETTLE_MS * 2);
+    expect(away).toEqual({ tastes: emptyTastes(), ledger, decided: 0 });
+    const back = settle(away.tastes, away.ledger, 'mine', s.get(), 1000 + SETTLE_MS * 2);
+    expect(back.decided).toBe(1);
+    expect(back.tastes.lead.ex[0].y).toBe(1);
   });
 
   it('the ledger survives a reload', () => {
@@ -201,6 +240,9 @@ describe('critic: verdicts from what happens to a written part', () => {
     const { ledger } = written('lead', 4);
     saveLedger(ledger, st);
     expect(loadLedger(st)).toEqual(ledger);
+    const { project: _, ...old } = ledger[0];
+    st.setItem('groove.critic.ledger.v1', JSON.stringify([old]));
+    expect(loadLedger(st), 'saved before entries named their project').toEqual([]);
     st.setItem('groove.critic.ledger.v1', '[{"id":1}]');
     expect(loadLedger(st)).toEqual([]);
   });

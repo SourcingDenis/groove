@@ -58,10 +58,10 @@ export function sceneBars(p: Project, scene: number, fallback: Bars = NEW_BARS):
 
 export type TakeSettings = Omit<PartOptions, 'key' | 'seed'> & { seed?: number };
 
-/** The critic's best takes of a part for this scene, best first, and what they were fitted to. */
-export function takesFor(p: Project, role: Role, scene: number, o: TakeSettings, taste?: PartTaste | null, keep = 6): { items: RankedPart[]; ctx: SceneContext } {
+/** The critic's best takes of a part for this scene, and what they were fitted to. */
+export function takesFor(p: Project, role: Role, scene: number, o: TakeSettings, taste?: PartTaste | null, keep = 6, recent: Part[] = []): { items: RankedPart[]; ctx: SceneContext } {
   const ctx = sceneContext(p, scene, o.bars, roleTracks(p, role));
-  return { items: rankPart(role, { ...o, key: p.key, seed: o.seed ?? newSeed() }, ctx, taste, 120, keep), ctx };
+  return { items: rankPart(role, { ...o, key: p.key, seed: o.seed ?? newSeed() }, ctx, taste, 120, keep, recent), ctx };
 }
 
 /** What a take writes, track by track; a drum it leaves out is not listed. */

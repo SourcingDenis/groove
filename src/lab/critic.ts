@@ -1,6 +1,6 @@
 import type { Key, Project } from '../model';
 import { buildPart, type PartOptions, type Role, type SceneContext } from './build';
-import type { DrumHits, GenHit, MoodId } from './generate';
+import { mulberry32, type DrumHits, type GenHit, type MoodId } from './generate';
 import { beatEar, chordEar, EAR_BEAT, EAR_CHORDS, EAR_LINE, earScore, lineEar, type EarTable } from './ear';
 import { gatherBeat, plainHits } from './kit';
 import { seededPart } from './seeds';
@@ -523,16 +523,27 @@ export function likeness(a: Part, b: Part): number {
   return inter / Math.max(1, new Set([...A, ...B]).size);
 }
 
+/** Too alike to be offered as two takes. Drum sets share their skeleton more often: there only near copies count. */
+export const alike = (role: Role, a: Part, b: Part) => likeness(a, b) >= (role === 'beat' ? 0.85 : 0.6);
+
 export interface RankedPart { seed: number; part: Part; features: Features; scored: Scored }
 
-/**
- * Make `count` takes of a part (seeds from `o.seed` on), and as many from the phrase library (seeds.ts), score each in the scene and return the best `keep` that
- * are not alike, best first. Deterministic: the same options give the same takes.
- */
 /** How far behind the best a walked line may be and still be offered. */
 const NEAR = 0.2;
+/** Takes this close to the best are as good as it to the ear: which of them is offered is drawn, not ranked. */
+export const CLOSE = 0.1;
+/** How much the draw leans to the better of them: a take this far behind another comes up e times less often. */
+const LEAN = 0.05;
+/** How many different takes the draw is made from. */
+const POOL = 24;
 
-export function rankPart(role: Role, o: PartOptions, ctx: SceneContext, taste?: PartTaste | null, count = 120, keep = 6): RankedPart[] {
+/**
+ * Make `count` takes of a part (seeds from `o.seed` on), and as many from the phrase library (seeds.ts), score each in
+ * the scene and return `keep` that are not alike. The library is small, so the very best take is nearly always the same
+ * one: what comes first is drawn from the takes close to the best, the better ones more often. `recent` (takes shown
+ * lately) come after those not heard yet. Deterministic: the same options give the same takes.
+ */
+export function rankPart(role: Role, o: PartOptions, ctx: SceneContext, taste?: PartTaste | null, count = 120, keep = 6, recent: Part[] = []): RankedPart[] {
   const c: CriticContext = { role, ctx, key: o.key, mood: o.mood, bars: o.bars, density: o.density };
   const all: RankedPart[] = [];
   const walked = new Set<RankedPart>();
@@ -548,21 +559,35 @@ export function rankPart(role: Role, o: PartOptions, ctx: SceneContext, taste?: 
       if (from === 2) walked.add(all[all.length - 1]);
     }
   }
+  if (!all.length) return [];
   all.sort((a, b) => b.scored.score - a.scored.score || a.seed - b.seed);
-  const out: RankedPart[] = [];
+  const unlike = (r: RankedPart, from: RankedPart[]) => !from.some((x) => alike(role, x.part, r.part));
+  const best = all[0].scored.score;
+  const close = (r: RankedPart) => r.scored.score >= best - CLOSE;
+  // the best of every different idea: all that are close to the best, and further down only when they are too few
+  const pool: RankedPart[] = [];
   for (const r of all) {
-    if (out.length >= keep) break;
-    // drum sets share their skeleton more often: only near copies are left out
-    if (out.every((x) => likeness(x.part, r.part) < (role === 'beat' ? 0.85 : 0.6))) out.push(r);
+    if (pool.length >= (close(r) ? Math.max(POOL, keep) : keep)) break;
+    if (unlike(r, pool)) pool.push(r);
   }
+
+  // a weighted draw without putting back: the score plus noise of the right shape, sorted
+  const rng = mulberry32(o.seed ^ 0x1d872b41);
+  const drawn = pool.map((r) => ({
+    r,
+    late: (close(r) ? 0 : 2) + (recent.some((x) => alike(role, x, r.part)) ? 1 : 0),
+    v: r.scored.score - (close(r) ? LEAN * Math.log(-Math.log(rng() || 1e-9)) : 0),
+  }));
+  drawn.sort((a, b) => a.late - b.late || b.v - a.v);
+  const picked = drawn.slice(0, keep).map((x) => x.r);
   // when no line walked from counted habits won a place on its own, the best of them takes the last one if it is not far
   // behind, so that what the songs of the count do can still be heard through Another
-  if (out.length > 1 && !out.some((x) => walked.has(x))) {
-    const rest = out.slice(0, out.length < keep ? out.length : keep - 1);
-    const next = all.find((r) => walked.has(r) && r.scored.score >= out[0].scored.score - NEAR && rest.every((x) => likeness(x.part, r.part) < 0.6));
-    if (next) return [...rest, next].sort((a, b) => b.scored.score - a.scored.score || a.seed - b.seed);
+  if (picked.length > 1 && !picked.some((x) => walked.has(x))) {
+    const rest = picked.slice(0, picked.length < keep ? picked.length : keep - 1);
+    const next = all.find((r) => walked.has(r) && r.scored.score >= best - NEAR && unlike(r, rest));
+    if (next) return [...rest, next];
   }
-  return out;
+  return picked;
 }
 
 // -------------------------------------------------------------- verdicts
@@ -570,16 +595,17 @@ export function rankPart(role: Role, o: PartOptions, ctx: SceneContext, taste?: 
 /**
  * Verdicts without buttons, as for the acid critic: a written part goes into a ledger; later its clip is looked at
  * again. Untouched for a while: kept; played with but recognisable: edited (kept, less sure); gone, cleared or
- * written over: removed or replaced. Each verdict teaches that part's taste.
+ * written over: removed or replaced. Each verdict teaches that part's taste. A part is judged only in the project it was
+ * written in (`project` is its id): while another one is open its verdict waits.
  */
-export interface Entry { id: string; role: Role; scene: number; tracks: number[]; sig: string[]; x: number[]; at: number }
+export interface Entry { id: string; project: string | null; role: Role; scene: number; tracks: number[]; sig: string[]; x: number[]; at: number }
 export type Verdict = 'pending' | 'kept' | 'edited' | 'removed' | 'replaced';
 export const SETTLE_MS = 3 * 60_000;
 export const EDITED_SHARE = 0.6;
 const MAX_ENTRIES = 30;
 
-export function record(ledger: Entry[], role: Role, scene: number, tracks: number[], part: Part, f: Features, now: number): Entry[] {
-  const e: Entry = { id: `${now}-${scene}-${tracks.join('.')}`, role, scene, tracks: [...tracks], sig: signature(part), x: vecOf(role, f), at: now };
+export function record(ledger: Entry[], project: string | null, role: Role, scene: number, tracks: number[], part: Part, f: Features, now: number): Entry[] {
+  const e: Entry = { id: `${now}-${scene}-${tracks.join('.')}`, project, role, scene, tracks: [...tracks], sig: signature(part), x: vecOf(role, f), at: now };
   return [...ledger, e].slice(-MAX_ENTRIES);
 }
 
@@ -614,13 +640,13 @@ export function lesson(v: Verdict): { kept: boolean; k: number } | null {
   }
 }
 
-/** Judge every entry; decided ones teach their part's taste and leave the ledger. */
-export function settle(tastes: Tastes, ledger: Entry[], p: Project, now: number): { tastes: Tastes; ledger: Entry[]; decided: number } {
+/** Judge every entry of the open project (`p`, by its id); decided ones teach their part's taste and leave the ledger. */
+export function settle(tastes: Tastes, ledger: Entry[], project: string | null, p: Project, now: number): { tastes: Tastes; ledger: Entry[]; decided: number } {
   const t: Tastes = { ...tastes };
   const rest: Entry[] = [];
   let decided = 0;
   for (const e of ledger) {
-    const l = lesson(judge(e, p, now));
+    const l = e.project === project ? lesson(judge(e, p, now)) : null;
     if (!l) { rest.push(e); continue; }
     if (e.x.length === FEATURES[e.role]?.length) t[e.role] = learn(t[e.role], e.x, l.kept, l.k);
     decided++;
@@ -629,11 +655,12 @@ export function settle(tastes: Tastes, ledger: Entry[], p: Project, now: number)
 }
 
 const LEDGER_KEY = 'groove.critic.ledger.v1';
+/** An entry that does not say which project it is of (saved before they did) cannot be judged and is dropped. */
 export function loadLedger(storage: Pick<Storage, 'getItem'> | undefined = local()): Entry[] {
   try {
     const raw = storage?.getItem(LEDGER_KEY);
     const a = raw ? (JSON.parse(raw) as Entry[]) : [];
-    return Array.isArray(a) ? a.filter((e) => e && ROLES.includes(e.role) && Array.isArray(e.sig) && Array.isArray(e.x) && Array.isArray(e.tracks) && Number.isFinite(e.at)).map((e) => ({ ...e, x: grown(e.x, FEATURES[e.role].length, 0.5) })).slice(-MAX_ENTRIES) : [];
+    return Array.isArray(a) ? a.filter((e) => e && typeof e.project === 'string' && ROLES.includes(e.role) && Array.isArray(e.sig) && Array.isArray(e.x) && Array.isArray(e.tracks) && Number.isFinite(e.at)).map((e) => ({ ...e, x: grown(e.x, FEATURES[e.role].length, 0.5) })).slice(-MAX_ENTRIES) : [];
   } catch { return []; }
 }
 export function saveLedger(l: Entry[], storage: Pick<Storage, 'setItem'> | undefined = local()): void {
