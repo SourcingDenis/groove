@@ -239,7 +239,11 @@ Anything else stored in the database needs Row Level Security too: the publishab
 
 ## Shared beats
 
-**Share a link to this beat** (project sheet, Export, the phone's Share page; `src/ui/PublishSheet.svelte`) gives a signed-in person a short link, `/s/?b=<id>`, that carries the recordings and samples too. A project has one link: sharing again puts the new version behind it, and it can be taken back. Without an account there is still the old link with the notes in it (`#beat=…`), no audio.
+**Now, without accounts**: sharing gives a link with the beat in it (`#beat=…`, `src/beatlink.ts`). It opens the page of a shared beat with Play and **Make a remix** (`#/app/link/…`), no sign-in anywhere. A link carries no audio: the page names the tracks that stay silent, and a beat with recordings has **Send the beat with its audio** in Export, a `.groove` file.
+
+**With accounts** (the rest of this section; hidden while `VITE_SUPABASE_URL` in `.env` is empty):
+
+**Share a link to this beat** (project sheet, Export, the phone's Share page; `src/ui/PublishSheet.svelte`) gives a signed-in person a short link, `/s/?b=<id>`, that carries the recordings and samples too. A project has one link: sharing again puts the new version behind it, and it can be taken back. The link with the notes in it stays beside it.
 
 - **The page** (`src/ui/site/SharedPage.svelte`) needs no sign-in. It plays the beat with the app's own engine (`sharedplayer.ts`) and **Make a remix** opens it as a project of one's own (`#/app/s/<id>`), its audio copied. The project remembers what it came from (`Project.from`), and when it is shared the page names the original.
 - **Your beats out there** on the projects screen (`src/ui/SharedNews.svelte`): plays, how many took a beat for a remix, and the remixes others shared. The numbers are rough: once a day per browser, and anyone who has the link could raise them.

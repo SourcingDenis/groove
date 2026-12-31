@@ -46,7 +46,7 @@ export function cleanUrl(href: string): string {
   try { u = new URL(href); } catch { return ''; }
   const query = [...u.searchParams].filter(([k]) => /^(utm_[a-z]+|gclid)$/.test(k));
   const search = query.length ? `?${new URLSearchParams(query)}` : '';
-  let hash = u.hash.replace(/^(#\/app\/(?:beat|sound|s)|#\/s)\/.*$/, '$1');
+  let hash = u.hash.replace(/^(#\/app\/(?:beat|sound|s|link)|#\/s)\/.*$/, '$1');
   if (!/^#\/[a-z0-9/-]*$/.test(hash)) hash = '';
   return u.origin + u.pathname + search + hash;
 }

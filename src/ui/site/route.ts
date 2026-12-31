@@ -1,7 +1,8 @@
+import { SHARE_PREFIX } from '../../projects';
 import { sharedId } from '../../sharedid';
 
 /** Hash routes of the site: the feature map (home), one page per feature, and the app itself. */
-export type Route = { name: 'home' } | { name: 'how'; section?: HowSection } | { name: 'feature'; id: string } | { name: 'help'; id?: string } | { name: 'devices' } | { name: 'beats'; slug?: string } | { name: 'make' } | { name: 'shared'; id: string | null } | { name: 'privacy' } | { name: 'app' } | { name: 'show' };
+export type Route = { name: 'home' } | { name: 'how'; section?: HowSection } | { name: 'feature'; id: string } | { name: 'help'; id?: string } | { name: 'devices' } | { name: 'beats'; slug?: string } | { name: 'make' } | { name: 'shared'; id: string | null; code?: string } | { name: 'privacy' } | { name: 'app' } | { name: 'show' };
 
 /** parts of the how-it-works page that can be linked to; each is the id of an element there */
 export const HOW_SECTIONS = ['first-beat', 'keys'] as const;
@@ -37,6 +38,8 @@ export const MAKE_HASH = '#/make';
 export const TRACK_HASH = '#/app/track';
 /** the app, with a remix of a shared beat as a new project: its id follows */
 export const REMIX_HASH = '#/app/s/';
+/** the same for a beat that is all in its link: what stood after `#beat=` follows */
+export const LINK_HASH = '#/app/link/';
 /** A beat someone shared, `s/?b=<id>`; one real page serves them all (beats-plugin.ts). `#/s/<id>` is the same at the root. */
 export const SHARED_HREF = 's/';
 export const sharedHref = (id: string) => `${SHARED_HREF}?b=${id}`;
@@ -56,16 +59,16 @@ export const HELP_HASH = '#/help';
 export const helpHash = (id?: string | null) => (id ? `${HELP_HASH}/${id}` : HELP_HASH);
 
 /**
- * `#/app`, `#/app/new` (App.svelte opens the guide for it), `#/app/beat/<code>` and `#/app/sound/<code>` (what was made on the start page) and beat links (`#beat=…`) open the app; `#/how` the how-it-works page (`#/how/keys` a part of it); `#/f/<id>` a feature page; `#/help`
+ * `#/app`, `#/app/new` (App.svelte opens the guide for it), `#/app/beat/<code>` and `#/app/sound/<code>` (what was made on the start page) open the app; beat links (`#beat=…`) the page of a shared beat; `#/how` the how-it-works page (`#/how/keys` a part of it); `#/f/<id>` a feature page; `#/help`
  * the knowledge base and `#/help/<id>` an article of it (an unknown one opens its contents); `#/devices` the Max for Live devices; `#/show` the visuals
  * alone; anything else the map.
  * An installed app (standalone) with no hash goes straight to the app: the map is for the web.
  */
 export function parseRoute(hash: string, standalone = false, known?: readonly string[], articles?: readonly string[]): Route {
-  if (hash.startsWith('#beat=')) return { name: 'app' };
+  if (hash.startsWith(SHARE_PREFIX)) return { name: 'shared', id: null, code: hash.slice(SHARE_PREFIX.length) };
   if (hash === '' || hash === '#') return standalone ? { name: 'app' } : { name: 'home' };
   const h = hash.replace(/^#\/?/, '');
-  if (h === 'app' || hash === START_HASH || hash === TRACK_HASH || hash.startsWith(BEAT_HASH) || hash.startsWith(SOUND_HASH) || hash.startsWith(TAKE_HASH) || hash.startsWith(REMIX_HASH)) return { name: 'app' };
+  if (h === 'app' || hash === START_HASH || hash === TRACK_HASH || hash.startsWith(BEAT_HASH) || hash.startsWith(SOUND_HASH) || hash.startsWith(TAKE_HASH) || hash.startsWith(REMIX_HASH) || hash.startsWith(LINK_HASH)) return { name: 'app' };
   if (h === 'how' || h.startsWith('how/')) {
     const section = HOW_SECTIONS.find((s) => h === `how/${s}`);
     return section ? { name: 'how', section } : { name: 'how' };

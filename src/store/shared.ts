@@ -1,5 +1,5 @@
 import { migrate, type Origin, type Project } from '../model';
-import { compact, expand, type CompactProject } from '../projects';
+import { compact, decodeLink, expand, type CompactProject } from '../projects';
 
 /**
  * Beats given away by a short link, with their audio: publishing one, and what comes out at the other end. The server
@@ -66,7 +66,7 @@ export async function publish(
   const data = compact(plain);
   if (new TextEncoder().encode(JSON.stringify(data)).length > MAX_DATA) throw new PublishError('bigbeat');
 
-  const row: SharedRow = { name: beat.name.slice(0, MAX_NAME), author: beat.author.trim().slice(0, MAX_AUTHOR), data, parent_id: from?.id ?? null };
+  const row: SharedRow = { name: beat.name.slice(0, MAX_NAME), author: beat.author.trim().slice(0, MAX_AUTHOR), data, parent_id: from?.id || null };
   const id = (await shelf.mine(beat.projectId))?.id ?? await shelf.create({ ...row, project_id: beat.projectId });
   const there = await shelf.files(id);
   for (const [s, b] of blobs) if (!there.includes(s)) await shelf.putFile(id, s, b);
@@ -96,6 +96,17 @@ export function readShared(a: SharedAnswer): SharedBeat | null {
   }
 }
 
+/** A beat that is all in its link (`#beat=…`): no server, so no id, and no audio. Null when it can't be read. */
+export async function readLink(code: string): Promise<SharedBeat | null> {
+  const got = await decodeLink(code);
+  if (!got) return null;
+  const { from, ...project } = got.project;
+  return { id: '', name: got.name, author: '', project, parent: from ?? null };
+}
+
+/** Tracks with notes for a recording that did not come with the link: they stay silent. */
+export const silentTracks = (p: Project) => p.tracks.filter((t, i) => t.kind === 'sampler' && !t.sample && p.patterns.some((pt) => pt.has[i] && pt.steps[i].some((s) => s.on))).map((t) => t.name);
+
 /**
  * Someone else's beat as a project of one's own: its audio is kept here under new ids, and it remembers what it was
  * made from. Throws when a file did not come, before there is a project with a hole in it.
@@ -114,7 +125,8 @@ export async function remix(
     ids.set(s, id);
   }
   for (const t of project.tracks) if (t.sample) t.sample = ids.get(t.sample) ?? null;
-  project.from = { id: beat.id, name: beat.name, author: beat.author };
+  // a nameless beat (an old link) leaves nothing to say
+  if (beat.id || beat.name) project.from = { id: beat.id, name: beat.name, author: beat.author };
   return project;
 }
 

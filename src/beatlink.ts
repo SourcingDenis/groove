@@ -19,8 +19,9 @@ export async function shareBeat(
   words: { title: string; text: string },
   loc: Pick<Location, 'origin' | 'pathname'>,
   nav: Nav,
+  name = '',
 ): Promise<BeatLink> {
-  const url = shareUrl(loc, await encodeShare(project));
+  const url = shareUrl(loc, await encodeShare(project, name));
   const samples = tracksWithSamples(project);
   if (url.length > MAX_SHARE_URL) return { status: 'toobig', url, samples };
   return { status: await shareLink(nav, { ...words, url }), url, samples };

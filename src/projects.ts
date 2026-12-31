@@ -31,6 +31,8 @@ export interface CompactProject {
   v: 1;
   project: Omit<Project, 'patterns'>;
   patterns: CompactPattern[];
+  /** the beat's name; links only, and not in those made before it was added */
+  name?: string;
 }
 
 const EMPTY = JSON.stringify(emptyStep());
@@ -103,18 +105,21 @@ const canDeflate = () => typeof CompressionStream !== 'undefined' && typeof Deco
 // --- beat links ---
 
 /** The project as the text after `#beat=`: 'z' + deflated JSON, or 'j' + plain JSON where the browser can't compress. */
-export async function encodeShare(p: Project): Promise<string> {
+export async function encodeShare(p: Project, name = ''): Promise<string> {
   const plain = JSON.parse(JSON.stringify(p)) as Project;
   // sampler audio lives in this browser only; the link keeps the steps and the name of the sample
   // (a track that played a sound of its own goes back to its preset)
   for (const t of plain.tracks) { t.sample = null; delete t.root; delete t.loop; }
-  const json = new TextEncoder().encode(JSON.stringify(compact(plain)));
+  const json = new TextEncoder().encode(JSON.stringify({ ...compact(plain), ...(name && { name: name.slice(0, 200) }) }));
   if (!canDeflate()) return 'j' + toUrl(bytesToBase64(json));
   return 'z' + toUrl(bytesToBase64(await pipe(json, new CompressionStream('deflate-raw'))));
 }
 
 /** The project in a link's hash (with or without `#beat=`), or null if it can't be read. */
-export async function decodeShare(hash: string): Promise<Project | null> {
+export const decodeShare = async (hash: string): Promise<Project | null> => (await decodeLink(hash))?.project ?? null;
+
+/** The same with the beat's name, '' in an old link. */
+export async function decodeLink(hash: string): Promise<{ project: Project; name: string } | null> {
   try {
     const code = hash.startsWith(SHARE_PREFIX) ? hash.slice(SHARE_PREFIX.length) : hash;
     const kind = code[0];
@@ -125,7 +130,8 @@ export async function decodeShare(hash: string): Promise<Project | null> {
     } else if (kind !== 'j') return null;
     const c = JSON.parse(new TextDecoder().decode(bytes)) as CompactProject;
     if (!c || c.v !== 1 || !c.project || !Array.isArray(c.patterns)) return null;
-    return migrate(expand(c));
+    const project = migrate(expand(c));
+    return project && { project, name: typeof c.name === 'string' ? c.name.slice(0, 200) : '' };
   } catch {
     return null;
   }

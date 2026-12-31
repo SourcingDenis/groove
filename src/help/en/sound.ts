@@ -126,7 +126,7 @@ export const sound = {
       fix(
         ['The loop does not match the tempo', 'The sampler does not stretch audio. Set the project to the tempo of the loop, or cut it into slices: each one then starts exactly on its step.'],
         ['The file does not load', 'It may be longer than 60 seconds, or in a format this browser cannot read. WAV and MP3 always work.'],
-        ['A friend opened the link and hears no sample', 'That was a [[Link without audio]]. Share the beat with [[Create the link]], or send the .groove file.'],
+        ['A friend opened the link and hears no sample', 'A link does not carry audio. Send the .groove file.'],
       ),
     ],
   },
@@ -156,7 +156,7 @@ export const sound = {
       p('[[Play a file as this instrument]] does the same with a file from your device, without a key or a price. [[Back to the preset]] takes the sound off the track.'),
       fix(
         ['The notes sound out of key', 'The pitch was heard wrong, or the sound has none. Move [[Its own note]], or ask for “a single steady note”.'],
-        ['A friend hears another sound in my link', 'A [[Link without audio]] plays the preset of the track instead. Share the beat with [[Create the link]], or send a .groove file from **Projects**.'],
+        ['A friend hears another sound in my link', 'Links carry no audio, so the preset of the track plays there. Send a .groove file from **Projects** instead.'],
         ['The key is not accepted', 'Check that it is copied whole, may use Sound Effects and has credits left.'],
       ),
     ],

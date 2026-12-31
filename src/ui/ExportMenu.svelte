@@ -12,6 +12,8 @@
     renderHint: string;
     stemsHint: string;
     onShareLink: () => void;
+    /** given when the beat has recordings, which a plain link leaves behind */
+    onSendFile?: () => void;
     onRender: () => void;
     onStems: () => void;
     onRelease: () => void;
@@ -28,6 +30,13 @@
       <b>{tl('Share a link to this beat')}</b>
       <small>{tl('Whoever opens it can play it and make their own version.')}</small>
     </button>
+    {#if p.onSendFile}
+      {@const send = p.onSendFile}
+      <button class="item" role="menuitem" disabled={p.busy} onclick={() => { close(); send(); }}>
+        <b>{tl('Send the beat with its audio')}</b>
+        <small>{tl('A .groove file with your recordings and samples. It opens in Groove as a project.')}</small>
+      </button>
+    {/if}
     <button class="item" role="menuitem" disabled={p.busy || p.recSet} onclick={() => { close(); p.onRender(); }}>
       <b>{tl('Render song to WAV')}</b>
       <small>{p.renderHint}</small>

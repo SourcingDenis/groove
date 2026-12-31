@@ -14,7 +14,8 @@ describe('site routes', () => {
     expect(parseRoute('#/app')).toEqual({ name: 'app' });
     expect(parseRoute(START_HASH)).toEqual({ name: 'app' });
     expect(parseRoute('#/app/nope')).toEqual({ name: 'home' });
-    expect(parseRoute('#beat=abc')).toEqual({ name: 'app' });
+    expect(parseRoute('#beat=zAb_-')).toEqual({ name: 'shared', id: null, code: 'zAb_-' });
+    expect(parseRoute('#/app/link/zAb_-')).toEqual({ name: 'app' });
   });
   it('opens the how-it-works page', () => {
     expect(parseRoute('#/how')).toEqual({ name: 'how' });

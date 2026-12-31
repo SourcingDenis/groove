@@ -1,17 +1,17 @@
 <script lang="ts">
-  /** A beat someone shared (`/s/?b=<id>`): hear it, make a version of it. Nobody signs in for either. */
+  /** A beat someone shared, all in its link (`#beat=…`) or kept on the server (`/s/?b=<id>`): hear it, make a version of it. Nobody signs in for either. */
   import { onMount } from 'svelte';
   import { tl } from '../../i18n.svelte';
   import { track } from '../../analytics';
   import { getShared, noteShared, reportShared, sharedFile, sharedUrl } from '../../connect/shared.svelte';
   import { pitchClassName, SCALES } from '../../notes';
   import { shareLink } from '../../share';
-  import { readShared, type SharedBeat } from '../../store/shared';
-  import { MAKE_HASH, REMIX_HASH, sharedHref } from './route';
+  import { readLink, readShared, silentTracks, type SharedBeat } from '../../store/shared';
+  import { LINK_HASH, MAKE_HASH, REMIX_HASH, sharedHref } from './route';
   import type { SharedPlayer } from './sharedplayer';
   import SiteBar from './SiteBar.svelte';
 
-  let { id }: { id: string | null } = $props();
+  let { id, code }: { id: string | null; /** the beat itself, from a `#beat=` link */ code?: string } = $props();
 
   let status = $state<'asking' | 'here' | 'gone' | 'unread' | 'offline'>('asking');
   let beat = $state.raw<SharedBeat | null>(null);
@@ -25,6 +25,15 @@
   async function open() {
     const turn = ++asking;
     status = 'asking';
+    if (code !== undefined) {
+      const b = await readLink(code);
+      if (turn !== asking) return;
+      track('shared_open', { found: b ? 'yes' : 'no' });
+      beat = b;
+      status = b ? 'here' : 'unread';
+      if (b) void loadSound(b);
+      return;
+    }
     try {
       const answer = id ? await getShared(id) : null;
       if (turn !== asking) return;
@@ -63,7 +72,7 @@
     try {
       await player.play();
       if (!playing) { player.stop(); return; } // stopped while the sound was being built
-      noteShared(beat.id, 'play');
+      if (beat.id) noteShared(beat.id, 'play');
       track('shared_play', { mode: beat.project.arr.length ? 'song' : 'loop' });
     } catch {
       playing = false;
@@ -72,8 +81,8 @@
   }
 
   async function share(b: SharedBeat) {
-    const url = sharedUrl(b.id);
-    const r = await shareLink(navigator, { title: `${b.name} · Groove`, text: tl('Hear it and make your own version: {name}', { name: b.name }), url });
+    const url = b.id ? sharedUrl(b.id) : location.href;
+    const r = await shareLink(navigator, { title: `${title} · Groove`, text: tl('Hear it and make your own version: {name}', { name: title }), url });
     said = r === 'copied' ? tl('Link copied') : r === 'failed' ? url : '';
   }
 
@@ -95,6 +104,8 @@
     sending = false;
   }
 
+  const title = $derived(beat?.name || tl('A beat made in Groove'));
+  const silent = $derived(beat ? silentTracks(beat.project) : []);
   const facts = $derived.by(() => {
     if (!beat) return '';
     const { bpm, key } = beat.project;
@@ -102,7 +113,7 @@
     return key.scale === 'chromatic' ? `${bpm} BPM` : `${bpm} BPM · ${pitchClassName(key.root)} ${tl(SCALES[key.scale]?.label ?? key.scale)}`;
   });
   const parts = $derived(beat ? beat.project.tracks.filter((_, i) => beat!.project.patterns.some((p) => p.has[i])) : []);
-  $effect(() => { document.title = `${beat?.name ?? tl('A beat made in Groove')} · Groove`; });
+  $effect(() => { document.title = `${title} · Groove`; });
 
   let left = false;
   onMount(() => {
@@ -118,11 +129,11 @@
 <main class="page">
   {#if status === 'here' && beat}
     {@const b = beat}
-    <h1>{b.name}</h1>
+    <h1>{title}</h1>
     {#if b.author}<p class="by">{b.author}</p>{/if}
     <p class="facts">{facts}</p>
     {#if b.parent}
-      <p class="from">{tl('A remix of')} <a href={sharedHref(b.parent.id)}>{b.parent.name}</a>{b.parent.author ? ` · ${b.parent.author}` : ''}</p>
+      <p class="from">{tl('A remix of')} {#if b.parent.id && b.id}<a href={sharedHref(b.parent.id)}>{b.parent.name}</a>{:else}{b.parent.name}{/if}{b.parent.author ? ` · ${b.parent.author}` : ''}</p>
     {/if}
 
     <div class="line" aria-hidden="true"><i style:transform={`scaleX(${at})`}></i></div>
@@ -131,13 +142,14 @@
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d={playing ? 'M6 6h12v12H6z' : 'M8 5.5v13l10.5-6.5z'} /></svg>
         {playing ? tl('Stop') : player || soundFailed ? tl('Play') : tl('Loading the sound…')}
       </button>
-      <a class="btn big primary" href={REMIX_HASH + b.id}>{tl('Make a remix')} →</a>
+      <a class="btn big primary" href={b.id ? REMIX_HASH + b.id : LINK_HASH + code}>{tl('Make a remix')} →</a>
       <button class="btn big" onclick={() => void share(b)}>{tl('Share')}</button>
     </div>
     {#if soundFailed}
       <p class="said" role="alert">{tl('The sound did not load.')} <button onclick={() => void loadSound(b)}>{tl('Try again')}</button></p>
     {/if}
     <p class="said" role="status">{said}</p>
+    {#if silent.length}<p class="said">{tl('A link carries no recordings, so these tracks are silent: {names}. The author can send the beat as a file with its audio.', { names: silent.join(', ') })}</p>{/if}
     <p class="note">{tl('A remix opens as your own project: change any note and sound. The original stays as it is.')}</p>
 
     <ul class="parts" aria-label={tl('Tracks')}>
@@ -150,7 +162,7 @@
         <textarea id="why" bind:value={why} required maxlength="500" rows="3"></textarea>
         <div class="acts"><button class="btn" disabled={sending}>{tl('Send the report')}</button><button class="btn" type="button" onclick={() => (reporting = false)}>{tl('Cancel')}</button></div>
       </form>
-    {:else}
+    {:else if b.id}
       <button class="quiet" onclick={() => (reporting = true)}>{tl('Report this beat')}</button>
     {/if}
   {:else if status === 'asking'}
@@ -161,7 +173,7 @@
     <button class="btn big primary" onclick={() => void open()}>{tl('Try again')}</button>
   {:else}
     <h1>{status === 'gone' ? tl('This beat is not here') : tl('This beat can’t be opened')}</h1>
-    <p class="note">{status === 'gone' ? tl('Its author took it back, or the link is not complete.') : tl('It was made in a newer Groove. Reload the page and try again.')}</p>
+    <p class="note">{status === 'gone' ? tl('Its author took it back, or the link is not complete.') : tl('The link is cut short, or the beat was made in a newer Groove. Ask for the link again, or reload the page.')}</p>
     <a class="btn big primary" href={MAKE_HASH}>{tl('Make a track')} →</a>
   {/if}
 </main>

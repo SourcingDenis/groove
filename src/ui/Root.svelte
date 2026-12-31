@@ -3,7 +3,7 @@
   import { tl } from '../i18n.svelte';
   import { account, signInFirst, signInWithGoogle } from '../connect/account.svelte';
   import { FEATURE_IDS, features } from './site/content';
-  import { APP_HASH, BEAT_HASH, beatsPath, makePath, parseRoute, REMIX_HASH, sharedPath, SOUND_HASH, START_HASH, TAKE_HASH, TRACK_HASH } from './site/route';
+  import { APP_HASH, BEAT_HASH, beatsPath, makePath, parseRoute, LINK_HASH, REMIX_HASH, sharedPath, SOUND_HASH, START_HASH, TAKE_HASH, TRACK_HASH } from './site/route';
   import { page } from '../analytics';
   import { waitForSignIn } from './site/made';
   import Consent from './Consent.svelte';
@@ -56,7 +56,7 @@
     const onClick = (e: MouseEvent) => {
       // what was made on the start page opens at once: nobody signs in before hearing what for
       const beat = (e.target as Element).closest?.('a')?.getAttribute('href');
-      if (beat && [BEAT_HASH, SOUND_HASH, TAKE_HASH, REMIX_HASH].some((h) => beat.startsWith(h))) return celebrate(e, beat);
+      if (beat && [BEAT_HASH, SOUND_HASH, TAKE_HASH, REMIX_HASH, LINK_HASH].some((h) => beat.startsWith(h))) return celebrate(e, beat);
       const to = [APP_HASH, START_HASH, TRACK_HASH].find((h) => opensApp(e, h));
       if (!to) return;
       if (signInFirst()) {
@@ -116,7 +116,7 @@
   $effect(() => page(route.name));
 
   // a beat someone shared
-  let SharedPage = $state<Component<{ id: string | null }> | null>(null);
+  let SharedPage = $state<Component<{ id: string | null; code?: string }> | null>(null);
   let sharedFailed = $state(false);
   function loadShared() {
     sharedFailed = false;
@@ -165,7 +165,7 @@
       {:else}<div class="loading" role="status">Groove…</div>{/if}
     {:else if route.name === 'privacy'}<PrivacyPage />
     {:else if route.name === 'shared'}
-      {#if SharedPage}{#key route.id}<SharedPage id={route.id} />{/key}
+      {#if SharedPage}{#key route.code ?? route.id}<SharedPage id={route.id} code={route.code} />{/key}
       {:else if sharedFailed}<div class="loading" role="alert"><p>{tl('The page did not load. Check the connection.')}</p><button onclick={loadShared}>{tl('Try again')}</button></div>
       {:else}<div class="loading" role="status">Groove…</div>{/if}
     {:else if route.name === 'make'}

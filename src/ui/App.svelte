@@ -1,6 +1,6 @@
 <script lang="ts">
   import { help } from './help/state.svelte';
-  import { APP_HASH, BEAT_HASH, REMIX_HASH, SOUND_HASH, START_HASH, TAKE_HASH, TRACK_HASH } from './site/route';
+  import { APP_HASH, BEAT_HASH, LINK_HASH, REMIX_HASH, SOUND_HASH, START_HASH, TAKE_HASH, TRACK_HASH } from './site/route';
   import { clearMade, loadMade } from './site/made';
   import { decodeGrid } from '../lab/firstgrid';
   import { firstBeatProject } from '../lab/firstbeat';
@@ -20,9 +20,9 @@
   import { newId } from '../engine/samples';
   import { deleteUserPreset, listUserPresets, saveUserPreset, saveSample } from '../store/persist';
   import { Library } from '../store/library';
-  import { decodeShare, SHARE_PREFIX } from '../projects';
+  import { decodeShare, tracksWithSamples } from '../projects';
   import { getShared, noteShared, sharedFile } from '../connect/shared.svelte';
-  import { readShared, remix } from '../store/shared';
+  import { readLink, readShared, remix } from '../store/shared';
   import { sharedId } from '../sharedid';
   import type { Project } from '../model';
   import type { Take } from './ownsound';
@@ -125,21 +125,7 @@
   library.onChange = () => libVersion++;
   library.beforeSwitch = () => { performer.forget(); setSongFrom(null); if (engine.isPlaying) engine.stop(); playing = false; editing = null; };
   library.onSamples = () => { sampleVersion++; engine.samplesReady(); };
-  // a beat link (#beat=…) offers to open the beat as a new project
-  let shared = $state<Project | null>(null);
   let sharedError = $state(false);
-  async function readSharedLink() {
-    if (!location.hash.startsWith(SHARE_PREFIX)) return;
-    const p = await decodeShare(location.hash);
-    history.replaceState(null, '', location.pathname + location.search + '#/app');
-    if (p) shared = p;
-    else sharedError = true;
-  }
-  async function openShared() {
-    const p = shared;
-    shared = null;
-    if (p) { await library.create(tl('Shared beat'), p); showProject(); }
-  }
 
   // the app starts on the projects screen: nothing is on screen until a project is picked or made
   let home = $state(true);
@@ -683,6 +669,22 @@
     const sent = store.get();
     await changeVersions(id, (l) => keep(l, { id: newId(), name: tl('Sent as a link'), at: Date.now(), project: sent })).catch(() => {});
   }
+  /** The whole beat, recordings and all, as a `.groove` file: into a chat where the share sheet takes such files, else saved here. */
+  async function sendFile() {
+    used('export', 'file');
+    notice = failure = '';
+    try {
+      const f = await library.exportFile();
+      const file = new File([f.text], f.name, { type: 'application/json' });
+      const r = await shareFile(navigator, file, { title: projectName });
+      if (r === 'shared') await keepSent();
+      else if (r !== 'cancelled') {
+        download(file, f.name);
+        notice = tl('Saved {file}. Send it to a friend: Import file on the projects screen opens it.', { file: f.name });
+        await keepSent();
+      }
+    } catch { failure = tl('Could not make the file. Try again.'); }
+  }
   async function shareBeatLink() {
     used('export', 'link');
     notice = '';
@@ -692,15 +694,17 @@
       { title: tl('A beat made in Groove'), text: tl('Open it to play and remix: {name}', { name: projectName }) },
       location,
       navigator,
+      projectName,
     );
     if (r.status === 'toobig') failure = tl('This beat is too big for a link: use Export file instead.');
     else if (r.status === 'failed') failure = tl('Could not share the link.');
     else if (r.status === 'copied') notice = tl('Link copied');
     if (r.status === 'shared' || r.status === 'copied') await keepSent();
     if (r.samples.length && (r.status === 'shared' || r.status === 'copied')) {
-      notice = `${notice} ${tl('Samples stay on this device: {names}.', { names: r.samples.join(', ') })}`.trim();
+      notice = `${notice && `${notice}.`} ${tl('A link carries no recordings: {names}. Send the beat as a file to keep them.', { names: r.samples.join(', ') })}`.trim();
     }
   }
+  const hasAudio = $derived(tracksWithSamples(project).length > 0);
   const stemsHint = $derived(tl('One WAV per track ({n}) in a ZIP, each through the same mix.', { n: stemTracks(project).length }));
   const renderHint = $derived(
     tl('Faster than real time: {what}, ≈ {seconds} s + tail.', {
@@ -771,7 +775,6 @@
       if (madeThere()) return openFirstBeat(library.firstRun);
       // nothing saved here before: ask what to start with (the library knows only now)
       if (welcome === 'wait') welcome = first ? 'show' : null;
-      return readSharedLink();
     });
     // storage that never answers must not leave the veil up
     const giveUp = setTimeout(() => { if (welcome === 'wait') welcome = null; }, 4000);
@@ -779,11 +782,11 @@
   });
 
   /** the address carries what was made on the start page */
-  const madeThere = () => location.hash.startsWith(TAKE_HASH) || location.hash.startsWith(BEAT_HASH) || location.hash.startsWith(SOUND_HASH) || location.hash.startsWith(REMIX_HASH) || location.hash === TRACK_HASH;
+  const madeThere = () => location.hash.startsWith(TAKE_HASH) || location.hash.startsWith(BEAT_HASH) || location.hash.startsWith(SOUND_HASH) || location.hash.startsWith(REMIX_HASH) || location.hash.startsWith(LINK_HASH) || location.hash === TRACK_HASH;
   /** `#/app/beat/<beat>`, `#/app/sound/<sound>/<beat>`, `#/app/b/<slug>` (a beat of the library): it becomes a project, once, and is on screen. */
   async function openFirstBeat(firstRun = false) {
     if (location.hash === TRACK_HASH) return openMade(firstRun);
-    if (location.hash.startsWith(REMIX_HASH)) return openRemix(firstRun);
+    if (location.hash.startsWith(REMIX_HASH) || location.hash.startsWith(LINK_HASH)) return openRemix(firstRun);
     const ours = location.hash.startsWith(TAKE_HASH) ? beatBy(location.hash.slice(TAKE_HASH.length)) : undefined;
     const withSound = location.hash.startsWith(SOUND_HASH);
     const parts = location.hash.slice((withSound ? SOUND_HASH : BEAT_HASH).length).split('/');
@@ -837,29 +840,30 @@
     else showProject();
   }
 
-  /** `#/app/s/<id>`: a beat someone shared becomes a project here, audio and all. The address stays until it has, so a reload tries again. */
+  /** `#/app/s/<id>`, `#/app/link/<beat>`: a beat someone shared becomes a project here, with the audio it has. The address stays until it has, so a reload tries again. */
   let remixing = $state(false);
   let remixFailed = $state<'' | 'gone' | 'offline'>('');
   async function openRemix(firstRun = false) {
     if (remixing) return;
-    const id = sharedId(location.hash.slice(REMIX_HASH.length));
+    const link = location.hash.startsWith(LINK_HASH) ? location.hash.slice(LINK_HASH.length) : null;
+    const id = link === null ? sharedId(location.hash.slice(REMIX_HASH.length)) : null;
     const done = () => history.replaceState(null, '', location.pathname + location.search + APP_HASH);
     const empty = firstRun ? library.current : null;
     remixing = true;
     remixFailed = '';
     try {
       const answer = id ? await getShared(id) : null;
-      const beat = answer && readShared(answer);
+      const beat = link !== null ? await readLink(link) : answer && readShared(answer);
       if (!beat) { done(); if (welcome === 'wait') welcome = null; remixFailed = 'gone'; return; }
       const project = await remix(beat, (s) => sharedFile(beat.id, s), { newId, save: saveSample });
-      const label = tl('{name} (remix)', { name: beat.name });
+      const label = beat.name ? tl('{name} (remix)', { name: beat.name }) : tl('Shared beat');
       const taken = (await library.list()).map((m) => m.name);
       let name = label;
       for (let n = 2; taken.includes(name); n++) name = `${label} ${n}`;
       await library.create(name, phone ? phoneProject(project) : project);
       if (empty && library.current && empty.id !== library.current.id) await library.remove(empty.id);
       done();
-      noteShared(beat.id, 'take');
+      if (beat.id) noteShared(beat.id, 'take');
       track('remix_open', {});
       if (welcome) answerWelcome();
       else showProject();
@@ -995,7 +999,7 @@
 
   // --- the phone's first run: "What shall we start with?" (src/welcome.ts) ---
   const localStore = (): Storage | null => { try { return localStorage; } catch { return null; } };
-  const welcomeEnv = (): WelcomeEnv => ({ storage: localStore(), phone, webdriver: navigator.webdriver, sharedLink: location.hash.startsWith(SHARE_PREFIX) });
+  const welcomeEnv = (): WelcomeEnv => ({ storage: localStore(), phone, webdriver: navigator.webdriver });
   // 'wait' covers the app while the library looks for saved beats, so a newcomer never sees the default grid flash by
   let welcome = $state<'wait' | 'show' | null>(location.hash === START_HASH || madeThere() || welcomeLikely(welcomeEnv()) ? 'wait' : null);
   // the one-time hints on the grid are for people who came through the start screen
@@ -1245,7 +1249,7 @@
     {canCapture}
     onCapture={capture}
     onRecSet={() => void toggleSet()}
-    onShareLink={() => shareTheBeat()}
+    onShareLink={() => shareTheBeat()} onSendFile={hasAudio ? () => void sendFile() : undefined}
     onRender={() => void renderSong()}
     onStems={() => void renderStemsZip()}
     onRelease={() => (sheet = 'release')}
@@ -1322,7 +1326,7 @@
       onRelease={() => (sheet = 'release')}
       onLive={() => void exportToLive()}
       onDaw={(d) => void exportToDaw(d)}
-      onShareLink={() => shareTheBeat()}
+      onShareLink={() => shareTheBeat()} onSendFile={hasAudio ? () => void sendFile() : undefined}
       onShareAudio={() => void shareAudio()}
       onSaveAudio={saveAudio}
       onSong={toggleSong}
@@ -1366,23 +1370,17 @@
   <div class="update" role="alert">
     <span>{remixFailed === 'gone' ? tl('This beat is not here') : tl('The beat did not load')}</span>
     {#if remixFailed === 'offline'}<button onclick={() => void openRemix()}>{tl('Try again')}</button>{/if}
-    <button onclick={() => { remixFailed = ''; if (location.hash.startsWith(REMIX_HASH)) history.replaceState(null, '', location.pathname + location.search + APP_HASH); }}>{tl('Cancel')}</button>
+    <button onclick={() => { remixFailed = ''; if (madeThere()) history.replaceState(null, '', location.pathname + location.search + APP_HASH); }}>{tl('Cancel')}</button>
   </div>
 {/if}
-{#if shared}
-  <div class="update" role="dialog" aria-label={tl('Shared beat')}>
-    <span>{tl('Someone shared a beat with you. Open it as a new project?')}</span>
-    <button onclick={openShared}>{tl('Open')}</button>
-    <button onclick={() => (shared = null)}>{tl('Cancel')}</button>
-  </div>
-{:else if sharedError}
+{#if sharedError}
   <div class="update" role="alert">
     <span>{tl('This beat link is broken or incomplete.')}</span>
     <button onclick={() => (sharedError = false)}>{tl('OK')}</button>
   </div>
 {/if}
 
-{#if desktop && !feel.chosen && !home && !guide && !touring && !welcome && sheet === null && !shared && !updateReady && !notice && !failure}
+{#if desktop && !feel.chosen && !home && !guide && !touring && !welcome && sheet === null && !updateReady && !notice && !failure}
   <div class="update offer" role="region" aria-label={tl('Mouse and keys')}>
     <span>{tl('Used to Ableton Live? Groove can take its mouse and keys.')}</span>
     <button onclick={() => { setFeel('live'); sheet = 'keys'; }}>{tl('As in Ableton Live')}</button>
