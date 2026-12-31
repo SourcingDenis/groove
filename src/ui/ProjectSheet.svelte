@@ -1,7 +1,6 @@
 <script lang="ts">
   import { MAKE_HASH } from './site/route';
   import { tl } from '../i18n.svelte';
-  import type { Project } from '../model';
   import type { Library } from '../store/library';
   import type { Store } from '../store/store';
   import { endSketch, sketch, sketchClock, SKETCH_CHOICES, startSketch } from './sketch.svelte';
@@ -10,12 +9,12 @@
   import Sheet from './Sheet.svelte';
 
   interface Props {
-    project: Project; library: Library; libVersion: number;
+    library: Library; libVersion: number;
     /** given on a computer, where a timed sketch can be started */
     store?: Store;
-    onAll: () => void; onNew: () => void; onGuide: () => void; onClose: () => void;
+    onAll: () => void; onNew: () => void; onGuide: () => void; onShare: () => void; onClose: () => void;
   }
-  let { project, library, libVersion, store, onAll, onNew, onGuide, onClose }: Props = $props();
+  let { library, libVersion, store, onAll, onNew, onGuide, onShare, onClose }: Props = $props();
 
   let shareNote = $state('');
   let shareUrl = $state('');
@@ -31,7 +30,7 @@
   <button onclick={onAll}>{tl('All projects')}</button>
   <button onclick={onGuide}>{tl('Continue step by step')}</button>
   <button onclick={() => (location.hash = MAKE_HASH)}>{tl('A track that writes itself')}</button>
-  <ProjectsPanel {library} {project} version={libVersion} {onNew} />
+  <ProjectsPanel {library} version={libVersion} {onNew} {onShare} />
   {#if store}
     {@const s = store}
     <div class="card">

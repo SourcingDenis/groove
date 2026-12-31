@@ -9,9 +9,9 @@ import { signedIn, signInStarted, track } from '../analytics';
  * static: both values below are public by design. Without them every trace of accounts is hidden. The Supabase code is
  * a chunk of its own, loaded only for someone who is signed in or is signing in.
  */
-const URL_: string = import.meta.env.VITE_SUPABASE_URL ?? '';
-const KEY: string = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? '';
-export const ACCOUNTS = !!URL_ && !!KEY;
+export const SUPABASE_URL: string = import.meta.env.VITE_SUPABASE_URL ?? '';
+export const SUPABASE_KEY: string = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? '';
+export const ACCOUNTS = !!SUPABASE_URL && !!SUPABASE_KEY;
 
 /** where Supabase keeps the session in localStorage */
 export const SESSION_KEY = 'groove.account';
@@ -39,7 +39,7 @@ export const signInFirst = () => ACCOUNTS && !account.email;
 let client: Promise<SupabaseClient> | null = null;
 export function supabase(): Promise<SupabaseClient> {
   client ??= import('@supabase/supabase-js').then(({ createClient }) => {
-    const c = createClient(URL_, KEY, { auth: { flowType: 'pkce', detectSessionInUrl: false, storageKey: SESSION_KEY } });
+    const c = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { flowType: 'pkce', detectSessionInUrl: false, storageKey: SESSION_KEY } });
     // the stored session is the truth: offline, an expired one is reported as "none" but is still there to be renewed
     c.auth.onAuthStateChange(() => { account.email = readEmail(); });
     return c;

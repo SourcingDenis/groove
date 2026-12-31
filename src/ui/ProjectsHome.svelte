@@ -6,6 +6,7 @@
   import { showToast } from './toast.svelte';
   import { tl } from '../i18n.svelte';
   import { account, ACCOUNTS } from '../connect/account.svelte';
+  import SharedNews from './SharedNews.svelte';
   import MoveIn from './MoveIn.svelte';
   import { moveOffered } from '../move';
   import type { Library } from '../store/library';
@@ -120,6 +121,8 @@
       <li class="dim">{list ? tl('Projects are not saved in this browser (private mode?).') : 'Groove…'}</li>
     {/each}
   </ul>
+
+  {#if ACCOUNTS}<SharedNews />{/if}
 
   <h2 id="styles">{tl('Start from a style')}</h2>
   <div class="styles" role="group" aria-labelledby="styles">

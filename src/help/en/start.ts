@@ -16,7 +16,7 @@ export const start = {
         'Pick an empty slot on the bass track and press [[Generate]]. Listen, press [[Roll again]] until you like it, then [[Use]].',
         'Do the same for the chords. The new part is written to fit what the scene already has.',
         'Open the [[Mix]] view and pull the faders until the kick and the bass are both clear.',
-        'Click the project name and choose [[Share this beat]]. The link holds the whole beat.',
+        'Click the project name and choose [[Share this beat]]. Whoever opens the link can hear the beat and make a remix.',
       ),
       h('On a phone or tablet'),
       steps(

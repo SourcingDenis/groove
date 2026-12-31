@@ -237,6 +237,18 @@ Optional sign-in with **Google** or with an **email** (a one-time code or link, 
 
 Anything else stored in the database needs Row Level Security too: the publishable key is open to everyone.
 
+## Shared beats
+
+**Share a link to this beat** (project sheet, Export, the phone's Share page; `src/ui/PublishSheet.svelte`) gives a signed-in person a short link, `/s/?b=<id>`, that carries the recordings and samples too. A project has one link: sharing again puts the new version behind it, and it can be taken back. Without an account there is still the old link with the notes in it (`#beat=…`), no audio.
+
+- **The page** (`src/ui/site/SharedPage.svelte`) needs no sign-in. It plays the beat with the app's own engine (`sharedplayer.ts`) and **Make a remix** opens it as a project of one's own (`#/app/s/<id>`), its audio copied. The project remembers what it came from (`Project.from`), and when it is shared the page names the original.
+- **Your beats out there** on the projects screen (`src/ui/SharedNews.svelte`): plays, how many took a beat for a remix, and the remixes others shared. The numbers are rough: once a day per browser, and anyone who has the link could raise them.
+- **Rules**: `src/store/shared.ts` (tested) and `supabase/setup.sql`. Everything wrong with a beat is found before anything is sent; the audio goes up before the notes, so a link never opens a beat without its voice. Beats are not listed anywhere, and visitors have no access to the table, only to functions that want the id. At most 100 beats a person, 20 MB a file. `supabase/tests/run.sh` checks the rules on a local Postgres.
+- **Set up**: accounts first (above), then run [`supabase/setup.sql`](supabase/setup.sql) in the SQL Editor, again if it was run before. Until then only the link without audio is offered.
+- **Complaints** come into the table `shared_reports`. To take a beat down, set `hidden` in its row of `shared_beats` and delete its folder in the bucket `shared`.
+
+All these links have the same card in a chat: one real page serves them, as GitHub Pages runs nothing.
+
 ## Analytics
 
 Google Analytics 4 (`src/analytics/`, tested). Nothing is loaded while `VITE_GA_ID` in `.env` is empty, on localhost or a local network, or in an automated browser. Consent Mode: no cookies until the person presses **Allow** (the answer can be changed in Settings and on `#/privacy`); advertising is never allowed. No email, user id, project name, note or shared beat is sent, and addresses are cleaned first.
@@ -247,6 +259,8 @@ Google Analytics 4 (`src/analytics/`, tested). Nothing is loaded while `VITE_GA_
 | `make_open`, `make_step`, `make_roll`, `make_tool`, `make_ready` | the make page | `from`, `step`, `link`, `style`, `action` |
 | `sign_up_start`, `sign_up`, `login`, `sign_up_error` | signing in; `sign_up` is a new account | `method`, `from`, `reason` |
 | `made_opened` | the made track opened in the app | `style` |
+| `share_publish`, `remix_publish` | a beat, a remix given a short link | `again` |
+| `shared_open`, `shared_play`, `remix_open` | the page of a shared beat, its Play, its remix opened in the app | `found`, `mode` |
 | `feature_use` | a feature of the app, at most once in 30 s per action | `feature`, `action` |
 
 Edits of a project are counted by one wrapper over the store (`features.ts`); playing, screens, export, sharing, voice and MIDI say so themselves. The funnel: `make_open → make_step → make_ready → sign_up_start → sign_up → made_opened`.
@@ -344,7 +358,7 @@ Export → **Release package** (`src/ui/ReleaseSheet.svelte`, `src/export/releas
 
 ## Roadmap
 
-MIDI note out, versions in the account and in `.groove` files, reading `.dawproject`, automation lanes on the arrangement, sharing sampler audio.
+MIDI note out, versions in the account and in `.groove` files, reading `.dawproject`, automation lanes on the arrangement, a letter when someone shares a remix of your beat.
 
 ## Desktop layout
 

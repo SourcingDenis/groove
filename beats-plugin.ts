@@ -74,6 +74,27 @@ export function makeTrackPage(html: string, url = siteUrl()): string {
   return out.replace('<div id="app"></div>', () => `<div id="app"><main><h1>${esc(title)}</h1><p>${esc(about)}</p></main></div>`);
 }
 
+/** `/s/`: every shared beat, `/s/?b=<id>`. One page for all of them, as nothing here runs on a server; search engines stay out. */
+export const isShared = (path: string) => /^\/?s\/(?:index\.html)?$/.test(path.split(/[?#]/)[0]);
+
+export function sharedPage(html: string, url = siteUrl()): string {
+  const title = 'Someone made a beat for you to hear';
+  const about = 'Press Play, then make your own version of it. Free, in the browser, no account needed.';
+  const set = (out: string, attr: 'name' | 'property', key: string, value: string) =>
+    out.replace(new RegExp(`(<meta ${attr}="${key}" content=")[^"]*`), (_, head: string) => head + esc(value));
+  let out = html
+    .replace(/<meta charset="UTF-8" \/>/, (m) => `${m}\n    <base href="../" />\n    <meta name="robots" content="noindex" />`)
+    .replace(/<title>[^<]*<\/title>/, () => `<title>${esc(title)} · Groove</title>`)
+    // no canonical address and no og:url: a link preview would drop the beat's id for them
+    .replace(/\s*<link rel="canonical"[^>]*>/, '')
+    .replace(/\s*<meta property="og:url"[^>]*>/, '')
+    .replace(/\s*<script type="application\/ld\+json">[\s\S]*?<\/script>/, '');
+  for (const k of ['description', 'twitter:description']) out = set(out, 'name', k, about);
+  out = set(out, 'property', 'og:description', about);
+  out = set(set(out, 'property', 'og:title', title), 'name', 'twitter:title', title);
+  return out.replace('<div id="app"></div>', () => `<div id="app"><main><h1>${esc(title)}</h1><p>${esc(about)}</p></main></div>`);
+}
+
 export function sitemap(url = siteUrl()): string {
   const all = ['', 'make/', 'b/', ...BEATS.map((b) => `b/${b.slug}/`)];
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${all.map((p) => `  <url><loc>${url}${p}</loc></url>`).join('\n')}\n</urlset>\n`;
@@ -87,6 +108,7 @@ export function beatPages(): Plugin {
       order: 'post',
       handler(html, ctx) {
         if (ctx.server && ctx.originalUrl && isMake(ctx.originalUrl)) return makeTrackPage(html);
+        if (ctx.server && ctx.originalUrl && isShared(ctx.originalUrl)) return sharedPage(html);
         const b = ctx.server && ctx.originalUrl ? beatAt(ctx.originalUrl) : undefined;
         return b === undefined ? html : beatPage(html, b);
       },
@@ -101,6 +123,8 @@ export function beatPages(): Plugin {
       }
       mkdirSync(join(dir, 'make'), { recursive: true });
       writeFileSync(join(dir, 'make', 'index.html'), makeTrackPage(html));
+      mkdirSync(join(dir, 's'), { recursive: true });
+      writeFileSync(join(dir, 's', 'index.html'), sharedPage(html));
       writeFileSync(join(dir, 'sitemap.xml'), sitemap());
       writeFileSync(join(dir, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${siteUrl()}sitemap.xml\n`);
     },
