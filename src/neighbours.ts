@@ -1,4 +1,3 @@
-import { emptyScene } from './arrangement';
 import { findParam, denorm, norm, storedValue } from './automation';
 import { trackLength } from './engine/sequencer';
 import { hitsOf, roleOf, sceneContext, tiled } from './lab/build';
@@ -6,9 +5,10 @@ import { develop } from './lab/develop';
 import { mulberry32 } from './lab/generate';
 import { gatherBeat } from './lab/kit';
 import { denserRow, sparserRow } from './live/change';
-import { blend, GAP, type Place, placesOf, sceneState } from './map';
+import { blend, freeScene, GAP, type Place, placesOf, sceneState } from './map';
 import { emptyStep, isMelodic, type Pattern, type Project, type Step, type Track } from './model';
 import { guessKey } from './notes';
+import { freeName } from './place';
 import { beatTracks } from './tracks';
 
 /**
@@ -130,12 +130,12 @@ export function neighbours(p: Project, scene: number, seed: number, names: Recor
   const patterns = [...p.patterns];
   const out: { scene: number; pattern: Pattern }[] = [];
   for (const { id, pattern } of made) {
-    const to = emptyScene(patterns);
+    const to = freeScene({ patterns, arr: p.arr });
     if (to < 0) continue;
     pattern.at = spot(places, me, WAY[id]);
     places.push({ ...me, x: pattern.at[0], y: pattern.at[1] });
     if (!pattern.auto?.length) delete pattern.auto;
-    for (let n = 2; patterns.some((x) => x.name === pattern.name && x.has.some(Boolean)); n++) pattern.name = `${names[id]} ${n}`;
+    pattern.name = freeName(patterns, names[id]);
     patterns[to] = pattern;
     out.push({ scene: to, pattern });
   }

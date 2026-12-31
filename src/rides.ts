@@ -1,9 +1,9 @@
-import { arrBars, BAR_STEPS, blockAt, blockEnd, cleanMarks, emptyScene, eraseRange, placeBlock } from './arrangement';
+import { arrBars, BAR_STEPS, blockAt, blockEnd, cleanMarks, eraseRange, placeBlock } from './arrangement';
 import { envelopesOf, storedValue } from './automation';
 import { trackLength } from './engine/sequencer';
 import { same } from './history';
-import { between, endOf, type Place, placesOf, rideIn, stateOf } from './map';
-import { emptyPattern, PATTERN_NAMES, type Pattern, type Project, type RideShape, type State } from './model';
+import { between, endOf, freeScene, type Place, placesOf, rideIn, stateOf } from './map';
+import { emptyPattern, PATTERN_NAMES, type Pattern, type Project, type RideShape, type State, type Track } from './model';
 import { type Part, partEnd, type PartError, parts, removePart, type SongEdit } from './parts';
 
 /**
@@ -25,13 +25,17 @@ const nameOf = (p: Song, x: Part) => x.label ?? p.patterns[x.scene]?.name ?? '';
 /** The parts of the song that are a place, not a ride and not silence. */
 const isStay = (p: Song, x: Part | undefined): x is Part => !!x && x.scene >= 0 && rideIn(p, x) === null;
 
-/** What is written: the scenes that changed, and rides the song no longer plays, which are given back empty. */
+/** The scenes with these ones emptied. */
+const vacant = (p: Song, scenes: number[]) => p.patterns.map((pt, s) => (scenes.includes(s) ? emptyPattern(PATTERN_NAMES[s] ?? pt.name, p.tracks.length) : pt));
+
+const used = (p: Pick<Song, 'arr'>, s: number) => p.arr.some((b) => b.scene === s);
+/** The scenes once the song `was` has become `now`: rides that only it played are given back empty. */
+export const songOver = (was: Song, now: Song): Pattern[] => vacant(now, now.patterns.flatMap((pt, s) => (pt.between && used(was, s) && !used(now, s) ? [s] : [])));
+
+/** What is written: the scenes that changed, and the timeline. */
 function written(was: Song, now: Song): RouteEdit {
-  const used = (p: Song, s: number) => p.arr.some((b) => b.scene === s);
-  const scenes = now.patterns.flatMap((pt, scene) => {
-    if (pt.between && used(was, scene) && !used(now, scene)) return [{ scene, pattern: emptyPattern(PATTERN_NAMES[scene] ?? pt.name, now.tracks.length) }];
-    return pt === was.patterns[scene] ? [] : [{ scene, pattern: pt }];
-  });
+  const patterns = songOver(was, now);
+  const scenes = patterns.flatMap((pattern, scene) => (pattern === was.patterns[scene] ? [] : [{ scene, pattern }]));
   return { scenes, arr: now.arr, marks: now.marks ?? [], arrLoop: now.arrLoop ?? null };
 }
 
@@ -63,7 +67,7 @@ function carve(p: Song, i: number, bars: number, shape: RideShape): Song | Route
   let scene = p.patterns.findIndex((pt) => pt.length === bars * BAR_STEPS && same(pt.between, ride));
   let patterns = p.patterns;
   if (scene < 0) {
-    scene = emptyScene(p.patterns);
+    scene = freeScene(p);
     if (scene < 0) return { scenes: 1 };
     const made = between(p, ride.a, ride.b, bars, shape, rideName(nameOf(p, x), nameOf(p, next)));
     if (!made.has.some(Boolean)) return 'same';
@@ -116,9 +120,30 @@ function heal(p: Song): Song {
   return p;
 }
 
-/** An edit of the song's parts (`parts.ts`), with the rides seen to. */
-export function throughRides(p: Song, edit: SongEdit | PartError): RouteEdit | RouteNo {
-  return typeof edit === 'string' ? edit : written(p, heal({ ...p, ...edit }));
+/** A song that was edited part by part (`parts.ts`), and scenes of it that were (`live/change.ts`), with the rides seen to. */
+export function throughRides(p: Song, edit: SongEdit & Partial<RouteEdit>): RouteEdit {
+  const own = new Map((edit.scenes ?? []).map((x) => [x.scene, x.pattern]));
+  const put = (by: Map<number, Pattern>, to: Song): Song => (by.size ? { ...to, patterns: to.patterns.map((pt, s) => by.get(s) ?? pt) } : to);
+  const now = put(own, { ...p, arr: edit.arr, marks: edit.marks, arrLoop: edit.arrLoop });
+  return written(p, heal(put(freshRides(p, now), now)));
+}
+
+/** Every ride of the song made anew, with the blocks it takes: which tracks have a part in it is not what it was. */
+export function remadeRides(p: Song): RouteEdit {
+  const all = parts(p);
+  const rides = all.flatMap((x, i) => {
+    const s = i && isStay(p, all[i - 1]) && isStay(p, all[i + 1]) ? rideIn(p, x) : null;
+    return s === null ? [] : [{ i, s, bars: x.bars, shape: p.patterns[s].between!.shape }];
+  });
+  // from the last one on, so the parts before it keep their numbers
+  let now = [...rides].reverse().reduce((q, r) => giveBack(q, r.i), p);
+  now = { ...now, patterns: vacant(now, rides.map((r) => r.s)) };
+  rides.forEach((r, k) => { r.i -= k + 1; });
+  for (const r of [...rides].reverse()) {
+    const next = carve(now, r.i, r.bars, r.shape);
+    if (typeof next !== 'string' && 'arr' in next) now = next;
+  }
+  return written(p, now);
 }
 
 // --- a way laid out for you ---
@@ -172,8 +197,7 @@ export function suggestRoute(p: Song & Pick<Project, 'bpm'>): RouteEdit | RouteN
   let need = 0;
   let i = 0;
   // rides of the old way make room for the new ones
-  const kept = now.patterns;
-  now.patterns = kept.map((pt, s) => (pt.between && p.arr.some((b) => b.scene === s) ? emptyPattern(PATTERN_NAMES[s] ?? pt.name, p.tracks.length) : pt));
+  now.patterns = vacant(p, p.patterns.flatMap((pt, s) => (pt.between && used(p, s) ? [s] : [])));
   for (const s of way) {
     if (s.ride) {
       const next = carve(now, i, s.ride.bars, s.ride.shape);
@@ -202,6 +226,7 @@ function moved(was: Song, now: Song, ride: Pattern, a: State, b: State, t: numbe
   return from.kind !== to.kind || (ids.size > 0 && [...knobs, ...ids].some((id) => (ids.has(id) || id === 'tune') && storedValue(from, id) !== storedValue(to, id)));
 }
 
+const whoIs = (t: Track) => `${t.kind}:${t.name}`;
 const notes = (pt: Pattern) => [pt.length, pt.trackLen, pt.has, pt.steps, pt.auto ?? []];
 
 /**
@@ -210,7 +235,8 @@ const notes = (pt: Pattern) => [pt.length, pt.trackLen, pt.has, pt.steps, pt.aut
  */
 export function freshRides(was: Song, now: Song): Map<number, Pattern> {
   const out = new Map<number, Pattern>();
-  if (was.tracks.length !== now.tracks.length || was.patterns.length !== now.patterns.length) return out;
+  // tracks that came, went or changed places take their notes along: nothing is different in the music
+  if (was.patterns.length !== now.patterns.length || !same(was.tracks.map(whoIs), now.tracks.map(whoIs))) return out;
   now.patterns.forEach((pt, scene) => {
     const old = was.patterns[scene];
     const ride = pt.between;

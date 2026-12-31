@@ -24,7 +24,7 @@
   import { strengthOf } from '../../quantize';
   import { tapTempo } from '../../tempo';
   import type { UserPreset } from '../../presets';
-  import { canCopyBelow, canFold, canVaryBelow, clipLen, columnOf, columns, drumTracks, hasClip, isDrum, usedScenes, type Column } from '../../simple';
+  import { canCopyBelow, canFold, canVaryBelow, clipLen, columnOf, columns, drumTracks, hasClip, isDrum, songScenes, type Column } from '../../simple';
   import type { Store } from '../../store/store';
   import { MAX_TRACKS, NEW_DRUMS, type NewTrack } from '../../tracks';
   import { kitView, setFolded } from '../kitView.svelte';
@@ -483,7 +483,7 @@
 
   let songMenu = $state(false);
   // the rows of the grid are the parts of a song: one tap lines them up on the timeline (one undo step)
-  const rowsFilled = $derived(usedScenes(p.project));
+  const rowsFilled = $derived(songScenes(p.project));
   function makeSong() {
     if (!p.store.arrFromScenes(rowsFilled)) return;
     p.onSongFrom(null);

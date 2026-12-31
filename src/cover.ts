@@ -18,7 +18,8 @@ export function fullestScene(p: Project): number {
   let best = -1;
   let most = 0;
   p.patterns.forEach((pt, i) => {
-    const n = p.tracks.filter((_, t) => pt.has[t]).length;
+    // a ride holds the instruments of both places it joins
+    const n = pt.between ? 0 : p.tracks.filter((_, t) => pt.has[t]).length;
     if (n > most) { most = n; best = i; }
   });
   return best;

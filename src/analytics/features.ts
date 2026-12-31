@@ -18,6 +18,7 @@ export const STORE_FEATURES: Record<string, readonly Method[]> = {
   mix: ['toggleMute', 'toggleSolo', 'setMix', 'setVols', 'mixdown', 'setDuck', 'setDuckRelease', 'setPump', 'setMaster', 'setGlue'],
   tracks: ['addTrack', 'addBeat', 'removeTrack', 'moveTrack', 'renameTrack', 'setTrackColor'],
   song: ['setMode', 'arrPlace', 'arrMove', 'arrResize', 'arrSplit', 'arrSetScene', 'arrRemove', 'arrAppendScene', 'arrFromScenes', 'arrSong', 'arrIdea', 'arrClear', 'arrRecord', 'arrFillAll', 'arrLayer', 'arrErase', 'arrSetMarks', 'arrSkeleton', 'arrEnding', 'arrOneOff'],
+  map: ['setRoute', 'addPlaces', 'movePlace', 'pinTrack'],
   tempo: ['setBpm', 'setSwing', 'setKey', 'transpose'],
   history: ['undo', 'redo', 'restore'],
 };

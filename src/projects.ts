@@ -21,6 +21,9 @@ interface CompactPattern {
   has: boolean[];
   auto?: Pattern['auto'];
   follow?: Pattern['follow'];
+  /** the map: where it was put, or what it is a ride between */
+  at?: Pattern['at'];
+  between?: Pattern['between'];
   /** [track, step, the step] for every step that is not an empty one */
   s: [number, number, Step][];
   /** rows are kept at least this long (the step grid grows rows and keeps their tail) */
@@ -49,6 +52,8 @@ export function compact(p: Project): CompactProject {
       if (pt.trackLen.some((n) => n !== pt.length)) out.trackLen = pt.trackLen;
       if (pt.auto?.length) out.auto = pt.auto;
       if (pt.follow?.some((f) => f)) out.follow = pt.follow;
+      if (pt.at) out.at = pt.at;
+      if (pt.between) out.between = pt.between;
       return out;
     }),
   };
@@ -69,6 +74,8 @@ export function expand(c: CompactProject): Project {
     };
     if (cp.auto) pt.auto = cp.auto;
     if (Array.isArray(cp.follow)) pt.follow = Array.from({ length: n }, (_, i) => cp.follow![i] ?? null);
+    if (cp.at) pt.at = cp.at;
+    if (cp.between) pt.between = cp.between;
     return pt;
   });
   return { ...c.project, patterns } as Project;

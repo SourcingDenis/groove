@@ -6,7 +6,7 @@
   import type { PlayPosition } from '../../engine/engine';
   import type { Project } from '../../model';
   import { cellScene, duplicatePart, insertScene, movePart, partEnd, parts, removePart, renamePart, resizePart, setCell, stepBars, type Part, type PartError, type SongEdit } from '../../parts';
-  import { hasClip, thumb, usedScenes, type Column } from '../../simple';
+  import { hasClip, songScenes, thumb, type Column } from '../../simple';
   import type { Store } from '../../store/store';
   import Icon from '../Icon.svelte';
   import Sheet from '../Sheet.svelte';
@@ -36,7 +36,7 @@
 
   const list = $derived(parts(project));
   const total = $derived(arrBars(project.arr));
-  const scenes = $derived(usedScenes(project));
+  const scenes = $derived(songScenes(project));
   const loop = $derived(validLoop(project.arrLoop));
   const nowBar = $derived(playing && project.mode === 'arrangement' ? pos.bar : -1);
 

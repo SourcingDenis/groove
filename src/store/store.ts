@@ -11,6 +11,8 @@ import type { SongPlan } from '../lab/guide';
 import { requantize, timing } from '../quantize';
 import { arrBars, BAR_STEPS, barOfClip, blocksAt, cleanMarks, clipBar, emptyScene, eraseRange, fillAll, layering, stopHit, stripDown, MAX_BARS, moveBlock, placeBlock, recordBar, removeBlock, resizeBlock, skeleton, splitBlock, validLoop, type FormId } from '../arrangement';
 import type { SongEdit } from '../parts';
+import { turned } from '../place';
+import { freshRides, remadeRides, type RouteEdit, songOver, throughRides } from '../rides';
 import { keepPlace } from '../history';
 import { findParam, movePoint, removePoint, setPoint, snapT } from '../automation';
 import { canAddDevice, clampParams, defaultDevice, moveDevice, newDeviceId } from '../devices';
@@ -22,7 +24,7 @@ import { hitsOf, roleOf, sceneContext, tiled, type Role } from '../lab/build';
 import type { PartTaste } from '../lab/critic';
 import { develop, type Developed, type Distance } from '../lab/develop';
 import { gatherBeat } from '../lab/kit';
-import { type ArpMode, type ArrBlock, type ArrLoop, type Mark, type DeviceKind, type Envelope, type Follow, isMelodic, isPoly, type Key, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, hit, LENGTHS, type Lfo, type Project, type SoundParams, type Step, type StepLocks, type Track, type TrackKind } from '../model';
+import { type ArpMode, type ArrBlock, type ArrLoop, type Mark, type DeviceKind, type Envelope, type Follow, isMelodic, isPoly, type Key, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, hit, LENGTHS, type Lfo, type Pattern, type Project, type SoundParams, type State, type Step, type StepLocks, type Track, type TrackKind } from '../model';
 
 type Listener = (p: Project) => void;
 const MAX_CLIP = Math.max(...LENGTHS);
@@ -127,25 +129,44 @@ export class Store {
     for (const l of this.listeners) l(this.project);
   }
 
-  /** Apply an edit to a copy; `record` false = no undo entry (e.g. live knob drags, pattern switching). */
-  private edit(fn: (draft: Project) => void, record = true, key = '') {
+  /**
+   * Apply an edit to a copy; `record` false = no undo entry (e.g. live knob drags, pattern switching). `rides` false: it has seen to
+   * the rides of the song itself.
+   */
+  private edit(fn: (draft: Project) => void, record = true, key = '', rides = true) {
     this.blockedOn = null;
     const next = structuredClone(this.project);
     fn(next);
+    if (rides) this.rideAlong(next);
     if (record) this.remember(key);
     // an edit without an undo entry (choosing a scene) leaves the coalescing key alone
     this.project = next;
     this.emit();
   }
 
+  /** Another song in place of the one that was there: its rides go with it. */
+  private editSong(fn: (draft: Project) => void) {
+    this.edit((p) => { fn(p); p.patterns = songOver(this.project, p); });
+  }
+
+  /** The rides of the song follow the places they join (rides.ts), in the undo step of the edit that changed those. */
+  private rideAlong(next: Project) {
+    const fresh = next.patterns.some((pt) => pt.between) ? freshRides(this.project, next) : null;
+    if (fresh?.size) next.patterns = next.patterns.map((pt, s) => fresh.get(s) ?? pt);
+  }
+
+  /** An edit with this key goes on from the last one: a drag, a take. */
+  private goesOn(key: string, now = Date.now()): boolean {
+    // a recording take (key `rec:` / `autorec:` / `arrrec:` + pass) or a gesture on the piano roll, the sidechain curve or the map (`roll:`, `pump:`, `place:` + its number) stays one entry however long it runs;
+    // other keys (knob drags) only join edits that follow within COALESCE_MS
+    const take = /^(rec|autorec|arrrec|roll|cut|pump|place):/.test(key);
+    return key !== '' && key === this.lastKey && (take || now - this.lastAt < COALESCE_MS) && this.past.length > 0;
+  }
+
   /** Puts the project as it is on the undo stack, unless this edit (by `key`) goes on from the last one. */
   private remember(key: string) {
     const now = Date.now();
-    // a recording take (key `rec:` / `autorec:` / `arrrec:` + pass) or a gesture on the piano roll or the sidechain curve (`roll:`, `pump:` + its number) stays one entry however long it runs;
-    // other keys (knob drags) only join edits that follow within COALESCE_MS
-    const take = /^(rec|autorec|arrrec|roll|cut|pump):/.test(key);
-    const coalesce = key !== '' && key === this.lastKey && (take || now - this.lastAt < COALESCE_MS) && this.past.length > 0;
-    if (!coalesce) {
+    if (!this.goesOn(key, now)) {
       this.made.set(this.project, this.lastAt);
       this.past.push(this.project);
       if (this.past.length > HISTORY_LIMIT) this.past.shift();
@@ -167,13 +188,40 @@ export class Store {
     this.blockedOn = null;
     const next: Project = { ...this.project, tracks: this.project.tracks.map((t) => ({ ...t, params: { ...t.params } })) };
     fn(next);
-    if (key) this.remember(key);
+    if (key) { this.rideAlong(next); this.remember(key); }
     this.project = next;
     this.emit();
   }
 
   /** The undo key of a knob: the take's while one records it. */
   private knobKey(id: string) { return this.takeKey?.() ?? `knob:${id}`; }
+
+  /** While you stand at a place of the map: the scene every track plays there. Its knobs then belong to that place, not to the whole track. */
+  here: State | null = null;
+
+  /** A knob turned at the place where you stand. False: it is the track's own that turns. */
+  private turnHere(track: number, param: string, value: number): boolean {
+    const scene = this.here?.[track] ?? null;
+    if (scene === null || !this.project.patterns[scene] || !findParam(this.project.tracks[track], param)) return false;
+    if (this.takeKey?.()) {
+      // the take writes it into the same scene, at the step it was turned on
+      const was = this.project;
+      this.paramHook?.(track, param, value);
+      if (this.project !== was) return true;
+    }
+    const key = `knob:here:${scene}:${track}:${param}`;
+    // a curve moves from where it was when the hand took the knob: what was pushed against the end of its range comes back
+    const from = (this.goesOn(key) ? this.past[this.past.length - 1] : this.project).patterns[scene];
+    this.editShallow((p) => {
+      const auto = turned(from, p.tracks[track], track, param, value);
+      p.patterns = p.patterns.map((pt, s) => {
+        if (s !== scene) return pt;
+        const { auto: _, ...rest } = pt;
+        return auto.length ? { ...rest, auto } : rest;
+      });
+    }, key);
+    return true;
+  }
 
   /** How many times a whole project was put in: tells opening one from editing one. */
   loads = 0;
@@ -619,6 +667,8 @@ export class Store {
         pt.trackLen[track] = pt.length;
         if (pt.follow) pt.follow[track] = null;
         if (pt.auto) pt.auto = pt.auto.filter((e) => e.track !== track);
+        // whatever is written here next finds its own place on the map
+        if (!pt.has.some(Boolean)) delete pt.at;
       }
     });
   }
@@ -864,6 +914,7 @@ export class Store {
 
   /** One parameter of a device; drags of the same knob share an undo step. */
   setDeviceParam(track: number, id: string, key: string, value: number) {
+    if (this.turnHere(track, `d:${id}.${key}`, value)) return;
     this.edit(
       (p) => {
         const d = p.tracks[track].devices.find((x) => x.id === id);
@@ -1072,7 +1123,10 @@ export class Store {
     const clip = this.clipboard;
     if (!clip) return;
     this.edit((p) => {
-      p.patterns[p.current] = { ...structuredClone(clip), name: p.patterns[p.current].name };
+      const { name, at } = p.patterns[p.current];
+      // only the music is copied: not where it stands on the map, nor what it was a ride between
+      const { at: _, between: _r, ...own } = structuredClone(clip);
+      p.patterns[p.current] = { ...own, name, ...(at && { at }) };
     });
   }
 
@@ -1105,6 +1159,7 @@ export class Store {
   // --- sound / mixer: continuous controls, one undo entry per drag ---
 
   setParam(track: number, key: keyof SoundParams, value: number) {
+    if (this.turnHere(track, key, value)) return;
     this.editShallow((p) => { p.tracks[track].params[key] = value; }, this.knobKey(`${track}:${key}`));
     this.paramHook?.(track, key, value);
   }
@@ -1124,6 +1179,7 @@ export class Store {
   }
 
   setMix(track: number, key: 'vol' | 'pan' | 'sendA' | 'sendB', value: number) {
+    if (this.turnHere(track, key, value)) return;
     this.editShallow((p) => { p.tracks[track][key] = value; }, this.knobKey(`${track}:${key}`));
     this.paramHook?.(track, key, value);
   }
@@ -1413,7 +1469,7 @@ export class Store {
       n++;
     }
     if (!n) return 0;
-    this.edit((p) => {
+    this.editSong((p) => {
       p.arr = placed.reduce((arr, blk) => placeBlock(arr, blk), [] as ArrBlock[]);
       delete p.marks; // the sections of the song that was there
       p.arrLoop = null;
@@ -1421,34 +1477,76 @@ export class Store {
     return n;
   }
 
-  /** The timeline as an edit of the phone's parts left it (`src/parts.ts`), one undo step. False when a sketch session refuses a removal. */
-  arrSetSong(next: SongEdit, removes = false): boolean {
+  /**
+   * The timeline as an edit of its parts left it (`src/parts.ts`), or a way across the map (`src/rides.ts`): with the scenes it
+   * writes, one undo step. The rides see to their new neighbours. False when a sketch session refuses a removal.
+   */
+  arrSetSong(next: SongEdit & Partial<RouteEdit>, removes = false): boolean {
     if (removes && this.sketching()) return false;
-    this.edit((p) => {
-      p.arr = next.arr.map((b) => ({ ...b }));
-      if (next.marks.length) p.marks = next.marks.map((m) => ({ ...m }));
-      else delete p.marks;
-      p.arrLoop = p.arr.length && next.arrLoop ? { ...next.arrLoop } : null;
-      if (!p.arr.length) p.mode = 'session';
-    });
+    this.writeSong(throughRides(this.project, next));
     return true;
   }
 
   /** What a command of the Board makes of a part (`src/live/change.ts`), one undo step. False when a sketch session refuses a removal. */
   applyChange(next: Change, removes = false): boolean {
-    if (removes && this.sketching()) return false;
+    return this.arrSetSong({ ...next, arrLoop: this.project.arrLoop ?? null }, removes);
+  }
+
+  /** The song and its scenes written as they are: the rides in them are new, or seen to already. */
+  private writeSong(next: RouteEdit, also: (p: Project) => void = () => {}) {
     this.edit((p) => {
       for (const { scene, pattern } of next.scenes) p.patterns[scene] = structuredClone(pattern);
       p.arr = next.arr.map((b) => ({ ...b }));
       if (next.marks.length) p.marks = next.marks.map((m) => ({ ...m }));
       else delete p.marks;
-    });
+      p.arrLoop = p.arr.length && next.arrLoop ? { ...next.arrLoop } : null;
+      if (!p.arr.length) p.mode = 'session';
+      also(p);
+    }, true, '', false);
+  }
+
+  // --- the map (src/map.ts): one undo step each ---
+
+  /** A way across the map as the song (`suggestRoute`, `setRide`, `dropRide`). `play`: it is what plays from now on. */
+  setRoute(next: RouteEdit, play = false): boolean {
+    if (play && this.project.arr.length && this.sketching()) return false;
+    this.writeSong(next, (p) => { if (play) p.mode = 'arrangement'; });
     return true;
+  }
+
+  /** Places made on the map (`placeAt`, `neighbours`), each in a scene that was empty; `open` is the one on screen from now on. */
+  addPlaces(made: { scene: number; pattern: Pattern }[], open = this.project.current) {
+    if (!made.length) return;
+    this.edit((p) => {
+      for (const { scene, pattern } of made) p.patterns[scene] = structuredClone(pattern);
+      p.current = open;
+    });
+  }
+
+  /** A place was dragged to (x, y) of the map; null: it stands where its sound puts it. `gesture` is the number of the drag. */
+  movePlace(scene: number, at: [number, number] | null, gesture = '') {
+    this.editShallow((p) => {
+      p.patterns = p.patterns.map((pt, s) => {
+        if (s !== scene) return pt;
+        const { at: _, ...rest } = pt;
+        return at ? { ...rest, at } : rest;
+      });
+    }, gesture ? `place:${gesture}` : 'knob:place');
+  }
+
+  /** A track that plays the clip of one scene wherever you are on the map; null: it goes with the places again. */
+  pinTrack(track: number, scene: number | null) {
+    const tracks = this.project.tracks.map((t, i) => {
+      if (i !== track) return t;
+      const { pin: _, ...rest } = t;
+      return scene === null ? rest : { ...rest, pin: scene };
+    });
+    this.writeSong(remadeRides({ ...this.project, tracks }), (p) => { p.tracks = structuredClone(tracks); });
   }
 
   /** A planned song (`planSong`): the varied copy of the loop in its scene, the timeline and its sections. One undo step; the timeline plays. */
   arrSong(plan: SongPlan) {
-    this.edit((p) => {
+    this.editSong((p) => {
       const src = p.patterns[plan.scene];
       if (plan.alt >= 0) {
         const pt = emptyPattern(p.patterns[plan.alt].name, p.tracks.length, src.length);
@@ -1470,7 +1568,7 @@ export class Store {
   /** A ready-made track (`trackIdeas`): the timeline and its sections replaced, in one undo step; the timeline plays. */
   arrIdea(arr: ArrBlock[], marks: Mark[]): boolean {
     if (this.project.arr.length && this.sketching()) return false;
-    this.edit((p) => {
+    this.editSong((p) => {
       p.arr = arr.map((b) => ({ ...b }));
       p.marks = cleanMarks(marks);
       p.arrLoop = null;
@@ -1481,7 +1579,7 @@ export class Store {
 
   arrClear() {
     if (this.sketching()) return;
-    this.edit((p) => { p.arr = []; p.mode = 'session'; p.arrLoop = null; });
+    this.editSong((p) => { p.arr = []; p.mode = 'session'; p.arrLoop = null; });
   }
 
   /** Moves and resizes a block in one undo step (a drag on the timeline). */
@@ -1511,14 +1609,14 @@ export class Store {
   arrFillAll(scene: number, bars: number) {
     const arr = fillAll(this.project, scene, bars);
     if (!arr.length) return;
-    this.edit((p) => { p.arr = arr; p.arrLoop = null; });
+    this.editSong((p) => { p.arr = arr; p.arrLoop = null; });
   }
 
   /** The layering form (tracks come in one by one, then leave in reverse), replacing the timeline. */
   arrLayer(scene: number, bars: number, every = 4) {
     const arr = layering(this.project, scene, bars, every);
     if (!arr.length) return;
-    this.edit((p) => { p.arr = arr; p.arrLoop = null; });
+    this.editSong((p) => { p.arr = arr; p.arrLoop = null; });
   }
 
   /** Cuts bars [from, to) out of one track (an erase drag); one undo step. */

@@ -59,6 +59,9 @@ export const canVaryBelow = (p: Project, c: Column, scene: number): boolean =>
 /** The scenes that hold at least one clip, in order: the rows of the grid that make a song. */
 export const usedScenes = (p: Project): number[] => p.patterns.flatMap((pt, s) => (p.tracks.some((_, t) => pt.has[t]) ? [s] : []));
 
+/** Those a song is made of. A ride belongs to the two places it joins (map.ts): it is no material of its own. */
+export const songScenes = (p: Project): number[] => usedScenes(p).filter((s) => !p.patterns[s].between);
+
 /** Loop length of a column's clip: its longest track, of those that have a clip here. */
 export function clipLen(p: Project, c: Column, scene: number): number {
   const pt = p.patterns[scene];

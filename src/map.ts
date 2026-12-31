@@ -1,4 +1,4 @@
-import { BAR_STEPS } from './arrangement';
+import { BAR_STEPS, emptyScene } from './arrangement';
 import { type AutoParam, denorm, envelopesOf, norm, paramList, storedValue, valueAt } from './automation';
 import { holdsNotes, stepPlays, trackLength } from './engine/sequencer';
 import { beatWeight } from './live/change';
@@ -125,6 +125,12 @@ export function placesOf(p: Pick<Project, 'patterns' | 'tracks' | 'arr' | 'marks
     out.push({ scene: -1, state, name: part.label ?? p.patterns[part.scene].name, x, y, fixed: false });
   }
   return apart(out);
+}
+
+/** A scene to write a place or a ride into: an empty one, else that of a ride the song no longer plays. -1: there is none. */
+export function freeScene(p: Pick<Project, 'patterns' | 'arr'>): number {
+  const s = emptyScene(p.patterns);
+  return s >= 0 ? s : p.patterns.findIndex((pt, i) => !!pt.between && !p.arr.some((b) => b.scene === i));
 }
 
 /** The places that have a road between them: nobody else stands in the circle around the two. */
@@ -536,6 +542,12 @@ export function blend(p: Song, mix: Mixed[], tune: State, name: string): Pattern
   return out;
 }
 
+/** What the shapes of a ride are called. */
+export const RIDES: Record<RideShape, { label: string; about: string }> = {
+  even: { label: 'Even', about: 'The change is spread over all of its bars' },
+  late: { label: 'Late', about: 'Most of the change comes near the end' },
+  drop: { label: 'Cut', about: 'Before the next part there is a bar without kick and bass' },
+};
 /** How far a ride has come after `x` of its time. */
 export const rideAt = (shape: RideShape, x: number) => (shape === 'late' ? x ** 2.4 : shape === 'drop' ? x ** 1.4 : x);
 /** The lengths of a ride in bars. */

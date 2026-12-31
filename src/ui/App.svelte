@@ -100,7 +100,7 @@
   import { download } from '../export/wav';
   import { shareBeat as makeBeatLink } from '../beatlink';
   import { shareFile } from '../share';
-  import { usedScenes } from '../simple';
+  import { songScenes } from '../simple';
   import { used, track } from '../analytics';
   import { countStore } from '../analytics/features';
   import { ensureRole, roleTracks } from '../lab/guide';
@@ -1106,7 +1106,7 @@
     if (project.mode === 'arrangement') { store.setMode('session'); return; }
     if (!project.arr.length) {
       // ▶ on an empty song: the filled rows of the grid become the song
-      if (store.arrFromScenes(usedScenes(project))) notifyUndo(tl('Song made from the rows'), store);
+      if (store.arrFromScenes(songScenes(project))) notifyUndo(tl('Song made from the rows'), store);
       else { notice = tl('Fill a row of the grid first, then play the rows as a song.'); return; }
     }
     store.setMode('arrangement');

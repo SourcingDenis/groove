@@ -86,7 +86,8 @@ export const ideaBars = (bpm: number): number =>
  */
 export function clipsByTrack(p: Project): number[][] {
   const full = p.patterns.map((pt) => p.tracks.filter((_, t) => holdsNotes(pt, t)).length);
-  const order = p.patterns.map((_, s) => s).sort((a, b) => full[b] - full[a] || Number(b === p.current) - Number(a === p.current) || a - b);
+  // a ride is only what lies between two places of the map
+  const order = p.patterns.flatMap((pt, s) => (pt.between ? [] : [s])).sort((a, b) => full[b] - full[a] || Number(b === p.current) - Number(a === p.current) || a - b);
   return p.tracks.map((_, t) => order.filter((s) => holdsNotes(p.patterns[s], t)));
 }
 

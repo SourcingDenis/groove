@@ -5,7 +5,7 @@ import { beatProject } from '../src/beats/project';
 import { rideIn } from '../src/map';
 import { emptyPattern, hit, type Project } from '../src/model';
 import { neighbours } from '../src/neighbours';
-import { insertScene, movePart, parts, removePart, resizePart } from '../src/parts';
+import { insertScene, movePart, type PartError, parts, removePart, resizePart, type SongEdit } from '../src/parts';
 import { dropRide, freshRides, refused, type RouteEdit, type RouteNo, setRide, suggestRoute, throughRides } from '../src/rides';
 import { oneBarProject } from './fixtures';
 
@@ -27,6 +27,7 @@ function song(): Project {
   p.mode = 'arrangement';
   return p;
 }
+const through = (p: Project, e: SongEdit | PartError) => (typeof e === 'string' ? e : throughRides(p, e));
 const shape = (p: Project) => parts(p).map((x) => `${rideIn(p, x) === null ? p.patterns[x.scene].name : '~'}${x.bars}`).join(' ');
 const sorted = (p: Project) => [...p.arr].sort((a, b) => a.track - b.track || a.start - b.start);
 
@@ -75,7 +76,7 @@ describe('a ride in the song', () => {
     for (let s = 2; s < p.patterns.length; s++) p.patterns[s] = { ...p.patterns[1] };
     expect(setRide(p, 0, 4, 'even')).toEqual({ scenes: 1 });
   });
-  const insertPart = (p: Project, scene: number) => throughRides(p, insertScene(p, scene, arrBars(p.arr)));
+  const insertPart = (p: Project, scene: number) => through(p, insertScene(p, scene, arrBars(p.arr)));
 });
 
 describe('the rides after the parts have moved', () => {
@@ -83,14 +84,14 @@ describe('the rides after the parts have moved', () => {
   it('a part between two rides goes: they become one', () => {
     const p = ridden();
     expect(shape(p)).toBe('Bare4 ~4 Full4 ~4 Bare8');
-    const q = put(p, throughRides(p, removePart(p, 2)));
+    const q = put(p, through(p, removePart(p, 2)));
     // both ends are the same place now: nothing to ride
     expect(q.patterns.some((pt) => pt.between)).toBe(false);
     expect(shape(q).split(' ').every((x) => x.startsWith('Bare'))).toBe(true);
   });
   it('the last part goes, and the ride to it', () => {
     const p = ridden();
-    const q = put(p, throughRides(p, removePart(p, 4)));
+    const q = put(p, through(p, removePart(p, 4)));
     expect(shape(q)).toBe('Bare4 ~4 Full8');
   });
   it('a ride joins its new neighbours after a move', () => {
@@ -99,16 +100,16 @@ describe('the rides after the parts have moved', () => {
     other.steps[2] = other.steps[2].map((s, i) => (i % 4 === 2 ? hit([], 0.6) : s));
     other.has[2] = true;
     p.patterns[5] = other;
-    const q = put(p, throughRides(p, insertScene(p, 5, 24)));
+    const q = put(p, through(p, insertScene(p, 5, 24)));
     expect(shape(q)).toBe('Bare4 ~4 Full4 ~4 Bare8 Other1');
-    const r = put(q, throughRides(q, movePart(q, 5, 4)));
+    const r = put(q, through(q, movePart(q, 5, 4)));
     expect(shape(r)).toBe('Bare4 ~4 Full4 ~4 Other1 Bare8');
     const last = r.patterns[parts(r)[3].scene];
     expect(last.between).toMatchObject({ a: 1, b: 5, shape: 'late' });
   });
   it('a longer part leaves its ride alone', () => {
     const p = ridden();
-    const q = put(p, throughRides(p, resizePart(p, 2, 8)));
+    const q = put(p, through(p, resizePart(p, 2, 8)));
     expect(shape(q)).toBe('Bare4 ~4 Full8 ~4 Bare8');
     expect(q.patterns).toEqual(p.patterns);
   });

@@ -15,6 +15,10 @@ function busyProject() {
   p.patterns[2].has[3] = true;
   p.patterns[2].auto = [{ track: 3, param: 'vol', points: [{ t: 0, v: -10 }, { t: 8, v: -2 }] }];
   p.arr = [{ track: 0, scene: 0, start: 0, bars: 2 }];
+  // the map: a place that was dragged, a ride, a pinned track
+  p.patterns[2].at = [0.25, 0.75];
+  p.patterns[3].between = { a: 0, b: p.tracks.map((_, i) => (i % 3 ? null : 2)), shape: 'late' };
+  p.tracks[1].pin = 0;
   return JSON.parse(JSON.stringify(p));
 }
 
@@ -45,6 +49,9 @@ describe('beat links', () => {
     expect(back?.tracks[7].sample).toBeNull();
     expect(back?.tracks[7].sampleName).toBe('vox.wav');
     expect(back?.arr).toEqual(p.arr);
+    expect(back?.patterns[2].at).toEqual([0.25, 0.75]);
+    expect(back?.patterns[3].between).toEqual(p.patterns[3].between);
+    expect(back?.tracks[1].pin).toBe(0);
   });
 
   it('keeps the default project short enough for a chat message', async () => {
