@@ -1,3 +1,14 @@
+<script lang="ts" module>
+  /** Where the map of a phone leads: on a computer everything it opens stands beside it. */
+  export interface MapDoors {
+    /** the clips of a scene; -1: a place that is no scene of its own */
+    onClips?: (scene: number) => void;
+    onSong?: () => void;
+    /** the finger took the dot somewhere */
+    onWalk?: () => void;
+  }
+</script>
+
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte';
   import { tl } from '../../i18n.svelte';
@@ -5,7 +16,8 @@
   import { coverOfState } from '../../cover';
   import { type Dot, dotAt, heardOf, type Point, sharesOf, standing } from '../../dot';
   import type { Engine, PlayPosition } from '../../engine/engine';
-  import { roadsOf } from '../../map';
+  import { used } from '../../analytics';
+  import { placeSize, roadsOf } from '../../map';
   import type { Project } from '../../model';
   import { neighbours } from '../../neighbours';
   import { placeAt, placeOfMix } from '../../place';
@@ -15,15 +27,18 @@
   import { routeOfWalk } from '../../walktake';
   import Cover from '../Cover.svelte';
   import Help from '../Help.svelte';
+  import Icon from '../Icon.svelte';
   import Sheet from '../Sheet.svelte';
   import { notify, notifyUndo } from '../toast.svelte';
   import { trackColor } from '../color';
+  import { openHelp } from '../help/state.svelte';
   import { glide, GLIDES, mapView, setGlide } from './map.svelte';
+  import { neighbourNames } from './names';
   import PlaceSound from './PlaceSound.svelte';
   import Route from './Route.svelte';
   import { traces } from './traces.svelte';
 
-  interface Props {
+  interface Props extends MapDoors {
     project: Project;
     store: Store;
     engine: Engine;
@@ -33,10 +48,10 @@
     onPlay: () => void;
     onStop: () => void;
     onPlayFrom: (bar: number) => void;
-    /** no room beside the map: the sound of a place opens as a sheet over it */
+    /** a phone or a tablet: the map fills the screen, and what can be done here lies over it */
     compact?: boolean;
   }
-  let { project, store, engine, pos, playing, onPlay, onStop, onPlayFrom, compact = false }: Props = $props();
+  let { project, store, engine, pos, playing, onPlay, onStop, onPlayFrom, compact = false, onClips, onSong, onWalk }: Props = $props();
 
   const places = $derived(engine.roam.places(project));
   const pictures = $derived(places.map((q) => coverOfState(project, q.state)));
@@ -80,6 +95,9 @@
     // a tap flies there in as many bars as were chosen; a drag is the way itself
     engine.roamTo(x, y, far ? glide.bars : 0);
     touched++;
+    mapView.walks++;
+    used('map', 'walk');
+    onWalk?.();
     if (!playing) onPlay();
   }
 
@@ -124,6 +142,7 @@
     if (!way) { notify(tl('Too short: a walk is written down in whole bars.')); return; }
     // the song is what ▶ plays next, unless something else plays already
     if (!store.setRoute(way, !on)) return;
+    used('map', 'take');
     const n = way.bars;
     notifyUndo(way.lost ? tl('Walk recorded: {n} bars. Scenes ran out, so it is simpler than you walked.', { n }) : tl('Walk recorded: {n} bars', { n }), store);
   }
@@ -137,6 +156,10 @@
   // --- the finger: a tap goes there on the bar, a drag goes with it; a place that is dragged is moved (by touch, held first) ---
   let field: HTMLDivElement | undefined = $state();
   let area: HTMLDivElement | undefined = $state();
+  let areaW = $state(0);
+  let areaH = $state(0);
+  /** on a phone the places are as large as the crowd lets them */
+  const size = $derived(compact && areaW ? placeSize(places, areaW, areaH) : null);
   let gestures = 0;
   let press: { id: number; x: number; y: number; moved: boolean; scene: number; place: number; trace: number; off: Point; touch: boolean; lifted: boolean } | null = null;
   /** how near to the dot a press on a place still takes the dot */
@@ -160,6 +183,7 @@
     const mark = (e.target as HTMLElement).closest<HTMLElement>('[data-trace]');
     const trace = mark ? +mark.dataset.trace! : -1;
     if (trace < 0) picked = null;
+    part = null;
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-place]');
     let place = el ? +el.dataset.place! : -1;
     const [px, py] = pointOf(e);
@@ -230,8 +254,7 @@
 
   function addNeighbours() {
     if (!around || around.scene < 0) return;
-    const names = { bare: tl('Bare'), denser: tl('Denser'), darker: tl('Darker'), contrast: tl('Contrast') };
-    const made = neighbours(store.get(), around.scene, Date.now() % 1e6, names);
+    const made = neighbours(store.get(), around.scene, Date.now() % 1e6, neighbourNames());
     if (typeof made === 'number') noRoom(made);
     else if (!made.length) notify(tl('Nothing to change around this place.'));
     else {
@@ -255,6 +278,7 @@
     }
     if (store.setRoute(way, true)) notifyUndo(tl('Route laid: {n} bars', { n: arrBars(way.arr) }), store);
   }
+  const bars = (n: number) => (n === 1 ? tl('1 bar') : tl('{n} bars', { n }));
   /** back to where its sound puts it, for a place dragged here */
   function unmove() {
     if (around && around.scene >= 0) store.movePlace(around.scene, null);
@@ -271,12 +295,16 @@
     notifyUndo(tl('{name} is pinned: it stays the same wherever you are', { name: tl(project.tracks[t].name) }), store);
   }
 
+  /** the part of the route whose tools are open */
+  let part = $state<number | null>(null);
+  let toolsOpen = $state(false);
   let soundOpen = $state(false);
   let soundTrack = $state(0);
   const track = $derived(Math.min(soundTrack, project.tracks.length - 1));
 </script>
 
-<section class="map" class:compact data-tour="map">
+<!-- the map itself: the places, the traces and the dot -->
+{#snippet ground()}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
   <div class="field" bind:this={field} role="application" tabindex="0" aria-label={tl('Map of the track: arrows move you, Enter makes a place')}
     onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onkeydown={key} oncontextmenu={(e) => e.preventDefault()}>
@@ -284,7 +312,7 @@
     <span class="axis bottom">{tl('darker')}</span>
     <span class="axis left">{tl('sparse')}</span>
     <span class="axis right">{tl('dense')}</span>
-    <div class="area" bind:this={area}>
+    <div class="area" bind:this={area} bind:clientWidth={areaW} bind:clientHeight={areaH} style:--pw={size && `${size[0]}px`} style:--ph={size && `${size[1]}px`}>
       <svg class="roads" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         {#each roads as [i, j] (`${i}:${j}`)}<line x1={places[i].x * 100} y1={(1 - places[i].y) * 100} x2={places[j].x * 100} y2={(1 - places[j].y) * 100} />{/each}
       </svg>
@@ -304,44 +332,111 @@
     {#if !places.length}<p class="none">{tl('No clips yet. Make one in Clips, and it becomes a place here.')}</p>
     {:else if places.length === 1}<p class="none one">{tl('Press Neighbours: four more places stand around this one.')}</p>{/if}
   </div>
+{/snippet}
 
-  <div class="bar">
-    <p class="heard" aria-live="off">{#if heard.length}<b>{tl('Heard')}:</b> {heard.map((h) => `${h.name} ${h.percent} %`).join(', ')}{/if}</p>
-    <div class="acts">
-      {#if chosen}
-        <button onclick={keepTrace}>{tl('Make it a place')}</button>
-        <button onclick={() => { traces.drop(chosen.t); picked = null; }}>{tl('Remove the trace')}</button>
+{#snippet takeKey()}
+  <button class="take" class:on={recording} aria-pressed={recording} onclick={record} disabled={!recording && !at}>
+    <i aria-hidden="true"></i>{recording ? tl('Stop · {n} bars', { n: take?.bars ?? 0 }) : tl('Record the walk')}
+  </button>
+{/snippet}
+
+{#snippet traceKeys(t: Trace)}
+  <button onclick={keepTrace}>{tl('Make it a place')}</button>
+  <button onclick={() => { traces.drop(t); picked = null; }}>{tl('Remove the trace')}</button>
+{/snippet}
+
+{#snippet pins()}
+  {#each pinnable as t (t)}
+    {@const pinned = project.tracks[t].pin !== undefined}
+    <button class:on={pinned} aria-pressed={pinned} style:--c={trackColor(project.tracks[t])} onclick={() => pin(t)}><i aria-hidden="true"></i>{tl(project.tracks[t].name)}</button>
+  {/each}
+{/snippet}
+
+{#if compact}
+  <section class="map compact" data-tour="simple-map">
+    <div class="stage">
+      {@render ground()}
+      <div class="top">
+        <button class="tools" onclick={() => (toolsOpen = true)} aria-haspopup="dialog" aria-label={tl('Map tools')}><Icon name="settings" size={20} /></button>
+        {@render takeKey()}
+      </div>
+      <!-- what can be done where the dot is; the tools of the route take its place -->
+      {#if part === null}
+        <div class="deck" role="group" aria-label={chosen ? tl('Trace') : on >= 0 ? tl('Place {name}', { name: places[on].name }) : tl('Between places')}>
+          {#if chosen}
+            <b>{tl('Trace')}</b>
+            {@render traceKeys(chosen.t)}
+          {:else if on >= 0}
+            <b>{places[on].name}</b>
+            {#if onClips}<button onclick={() => onClips(places[on].scene)}>{tl('Clips')}</button>{/if}
+            <button onclick={() => (soundOpen = true)} aria-haspopup="dialog">{tl('Sound')}</button>
+            <button class:primary={places.length === 1} onclick={addNeighbours} disabled={places[on].scene < 0}>{tl('Neighbours')}</button>
+          {:else if at}
+            <span class="mix">{heard.map((h) => `${h.name} ${h.percent} %`).join(' · ')}</span>
+            <button onclick={placeHere}>{tl('Place here')}</button>
+          {:else if onClips}
+            <b>{tl('No places yet')}</b>
+            <button class="primary" onclick={() => onClips(-1)}>{tl('Open the clips')}</button>
+          {/if}
+        </div>
       {/if}
-      {#if moved}<button onclick={unmove}>{tl('Back by sound')}</button>{/if}
-      <button class="take" class:on={recording} aria-pressed={recording} onclick={record} disabled={!recording && !at}>
-        <i aria-hidden="true"></i>{recording ? tl('Stop · {n} bars', { n: take?.bars ?? 0 }) : tl('Record the walk')}
-      </button>
-      <button onclick={addNeighbours} disabled={!around || around.scene < 0}>{tl('Neighbours')}</button>
-      <button onclick={placeHere} disabled={on >= 0 || !at}>{tl('Place here')}</button>
-      <button onclick={routeForMe} disabled={!places.length}>{tl('Route for me')}</button>
-      <label class="glide">
-        <span>{tl('Tap flies')}</span>
-        <select value={glide.bars} onchange={(e) => setGlide(+e.currentTarget.value)}>
-          {#each GLIDES as n (n)}<option value={n}>{n === 1 ? tl('1 bar') : tl('{n} bars', { n })}</option>{/each}
-        </select>
-      </label>
-      {#if compact}<button onclick={() => (soundOpen = true)} aria-haspopup="dialog">{tl('Sound')}</button>{/if}
-      <Help article="map" />
     </div>
-  </div>
+    <Route {project} {store} {places} bar={playing ? pos.bar : -1} step={pos.step} {onPlayFrom} {onSong} onRoute={routeForMe} bind:picked={part} compact />
+  </section>
+{:else}
+  <section class="map" data-tour="map">
+    {@render ground()}
 
-  {#if places.length > 1 && pinnable.length}
-    <div class="pins chips" role="group" aria-label={tl('Pin a track')}>
-      <span>{tl('Pin')}</span>
-      {#each pinnable as t (t)}
-        {@const pinned = project.tracks[t].pin !== undefined}
-        <button class:on={pinned} aria-pressed={pinned} style:--c={trackColor(project.tracks[t])} onclick={() => pin(t)}><i aria-hidden="true"></i>{tl(project.tracks[t].name)}</button>
-      {/each}
+    <div class="bar">
+      <p class="heard" aria-live="off">{#if heard.length}<b>{tl('Heard')}:</b> {heard.map((h) => `${h.name} ${h.percent} %`).join(', ')}{/if}</p>
+      <div class="acts">
+        {#if chosen}{@render traceKeys(chosen.t)}{/if}
+        {#if moved}<button onclick={unmove}>{tl('Back by sound')}</button>{/if}
+        {@render takeKey()}
+        <button onclick={addNeighbours} disabled={!around || around.scene < 0}>{tl('Neighbours')}</button>
+        <button onclick={placeHere} disabled={on >= 0 || !at}>{tl('Place here')}</button>
+        <button onclick={routeForMe} disabled={!places.length}>{tl('Route for me')}</button>
+        <label class="glide">
+          <span>{tl('Tap flies')}</span>
+          <select value={glide.bars} onchange={(e) => setGlide(+e.currentTarget.value)}>
+            {#each GLIDES as n (n)}<option value={n}>{bars(n)}</option>{/each}
+          </select>
+        </label>
+        <Help article="map" />
+      </div>
     </div>
-  {/if}
 
-  <Route {project} {store} {places} bar={playing ? pos.bar : -1} step={pos.step} {onPlayFrom} />
-</section>
+    {#if places.length > 1 && pinnable.length}
+      <div class="pins chips" role="group" aria-label={tl('Pin a track')}>
+        <span>{tl('Pin')}</span>
+        {@render pins()}
+      </div>
+    {/if}
+
+    <Route {project} {store} {places} bar={playing ? pos.bar : -1} step={pos.step} {onPlayFrom} />
+  </section>
+{/if}
+
+{#if toolsOpen}
+  <Sheet title={tl('Map')} onClose={() => (toolsOpen = false)}>
+    <div class="set">
+      <span>{tl('Tap flies')}</span>
+      <div class="seg" role="group" aria-label={tl('Tap flies')}>
+        {#each GLIDES as n (n)}<button class:sel={glide.bars === n} aria-pressed={glide.bars === n} onclick={() => setGlide(n)}>{bars(n)}</button>{/each}
+      </div>
+    </div>
+    {#if places.length > 1 && pinnable.length}
+      <div class="set">
+        <span>{tl('Pin')}</span>
+        <small>{tl('A pinned track plays the same clip wherever you are.')}</small>
+        <div class="pins wrap" role="group" aria-label={tl('Pin a track')}>{@render pins()}</div>
+      </div>
+    {/if}
+    <button class="mi" disabled={!places.length} onclick={() => { toolsOpen = false; routeForMe(); }}><Icon name="nav-map" size={20} /> {tl('Route for me')}</button>
+    {#if moved}<button class="mi" onclick={() => { toolsOpen = false; unmove(); }}><Icon name="reset" size={20} /> {tl('Back by sound')}</button>{/if}
+    <button class="mi" onclick={() => { toolsOpen = false; openHelp('map'); }}><Icon name="help" size={20} /> {tl('How the map works')}</button>
+  </Sheet>
+{/if}
 
 {#if soundOpen}
   <Sheet title={tl('Sound of this place')} onClose={() => (soundOpen = false)}>
@@ -356,8 +451,6 @@
   .field { position: relative; flex: 1 1 0; min-height: 300px; container-type: size; background: var(--canvas); border-radius: var(--r-panel); touch-action: none; overflow: hidden; -webkit-touch-callout: none; }
   .field:focus-visible { outline-offset: -2px; }
   .area { position: absolute; inset: 52px 64px 62px; }
-  .compact .field { min-height: 220px; }
-  .compact .area { inset: 42px 46px 54px; }
   .axis { position: absolute; font-size: var(--fs-caption); color: var(--text-2); pointer-events: none; }
   .axis.top { top: 8px; left: 12px; }
   .axis.bottom { bottom: 8px; left: 12px; }
@@ -388,20 +481,59 @@
   .heard { flex: 1 1 14ch; min-width: 0; min-height: var(--ctl); margin: 0; padding: 0 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: var(--fs-label); color: var(--text-2); }
   .heard b { color: var(--text-1); font-weight: 600; }
   .acts { display: flex; flex-wrap: wrap; gap: 4px; }
-  .compact .acts { flex: 1 1 100%; }
-  .compact .acts button { flex: 1 1 auto; min-height: 44px; }
   .glide { display: flex; align-items: center; gap: 6px; font-size: var(--fs-label); color: var(--text-2); white-space: nowrap; }
-  .compact .glide { flex: 1 1 auto; justify-content: center; }
-  .compact .glide select { min-height: 44px; }
   .take i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: var(--record); }
   .take.on i { border-radius: 2px; }
   .pins { align-items: center; }
   .pins > span { flex: none; font-size: var(--fs-label); color: var(--text-2); padding: 0 4px; }
   .pins i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--c); }
   .pins button.on i { box-shadow: 0 0 0 2px var(--on-text); }
+
+  /* a phone and a tablet: the field from edge to edge, what can be done lies over it */
+  .compact { gap: 0; overflow: hidden; }
+  .stage { position: relative; flex: 1 1 0; min-height: 0; display: flex; }
+  .compact .field { min-height: 0; border-radius: 0; }
+  .compact .area { inset: 78px 42px 108px; }
+  .compact .place { width: var(--pw, 56px); height: var(--ph, 36px); }
+  .compact .nm { max-width: calc(100% + 8px); }
+  .compact .axis.top { top: 24px; left: 64px; right: auto; }
+  .compact .axis.bottom { bottom: 78px; left: 50%; translate: -50% 0; }
+  .compact .axis:is(.left, .right) { top: calc(50% - 16px); bottom: auto; writing-mode: vertical-rl; translate: 0 -50%; }
+  .compact .axis.left { left: 4px; rotate: 180deg; }
+  .compact .axis.right { right: 4px; }
+  .compact .none { bottom: 104px; }
+  /* messages stand clear of the route and of what can be done here */
+  :global(body:has(.map.compact)) { --tray: 124px; }
+  .top { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; pointer-events: none; z-index: 3; }
+  .top button { pointer-events: auto; min-height: 44px; border-radius: 999px; background: var(--surface-2); }
+  .top .tools { width: 44px; padding: 0; display: grid; place-items: center; }
+  .top .take { padding: 0 16px; }
+  .top .take.on { background: var(--record); color: var(--on-record); }
+  .top .take.on i { background: currentColor; }
+  .deck { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 3; display: flex; align-items: center; gap: 4px; min-height: 56px; padding: 6px; border-radius: var(--r-panel); background: var(--surface-2); --key: var(--surface-3); }
+  .deck b, .deck .mix { flex: 1 1 0; min-width: 0; padding-left: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .deck b { font-size: var(--fs-title); font-weight: 600; }
+  .deck .mix { font-size: var(--fs-label); color: var(--text-2); }
+  .deck button { flex: 0 0 auto; min-height: 44px; padding: 0 12px; }
+  .set { display: flex; flex-direction: column; gap: 6px; padding: 4px 0 8px; }
+  .set > span { font-size: var(--fs-label); color: var(--text-2); }
+  .set small { font-size: var(--fs-label); color: var(--text-2); }
+  .wrap { display: flex; flex-wrap: wrap; gap: 6px; }
+  .mi { display: flex; align-items: center; gap: 10px; min-height: 52px; text-align: left; font-size: var(--fs-title); }
+  @media (max-width: 359px) { .deck button { padding: 0 8px; } }
+  /* sideways there is no height to spare: what can be done stands at the right edge */
   @media (orientation: landscape) and (max-height: 500px) {
-    .field { min-height: 200px; }
-    .area { inset: 30px 46px 42px; }
+    .compact .area { inset: 24px 220px 32px 88px; }
+    .compact .axis.top { top: 8px; left: 50%; }
+    .compact .axis.bottom { bottom: 6px; }
+    .compact .axis.left { left: 60px; }
+    .compact .axis.right { right: 180px; }
+    .compact .none { inset: auto 200px 24px 84px; }
+    .compact .deck { left: auto; top: 60px; width: 168px; flex-wrap: wrap; align-content: flex-start; overflow-y: auto; }
+    :global(body:has(.map.compact)) { --tray: 0px; }
+    .compact .deck b, .compact .deck .mix { flex: 1 0 100%; }
+    .compact .deck button { flex: 1 1 auto; }
+    .compact .deck .mix { white-space: normal; }
   }
   @media (prefers-reduced-motion: reduce) { .dot { transition: none; } }
 </style>

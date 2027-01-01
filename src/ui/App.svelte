@@ -36,9 +36,10 @@
   import { installRanges } from './range';
   import RackPage from './rack/RackPage.svelte';
   import SessionView from './SessionView.svelte';
-  import MapPage from './map/MapPage.svelte';
+  import MapPage, { type MapDoors } from './map/MapPage.svelte';
   import PlaceSound from './map/PlaceSound.svelte';
   import { mapView } from './map/map.svelte';
+  import { neighbourNames } from './map/names';
   import { traces } from './map/traces.svelte';
   import { seenAt, seenOpen } from '../place';
   import ArrangementView from './ArrangementView.svelte';
@@ -110,6 +111,7 @@
   import { countStore } from '../analytics/features';
   import { ensureRole, roleTracks } from '../lab/guide';
   import { newSeed } from '../lab/generate';
+  import { withNeighbours } from '../neighbours';
   import { makeSong, nextStep, type NextStep } from '../next';
   import { answerNext, forgetNext, next, nextProject, showNext } from './next.svelte';
   import { autoMix, mixing } from './mixHelp.svelte';
@@ -289,7 +291,7 @@
   /** what the steps of the tour wait for */
   const deeds = $derived<Record<TourDeed, unknown>>({
     play: playing, clip: project.patterns.some((pt) => pt.has.some(Boolean)), edit: (void project, store.undoStamp),
-    menu: menu.open !== null, many: picked.many, find: palette, hit: hits,
+    menu: menu.open !== null, many: picked.many, find: palette, hit: hits, walk: mapView.walks,
   });
   function startTour(mode: TourMode = 'full') {
     tourFrom = section;
@@ -306,7 +308,7 @@
     dismissToast(); // the message about the step before would lie on the card
     sheet = null;
     visuals = false;
-    if (!desktop) shell?.showPlace(s.place ?? 'clips');
+    if (!desktop) shell?.showPlace(s.place ?? 'map');
     section = s.tab;
   }
   function endTour() {
@@ -1148,13 +1150,15 @@
   }
   /** whatever the answer, the first project is trimmed for the phone: Beat, Bass, Chords, Lead */
   const leanStart = () => store.replace(phoneProject(store.get()));
+  /** with its neighbours around the first beat: the map opens with somewhere to walk */
+  const walkable = (p: Project) => withNeighbours(p, Date.now() % 1e6, neighbourNames());
   async function welcomeStyle(g: Genre) {
     // audio unlocks inside the tap itself (browsers allow it nowhere else): start it before anything is awaited
     const ready = engine.ensureBuilt().catch(() => {});
     const first = library.current;
     genFromStyle(g);
     try {
-      await library.create(tl(g.label), phoneProject(starterProject(g)));
+      await library.create(tl(g.label), walkable(phoneProject(starterProject(g))));
       // the empty default that was just made for this browser is not a project anyone chose to keep
       if (first && library.current && first.id !== library.current.id) await library.remove(first.id);
     } catch {
@@ -1179,11 +1183,11 @@
     guideReplaces = library.current?.id ?? null;
   }
   function welcomeSimple() {
-    leanStart();
+    store.replace(walkable(phoneProject(store.get())));
     answerWelcome();
   }
   function welcomeTour() {
-    leanStart();
+    store.replace(walkable(phoneProject(store.get())));
     answerWelcome();
     // the tour says what the hint on the grid says
     dismissHint(PHONE_HINTS.grid.id);
@@ -1209,8 +1213,8 @@
       written={written(gridTrack)} onPick={pickTrack} onEditStep={(t, s) => (editing = { track: t, step: s })} onDevelop={develop} onGenerate={(t) => (genFor = t)} />
 {/snippet}
 
-{#snippet mapPane()}
-    <MapPage {project} {store} {engine} {pos} {playing} onPlay={() => void toggle()} onStop={() => { if (engine.isPlaying) void toggle(); }} onPlayFrom={(b) => void playFrom(b)} compact={!desktop} />
+{#snippet mapPane(doors: MapDoors = {})}
+    <MapPage {...doors} {project} {store} {engine} {pos} {playing} onPlay={() => void toggle()} onStop={() => { if (engine.isPlaying) void toggle(); }} onPlayFrom={(b) => void playFrom(b)} compact={!desktop} />
 {/snippet}
 
 <!-- on the map the panel shows the knobs of the place you stand at; between places they rest -->
@@ -1259,14 +1263,14 @@
       onShowClips={(message) => {
         // the simple interface goes back to its clip grid, and says what happened since the Ideas page is left behind
         if (desktop) { section = 'create'; visuals = false; }
-        else { shell?.home(); if (message) notify(message, 6000); }
+        else { shell?.showPlace('clips'); if (message) notify(message, 6000); }
         window.scrollTo(0, 0);
       }} />
 {/snippet}
 
 {#snippet musePane()}
     <MusePage {project} {store} {engine} onShowClips={() => {
-      if (!desktop) shell?.home();
+      if (!desktop) shell?.showPlace('clips');
       else { section = 'create'; visuals = false; }
       window.scrollTo(0, 0);
     }} />

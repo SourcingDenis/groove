@@ -27,9 +27,9 @@
 
   // the bar at the bottom: two places, ▶, two places
   const PLACES: { id: string; icon: IconName; label: string }[] = [
+    { id: 'map', icon: 'nav-map', label: 'Map' },
     { id: 'clips', icon: 'nav-create', label: 'Clips' },
     { id: 'pads', icon: 'pads', label: 'Pads' },
-    { id: 'song', icon: 'nav-arrange', label: 'Song' },
     { id: 'mix', icon: 'nav-mix', label: 'Mix' },
   ];
 
@@ -167,9 +167,9 @@
         <span class="pl"><Icon name="more" size={13} /><small>{tl('More')}</small></span>
       {:else}
         {@const at = s.id === 'mix' ? 'mix' : 'clips'}
-        {@render place('clips', at)}{@render place('pads', at)}
+        {@render place('map', at)}{@render place('clips', at)}
         <span class="play">▶</span>
-        {@render place('song', at)}{@render place('mix', at)}
+        {@render place('pads', at)}{@render place('mix', at)}
       {/if}
     </div>
   </div>
@@ -181,7 +181,7 @@
 {#snippet head()}
   <p class="kicker">{tl('On a phone')}</p>
   <h2 id="phones-title">{tl('Four places and Play, under your thumb.')}</h2>
-  <p class="sub">{tl('Clips, Pads, Song and Mix at the bottom of the screen, Play between them. Tempo, sharing and export and the rest wait under ⋯.')}</p>
+  <p class="sub">{tl('Map, Clips, Pads and Mix at the bottom of the screen, Play between them. The song, tempo, sharing and export and the rest wait under ⋯.')}</p>
 {/snippet}
 
 <section class="phones" class:calm aria-labelledby="phones-title">
