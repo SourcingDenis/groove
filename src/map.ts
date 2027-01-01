@@ -544,9 +544,9 @@ export function blend(p: Song, mix: Mixed[], tune: State, name: string): Pattern
 
 /** What the shapes of a ride are called. */
 export const RIDES: Record<RideShape, { label: string; about: string }> = {
-  even: { label: 'Even', about: 'The change is spread over all of its bars' },
-  late: { label: 'Late', about: 'Most of the change comes near the end' },
-  drop: { label: 'Cut', about: 'Before the next part there is a bar without kick and bass' },
+  even: { label: 'Evenly', about: 'The change is spread over all of its bars' },
+  late: { label: 'Late rise', about: 'Most of the change comes near the end' },
+  drop: { label: 'With a gap', about: 'Before the next part there is a bar without kick and bass' },
 };
 /** How far a ride has come after `x` of its time. */
 export const rideAt = (shape: RideShape, x: number) => (shape === 'late' ? x ** 2.4 : shape === 'drop' ? x ** 1.4 : x);

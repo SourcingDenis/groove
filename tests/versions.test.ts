@@ -24,7 +24,7 @@ describe('comparing two versions', () => {
     expect(kinds(p, q)).toEqual(['scene', 'scene', 'mix Hat']);
     expect(diff(p, q).map((d) => d.values)).toEqual([
       [{ label: 'On the map', from: '—', to: '25% × 50%' }],
-      [{ label: 'Ride', from: '—', to: 'Cut' }],
+      [{ label: 'Transition', from: '—', to: 'With a gap' }],
       [{ label: 'Pinned', from: '—', to: p.patterns[0].name }],
     ]);
   });

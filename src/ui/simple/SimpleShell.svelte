@@ -1,7 +1,7 @@
 <script lang="ts" module>
   import { writeVariations } from '../variations';
   import DawPicker from '../DawPicker.svelte';
-  export type MorePage = 'tempo' | 'share' | 'song' | 'mixer-full' | 'ideas' | 'muse' | 'tracks' | 'sound' | 'visuals';
+  export type MorePage = 'tempo' | 'share' | 'song' | 'mixer-full' | 'ideas' | 'muse' | 'map' | 'tracks' | 'sound' | 'visuals';
 </script>
 
 <script lang="ts">
@@ -118,6 +118,7 @@
     onQuant: (v: number) => void;
     ideas: Snippet;
     muse: Snippet;
+    map: Snippet;
     mixer: Snippet;
     arrange: Snippet;
     sound: Snippet;
@@ -261,10 +262,12 @@
 
   /** ▶ plays what is on screen: the song on its place, the clips on theirs and in the editor. ■ stops either. */
   function toggle() {
-    if (!p.playing && place === 'song') {
+    // on the map ▶ goes on with what was heard there, the walk or the song
+    const onMap = top.kind === 'page' && top.page === 'map';
+    if (!p.playing && !onMap && place === 'song') {
       if (!p.project.arr.length) { p.onSong(); return; }
       p.store.setMode('arrangement');
-    } else if (!p.playing && (p.split || top.kind === 'grid' || top.kind === 'clip')) p.store.setMode('session');
+    } else if (!p.playing && !onMap && (p.split || top.kind === 'grid' || top.kind === 'clip')) p.store.setMode('session');
     p.onToggle();
   }
 
@@ -474,6 +477,7 @@
   const PAGES: { id: MorePage; label: string; hint: string }[] = [
     { id: 'ideas', label: 'Ideas', hint: 'Record a hum, catch a spark' },
     { id: 'muse', label: 'Muse', hint: 'Grow one phrase into many' },
+    { id: 'map', label: 'Map', hint: 'Walk between the states of your track, and lay a route' },
     { id: 'share', label: 'Share and export', hint: 'Link, audio, stems, recording' },
     { id: 'tempo', label: 'Tempo and key', hint: 'BPM, swing, key, metronome' },
     { id: 'tracks', label: 'Tracks', hint: 'Rename, reorder, remove' },
@@ -566,7 +570,10 @@
         {#if recording}{@render recMark()}{/if}
         {@render undoRedo()}
       {/if}
-      {#if s.place === 'song'}<button class="word" onclick={() => (songMenu = true)} aria-haspopup="dialog">{tl('Song tools')}</button>{:else}{@render foldKit()}{/if}
+      {#if s.place === 'song'}
+        <button class="word" onclick={() => openPage('map')}>{tl('Map')}</button>
+        <button class="word" onclick={() => (songMenu = true)} aria-haspopup="dialog">{tl('Song tools')}</button>
+      {:else}{@render foldKit()}{/if}
     {:else if s.kind === 'clip'}
       {@const cur = editCol}
       {@const scene = s.scene}
@@ -659,6 +666,8 @@
         <SimpleSound project={p.project} store={p.store} engine={p.engine} performer={p.performer} col={cur} track={s.track} userPresets={p.userPresets}
           onMore={(t) => { p.onSoundTrack(t); openPage('sound'); }} />
       {/if}
+    {:else if s.page === 'map'}
+      <div class="page">{@render p.map()}</div>
     {:else}
       <div class="page">
         {#if s.page === 'tempo'}

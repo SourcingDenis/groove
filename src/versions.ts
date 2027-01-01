@@ -308,7 +308,7 @@ function values(a: Project, b: Project, x: Part): ValueChange[] {
     add('Name', s.name, t.name);
     add('Length', String(s.length / STEPS), String(t.length / STEPS));
     add('On the map', spot(s), spot(t));
-    add('Ride', ride(s), ride(t));
+    add('Transition', ride(s), ride(t));
   }
   if (!('track' in x) || x.kind === 'clip' || x.kind === 'track') return out;
   const [s, t] = [a.tracks[x.track], b.tracks[x.track]];

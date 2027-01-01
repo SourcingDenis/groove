@@ -541,7 +541,8 @@ export class Engine {
    * is dragged is followed at once. Takes over from the song and from what was launched.
    */
   roamTo(x: number, y: number, far = false) {
-    if (this.running) this.leaveArrangement();
+    // also when stopped: a press of ▶ would play the song and not the walk
+    this.leaveArrangement();
     this.follow = null;
     this.launch = this.ensureLaunch().map((l) => ({ ...l, queued: null }));
     this.roam.go(x, y, far && this.running ? this.toBar() : 0);

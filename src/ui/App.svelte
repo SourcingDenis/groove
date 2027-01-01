@@ -36,6 +36,10 @@
   import { installRanges } from './range';
   import RackPage from './rack/RackPage.svelte';
   import SessionView from './SessionView.svelte';
+  import MapPage from './map/MapPage.svelte';
+  import PlaceSound from './map/PlaceSound.svelte';
+  import { mapView } from './map/map.svelte';
+  import { seenAt } from '../place';
   import ArrangementView from './ArrangementView.svelte';
   import SoundPage from './SoundPage.svelte';
   import { soundTab, type SoundTab } from './soundtab.svelte';
@@ -1197,9 +1201,24 @@
       written={written(gridTrack)} onPick={pickTrack} onEditStep={(t, s) => (editing = { track: t, step: s })} onDevelop={develop} onGenerate={(t) => (genFor = t)} />
 {/snippet}
 
+{#snippet mapPane()}
+    <MapPage {project} {store} {engine} {pos} {playing} onPlay={() => void toggle()} onPlayFrom={(b) => void playFrom(b)} compact={!desktop} />
+{/snippet}
+
+<!-- on the map the panel shows the knobs of the place you stand at; between places they rest -->
 {#snippet soundPane()}
+    {#if desktop && section === 'map'}
+      <PlaceSound {project} {store} here={mapView.here} track={soundTrack} onTrack={pickTrack} />
+      {@const rests = !mapView.here || mapView.here[soundTrack] === null}
+      <div class="of-place" class:rests inert={rests}>{@render soundPage(mapView.here ? seenAt(project, mapView.here) : project)}</div>
+    {:else}
+      {@render soundPage(project)}
+    {/if}
+{/snippet}
+
+{#snippet soundPage(shown: Project)}
     <SoundPage
-      {project}
+      project={shown}
       {store}
       {engine}
       selected={soundTrack}
@@ -1362,7 +1381,7 @@
 {:else if home}
   <ProjectsHome {library} version={libVersion} onOpen={showProject} onGuide={() => openGuide(true)} onSettings={() => (sheet = 'settings')} onAccount={() => (sheet = 'account')} />
 {:else if desktop}
-  <DesktopShell view={section} {project} track={gridTrack} onView={(v) => { section = v; visuals = false; }} {topBar} {ideasPane} {musePane} {createPane} {stepsPane} {soundPane} {rackPane} {arrangePane} {mixerPane} {performPane} />
+  <DesktopShell view={section} {project} track={gridTrack} onView={(v) => { section = v; visuals = false; }} {topBar} {ideasPane} {musePane} {createPane} {mapPane} {stepsPane} {soundPane} {rackPane} {arrangePane} {mixerPane} {performPane} />
 {:else}
   <!-- phones and tablets: the same screens, two of them side by side where there is room -->
   <div class="shell">
@@ -1424,6 +1443,7 @@
       onQuant={(v) => { quant = v; performer.quantize(v); }}
       ideas={ideasPane}
       muse={musePane}
+      map={mapPane}
       mixer={mixerPane}
       arrange={arrangePane}
       sound={soundPane}
@@ -1526,6 +1546,8 @@
 {/if}
 
 <style>
+  .of-place { display: flex; flex-direction: column; gap: 6px; }
+  .of-place.rests { opacity: .45; }
   .compare { position: fixed; left: 0; right: 0; top: calc(12px + env(safe-area-inset-top)); z-index: 61; display: flex; justify-content: center; padding: 0 8px; pointer-events: none; }
   .compare span { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 999px; background: var(--on); color: var(--on-text); font-weight: 600; box-shadow: 0 6px 24px #0008; }
   .update { position: fixed; left: 8px; right: 8px; bottom: calc(68px + env(safe-area-inset-bottom)); max-width: 480px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 6px 6px 14px; background: var(--surface-1); border-radius: var(--r-panel); font-size: var(--fs-body); z-index: 20; }

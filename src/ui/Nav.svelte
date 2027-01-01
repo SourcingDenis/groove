@@ -1,11 +1,12 @@
 <script lang="ts">
   import Icon, { type IconName } from './Icon.svelte';
   import { tl } from '../i18n.svelte';
-  export type ViewId = 'ideas' | 'muse' | 'create' | 'rack' | 'arrange' | 'mix' | 'perform';
+  export type ViewId = 'ideas' | 'muse' | 'create' | 'map' | 'rack' | 'arrange' | 'mix' | 'perform';
   const VIEWS: { id: ViewId; label: string; icon: IconName }[] = [
     { id: 'ideas', label: 'Ideas', icon: 'nav-ideas' },
     { id: 'muse', label: 'Muse', icon: 'nav-muse' },
     { id: 'create', label: 'Clips', icon: 'nav-create' },
+    { id: 'map', label: 'Map', icon: 'nav-map' },
     { id: 'rack', label: 'Rack', icon: 'nav-rack' },
     { id: 'arrange', label: 'Song', icon: 'nav-arrange' },
     { id: 'mix', label: 'Mix', icon: 'nav-mix' },
@@ -36,8 +37,9 @@
   button.here { color: var(--text-1); background: var(--key); font-weight: 600; }
   .part { padding: 6px 0 2px; text-align: center; font-size: var(--fs-caption); color: var(--text-3); }
   .part:not(:first-child) { margin-top: 2px; border-top: 1px solid var(--divider); }
-  /* a low window: all seven stay on the screen */
+  /* a low window: all of them stay on the screen */
   @media (max-height: 800px) { button { min-height: 58px; } }
+  @media (max-height: 700px) { button { min-height: 48px; } }
   .ico { font-size: var(--fs-display); line-height: 1; }
   .lbl { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   @media (max-width: 599px) {

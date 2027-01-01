@@ -47,6 +47,9 @@ export class Roam {
   private made: { of: string; p: Song; loops: (Loop | null)[] } | null = null;
   private seen: { p: Song; places: Place[] } | null = null;
 
+  /** Whose notes are played now; null before the first step. */
+  get heardTune(): State | null { return this.tune; }
+
   /** The places of the project. One you stand at takes you along when its sound moves it. */
   places(p: Song): Place[] {
     const was = this.seen;

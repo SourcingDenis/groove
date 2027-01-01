@@ -4,8 +4,12 @@ import { isDocked, PANELS_KEY, readPanels } from '../src/ui/desktop/panels';
 const store = (o: Record<string, string>) => ({ getItem: (k: string) => o[k] ?? null });
 
 describe('the editor and the sound on a computer', () => {
-  it('stand under Clips, Song and Mix only', () => {
-    expect((['ideas', 'muse', 'create', 'rack', 'arrange', 'mix', 'perform'] as const).filter(isDocked)).toEqual(['create', 'arrange', 'mix']);
+  it('stand under Clips, Map, Song and Mix only', () => {
+    expect((['ideas', 'muse', 'create', 'map', 'rack', 'arrange', 'mix', 'perform'] as const).filter(isDocked)).toEqual(['create', 'map', 'arrange', 'mix']);
+  });
+  it('open the sound beside the map, where a knob belongs to a place', () => {
+    const p = readPanels(null);
+    expect([p.map.dock, p.map.sound]).toEqual([false, true]);
   });
   it('are open in Clips and closed in Song and Mix at first', () => {
     const p = readPanels(null);
