@@ -4,7 +4,7 @@ import { type Mixed, rideIn, sceneState } from '../src/map';
 import { emptyPattern, hit, type Project } from '../src/model';
 import { parts } from '../src/parts';
 import { refused, setRide } from '../src/rides';
-import { routeOfWalk, type Take } from '../src/walktake';
+import { type Heard, routeOfWalk, type Take } from '../src/walktake';
 import { oneBarProject } from './fixtures';
 
 /** scene 0 bare, scene 1 full */
@@ -20,8 +20,10 @@ function beat(): Project {
 const p0 = beat();
 const A = sceneState(p0, 0), B = sceneState(p0, 1);
 const at = (s: number): Mixed[] => [{ state: A, w: 1 - s }, { state: B, w: s }].filter((m) => m.w > 0).sort((x, y) => y.w - x.w);
-const walk = (...bars: [number, number][]) => bars.flatMap(([s, n]) => Array.from({ length: n }, () => at(s)));
-const take = (p: Project, heard: Mixed[][]): Take => {
+const walk = (...bars: [number, number][]): Heard[] => bars.flatMap(([s, n]) => Array.from({ length: n }, () => ({ mix: at(s) })));
+/** bars a tap had the dot flying */
+const flown = (...at: number[]): Heard[] => at.map((s) => ({ ...walk([s, 1])[0], going: true }));
+const take = (p: Project, heard: Heard[]): Take => {
   const got = routeOfWalk(p, heard);
   if (!got) throw new Error('nothing');
   return got;
@@ -34,8 +36,8 @@ describe('a walk written down as a song', () => {
   it('is its halts with a ride where the way was walked, as long as the walk', () => {
     const t = take(beat(), walk([0, 8], [0.2, 1], [0.4, 1], [0.6, 1], [0.8, 1], [1, 8]));
     const q = put(beat(), t);
-    // a bar that is mostly one place counts as standing there, so two bars are the way
-    expect(shape(q)).toBe('Bare9 ~2 Full9');
+    // every bar on which the mix changed is the way, also the ones that are mostly one place
+    expect(shape(q)).toBe('Bare8 ~4 Full8');
     expect(arrBars(q.arr)).toBe(20);
     expect(t).toMatchObject({ bars: 20, rides: 1, places: 0, lost: 0 });
   });
@@ -85,6 +87,29 @@ describe('a walk written down as a song', () => {
     const q = put(p, take(p, walk([1, 4])));
     expect(shape(q)).toBe('Full4');
     expect(q.patterns.some((pt) => pt.between)).toBe(false);
+  });
+  it('is a ride as long as a tap took to fly, also while only one place was heard', () => {
+    const four = [...walk([0, 4]), ...flown(0, 0.3, 0.7, 1), ...walk([1, 4])];
+    expect(shape(put(beat(), take(beat(), four)))).toBe('Bare4 ~4 Full4');
+    const eight = [...walk([0, 8]), ...flown(0, 0, 0.2, 0.4, 0.6, 0.8, 1, 1), ...walk([1, 4])];
+    expect(shape(put(beat(), take(beat(), eight)))).toBe('Bare8 ~8 Full4');
+  });
+  it('takes the ride nearest in length, the longer of two as near', () => {
+    const q = put(beat(), take(beat(), walk([0, 4], [0.3, 1], [0.5, 1], [0.7, 1], [1, 4])));
+    expect(shape(q)).toBe('Bare3 ~4 Full4');
+  });
+  it('is not made longer by resting a little beside a place', () => {
+    const q = put(beat(), take(beat(), walk([0.1, 8], [0.5, 2], [1, 4])));
+    expect(shape(q)).toBe('Bare8 ~2 Full4');
+  });
+  it('never has a ride as long as the part it ends', () => {
+    const t = take(beat(), [...flown(0, 0.2, 0.3, 0.4, 0.6, 0.8), ...walk([1, 4])]);
+    expect(t.rides).toBe(1);
+    expect(shape(put(beat(), t))).toBe('Bare2 ~4 Full4');
+  });
+  it('makes no place of a dot that was only flying past', () => {
+    const t = take(beat(), [...walk([0, 4]), ...flown(0.5, 0.5, 0.5, 0.5, 0.5), ...walk([1, 4])]);
+    expect(t.places).toBe(0);
   });
   it('of no bars is nothing', () => {
     expect(routeOfWalk(beat(), [])).toBeNull();

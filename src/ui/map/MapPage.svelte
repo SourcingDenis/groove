@@ -18,7 +18,7 @@
   import Sheet from '../Sheet.svelte';
   import { notify, notifyUndo } from '../toast.svelte';
   import { trackColor } from '../color';
-  import { mapView } from './map.svelte';
+  import { glide, GLIDES, mapView, setGlide } from './map.svelte';
   import PlaceSound from './PlaceSound.svelte';
   import Route from './Route.svelte';
   import { traces } from './traces.svelte';
@@ -77,7 +77,8 @@
 
   function walk(x: number, y: number, far: boolean) {
     if (!engine.roam.on && at) engine.roam.put(...at);
-    engine.roamTo(x, y, far);
+    // a tap flies there in as many bars as were chosen; a drag is the way itself
+    engine.roamTo(x, y, far ? glide.bars : 0);
     touched++;
     if (!playing) onPlay();
   }
@@ -322,6 +323,15 @@
       <Help article="map" />
     </div>
   </div>
+
+  {#if places.length > 1}
+    <div class="pins chips" role="group" aria-label={tl('A tap gets there in')}>
+      <span>{tl('A tap gets there in')}</span>
+      {#each GLIDES as n (n)}
+        <button class:on={glide.bars === n} aria-pressed={glide.bars === n} onclick={() => setGlide(n)}>{n === 1 ? tl('1 bar') : tl('{n} bars', { n })}</button>
+      {/each}
+    </div>
+  {/if}
 
   {#if places.length > 1 && pinnable.length}
     <div class="pins chips" role="group" aria-label={tl('Pin a track')}>

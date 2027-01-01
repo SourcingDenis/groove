@@ -48,6 +48,20 @@ describe('the walk over the map', () => {
       expect(w.near).toBe(w.launch);
     });
   });
+  it('says it is going while it flies, and no longer when it is there', () => {
+    const p = two();
+    const roam = new Roam();
+    roam.go(0.2, 0.5);
+    walk(p, roam, 2, (w) => expect(w.going).toBe(false));
+    roam.go(0.8, 0.5, 24);
+    const going: boolean[] = [];
+    walk(p, roam, 30, (w) => going.push(w.going), none(p), 2);
+    expect(going.indexOf(false)).toBe(23);
+    expect(going.slice(23).some(Boolean)).toBe(false);
+    // sent to where it is already
+    roam.go(0.8, 0.5, 16);
+    walk(p, roam, 4, (w) => expect(w.going).toBe(false), none(p), 32);
+  });
   it('goes on with what plays, on its clock', () => {
     const p = two();
     const roam = new Roam();

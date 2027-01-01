@@ -15,6 +15,8 @@ export interface Walk {
   at: [number, number];
   /** what is heard there: places and their shares, the loudest first */
   mix: Mixed[];
+  /** the dot is still on its way to where it was sent */
+  going: boolean;
   /** the tracks whose notes come from another place from this step on: what they still hold ends */
   cut: number[];
 }
@@ -142,13 +144,14 @@ export class Roam {
     }
     this.leads = p.tracks.map((_, t) => leadAt(p, t, mix, this.tune!));
     const struck = g < this.struck.at + BAR_STEPS ? this.struck.tracks : [];
+    const going = this.left > 0 && (this.to[0] !== this.x || this.to[1] !== this.y);
     if (mix.length === 1 && key(this.tune) === key(place.state) && !struck.length) {
       this.vals.clear();
       this.made = null;
       if (this.leaving && !this.left) this.off();
-      return { project: p, launch: near, near, place, at, mix, cut };
+      return { project: p, launch: near, near, place, at, mix, going, cut };
     }
-    return { ...this.between(p, g, mix, this.tune, struck), near, place, at, mix, cut };
+    return { ...this.between(p, g, mix, this.tune, struck), near, place, at, mix, going, cut };
   }
 
   private between(p: Project, g: number, mix: Mixed[], tune: State, struck: number[]): Pick<Walk, 'project' | 'launch'> {
