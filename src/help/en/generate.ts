@@ -84,6 +84,12 @@ export const generate = {
         drone: 'Ambient, or a breakdown where the drums are out.',
         riff: 'Funk, hip-hop, house, trap: when the bass is the hook. The holes leave room for the kick and the voice.',
         kick: 'When the low end is muddy: kick and bass become one instrument.',
+        minimal: 'Minimal house and tech house, when you are not sure which of the five: press Another and compare.',
+        roll: 'The engine of a minimal track: it pushes between the kicks. Best with sidechain ducking.',
+        stab: 'Dubby, deep tracks. Put an echo on it and leave the rest empty.',
+        acid: 'When the bass is the lead. Try it with an acid bass sound.',
+        hypno: 'A long loop that never sits still, though it barely changes.',
+        pluck: 'Leaves the most room: for busy drums or a vocal.',
       }),
       h('Melody and bells'),
       set('melody', {

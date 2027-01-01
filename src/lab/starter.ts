@@ -228,7 +228,7 @@ export const GENRES: Genre[] = [
   },
   {
     id: 'minimal', label: 'Minimal', bpm: 126, key: { root: 0, scale: 'dorian' }, density: 0.45, swing: 0.12, mood: 'hypnotic',
-    styles: { drums: 'poly', bass: 'pulse', chords: 'swell', melody: 'fragments' },
+    styles: { drums: 'poly', bass: 'minimal', chords: 'swell', melody: 'fragments' },
     sound: {
       kit: 'techx', presets: { snare: 'rimx', bass: 'offbeatx', lead: 'softx', chord: 'stabx', bell: 'marimbax' },
       mix: {

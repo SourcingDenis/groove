@@ -1,4 +1,5 @@
 import type { Key, Step } from '../model';
+import { FIGURES, figureOf, type Figure } from './minimalbass';
 import { foldInto, RANGE } from './phrase';
 
 /**
@@ -278,6 +279,12 @@ export const BASS_STYLES: GenStyle[] = [
   { id: 'drone', label: 'Drone', hint: 'Long held notes, a pedal, the odd fifth or tritone swelling under it.' },
   { id: 'riff', label: 'Riff', hint: 'A short hook with holes in it that comes back in every bar, on the kick and off the beat.' },
   { id: 'kick', label: 'With the kick', hint: 'Plays where the kick plays, and anticipates the next chord.' },
+  { id: 'minimal', label: 'Minimal hook', hint: 'A two-bar hook of two to four notes: one of the five below, another with each take.' },
+  { id: 'roll', label: 'Rolling', hint: 'Runs of sixteenths on one note each, with holes between them.' },
+  { id: 'stab', label: 'Dub stabs', hint: 'A low pulse and short stabs that answer it from above.' },
+  { id: 'acid', label: 'Acid', hint: 'Home in 3+3+2, a lift in eighths, a sparse answer and a glide.' },
+  { id: 'hypno', label: 'Hypnotic', hint: 'A note every three sixteenths, against the kick, creeping up.' },
+  { id: 'pluck', label: 'Plucky', hint: 'A few short plucks, now and then a leap, and a lot of air.' },
 ];
 export const MELODY_STYLES: GenStyle[] = [
   AUTO,
@@ -691,6 +698,10 @@ export function generateBass(o: GenOptions): GenHit[] {
   const turns = Array.from({ length: o.bars }, (_, b) => b % 2 === 1 && rng() < (b === o.bars - 1 ? 0.6 : 0.35));
   let roll: Rng = rng;
 
+  // a minimal figure is one phrase of two bars for the whole clip
+  const figure: Figure | null = shape === 'minimal' ? FIGURES[Math.floor(rng() * FIGURES.length)] : (FIGURES as string[]).includes(shape) ? shape as Figure : null;
+  const phrase = figure ? figureOf(figure, mulberry32(o.seed ^ 0x5bd1e995)) : [];
+
   for (let bar = 0; bar < o.bars; bar++) {
     const seed = o.seed ^ (o.bars >= 8 && bar % 8 >> 1 === 2 ? 0x2f6e2b1 : 0x71c9a35);
     const idea = mulberry32(seed);
@@ -707,7 +718,22 @@ export function generateBass(o: GenOptions): GenHit[] {
     const up = root + 12 <= range[1] ? root + 12 : root;
     const at = (s: number) => bar * 16 + s;
 
-    if (shape === 'pulse') {
+    if (figure) {
+      const half = (bar % 2) * 16;
+      // a single bar has no second half to answer with
+      for (const x of phrase) {
+        if (x.at < half || x.at >= half + 16) continue;
+        const s = x.at - half;
+        on(s);
+        // sparse settings lose some of the weak notes, the same ones in every repeat
+        if (!x.strong && o.density < 0.4 && mulberry32(o.seed ^ (x.at + 1))() > 0.5 + o.density) continue;
+        const n = x.deg === 'oct' ? up : safe(stepIn(pool, root, x.deg), root);
+        const h: GenHit = { step: at(s), notes: [n], vel: vel(!!x.strong), len: x.len };
+        if (expressive && s === 0) h.accent = true;
+        if (expressive && x.slide) h.slide = true;
+        hits.push(h);
+      }
+    } else if (shape === 'pulse') {
       const starts = groupOnsets(group);
       // eighths or sixteenths inside each group: denser settings fill the group
       for (const [gi, start] of starts.entries()) {
