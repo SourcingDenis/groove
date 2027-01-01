@@ -273,7 +273,7 @@
 
 <style>
   .map { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
-  .field { position: relative; flex: 1 1 0; min-height: 280px; background: var(--canvas); border-radius: var(--r-panel); touch-action: none; overflow: hidden; -webkit-touch-callout: none; }
+  .field { position: relative; flex: 1 1 0; min-height: 300px; container-type: size; background: var(--canvas); border-radius: var(--r-panel); touch-action: none; overflow: hidden; -webkit-touch-callout: none; }
   .field:focus-visible { outline-offset: -2px; }
   .area { position: absolute; inset: 52px 64px 62px; }
   .compact .area { inset: 42px 46px 54px; }
@@ -284,19 +284,17 @@
   .axis.right { bottom: 8px; right: 12px; }
   .roads { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
   .roads line { stroke: var(--divider); stroke-width: 2; vector-effect: non-scaling-stroke; }
-  /* a place glows as much as it is heard */
+  /* a place glows as much as it is heard; it is sized by the field, so that neighbours do not lie on each other's names */
   .place {
-    position: absolute; width: 96px; height: 60px; margin: -30px 0 0 -48px; padding: 4px; min-width: 0; min-height: 0;
+    position: absolute; width: clamp(56px, 11cqw, 112px); height: clamp(28px, 11cqh, 68px); translate: -50% -50%; padding: 4px; min-width: 0; min-height: 0;
     background: var(--surface-1); cursor: grab; overflow: visible;
     opacity: calc(0.66 + 0.34 * var(--glow));
     box-shadow: 0 0 calc(var(--glow) * 30px) color-mix(in srgb, var(--text-1) calc(var(--glow) * 60%), transparent);
   }
-  .compact .place { width: 70px; height: 46px; margin: -23px 0 0 -35px; }
   .place.here { opacity: 1; outline: 2px solid var(--text-1); outline-offset: 0; }
   .place.lifted { opacity: 1; scale: 1.15; z-index: 1; cursor: grabbing; }
   .pic { display: block; width: 100%; height: 100%; pointer-events: none; }
-  .nm { position: absolute; top: calc(100% + 3px); left: 50%; translate: -50% 0; max-width: 132px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-caption); color: var(--text-1); pointer-events: none; }
-  .compact .nm { max-width: 88px; }
+  .nm { position: absolute; top: calc(100% + 2px); left: 50%; translate: -50% 0; max-width: calc(100% + 32px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-caption); line-height: 1.2; color: var(--text-1); pointer-events: none; }
   .dot { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: var(--now); box-shadow: 0 0 20px var(--now), 0 0 0 3px var(--canvas); pointer-events: none; transition: left .11s linear, top .11s linear; z-index: 2; }
   .dot.held { transition: none; }
   .none { position: absolute; inset: auto 16px 40px; margin: 0; text-align: center; color: var(--text-2); font-size: var(--fs-body); pointer-events: none; }
@@ -311,7 +309,7 @@
   .pins i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--c); }
   .pins button.on i { box-shadow: 0 0 0 2px var(--on-text); }
   @media (orientation: landscape) and (max-height: 500px) {
-    .field { min-height: 180px; }
+    .field { min-height: 200px; }
     .area { inset: 30px 46px 42px; }
   }
   @media (prefers-reduced-motion: reduce) { .dot { transition: none; } }
