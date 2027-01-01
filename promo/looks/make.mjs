@@ -11,13 +11,14 @@ const { chromium } = require('playwright');
 const root = path.resolve(import.meta.dirname, '../..'), out = path.join(root, 'promo/out');
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf(`--${k}`); return i < 0 ? d : args.splice(i, 2)[1]; };
 const samples = +opt('samples', 8), workers = +opt('workers', 4), px = opt('px', '1'), still = opt('still', ''), only = opt('only', '').split(',').filter(Boolean).map((r) => r.split('-').map(Number)), ids = args.filter((a) => !a.startsWith('--'));
-if (!ids.length) { console.log('which one? crown, sand or word'); process.exit(1); }
+if (!ids.length) { console.log('which one? crown, chase, angle, train, sand or word'); process.exit(1); }
 
 const server = await createServer({ configFile: path.join(root, 'promo/vite.config.mjs'), server: { port: 5210, strictPort: false, hmr: false }, logLevel: 'error' });
 await server.listen();
 const url = server.resolvedUrls.local[0];
-const browser = await chromium.launch({ args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] });
-const open = async (id) => {
+// a browser a page: the pages of one browser all wait for its single process that draws
+const browsers = [], open = async (id) => {
+  const browser = await chromium.launch({ args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] }); browsers.push(browser);
   const page = await browser.newPage({ viewport: { width: 1080, height: 1920 } });
   page.on('pageerror', (e) => { console.error(e.stack ?? e.message); process.exitCode = 1; });
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/GPU stall|willReadFrequently/.test(m.text()) && console.error(m.text()));
@@ -52,4 +53,4 @@ try {
     if (r.status) throw new Error(`ffmpeg: ${r.status}`);
     console.log(`${to}: ${seconds.toFixed(1)} s, made in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   }
-} finally { await browser.close(); await server.close(); }
+} finally { await Promise.all(browsers.map((b) => b.close())); await server.close(); }

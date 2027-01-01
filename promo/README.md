@@ -37,14 +37,16 @@ node promo/reels/rec.cjs how-make cover 30
 
 ## Looks
 
-`looks/` holds one house beat drawn six ways, to choose what the pattern reels look like. `score.ts` turns a pattern and its scenes into one timeline, and both the picture and the sound (`sound.ts`, the app's own drums) read it, so the two cannot drift apart. `beat.ts` is the beat and the order of the scenes.
+`looks/` holds one house beat drawn six ways. `crown` is the one chosen for the pattern reels; the rest are trials. `score.ts` turns a pattern and its scenes into one timeline, and both the picture and the sound (`sound.ts`, the app's own drums) read it, so the two cannot drift apart. `beat.ts` is the beat and the order of the scenes.
 
-- `crown`: a bar is a circle, every drum is a steel ball that runs round it. The longer it waits, the higher it jumps; the wire behind it is the shape of the groove.
+- `crown`: a bar is a circle, every drum is a ball that runs round it. The longer it waits, the higher it jumps; the wire behind it is the shape of the groove. A drum has a ball and a colour of its own (`HUE`, `SIZE`), and its numbers and its name in the text take that colour.
 - `sand`: every drum throws its own share of the sand to its own line.
 - `word`: HOUSE, every letter is a drum.
 - `chase`: a glass ball runs through a machine and every drum misses it by 19 ms. Then one kick comes 20 ms early.
 - `angle`: 28 splinters hang in the dark, one for each hit of the bar. From one point they are the word.
 - `train`: pylons, signals, fence posts, houses and hills go by a window, each on its own drum. Then the eye leaves the carriage, and the land is a record.
+
+A pattern reel ends with a card: a last scene with `card: true`, two bars long, where the steps of every drum fill the screen for people to save. `recipe()` in `type.ts` draws it from the pattern itself, and `card()` sizes the numbers so that they stay clear of the buttons and the caption Instagram lays over a reel.
 
 ```sh
 export NODE_PATH=$(npm root -g)                                # playwright is installed globally

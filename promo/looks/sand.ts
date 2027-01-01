@@ -85,7 +85,7 @@ class Sand implements Look {
     });
     const g = this.front.getContext('2d')!, s = score.at(t); g.clearRect(0, 0, W, H);
     lines(g, s, t, s.say ?? [], { x: 76, y: 330, size: 88, ink: INK, hot: INK });
-    recipe(g, score, s, t, { y: 1424, ink: INK, hot: '#ffb400' });
+    recipe(g, score, s, t, { y: 1424, ink: INK, hit: '#ffb400' });
   }
 }
 export const make = (score: Score, front: HTMLCanvasElement, gl: HTMLCanvasElement): Look => new Sand(score, front, gl);

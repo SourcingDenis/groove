@@ -31,9 +31,11 @@ export interface Scene {
   stop?: boolean;
   /** something breaks on its first hit */
   crash?: boolean;
+  /** the whole pattern in big numbers, to be saved: it stands till the last frame */
+  card?: boolean;
   beat?: Partial<Beat>;
 }
-export interface Reel { id: string; parts: Part[]; beat: Beat; scenes: Scene[] }
+export interface Reel { id: string; /** what the beat is called on the card */ name?: string; parts: Part[]; beat: Beat; scenes: Scene[] }
 
 export interface Hit { t: number; vel: number; voice: Voice; part: number; notes: number[]; /** seconds it is held */ len: number; kit: Kit; n: number }
 export interface Stage extends Scene { index: number; from: number; to: number; on: boolean[]; now: Beat; step: number }

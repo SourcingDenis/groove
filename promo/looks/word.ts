@@ -70,7 +70,7 @@ class Word implements Look {
     const g = this.front.getContext('2d')!, k = this.tmp.getContext('2d')!, n = Math.max(1, Math.min(16, samples)), s = this.score.at(t);
     for (let i = 0; i < n; i++) { this.one(k, t + (n > 1 ? ((i + 0.5) / n - 0.5) * (0.45 / fps) : 0)); g.globalAlpha = 1 / (i + 1); g.drawImage(this.tmp, 0, 0); }
     g.globalAlpha = 1; lines(g, s, t, s.say ?? [], { x: 64, y: 306, size: 76, ink: INK, hot: RED });
-    recipe(g, this.score, s, t, { y: 1382, ink: INK, hot: RED });
+    recipe(g, this.score, s, t, { y: 1382, ink: INK, hit: RED });
   }
 }
 export const make = (score: Score, front: HTMLCanvasElement): Look => new Word(score, front);

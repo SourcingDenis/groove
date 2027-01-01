@@ -6,15 +6,18 @@ import * as T from 'three';
 import { build, HOUSE, PARTS } from './beat.ts';
 import { Lens } from './lens.ts';
 import type { Reel, Score } from './score.ts';
-import { clamp, ease, H, lines, recipe, steps, W, type Look } from './type.ts';
+import { clamp, ease, H, lerp, lines, recipe, SANS, steps, W, type Look } from './type.ts';
 
-export const reel: Reel = { id: 'crown', parts: PARTS, beat: HOUSE, scenes: build([
-  ['The longer the silence,', 'the higher the jump.'], ['Kick.', 'Every beat.'], ['Clap. Every other beat,', 'so it flies higher.'], ['Hats.', 'No time to jump.'], ['Open hat. Always', 'between the kicks.'], ['Bass. Never the same', 'jump twice in a row.'], ['This is one bar', 'of house.'],
-]) };
+const scenes = build([
+  ['The longer the silence,', 'the higher the jump.'], ['*Kick.*', 'Every beat.'], ['*Clap.* Every other beat,', 'so it flies higher.'], ['*Hats.*', 'No time to jump.'], ['*Open hat.* Always', 'between the kicks.'], ['*Bass.* Never the same', 'jump twice in a row.'], ['This is one bar', 'of house.'],
+]);
+export const reel: Reel = { id: 'crown', name: 'House', parts: PARTS, beat: HOUSE, scenes: [...scenes.slice(0, 6), { ...scenes[6], bars: 1 }, { bars: 2, card: true }] };
 
-const TAU = Math.PI * 2, INK = '#ecebe6', NOW = '#ffb400';
+const TAU = Math.PI * 2, INK = '#ecebe6';
+/** a drum's own colour: its ball, its wire and its numbers */
+const HUE: Record<string, string> = { kick: '#ff3d1f', clap: '#f27dff', hat: '#ffc42e', open: '#2fd69a', bass: '#4a82ff' };
 /** ring, ball, wire */
-const SIZE: Record<string, [number, number, number]> = { clap: [0.5, 0.1, 0.0135], kick: [0.92, 0.125, 0.0165], bass: [1.22, 0.085, 0.0115], open: [1.47, 0.066, 0.009], hat: [1.7, 0.046, 0.007] };
+const SIZE: Record<string, [number, number, number]> = { clap: [0.46, 0.115, 0.0135], kick: [0.88, 0.215, 0.024], bass: [1.24, 0.115, 0.0125], open: [1.49, 0.078, 0.0095], hat: [1.72, 0.05, 0.0075] };
 
 interface Run { id: string; k: number; ring: number; ball: number; /** the bar's landings, in steps with the swing in them */ at: number[]; path: (u: number) => T.Vector3; mesh: T.Mesh; u: Record<'from' | 'drawn' | 'now' | 'warm' | 'live', { value: number }> & { hot: { value: T.Color } }; bead: T.Mesh; pads: T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>[]; ripple: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>; /** it lands here for the first time after the opening */ first: number }
 
@@ -39,7 +42,7 @@ class Crown implements Look {
     this.key.castShadow = true; this.key.shadow.mapSize.set(2048, 2048); this.key.shadow.bias = -0.0004; this.key.shadow.normalBias = 0.008; this.key.shadow.camera.near = 4; this.key.shadow.camera.far = 14; this.key.target.position.set(0, 0, 0);
     scene.add(this.key, this.key.target, this.all, this.twin);
     this.runs = PARTS.map((p) => this.run(p.id));
-    this.hand = new T.Mesh(new T.PlaneGeometry(0.012, 1.5), new T.MeshBasicMaterial({ color: new T.Color(NOW).multiplyScalar(0.9), transparent: true, opacity: 0.5 })); this.hand.rotation.order = 'YXZ'; this.hand.renderOrder = 3; scene.add(this.hand);
+    this.hand = new T.Mesh(new T.PlaneGeometry(0.012, 1.5), new T.MeshBasicMaterial({ color: new T.Color(INK).multiplyScalar(0.9), transparent: true, opacity: 0.35 })); this.hand.rotation.order = 'YXZ'; this.hand.renderOrder = 3; scene.add(this.hand);
     this.disc();
     // what the polished disc gives back
     for (const r of this.runs) for (const m of [r.mesh, r.bead]) { const c = m.clone(); c.castShadow = false; c.material = within(m.material as T.MeshStandardMaterial); m.userData.twin = c; this.twin.add(c); }
@@ -73,17 +76,17 @@ class Crown implements Look {
       for (let j = 0; j <= R; j++) { const q = (j / R) * TAU, n = side.clone().multiplyScalar(Math.cos(q)).addScaledVector(up, Math.sin(q)); pos.push(p.x + n.x * wire, p.y + n.y * wire, p.z + n.z * wire); nor.push(n.x, n.y, n.z); ph.push(i / N); if (i < N && j < R) { const a = i * (R + 1) + j, b = a + R + 1; ix.push(a, b, a + 1, b, b + 1, a + 1); } }
     }
     const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); geo.setAttribute('ph', new T.Float32BufferAttribute(ph, 1)); geo.setIndex(ix);
-    const u = { from: { value: 0 }, drawn: { value: 1 }, now: { value: 0 }, warm: { value: 0 }, live: { value: 1 }, hot: { value: new T.Color(NOW) } };
-    const mat = new T.MeshStandardMaterial({ color: '#c9ccd1', metalness: 1, roughness: 0.24, side: T.DoubleSide });
+    const u = { from: { value: 0 }, drawn: { value: 1 }, now: { value: 0 }, warm: { value: 0 }, live: { value: 1 }, hot: { value: new T.Color(HUE[id]) } };
+    const mat = new T.MeshStandardMaterial({ color: new T.Color(HUE[id]), metalness: 0.55, roughness: 0.3, side: T.DoubleSide });
     mat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float ph; varying float vPh;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPh = ph;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPh; uniform float from, drawn, now, warm, live; uniform vec3 hot;').replace('#include <emissivemap_fragment>', `if (fract(vPh - from + .00001) > drawn) discard;
-        float cool = fract(now - vPh); diffuseColor.rgb = mix(diffuseColor.rgb, hot * .95, warm); totalEmissiveRadiance += hot * (live * 2.4 * exp(-cool * 26.) + live * .35 * exp(-cool * 6.) + warm * .1);`);
+        float cool = fract(now - vPh); diffuseColor.rgb *= .22 + .78 * warm; totalEmissiveRadiance += hot * (live * 2.4 * exp(-cool * 26.) + live * .35 * exp(-cool * 6.) + .2 * warm);`);
     };
     const mesh = new T.Mesh(geo, mat); mesh.castShadow = true; mesh.frustumCulled = false;
-    const bead = new T.Mesh(new T.SphereGeometry(ball, 48, 32), new T.MeshStandardMaterial({ color: '#f1f1ef', metalness: 1, roughness: 0.13, envMapIntensity: 1.25 })); bead.castShadow = true;
-    const pads = at.map((x) => { const m = new T.Mesh(new T.PlaneGeometry(0.022, ball * 2.1), new T.MeshStandardMaterial({ color: '#d8d8d4', roughness: 0.6, emissive: NOW, emissiveIntensity: 0, transparent: true })); m.rotation.set(-Math.PI / 2, 0, -(x / 16) * TAU); m.position.set(ring * Math.sin((x / 16) * TAU), 0.002, -ring * Math.cos((x / 16) * TAU)); m.renderOrder = 3; this.scene.add(m); return m; });
-    const ripple = new T.Mesh(new T.RingGeometry(0.965, 1, 90), new T.MeshBasicMaterial({ color: '#fff3dc', transparent: true, depthWrite: false })); ripple.rotation.x = -Math.PI / 2; ripple.renderOrder = 3; this.scene.add(ripple);
+    const bead = new T.Mesh(new T.SphereGeometry(ball, 48, 32), new T.MeshPhysicalMaterial({ color: HUE[id], roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.08, emissive: HUE[id], emissiveIntensity: 0.28, envMapIntensity: 1.1 })); bead.castShadow = true;
+    const pads = at.map((x) => { const m = new T.Mesh(new T.PlaneGeometry(0.022, ball * 2.1), new T.MeshStandardMaterial({ color: HUE[id], roughness: 0.6, emissive: HUE[id], emissiveIntensity: 0, transparent: true })); m.rotation.set(-Math.PI / 2, 0, -(x / 16) * TAU); m.position.set(ring * Math.sin((x / 16) * TAU), 0.002, -ring * Math.cos((x / 16) * TAU)); m.renderOrder = 3; this.scene.add(m); return m; });
+    const ripple = new T.Mesh(new T.RingGeometry(0.965, 1, 90), new T.MeshBasicMaterial({ color: HUE[id], transparent: true, depthWrite: false })); ripple.rotation.x = -Math.PI / 2; ripple.renderOrder = 3; this.scene.add(ripple);
     this.all.add(mesh, bead);
     return { id, k, ring, ball, at, path, mesh, u, bead, pads, ripple, first: score.of[k].find((h) => h.t >= score.stages[1].from - 1e-6)!.t };
   }
@@ -94,7 +97,8 @@ class Crown implements Look {
     for (const r of this.runs) {
       const age = x - r.first, there = open ? 1 : age >= 0 ? 1 : 0, show = open ? (r.id === 'kick' ? 1 : stand) : ease((age + 0.3) / 0.16), p = r.path(now * 16);
       r.u.from.value = open ? 0 : (r.first % bar) / bar; r.u.drawn.value = open ? 1 : clamp(age / bar); r.u.now.value = now; r.u.live.value = there;
-      const about = score.stages.find((q) => q.of === r.id)!; r.u.warm.value = ease((x - about.from) / 0.2) * (1 - ease((x - about.to + 0.1) / 0.3));
+      // the scene's own drum in full colour, the others stand back
+      const was = score.before(s), full = (q: typeof s) => (!q.of || q.of === r.id ? 1 : 0.3); r.u.warm.value = lerp(full(was), full(s), ease((x - s.from) / 0.25));
       r.mesh.visible = there > 0 && stand > 0.01; r.mesh.scale.set(1, Math.max(0.001, stand), 1);
       r.bead.position.set(p.x, r.id === 'kick' ? p.y : r.ball + (p.y - r.ball) * stand, p.z); r.bead.scale.setScalar(Math.max(0.0001, show)); r.bead.visible = show > 0.001;
       for (const m of [r.mesh, r.bead]) { const c = m.userData.twin as T.Mesh; c.visible = m.visible; c.position.copy(m.position); c.scale.copy(m.scale); }
@@ -105,16 +109,22 @@ class Crown implements Look {
       if (r.id === 'kick') thump = Math.exp(-since / 0.09);
     }
     this.hand.rotation.set(-Math.PI / 2, -now * TAU, 0); const th = now * TAU, mid = 1.08; this.hand.position.set(mid * Math.sin(th), 0.004, -mid * Math.cos(th));
-    const az = T.MathUtils.degToRad(-8 + 16 * Math.sin((x / score.seconds) * TAU)), el = T.MathUtils.degToRad(33), d = 22.8 - 0.22 * thump, y = 0.34;
+    const az = T.MathUtils.degToRad(-8 + 16 * Math.sin((x / score.seconds) * TAU)), el = T.MathUtils.degToRad(33), c = s.card ? ease((x - s.from) / 0.6) : 0, d = (23.6 - 0.22 * thump) * (1 + 0.95 * c), y = 0.34;
     this.key.position.set(-3.2 + soft[0] * 0.7, 7.6, 2.6 + soft[1] * 0.7);
-    this.cam.position.set(d * Math.cos(el) * Math.sin(az), y + d * Math.sin(el), d * Math.cos(el) * Math.cos(az)); this.cam.lookAt(0, y, 0);
+    this.cam.position.set(d * Math.cos(el) * Math.sin(az), y + d * Math.sin(el), d * Math.cos(el) * Math.cos(az)); this.cam.lookAt(0, y - 0.14, 0);
+    // for the card it makes room: down and away, still turning
+    this.cam.rotateX(Math.atan((765 * c) / (H / 2) * Math.tan(T.MathUtils.degToRad(10))));
     return this.cam;
   }
   draw(t: number, samples = 1, fps = 30) {
-    this.lens.shoot(this.scene, t, samples, fps, (x, soft) => this.pose(x, soft), 0.42);
+    this.lens.shoot(this.scene, t, samples, fps, (x, soft) => this.pose(clamp(x / this.score.seconds, 0, 1 - 1e-6) * this.score.seconds, soft), 0.42); // the loop is a cut, from the card to the crown: no blur across it
     const g = this.front.getContext('2d')!, { score } = this, s = score.at(t); g.clearRect(0, 0, W, H);
-    lines(g, s, t, s.say ?? [], { x: 76, y: 330, size: 88, ink: INK, hot: NOW });
-    recipe(g, score, s, t, { y: 1350, ink: INK, hot: NOW });
+    // the beats are written round the disc: a number of the pattern is a place on it
+    const now = (t % this.bar) / this.bar; g.font = `600 30px ${SANS}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = INK;
+    if (!s.card) for (let n = 0; n < 16; n += 4) { const th = (n / 16) * TAU, p = new T.Vector3(2.16 * Math.sin(th), 0, -2.16 * Math.cos(th)).project(this.cam), since = (((now * 16 - n) % 16) + 16) % 16; g.globalAlpha = 0.5 + 0.5 * Math.exp(-since / 1.5); g.fillText(String(n + 1), ((p.x + 1) / 2) * W, ((1 - p.y) / 2) * H); }
+    g.globalAlpha = 1;
+    lines(g, s, t, s.say ?? [], { x: 76, y: 330, size: 88, ink: INK, hot: HUE[s.of ?? ''] ?? INK });
+    recipe(g, score, s, t, { y: 1358, ink: INK, hue: HUE });
   }
 }
 export const make = (score: Score, front: HTMLCanvasElement, gl: HTMLCanvasElement): Look => new Crown(score, front, gl);
