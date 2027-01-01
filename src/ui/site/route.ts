@@ -11,6 +11,8 @@ export type HowSection = (typeof HOW_SECTIONS)[number];
 export const APP_HASH = '#/app';
 /** the visuals alone in a window, for a projector or OBS (ui/Show.svelte) */
 export const SHOW_HASH = '#/show';
+/** the app, on one of its screens: the screen's name follows (help/screens.ts) */
+export const GO_HASH = '#/app/go/';
 /** the app, with the step-by-step guide to a new beat open: every part of the track from the style to the song */
 export const START_HASH = '#/app/new';
 /** the app, with the beat from the start page's pads as a new project; its code (lab/firstgrid.ts) follows */
@@ -70,7 +72,7 @@ export function parseRoute(hash: string, standalone = false, known?: readonly st
   if (hash.startsWith(SHARE_PREFIX)) return { name: 'shared', id: null, code: hash.slice(SHARE_PREFIX.length) };
   if (hash === '' || hash === '#') return standalone ? { name: 'app' } : { name: 'home' };
   const h = hash.replace(/^#\/?/, '');
-  if (h === 'app' || hash === START_HASH || hash === TRACK_HASH || hash.startsWith(BEAT_HASH) || hash.startsWith(SOUND_HASH) || hash.startsWith(TAKE_HASH) || hash.startsWith(REMIX_HASH) || hash.startsWith(LINK_HASH)) return { name: 'app' };
+  if (h === 'app' || hash === START_HASH || hash === TRACK_HASH || hash.startsWith(BEAT_HASH) || hash.startsWith(SOUND_HASH) || hash.startsWith(TAKE_HASH) || hash.startsWith(REMIX_HASH) || hash.startsWith(LINK_HASH) || hash.startsWith(GO_HASH)) return { name: 'app' };
   if (h === 'how' || h.startsWith('how/')) {
     const section = HOW_SECTIONS.find((s) => h === `how/${s}`);
     return section ? { name: 'how', section } : { name: 'how' };

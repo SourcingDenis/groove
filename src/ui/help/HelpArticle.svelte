@@ -2,12 +2,15 @@
   import { tl } from '../../i18n.svelte';
   import { DEVICE_DEFS, explained, formatParam, type ParamDef } from '../../devices';
   import type { ArticleMeta } from '../../help';
+  import { ARTICLE_SCREENS, SCREENS } from '../../help/screens';
   import { optionsOf } from '../../help/sets';
   import { labelOf } from '../../help/text';
   import type { ArticleText } from '../../help/types';
   import { START_HASH } from '../site/route';
   import HelpArt from './HelpArt.svelte';
   import HelpText from './HelpText.svelte';
+  import { screenHref } from './screenHref';
+  import { openScreen } from './state.svelte';
 
   interface Props { meta: ArticleMeta; article: ArticleText; go: (e: MouseEvent, id: string) => void }
   let { meta, article, go }: Props = $props();
@@ -39,6 +42,11 @@
   <h1 tabindex="-1">{article.title}</h1>
   <p class="lead">{article.summary}</p>
   {#if meta.id === 'first-beat' || meta.id === 'guide'}<a class="begin" href={START_HASH}>{tl('Make it step by step')} →</a>{/if}
+
+  <nav class="open" aria-label={tl('Open in Groove')}>
+    <span>{tl('Open in Groove')}</span>
+    {#each ARTICLE_SCREENS[meta.id as keyof typeof ARTICLE_SCREENS] as s (s)}<a href={screenHref(s)} onclick={(e) => openScreen(e, s)}>{tl(SCREENS[s])} →</a>{/each}
+  </nav>
 
   <dl class="ways">
     {@render way(tl('Computer'), meta.where, tl('Only on a phone or tablet'))}
@@ -100,6 +108,11 @@
   .lead { font-size: var(--fs-value); color: var(--text-2); }
 
   .begin { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--s-4); font-weight: 600; color: var(--on-text); background: var(--on); border-radius: 6px; text-decoration: none; }
+
+  .open { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: var(--fs-body); }
+  .open span { color: var(--text-2); margin-right: 4px; }
+  .open a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--s-4); font-weight: 600; color: var(--text-1); background: var(--surface-3); border-radius: 6px; text-decoration: none; }
+  .open a:hover { background: var(--on); color: var(--on-text); }
 
   .ways { display: grid; gap: 4px var(--s-4); padding: var(--s-4); background: var(--surface-1); border-radius: 8px; font-size: var(--fs-body); }
   .ways dt { color: var(--text-2); }

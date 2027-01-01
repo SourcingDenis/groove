@@ -1,6 +1,7 @@
 <script lang="ts">
   import { help } from './help/state.svelte';
-  import { APP_HASH, BEAT_HASH, LINK_HASH, REMIX_HASH, SOUND_HASH, START_HASH, TAKE_HASH, TRACK_HASH } from './site/route';
+  import { APP_HASH, BEAT_HASH, GO_HASH, LINK_HASH, MAKE_HASH, REMIX_HASH, SOUND_HASH, START_HASH, TAKE_HASH, TRACK_HASH } from './site/route';
+  import { isScreen, type ScreenId } from '../help/screens';
   import { clearMade, loadMade } from './site/made';
   import { decodeGrid } from '../lab/firstgrid';
   import { firstBeatProject } from '../lab/firstbeat';
@@ -846,6 +847,7 @@
         return;
       }
       if (madeThere()) return openFirstBeat(library.firstRun);
+      if (location.hash.startsWith(GO_HASH)) return arrive();
       // nothing saved here before: ask what to start with (the library knows only now)
       if (welcome === 'wait') welcome = first ? 'show' : null;
     });
@@ -945,6 +947,55 @@
       remixFailed = 'offline';
     } finally { remixing = false; }
   }
+
+  /** From an article of the knowledge base to the screen it tells about. */
+  async function showScreen(id: ScreenId) {
+    sheet = null; genFor = null; palette = false; visuals = false;
+    if (id === 'make' || id === 'beats') { location.hash = id === 'make' ? MAKE_HASH : '#/b'; return; }
+    if (id === 'settings') { sheet = 'settings'; return; }
+    if (id === 'projects') { if (!home) showProjects(); return; }
+    // without accounts sharing acts at once: show the menu it is in, and leave the press to the reader
+    if (id === 'share' && !ACCOUNTS) id = 'export';
+    // everything else is inside a project, and out of the guide
+    guide = null;
+    if (home) showProject();
+    await tick();
+    if (id === 'history') sheet = 'history';
+    else if (id === 'release') sheet = 'release';
+    else if (id === 'share') shareTheBeat();
+    else if (id === 'generate') {
+      const t = canGenerate(gridTrack) ? gridTrack : project.tracks.findIndex((_, i) => canGenerate(i));
+      if (t < 0) return;
+      if (desktop) generateFor(t); else shell?.write(t, project.current);
+    } else if (id === 'develop') develop(gridTrack);
+    else if (!desktop) {
+      if (id === 'find' || id === 'rack') notify(tl('Only on a computer'));
+      else if (id === 'clips') shell?.home();
+      else if (id === 'song') shell?.showSong();
+      else if (id === 'mix' || id === 'pads') shell?.showPlace(id);
+      else if (id === 'export') shell?.goPage('share');
+      else if (id === 'notes') shell?.write(gridTrack, project.current, false);
+      else if (id === 'sound') shell?.sound(gridTrack);
+      // the devices and the tools are on the full sound page
+      else if (id === 'effects' || id === 'create') { pickTrack(gridTrack); soundTab.at = id; shell?.goPage('sound'); }
+      else shell?.goPage(id);
+    } else if (id === 'find') palette = true;
+    else if (id === 'visuals') showVisuals();
+    else if (id === 'notes') openNotes(gridTrack, project.current);
+    else if (id === 'sound' || id === 'effects' || id === 'create') { openSound(id); }
+    // the export menu opens by its own button
+    else if (id === 'export') document.querySelector<HTMLButtonElement>(`button[aria-haspopup][aria-label="${tl('Export')}"]`)?.click();
+    else { section = id === 'clips' ? 'create' : id === 'song' ? 'arrange' : id === 'pads' ? 'perform' : id; }
+    window.scrollTo(0, 0);
+  }
+  /** `#/app/go/<screen>`: a link from the knowledge base on the site. */
+  async function arrive() {
+    const id = location.hash.slice(GO_HASH.length);
+    history.replaceState(null, '', location.pathname + location.search + APP_HASH);
+    welcome = null;
+    if (isScreen(id)) await showScreen(id);
+  }
+  onMount(() => { help.show = (id) => void showScreen(id); return () => { help.show = undefined; }; });
 
   /** `#/app/new` asks for the guide, once: a reload or Back must not start another beat. */
   function toStart(): boolean {
@@ -1192,7 +1243,7 @@
   const playingPattern = $derived(playing ? pos.pattern : -1);
 </script>
 
-<svelte:window onhashchange={() => { if (!libraryReady) return; if (toStart()) openGuide(true); else if (madeThere()) void openFirstBeat(); }} onkeydowncapture={onKey} onkeyupcapture={onKeyUp} onblur={() => { performer.upAll(); held.clear(); }} />
+<svelte:window onhashchange={() => { if (!libraryReady) return; if (toStart()) openGuide(true); else if (madeThere()) void openFirstBeat(); else if (location.hash.startsWith(GO_HASH)) void arrive(); }} onkeydowncapture={onKey} onkeyupcapture={onKeyUp} onblur={() => { performer.upAll(); held.clear(); }} />
 
 {#snippet clipsPane()}
     <SessionView {project} {store} {engine} {pos} {playing} onEdit={openNotes} onSelect={editClip} selTrack={gridTrack} />

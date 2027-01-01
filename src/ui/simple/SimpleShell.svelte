@@ -420,9 +420,16 @@
     if (c) generate(c, p.project.current);
   }
   /** The generator on an empty clip of a track (asked for from a suggestion). */
-  export function write(track: number, scene: number) {
+  export function write(track: number, scene: number, generating = true) {
     const c = cols.find((x) => x.tracks.includes(track));
-    if (c) generate(c, scene);
+    if (!c) return;
+    if (generating) generate(c, scene);
+    else openClip(c, scene);
+  }
+  /** The sound of a track (asked for from the knowledge base). */
+  export function sound(track: number) {
+    const c = cols.find((x) => x.tracks.includes(track));
+    if (c) openSound(c);
   }
   /** the slot already has notes: its bar develops them instead of generating */
   const written = (c: Column, scene: number) => c.tracks.some((t) => holdsNotes(p.project.patterns[scene], t));

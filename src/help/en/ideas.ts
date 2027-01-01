@@ -196,4 +196,41 @@ export const ideas = {
       ),
     ],
   },
+
+  muse: {
+    title: 'Muse: where can this phrase go',
+    summary: 'Take one phrase, hear six places it could go, keep what moves you and grow it further.',
+    keywords: 'muse variations branches develop melody idea tree path surprise hum inspiration writer block',
+    blocks: [
+      p('[[Muse]] is for the moment when you have one good line and do not know what comes next. It shows six **branches** of the phrase. Listen to them, pick one, and it grows six branches of its own.'),
+      h('Start with a phrase'),
+      table(
+        ['[[Surprise me]]', 'A new line. Choose the instrument (melody, bass, chords or bell), the mood and 1, 2 or 4 bars first.'],
+        ['[[Hum it]]', 'Sing the line into the microphone, one note at a time. It is put into the key of the project.'],
+        ['[[From a clip of this project]]', 'A clip you already have.'],
+        ['[[From your ideas]]', 'A random line kept in [Ideas](ideas).'],
+      ),
+      h('Grow it'),
+      steps(
+        'Tap a card to hear it. Under the picture it says how it differs from the phrase it grew from.',
+        'Set how far the branches go: [[Nearby]], [[Turned around]] or [[Far out]].',
+        'Press [[Grow from this]] on the one you like. The path above remembers where you came from: tap an earlier step to go back.',
+        'None of the six? [[More like this]] rolls new ones.',
+        'Put ♥ on a card to keep it in [[Kept for now]] while you look further.',
+      ),
+      p('[[Hear it with the other parts]] plays the phrase over the rest of the scene. Switch it off to hear the line alone.'),
+      h('Take it out'),
+      table(
+        ['[[Into a new clip]]', 'The phrase goes into a free slot. Your notes are not written over.'],
+        ['[[Path into scenes]]', 'Every step of the path gets a scene of its own, in order. That is a ready story for the [arrangement](arrangement).'],
+        ['[[To Ideas]]', 'Saves it with its sound in [Ideas](ideas).'],
+        ['[[Start over]]', 'A clean page.'],
+      ),
+      tip('[[Kept for now]] and the path are not saved with the project. Send what you want to keep to a clip or to Ideas.'),
+      fix(
+        ['[[No notes heard. Sing closer to the microphone, one note at a time.]]', 'Sing or hum single notes with short breaks between them, in a quiet room.'],
+        ['[[No scene has an empty slot for it: delete a clip first.]]', 'Free a slot on this track, then send the phrase again.'],
+      ),
+    ],
+  },
 };
