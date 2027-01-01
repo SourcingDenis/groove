@@ -12,9 +12,9 @@ export const reel: Reel = ideaReel('house');
 
 const TAU = Math.PI * 2, INK = '#ecebe6';
 /** a drum's own colour: its ball, its wire and its numbers */
-export const HUE: Record<string, string> = { kick: '#ff3d1f', snare: '#f27dff', clap: '#f27dff', rim: '#5fe3ff', hat: '#ffc42e', open: '#2fd69a', ride: '#f6e7bd', shaker: '#b4e04c', tom: '#ff9650', conga: '#ff9650', cowbell: '#cdb8ff', bass: '#4a82ff' };
+export const HUE: Record<string, string> = { kick: '#ff3d1f', snare: '#f27dff', clap: '#f27dff', rim: '#5fe3ff', hat: '#ffc42e', open: '#2fd69a', ride: '#f6e7bd', shaker: '#b4e04c', tom: '#ff9650', conga: '#ff9650', cowbell: '#cdb8ff', bass: '#4a82ff', guitar: '#2fd69a' };
 /** ball and wire, in the order the drums stand from the middle out */
-const SIZE: Record<string, [number, number]> = { snare: [0.115, 0.0135], clap: [0.115, 0.0135], rim: [0.09, 0.0125], kick: [0.215, 0.024], tom: [0.14, 0.016], bass: [0.115, 0.0125], conga: [0.1, 0.0115], cowbell: [0.085, 0.0105], open: [0.078, 0.0095], ride: [0.066, 0.009], shaker: [0.056, 0.0075], hat: [0.06, 0.0075] };
+const SIZE: Record<string, [number, number]> = { snare: [0.115, 0.0135], clap: [0.115, 0.0135], rim: [0.09, 0.0125], kick: [0.215, 0.024], tom: [0.14, 0.016], bass: [0.115, 0.0125], guitar: [0.11, 0.0125], conga: [0.1, 0.0115], cowbell: [0.085, 0.0105], open: [0.078, 0.0095], ride: [0.066, 0.009], shaker: [0.056, 0.0075], hat: [0.06, 0.0075] };
 /** a ring for every drum, so that no two balls touch */
 function rings(ids: string[]) {
   const row = Object.keys(SIZE).filter((id) => ids.includes(id)), from = 0.46, to = 1.72, need = row.slice(1).reduce((n, id, i) => n + SIZE[id][0] + SIZE[row[i]][0], 0), k = Math.min(1, (to - from) / (need * 1.08)), air = row.length > 1 ? (to - from - need * k) / (row.length - 1) : 0;

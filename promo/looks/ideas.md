@@ -177,17 +177,18 @@ Bass: 1 F1, 7 F1, 11 Ab1, 14 F1
 
 ### 12. Reggae
 
-`reggae`, 74 BPM, swing 60%, 25.9 с
+`reggae`, 148 BPM, swing 62% on eighths, 25.9 с
 
-**Мысль.** На единице нет никого: кик и рим взлетают вместе и падают один раз, на третьей доле.
+**Мысль.** На единице кик в самой верхней точке: все молчат, он висит, а на третьей доле падает.
 
-**На экране.** Nothing lands on the 1. / Kick. One hit, on beat three. / Rim. Same moment, same jump. / Hat. Only between the beats. / Bass. Comes in after the gap. / They drop the one. So it’s a one drop.
+**На экране.** On the 1, the kick is up in the air. / Kick. Falls once a bar, on beat three. / Rim. Falls with it. Same jump. / Hat. Every eighth except the first. / Guitar. Chops on beats two and four. / Bass. Comes in with the guitar. / Nobody plays the 1. That’s one drop.
 
 ```
 Kick: 9
 Rim: 9
-Hat: 3 7 11 15
-Bass: 3 A1, 6 C2, 7 D2, 11 E2, 14 C2
+Hat: 3 5 7 9 11 13 15
+Guitar: 5 Am/G, 13 Am/G
+Bass: 5 A1/G1, 7 C2/B1, 9 E2/D2, 15 D2/E2
 ```
 
 ### 13. Minimal

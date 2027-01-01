@@ -8,7 +8,7 @@ export const SR = 44100;
 const TAIL = 1.6;
 /** level in dB, where it stands, how much of the room it gets */
 const SEAT: Record<Voice, [number, number, number]> = {
-  kick: [-4, 0, 0.02], snare: [-8, 0, 0.2], clap: [-8, 0.06, 0.28], rim: [-9, -0.3, 0.24], hat: [-16, 0.18, 0.05], open: [-16, -0.16, 0.1], ride: [-18, 0.3, 0.08], shaker: [-18, -0.34, 0.08], tom: [-8, -0.12, 0.2], conga: [-11, 0.3, 0.2], cowbell: [-18, 0.34, 0.16], bass: [-9, 0, 0.03],
+  kick: [-4, 0, 0.02], snare: [-8, 0, 0.2], clap: [-8, 0.06, 0.28], rim: [-9, -0.3, 0.24], hat: [-16, 0.18, 0.05], open: [-16, -0.16, 0.1], ride: [-18, 0.3, 0.08], shaker: [-18, -0.34, 0.08], tom: [-8, -0.12, 0.2], conga: [-11, 0.3, 0.2], cowbell: [-18, 0.34, 0.16], bass: [-9, 0, 0.03], guitar: [-10, 0.24, 0.16],
 };
 
 function room(ctx: BaseAudioContext) {
@@ -31,6 +31,18 @@ function bass(ctx: BaseAudioContext, h: Hit, out: AudioNode) {
   }
 }
 
+/** a chop: the strings struck from the top down and stopped at once by the hand, through a small amp */
+function chop(ctx: BaseAudioContext, h: Hit, out: AudioNode) {
+  const n = Math.round(0.26 * SR), b = ctx.createBuffer(1, n, SR), x = b.getChannelData(0), held = Math.min(0.11, h.len * 0.8);
+  [...h.notes].sort((a, c) => c - a).forEach((midi, i) => {
+    const f = 440 * 2 ** ((midi - 69) / 12), at = Math.round(i * 0.0045 * SR);
+    for (let k = 1; k * f < 6500; k++) { const lvl = (Math.abs(Math.sin(Math.PI * k * 0.16)) / k ** 0.8) * 0.3, w = (2 * Math.PI * k * f * (1 + 0.00012 * k * k)) / SR, q = 5 + 1.5 * k; for (let j = at; j < n; j++) { const t = (j - at) / SR; x[j] += lvl * Math.sin(w * (j - at)) * Math.exp(-t * q) * Math.min(1, t / 0.0012) * (t < held ? 1 : Math.exp(-(t - held) / 0.016)); } }
+  });
+  let seed = 11; for (let j = 0; j < 0.012 * SR; j++) x[j] += ((((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 2 ** 31) - 1) * 0.16) * Math.exp((-j / SR) * 420);
+  for (let j = 0; j < n; j++) x[j] = Math.tanh(x[j] * 1.5) * 0.8;
+  const src = ctx.createBufferSource(), hp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter(), g = ctx.createGain(); src.buffer = b; hp.type = 'highpass'; hp.frequency.value = 330; lp.type = 'lowpass'; lp.frequency.value = 4200; g.gain.value = h.vel; src.connect(hp); hp.connect(lp); lp.connect(g); g.connect(out); src.start(h.t);
+}
+
 /** The whole reel. Played round and round it has no seam. */
 export async function render(score: Score): Promise<AudioBuffer> {
   const ctx = new OfflineAudioContext(2, Math.ceil((score.seconds + TAIL) * SR), SR);
@@ -39,7 +51,7 @@ export async function render(score: Score): Promise<AudioBuffer> {
   const strips = new Map<Voice, GainNode>();
   const strip = (id: Voice) => {
     let g = strips.get(id);
-    if (!g) { const [db, pan, send] = SEAT[id], p = ctx.createStereoPanner(), s = ctx.createGain(); g = ctx.createGain(); g.gain.value = 10 ** (db / 20); p.pan.value = pan; s.gain.value = send * 6; g.connect(p); p.connect(out); p.connect(s); s.connect(low); strips.set(id, g); }
+    if (!g) { const [db, pan, send] = SEAT[id], p = ctx.createStereoPanner(), s = ctx.createGain(); g = ctx.createGain(); g.gain.value = 10 ** ((db + (score.reel.beat.level?.[id] ?? 0)) / 20); p.pan.value = pan; s.gain.value = send * 6; g.connect(p); p.connect(out); p.connect(s); s.connect(low); strips.set(id, g); }
     return g;
   };
   // the kick makes room for itself
@@ -49,6 +61,7 @@ export async function render(score: Score): Promise<AudioBuffer> {
   let ringing: GainNode | null = null;
   for (const h of score.hits) {
     if (h.voice === 'bass') { bass(ctx, h, duck); continue; }
+    if (h.voice === 'guitar') { chop(ctx, h, strip('guitar')); continue; }
     const d = DRUMS[h.voice as DrumId] as { kind: 'kick' | 'snare' | 'hat'; preset?: string }, cfg = getPreset(d.kind, d.preset ?? h.kit).config as DrumCfg;
     const layer = velLayer(h.vel), take = (takes[h.voice] = (takes[h.voice] ?? -1) + 1) % takesOf(cfg), key = `${h.voice}|${h.kit}|${layer}|${take}`;
     let buf = made.get(key);

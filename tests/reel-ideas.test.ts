@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { HUE } from '../promo/looks/crown';
 import { ideaReel, IDEAS } from '../promo/looks/ideas';
 import { Score } from '../promo/looks/score';
-import { card, NAME, steps } from '../promo/looks/type';
+import { card, NAME, steps, under } from '../promo/looks/type';
 
 const scores = new Map(IDEAS.map((x) => [x.id, new Score(ideaReel(x.id))]));
 const at = (id: string, part: string) => steps(scores.get(id)!, part);
@@ -46,7 +46,9 @@ describe('the fifty ideas', () => {
   });
   it('say what is so: one jump', () => {
     for (const [id, p] of [['dubstep', 'snare'], ['reggae', 'kick'], ['reggae', 'rim'], ['minimal', 'rim'], ['ballroom', 'open']] as const) expect(gaps(id, p)).toEqual([16]);
-    expect(parts('reggae').flatMap((p) => at('reggae', p))).not.toContain(1);
+    // the kick is half way through its jump, at the top of it, on the 1, where nobody plays
+    expect(parts('reggae').flatMap((p) => at('reggae', p))).not.toContain(1); expect([at('reggae', 'kick'), at('reggae', 'rim'), at('reggae', 'hat'), at('reggae', 'guitar')]).toEqual([[9], [9], [3, 5, 7, 9, 11, 13, 15], [5, 13]]); expect(at('reggae', 'bass')[0]).toBe(at('reggae', 'guitar')[0]);
+    expect([...under(scores.get('reggae')!, 'guitar').values()]).toEqual(['Am/G', 'Am/G']); expect(scores.get('reggae')!.bar('hat').map((h) => +h.at.toFixed(2))).toEqual([2.48, 4, 6.48, 8, 10.48, 12, 14.48]);
     expect(at('ballroom', 'open')).toEqual([13]); expect(gaps('ballroom', 'rim')).toEqual([3, 3, 4, 3, 3]); expect(meet('ballroom', 'bass', 'rim')).toEqual(at('ballroom', 'bass'));
     expect(new Set(parts('snap').flatMap((p) => at('snap', p))).size).toBe(6);
     expect(gaps('pop-80s', 'tom')).toEqual([1, 1, 1, 13]); expect(at('pop-80s', 'kick')).toEqual([1, 9, 11]);

@@ -7,14 +7,14 @@ const here = import.meta.dirname, out = path.resolve(here, '../out');
 const server = await createServer({ configFile: false, root: path.resolve(here, '../..'), server: { middlewareMode: true, hmr: false }, optimizeDeps: { noDiscovery: true }, appType: 'custom', logLevel: 'error' });
 try {
   const load = (f) => server.ssrLoadModule(`/promo/looks/${f}`);
-  const [{ IDEAS, ideaReel }, { Score }, { NAME, steps, under }, { HUE }] = await Promise.all(['ideas.ts', 'score.ts', 'type.ts', 'crown.ts'].map(load));
+  const [{ IDEAS, ideaReel }, { Score }, { feel, NAME, steps, under }, { HUE }] = await Promise.all(['ideas.ts', 'score.ts', 'type.ts', 'crown.ts'].map(load));
   const all = IDEAS.map((x, i) => {
-    const score = new Score(ideaReel(x.id)), { bpm, mpc, late = {} } = x.beat;
+    const score = new Score(ideaReel(x.id)), { bpm, late = {} } = x.beat;
     const rows = Object.keys(x.beat.rows).map((id) => { const note = under(score, id); return { name: NAME[id], hue: HUE[id], late: late[id] ?? 0, steps: steps(score, id).map((n) => ({ n, note: note?.get(n) ?? '', soft: Math.max(...score.bar(id).filter((h) => h.n === n).map((h) => h.vel)) < 0.31 })) }; });
-    const time = `${bpm} BPM, ${mpc > 50 ? `swing ${mpc}%` : 'straight'}`, plain = (w) => w.join(' ').replace(/\*/g, '');
-    const line = (r) => `${r.name}${r.late ? ` (${r.late} ms late)` : ''}: ${r.steps.map((s) => (r.name === 'Bass' ? `${s.n} ${s.note}` : s.soft ? `(${s.n})` : s.note ? `${s.n}${s.note}` : s.n)).join(r.name === 'Bass' ? ', ' : ' ')}`;
+    const time = `${bpm} BPM, ${feel(x.beat)}`, plain = (w) => w.join(' ').replace(/\*/g, '');
+    const tuned = (r) => r.name === 'Bass' || r.name === 'Guitar', line = (r) => `${r.name}${r.late ? ` (${r.late} ms late)` : ''}: ${r.steps.map((s) => (tuned(r) ? `${s.n} ${s.note}` : s.soft ? `(${s.n})` : s.note ? `${s.n}${s.note}` : s.n)).join(tuned(r) ? ', ' : ' ')}`;
     const pattern = rows.map(line), quiet = pattern.some((l) => l.includes('(') && !l.includes('ms late'));
-    const caption = [plain(x.say[0]), '', `${x.name}, ${time}`, ...pattern, '', `16 steps to a bar, the beats are 1, 5, 9 and 13.${quiet ? ' Numbers in brackets are played quietly.' : ''}`, 'Save it for your next beat. You can program it in the browser: groovebox.online', '', `#${x.name.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]/g, '')} #drumpattern #beatmaking #musicproduction`].join('\n');
+    const caption = [plain(x.say[0]), '', `${x.name}, ${time}`, ...pattern, '', `16 steps to a bar, the beats are 1, 5, 9 and 13.${quiet ? ' Numbers in brackets are played quietly.' : ''}${pattern.some((l) => l.includes('/')) ? ' Two notes at one number: the first bar and the second.' : ''}`, 'Save it for your next beat. You can program it in the browser: groovebox.online', '', `#${x.name.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]/g, '')} #drumpattern #beatmaking #musicproduction`].join('\n');
     return { no: i + 1, id: x.id, name: x.name, group: x.group, why: x.why, time, seconds: +score.seconds.toFixed(1), say: x.say.map(plain), rows, pattern, caption };
   });
   const md = ['# 50 идей для короны', '', 'Собрано из `ideas.ts` командой `node promo/looks/list.mjs`, руками не править. Собрать рилс: `node promo/looks/make.mjs salsa --samples 10`.', '', 'Мысль рилса всегда видна по форме: чем дольше инструмент молчит, тем выше прыгает его шар. Всё, что тексты говорят о паттерне, проверяет `tests/reel-ideas.test.ts`.'];

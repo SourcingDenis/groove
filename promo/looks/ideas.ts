@@ -9,7 +9,7 @@ type Words = [string, string];
 export interface Idea { id: string; name: string; group: string; /** the thought, for us */ why: string; beat: Beat; say: Words[] }
 
 const G = { kick: 'Форма кика', air: 'Один прыжок', meet: 'Кто с кем встречается', count: 'Счёт и симметрия', dance: 'Клаве и танцы', time: 'Время и громкость' };
-const idea = (id: string, name: string, group: keyof typeof G, bpm: number, mpc: number, kit: Beat['kit'], rows: Beat['rows'], why: string, say: Words[], late?: Beat['late']): Idea => ({ id, name, group: G[group], why, say, beat: { bpm, mpc, kit, rows, ...(late ? { late } : {}) } });
+const idea = (id: string, name: string, group: keyof typeof G, bpm: number, mpc: number, kit: Beat['kit'], rows: Beat['rows'], why: string, say: Words[], late?: Beat['late'], more: Partial<Beat> = {}): Idea => ({ id, name, group: G[group], why, say, beat: { bpm, mpc, kit, rows, ...(late ? { late } : {}), ...more } });
 
 export const IDEAS: Idea[] = [
   // --- the shape of the kick
@@ -59,10 +59,10 @@ export const IDEAS: Idea[] = [
     { kick: 'X.....x.........', snare: '........X.......', hat: 'x..x..x.x..x..x.', bass: '0:F1*5 6:F1*2 10:Ab1*2 13:F1*2' },
     'Один снейр на такт: он летит все 16 шагов, выше всех. Отсюда тяжесть half-time',
     [['One snare.', 'It flies the whole bar.'], ['*Kick.* Two hits,', 'then a long wait.'], ['*Snare.* Only on 9.', '16 steps in the air.'], ['*Hat.* 3, 3, 2.', 'Twice.'], ['*Bass.* Long notes,', 'low and slow.'], ['140 BPM that feels', 'like 70.']]),
-  idea('reggae', 'Reggae', 'air', 74, 60, 'lofix',
-    { kick: '........X.......', rim: '........X.......', hat: '..x...x...x...x.', bass: '2:A1*2 5:C2*1 6:D2*2 10:E2*2 13:C2*2' },
-    'На единице нет никого: кик и рим взлетают вместе и падают один раз, на третьей доле',
-    [['Nothing lands', 'on the 1.'], ['*Kick.* One hit,', 'on beat three.'], ['*Rim.* Same moment,', 'same jump.'], ['*Hat.* Only between', 'the beats.'], ['*Bass.* Comes in', 'after the gap.'], ['They drop the one.', 'So it’s a one drop.']]),
+  idea('reggae', 'Reggae', 'air', 148, 62, 'lofix',
+    { kick: '........X.......', rim: '........X.......', hat: '..o.x.o.X.o.x.x.', guitar: '4:C4+E4+A4*1 12:C4+E4+A4*1 20:B3+D4+G4*1 28:B3+D4+G4*1', bass: '4:A1*2 6:C2*2 8:E2*4 14:D2*1 20:G1*2 22:B1*2 24:D2*4 30:E2*1' },
+    'На единице кик в самой верхней точке: все молчат, он висит, а на третьей доле падает',
+    [['On the 1, the kick', 'is up in the air.'], ['*Kick.* Falls once a bar,', 'on beat three.'], ['*Rim.* Falls with it.', 'Same jump.'], ['*Hat.* Every eighth', 'except the first.'], ['*Guitar.* Chops on beats', 'two and four.'], ['*Bass.* Comes in', 'with the guitar.'], ['Nobody plays the 1.', 'That’s one drop.']], undefined, { eighths: true, level: { rim: 4, hat: 4, guitar: -2 } }),
   idea('minimal', 'Minimal', 'air', 127, 50, 'techx',
     { kick: 'X...X...X...X...', hat: '..o...o...o...o.', bass: '6:D2*1 14:D2*1', rim: '...........X....' },
     'Один щелчок на такт держит внимание: ты ждёшь его весь круг',
@@ -227,11 +227,11 @@ export const IDEAS: Idea[] = [
 
 /**
  * An idea as a reel: everything, a drum more each scene, everything, and the card. A scene is a bar, two when the bars are too short to read in;
- * the card stands for more than three seconds.
+ * the card stands for more than three seconds. A beat of two bars is always heard whole.
  */
 export function ideaReel(id: string): Reel {
   const it = IDEAS.find((x) => x.id === id); if (!it) throw new Error(`no such idea: ${id}`);
-  const parts = Object.keys(it.beat.rows).map((v) => ({ id: v, voices: [v as 'kick'] })), bar = 240 / it.beat.bpm, bars = bar < 1.55 ? 2 : 1, last = it.say.length - 1;
-  const scenes: Scene[] = [{ bars, say: it.say[0] }, ...parts.map((p, i) => ({ bars, say: it.say[i + 1], of: p.id, play: parts.slice(0, i + 1).map((x) => x.id) })), { bars, say: it.say[last] }, { bars: Math.max(1, Math.ceil(3.3 / bar)), card: true }];
+  const parts = Object.keys(it.beat.rows).map((v) => ({ id: v, voices: [v as 'kick'] })), bar = 240 / it.beat.bpm, two = Object.values(it.beat.rows).some((r) => /(^| )(1[6-9]|2\d|3[01]):/.test(r)), bars = two || bar < 1.55 ? 2 : 1, last = it.say.length - 1;
+  const scenes: Scene[] = [{ bars, say: it.say[0] }, ...parts.map((p, i) => ({ bars, say: it.say[i + 1], of: p.id, play: parts.slice(0, i + 1).map((x) => x.id) })), { bars, say: it.say[last] }, { bars: two ? 2 * Math.ceil(3.1 / (2 * bar)) : Math.max(1, Math.ceil(3.3 / bar)), card: true }];
   return { id: it.id, name: it.name, parts, beat: it.beat, scenes };
 }

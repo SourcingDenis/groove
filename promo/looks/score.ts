@@ -6,18 +6,24 @@ import { parseLine, parseRow, type DrumId } from '../../src/beats/beat.ts';
 import { RATCHET_DECAY } from '../../src/engine/sequencer.ts';
 
 export type Kit = '808x' | '909x' | 'techx' | 'lofix';
-export type Voice = DrumId | 'bass';
+export type Voice = DrumId | 'bass' | 'guitar';
+/** they play notes, written `step:note*length` */
+export const TUNED: Voice[] = ['bass', 'guitar'];
 /** one thing that moves, and the drums that move it */
 export interface Part { id: string; voices: Voice[] }
 export interface Beat {
   bpm: number;
   /** swing as an MPC counts it: 50 straight, 66 a triplet */
   mpc?: number;
+  /** it is the eighths that swing, as in reggae, and not the sixteenths */
+  eighths?: boolean;
   kit: Kit;
-  /** rows of the library's format, 16 or 32 steps; the bass as `step:note*length` */
+  /** rows of the library's format, 16 or 32 steps; a bass and a guitar as `step:note*length`, a chord as `step:C4+E4+A4*1` */
   rows: Partial<Record<Voice, string>>;
   /** ms behind the grid, below 0 ahead of it */
   late?: Partial<Record<Voice, number>>;
+  /** dB louder or quieter than they usually stand in the mix */
+  level?: Partial<Record<Voice, number>>;
 }
 export interface Scene {
   bars: number;
@@ -41,6 +47,8 @@ export interface Hit { t: number; vel: number; voice: Voice; part: number; notes
 export interface Stage extends Scene { index: number; from: number; to: number; on: boolean[]; now: Beat; step: number }
 
 const mod = (a: number, b: number) => ((a % b) + b) % b;
+/** steps the swing holds a step back */
+const held = (n: number, { mpc = 50, eighths }: Beat) => { const k = (mpc - 50) / 50; return eighths ? [0, k, 2 * k, k][n % 4] : n % 2 ? k : 0; };
 
 export class Score {
   readonly stages: Stage[] = [];
@@ -59,12 +67,12 @@ export class Score {
       reel.parts.forEach((part, k) => on[k] && part.voices.forEach((voice) => {
         const text = now.rows[voice];
         if (!text) return;
-        const cells = voice === 'bass' ? this.line(text) : this.row(text, `${reel.id}/${index}/${voice}`);
+        const cells = TUNED.includes(voice) ? this.line(text) : this.row(text, `${reel.id}/${index}/${voice}`);
         for (let n = bar * 16; n < (bar + s.bars) * 16; n++) {
           const c = cells[n % cells.length], own = n - bar * 16;
           if (!c || (s.stop && own >= s.bars * 16 - 4)) continue;
           for (let r = 0; r < c.ratchet; r++) {
-            const t = from + (own + r / c.ratchet + (n % 2 ? ((now.mpc ?? 50) - 50) / 50 : 0)) * step + (now.late?.[voice] ?? 0) / 1000;
+            const t = from + (own + r / c.ratchet + held(n, now)) * step + (now.late?.[voice] ?? 0) / 1000;
             this.hits.push({ t, vel: c.vel * RATCHET_DECAY ** r, voice, part: k, notes: c.notes, len: c.len * step, kit: now.kit, n: 0 });
           }
         }
@@ -90,10 +98,10 @@ export class Score {
   }
   /** one bar of a part, a landing at a time: its step from 1, its place in steps with the swing, the roll and the lateness in it, how loud */
   bar(id: string): { n: number; at: number; vel: number; roll: number }[] {
-    const { beat, parts } = this.reel, swing = ((beat.mpc ?? 50) - 50) / 50, step = 15 / beat.bpm;
+    const { beat, parts } = this.reel, step = 15 / beat.bpm;
     return parts[this.part(id)].voices.flatMap((v) => {
       const text = beat.rows[v]; if (!text) return [];
-      return (v === 'bass' ? this.line(text) : this.row(text, v)).slice(0, 16).flatMap((c, n) => (c ? Array.from({ length: c.ratchet }, (_, r) => ({ n: n + 1, at: mod(n + r / c.ratchet + (n % 2 ? swing : 0) + (beat.late?.[v] ?? 0) / 1000 / step, 16), vel: c.vel * RATCHET_DECAY ** r, roll: c.ratchet })) : []));
+      return (TUNED.includes(v) ? this.line(text) : this.row(text, v)).slice(0, 16).flatMap((c, n) => (c ? Array.from({ length: c.ratchet }, (_, r) => ({ n: n + 1, at: mod(n + r / c.ratchet + held(n, beat) + (beat.late?.[v] ?? 0) / 1000 / step, 16), vel: c.vel * RATCHET_DECAY ** r, roll: c.ratchet })) : []));
     }).sort((a, b) => a.at - b.at);
   }
   at(t: number): Stage { const x = mod(t, this.seconds); return this.stages.find((s) => x < s.to) ?? this.stages[this.stages.length - 1]; }
