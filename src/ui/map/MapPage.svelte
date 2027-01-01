@@ -8,9 +8,10 @@
   import { roadsOf } from '../../map';
   import type { Project } from '../../model';
   import { neighbours } from '../../neighbours';
-  import { placeAt } from '../../place';
+  import { placeAt, placeOfMix } from '../../place';
   import { refused, suggestRoute } from '../../rides';
   import type { Store } from '../../store/store';
+  import { alive, markAt, type Trace } from '../../traces';
   import { routeOfWalk } from '../../walktake';
   import Cover from '../Cover.svelte';
   import Help from '../Help.svelte';
@@ -20,6 +21,7 @@
   import { mapView } from './map.svelte';
   import PlaceSound from './PlaceSound.svelte';
   import Route from './Route.svelte';
+  import { traces } from './traces.svelte';
 
   interface Props {
     project: Project;
@@ -80,6 +82,24 @@
     if (!playing) onPlay();
   }
 
+  // --- traces: what was left sounding; a tap brings it back ---
+  const marks = $derived(traces.list.filter((t) => alive(project, t)).map((t) => ({ t, at: markAt(project, places, t) })));
+  let picked = $state.raw<Trace | null>(null);
+  const chosen = $derived(marks.find((m) => m.t === picked) ?? null);
+  function pickTrace({ t, at: spot }: { t: Trace; at: Point }) {
+    if (t.at) walk(...spot, true);
+    else { engine.launchState(t.mix[0].state); touched++; }
+    picked = t;
+  }
+  function keepTrace() {
+    if (!chosen) return;
+    const made = placeOfMix(store.get(), places, chosen.t.mix, chosen.at);
+    if (!made) { noRoom(1); return; }
+    store.addPlaces([made], made.scene);
+    traces.drop(chosen.t);
+    notifyUndo(tl('Place “{name}” made', { name: made.pattern.name }), store);
+  }
+
   // --- the walk written down: what is heard, bar by bar, until it is stopped; then it is the song (walktake.ts) ---
   let recording = $state(false);
   /** the music has been running since the take began, so a silence now ends it */
@@ -117,7 +137,7 @@
   let field: HTMLDivElement | undefined = $state();
   let area: HTMLDivElement | undefined = $state();
   let gestures = 0;
-  let press: { id: number; x: number; y: number; moved: boolean; scene: number; place: number; off: Point; touch: boolean; lifted: boolean } | null = null;
+  let press: { id: number; x: number; y: number; moved: boolean; scene: number; place: number; trace: number; off: Point; touch: boolean; lifted: boolean } | null = null;
   /** how near to the dot a press on a place still takes the dot */
   const GRAB = 18;
   /** how long a finger rests on a place before it carries it */
@@ -136,6 +156,9 @@
     e.preventDefault();
     field!.focus({ preventScroll: true });
     field!.setPointerCapture(e.pointerId);
+    const mark = (e.target as HTMLElement).closest<HTMLElement>('[data-trace]');
+    const trace = mark ? +mark.dataset.trace! : -1;
+    if (trace < 0) picked = null;
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-place]');
     let place = el ? +el.dataset.place! : -1;
     const [px, py] = pointOf(e);
@@ -144,7 +167,7 @@
       if (Math.hypot((at[0] - px) * r.width, (at[1] - py) * r.height) < GRAB) place = -1;
     }
     const q = place >= 0 ? places[place] : null;
-    press = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, scene: q?.scene ?? -1, place, off: q ? [q.x - px, q.y - py] : [0, 0], touch: e.pointerType === 'touch', lifted: false };
+    press = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, scene: q?.scene ?? -1, place, trace, off: q ? [q.x - px, q.y - py] : [0, 0], touch: e.pointerType === 'touch', lifted: false };
     if (!q) return;
     gestures++;
     if (press.touch && press.scene >= 0) {
@@ -183,6 +206,7 @@
     lifted = -1;
     clearTimeout(holding);
     if (e.type === 'pointercancel' || was.moved || was.lifted) return;
+    if (was.trace >= 0 && marks[was.trace]) { pickTrace(marks[was.trace]); return; }
     const q = was.place >= 0 ? places[was.place] : null;
     walk(...(q ? ([q.x, q.y] as Point) : pointOf(e)), true);
   }
@@ -270,6 +294,10 @@
           <span class="nm">{q.name}</span>
         </button>
       {/each}
+      {#each marks as m, i (m.t)}
+        <button class="trace" class:on={chosen?.t === m.t} data-trace={i} style:left="{m.at[0] * 100}%" style:top="{(1 - m.at[1]) * 100}%"
+          aria-label={tl('Trace {n}: something you left sounding', { n: i + 1 })} title={tl('A trace: something you left sounding')} onclick={(e) => { if (e.detail === 0) pickTrace(m); }}><i aria-hidden="true"></i></button>
+      {/each}
       {#if at}<i class="dot" class:held={drag !== null} style:left="{at[0] * 100}%" style:top="{(1 - at[1]) * 100}%" aria-hidden="true"></i>{/if}
     </div>
     {#if !places.length}<p class="none">{tl('No clips yet. Make one in Clips, and it becomes a place here.')}</p>
@@ -279,6 +307,10 @@
   <div class="bar">
     <p class="heard" aria-live="off">{#if heard.length}<b>{tl('Heard')}:</b> {heard.map((h) => `${h.name} ${h.percent} %`).join(', ')}{/if}</p>
     <div class="acts">
+      {#if chosen}
+        <button onclick={keepTrace}>{tl('Make it a place')}</button>
+        <button onclick={() => { traces.drop(chosen.t); picked = null; }}>{tl('Remove the trace')}</button>
+      {/if}
       {#if moved}<button onclick={unmove}>{tl('Back by sound')}</button>{/if}
       <button class="take" class:on={recording} aria-pressed={recording} onclick={record} disabled={!recording && !at}>
         <i aria-hidden="true"></i>{recording ? tl('Stop · {n} bars', { n: take?.bars ?? 0 }) : tl('Record the walk')}
@@ -332,6 +364,11 @@
   }
   .place.here { opacity: 1; outline: 2px solid var(--text-1); outline-offset: 0; }
   .place.lifted { opacity: 1; scale: 1.15; z-index: 1; cursor: grabbing; }
+  /* a trace is a pale ring, easy to hit and easy to look past */
+  .trace { position: absolute; width: 32px; height: 32px; min-width: 0; min-height: 0; padding: 0; translate: -50% -50%; display: grid; place-items: center; background: none; z-index: 1; }
+  .trace i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--text-2); background: var(--canvas); opacity: .8; }
+  /* the chosen one rings the dot that came back to it */
+  .trace.on i { width: 30px; height: 30px; border-color: var(--text-1); background: transparent; opacity: 1; }
   .pic { display: block; width: 100%; height: 100%; pointer-events: none; }
   .nm { position: absolute; top: calc(100% + 2px); left: 50%; translate: -50% 0; max-width: calc(100% + 32px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-caption); line-height: 1.2; color: var(--text-1); pointer-events: none; }
   .dot { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: var(--now); box-shadow: 0 0 20px var(--now), 0 0 0 3px var(--canvas); pointer-events: none; transition: left .11s linear, top .11s linear; z-index: 2; }

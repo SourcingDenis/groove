@@ -39,6 +39,7 @@
   import MapPage from './map/MapPage.svelte';
   import PlaceSound from './map/PlaceSound.svelte';
   import { mapView } from './map/map.svelte';
+  import { traces } from './map/traces.svelte';
   import { seenAt } from '../place';
   import ArrangementView from './ArrangementView.svelte';
   import SoundPage from './SoundPage.svelte';
@@ -797,6 +798,8 @@
   // what the phone's "put it on the home screen" card needs: how many visits this is, and whether the browser can do it
   let installed = $state(false);
   let canInstall = $state(false);
+  // the traces are of the beat on screen
+  $effect(() => { void libVersion; void project; untrack(() => traces.open(library.current?.id ?? '')); });
   onPwa((s) => { updateReady = s.update; installed = s.installed; canInstall = s.canInstall; });
 
   store.subscribe((p) => {
@@ -811,6 +814,8 @@
     queued = engine.queuedPattern;
     // a clip launched while stopped starts the transport from inside the engine
     playing = engine.isPlaying;
+    // what is left sounding untouched leaves a trace on the map
+    if (p.bar < 0 && playing) traces.hear(project, p, () => engine.roam.places(project));
     // stopping ends the take, so the next ● REC starts one
     if (rec && !playing) setRec(false);
   };

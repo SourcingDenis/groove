@@ -59,7 +59,7 @@ function level(p: Song, scene: number, t: number, param: string): number {
 }
 
 /** Where a place stands by its sound: how much plays, and how bright it is. */
-function standing(p: Song, state: State): [number, number] {
+export function standing(p: Song, state: State): [number, number] {
   let full = 0;
   let bright = 0;
   state.forEach((s, t) => {

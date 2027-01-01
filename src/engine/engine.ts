@@ -519,6 +519,11 @@ export class Engine {
     this.setQueued(tracks, (t) => (has[t] ? i : STOP));
   }
 
+  /** Every track to the clip it has in `state`, silent where it has none: one launch. */
+  launchState(state: (number | null)[]) {
+    this.setQueued(state.map((_, t) => t), (t) => state[t] ?? STOP);
+  }
+
   /** A clip just written into a scene that is playing starts with the rest of it. */
   joinScene(tracks: number[], scene: number) {
     if (!this.running || this.heard().mode === 'arrangement' || !this.launch.some((l) => l.clip === scene)) return;

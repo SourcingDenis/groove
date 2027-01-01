@@ -1,7 +1,7 @@
 import { MAX_BARS } from './arrangement';
-import { blend, freeScene, type Mixed, type Place, placesOf, sceneState, stateOf, tuneOf } from './map';
+import { type Mixed, type Place, placesOf, sceneState, stateOf } from './map';
 import type { Project, RideShape, State } from './model';
-import { freeName } from './place';
+import { placeOfMix, spotIn } from './place';
 import { type Halt, layHalts, type RouteEdit, withoutRides, written } from './rides';
 
 /**
@@ -88,17 +88,10 @@ function lay(p: Song & Pick<Project, 'bpm'>, places: Place[], bars: Mixed[][], h
   function placeFor(mix: Mixed[]): State {
     const again = known.find((k) => near(k.mix, mix));
     if (again) return again.state;
-    const scene = freeScene(now);
-    if (scene < 0) { dropped++; return mix[0].state; }
-    const named = mix.slice(0, 2).map((m) => nameOf(m.state)).join(' × ');
-    const pattern = blend(now, mix, tuneOf(now, mix), freeName(patterns, named.slice(0, 36)));
     // where it was heard on the map
-    let [x, y, all] = [0, 0, 0];
-    for (const m of mix) {
-      const q = places.find((o) => key(o.state) === key(m.state));
-      if (q) { x += m.w * q.x; y += m.w * q.y; all += m.w; }
-    }
-    if (all) pattern.at = [Math.round((x / all) * 1000) / 1000, Math.round((y / all) * 1000) / 1000];
+    const put = placeOfMix(now, places, mix, spotIn(places, mix));
+    if (!put) { dropped++; return mix[0].state; }
+    const { scene, pattern } = put;
     patterns[scene] = pattern;
     made++;
     const state = sceneState(now, scene);
