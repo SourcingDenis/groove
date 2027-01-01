@@ -156,7 +156,17 @@ export type End = number | State;
 /** even: a steady walk · late: most of it at the end · drop: kick and bass are gone in the last bar */
 export type RideShape = 'even' | 'late' | 'drop';
 export const RIDE_SHAPES: RideShape[] = ['even', 'late', 'drop'];
-export interface Ride { a: End; b: End; shape: RideShape }
+/** Which tracks make their way before the others in a ride, and which after them; the rest take all of it. */
+export interface RideOrder { first?: number[]; last?: number[] }
+export interface Ride extends RideOrder { a: End; b: End; shape: RideShape }
+
+/** An order as it is kept: tracks there are, sorted, each in one of the two lists, and no empty list. */
+export function rideOrder(o: RideOrder, tracks: number): RideOrder {
+  const clean = (list: number[] | undefined, but: number[]) => [...new Set(list ?? [])].filter((t) => Number.isInteger(t) && t >= 0 && t < tracks && !but.includes(t)).sort((a, b) => a - b);
+  const first = clean(o.first, []);
+  const last = clean(o.last, first);
+  return { ...(first.length && { first }), ...(last.length && { last }) };
+}
 
 /**
  * A clip's follow action: after `bars` bars, with probability `chance`, the track switches by itself to
@@ -433,6 +443,13 @@ export function migrate(raw: unknown): Project | null {
       const scene = (x: unknown) => Number.isInteger(x) && !!p.patterns[x as number];
       const end = (e: unknown) => scene(e) || (Array.isArray(e) && e.length === p.tracks.length && e.every((x) => x === null || scene(x)));
       if (!pt.between || !end(pt.between.a) || !end(pt.between.b) || !RIDE_SHAPES.includes(pt.between.shape)) delete pt.between;
+      else {
+        const b = pt.between;
+        const order = rideOrder({ first: Array.isArray(b.first) ? b.first : [], last: Array.isArray(b.last) ? b.last : [] }, p.tracks.length);
+        delete b.first;
+        delete b.last;
+        Object.assign(b, order);
+      }
     }
   }
   p.tracks.forEach((t) => {

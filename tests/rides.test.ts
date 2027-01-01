@@ -41,6 +41,21 @@ describe('a ride in the song', () => {
     const ride = q.patterns[parts(q)[1].scene];
     expect(ride).toMatchObject({ name: 'In → Drop', length: 64, between: { a: 0, b: 1, shape: 'even' } });
   });
+  it('keeps the order of its tracks when the song around it changes', () => {
+    let p = song();
+    p = put(p, setRide(p, 0, 4, 'even', { first: [1], last: [2] }));
+    const order = () => p.patterns[parts(p)[1].scene].between!;
+    expect(order()).toMatchObject({ first: [1], last: [2] });
+    // the same ride asked for with another order is another scene
+    p = put(p, setRide(p, 0, 4, 'even', { last: [1] }));
+    expect(order()).toMatchObject({ last: [1] });
+    expect(order().first).toBeUndefined();
+    p = put(p, through(p, resizePart(p, 0, 12)));
+    expect(order()).toMatchObject({ last: [1] });
+    p.patterns[1].steps[1][2] = hit([], 0.9);
+    p = { ...p, patterns: p.patterns.map((pt, s) => freshRides(song(), p).get(s) ?? pt) };
+    expect(order()).toMatchObject({ last: [1] });
+  });
   it('is another one when its length or shape changes, and the scene of the old one is free again', () => {
     let p = song();
     p = put(p, setRide(p, 0, 4, 'even'));

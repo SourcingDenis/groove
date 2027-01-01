@@ -224,6 +224,24 @@ describe('a ride', () => {
     p.tracks[HAT].pin = 1;
     expect(between(p, 0, 1, 4, 'even', 'x').has[HAT]).toBe(false);
   });
+  it('can have a track make its way first, or last', () => {
+    const p = two();
+    const plain = between(p, 0, 1, 8, 'even', 'x');
+    const pt = between(p, 0, 1, 8, 'even', 'x', { first: [HAT], last: [KICK, HAT] });
+    expect(pt.between).toEqual({ a: 0, b: 1, shape: 'even', first: [HAT], last: [KICK] });
+    const bar = (of: Pattern, t: number, k: number) => ons(of.steps[t].slice(k * 16, k * 16 + 16));
+    const count = (of: Pattern, t: number) => [0, 1, 2, 3, 4, 5, 6, 7].map((k) => bar(of, t, k).length);
+    const all = (of: Pattern, t: number) => count(of, t).reduce((a, b) => a + b, 0);
+    // the hat is there sooner and full by the end of its part, the kick waits
+    expect(all(pt, HAT)).toBeGreaterThan(all(plain, HAT));
+    expect(count(pt, HAT)[4]).toBe(ons(p.patterns[1].steps[HAT].slice(0, 16)).length);
+    expect(all(pt, KICK)).toBeLessThan(all(plain, KICK));
+    for (let k = 0; k < 3; k++) expect(bar(pt, KICK, k)).toEqual(ons(p.patterns[0].steps[KICK].slice(0, 16)));
+    // a kick is whole or not there, and the harmony changes for all on the same bar line as before
+    for (let k = 0; k < 8; k++) expect(bar(pt, KICK, k).length).toBeGreaterThanOrEqual(2);
+    const notes = (of: Pattern, t: number) => [0, 1, 2, 3, 4, 5, 6, 7].map((k) => [...new Set(of.steps[t].slice(k * 16, k * 16 + 16).flatMap((s) => (s.on ? s.notes : [])))]);
+    expect(notes(pt, BASS)).toEqual(notes(plain, BASS));
+  });
   it('comes as far as its shape says', () => {
     for (const shape of RIDE_SHAPES) { expect(rideAt(shape, 0)).toBe(0); expect(rideAt(shape, 1)).toBe(1); }
     expect(rideAt('late', 0.5)).toBeLessThan(rideAt('even', 0.5));

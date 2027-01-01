@@ -3,7 +3,7 @@ import { type AutoParam, denorm, envelopesOf, norm, paramList, storedValue, valu
 import { holdsNotes, stepPlays, trackLength } from './engine/sequencer';
 import { beatWeight } from './live/change';
 import {
-  emptyPattern, emptyStep, type End, type Envelope, isMelodic, LENGTHS, MAX_STEPS, type Pattern, type Project, type RideShape, type State, type Step, type Track, type TrackKind,
+  emptyPattern, emptyStep, type End, type Envelope, isMelodic, LENGTHS, MAX_STEPS, type Pattern, type Project, type RideOrder, rideOrder, type RideShape, type State, type Step, type Track, type TrackKind,
 } from './model';
 import { type Part, parts } from './parts';
 import { clipWeight } from './visual/board/data';
@@ -566,30 +566,35 @@ function barFrom(p: Song, t: number, c: { scene: number; w: number }, base: numb
   return { ...c, on, air: (i) => airAt(row, n, base + i), until: (i) => gapAt(row, n, base + i) };
 }
 
+/** A track that goes first, or last, makes its way in this much of the ride. */
+const SPAN = 0.6;
+/** How far along its own part of the ride track `t` is when `x` of the whole is over. */
+export const ownWay = (order: RideOrder, t: number, x: number) =>
+  order.first?.includes(t) ? Math.min(1, x / SPAN) : order.last?.includes(t) ? Math.max(0, (x - (1 - SPAN)) / SPAN) : x;
+
 /**
  * The ride from `a` to `b` as a scene. Its bars are the last ones before `b`, so both ends are read as if `b` began right after:
  * their chords stay in step, and the last bar leads where it should. Hits change on the bar line, knobs move all the way. A track
  * both ends play alike is not in it: it goes on.
  */
-export function between(p: Song, a: End, b: End, bars: number, shape: RideShape, name: string): Pattern {
+export function between(p: Song, a: End, b: End, bars: number, shape: RideShape, name: string, order: RideOrder = {}): Pattern {
   const from = stateOf(p, a), to = stateOf(p, b);
   const length = bars * BAR_STEPS;
   const out = emptyPattern(name, p.tracks.length, length);
   const auto: Envelope[] = [];
   /** the step the lows are gone from */
   const hole = shape !== 'drop' ? length : bars > 1 ? length - BAR_STEPS : length - BAR_STEPS / 2;
-  const way = Array.from({ length: bars }, (_, k) => {
-    const s = rideAt(shape, (k + 0.5) / bars);
-    const mix = [{ state: from, w: 1 - s }, { state: to, w: s }].sort((x, y) => y.w - x.w);
-    return { mix, tune: tuneOf(p, mix) };
-  });
+  const mixAt = (s: number) => [{ state: from, w: 1 - s }, { state: to, w: s }].sort((x, y) => y.w - x.w);
+  // the harmony changes for everybody at once, whoever comes first
+  const tunes = Array.from({ length: bars }, (_, k) => tuneOf(p, mixAt(rideAt(shape, (k + 0.5) / bars))));
   p.tracks.forEach((track, t) => {
     const low = track.kind === 'kick' || track.kind === 'bass';
     const same = from[t] === to[t];
     if (same && (from[t] === null || !low || hole === length)) return;
     const row: Step[] = [];
     const leads: (number | null)[] = [];
-    way.forEach(({ mix, tune }, k) => {
+    tunes.forEach((tune, k) => {
+      const mix = mixAt(rideAt(shape, ownWay(order, t, (k + 0.5) / bars)));
       const clips = whole(track.kind, clipsHeard(p, mix, tune, t));
       const voices = (clips ?? []).map((c) => barFrom(p, t, c, k * BAR_STEPS - length));
       const lead = voices.length ? leadOf(p, t, voices, mix, tune) : 'silent';
@@ -609,7 +614,7 @@ export function between(p: Song, a: End, b: End, bars: number, shape: RideShape,
     out.steps[t] = row;
     out.has[t] = true;
     auto.push(...curvesOf(track, t, Array.from({ length: length + 1 }, (_, i) => i), (step) => {
-      const s = rideAt(shape, step / length);
+      const s = rideAt(shape, ownWay(order, t, step / length));
       const both: [number | null, number][] = same ? [[to[t], 1]] : [[from[t], 1 - s], [to[t], s]];
       const ends = both.flatMap(([scene, w]) =>
         (scene === null ? [] : [{ scene, w, at: mod(step - length, trackLength(p.patterns[scene], t)) }]));
@@ -617,7 +622,7 @@ export function between(p: Song, a: End, b: End, bars: number, shape: RideShape,
     }));
   });
   if (auto.length) out.auto = auto;
-  out.between = { a, b, shape };
+  out.between = { a, b, shape, ...rideOrder(order, p.tracks.length) };
   return out;
 }
 

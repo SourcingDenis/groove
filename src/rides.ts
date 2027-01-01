@@ -3,7 +3,7 @@ import { envelopesOf, storedValue } from './automation';
 import { trackLength } from './engine/sequencer';
 import { same } from './history';
 import { between, endOf, freeScene, type Place, placesOf, rideIn, stateOf } from './map';
-import { emptyPattern, PATTERN_NAMES, type Pattern, type Project, type RideShape, type State, type Track } from './model';
+import { emptyPattern, PATTERN_NAMES, type Pattern, type Project, type RideOrder, rideOrder, type RideShape, type State, type Track } from './model';
 import { type Part, partEnd, type PartError, parts, removePart, type SongEdit } from './parts';
 
 /**
@@ -59,12 +59,12 @@ function giveBack(p: Song, i: number): Song {
 }
 
 /** Puts a ride into the last bars of part `i`, to the one after it. */
-function carve(p: Song, i: number, bars: number, shape: RideShape): Song | RouteNo {
+function carve(p: Song, i: number, bars: number, shape: RideShape, order: RideOrder = {}): Song | RouteNo {
   const all = parts(p);
   const x = all[i], next = all[i + 1];
   if (!isStay(p, x) || !isStay(p, next)) return 'same';
   if (x.bars <= bars) return 'short';
-  const ride = { a: endOf(p, x), b: endOf(p, next), shape };
+  const ride = { a: endOf(p, x), b: endOf(p, next), shape, ...rideOrder(order, p.tracks.length) };
   const from = stateOf(p, ride.a), to = stateOf(p, ride.b);
   if (from.join() === to.join() && shape !== 'drop') return 'same';
   // the same ride is made once, however often the song takes it
@@ -73,7 +73,7 @@ function carve(p: Song, i: number, bars: number, shape: RideShape): Song | Route
   if (scene < 0) {
     scene = freeScene(p);
     if (scene < 0) return { scenes: 1 };
-    const made = between(p, ride.a, ride.b, bars, shape, rideName(nameOf(p, x), nameOf(p, next)));
+    const made = between(p, ride.a, ride.b, bars, shape, rideName(nameOf(p, x), nameOf(p, next)), order);
     if (!made.has.some(Boolean)) return 'same';
     patterns = p.patterns.map((pt, s) => (s === scene ? made : pt));
   }
@@ -89,9 +89,9 @@ function carve(p: Song, i: number, bars: number, shape: RideShape): Song | Route
 }
 
 /** A ride of `bars` from part `i` to the next one, instead of the ride that is there. */
-export function setRide(p: Song, i: number, bars: number, shape: RideShape): RouteEdit | RouteNo {
+export function setRide(p: Song, i: number, bars: number, shape: RideShape, order: RideOrder = {}): RouteEdit | RouteNo {
   const next = parts(p)[i + 1];
-  const now = carve(next && rideIn(p, next) !== null ? giveBack(p, i + 1) : p, i, bars, shape);
+  const now = carve(next && rideIn(p, next) !== null ? giveBack(p, i + 1) : p, i, bars, shape, order);
   return typeof now === 'string' || !('arr' in now) ? now : written(p, now);
 }
 
@@ -114,11 +114,11 @@ function heal(p: Song): Song {
     });
     if (i < 0) return p;
     const x = all[i];
-    const { shape } = p.patterns[rideIn(p, x)!].between!;
+    const ride = p.patterns[rideIn(p, x)!].between!;
     if (!isStay(p, all[i - 1])) { p = { ...p, ...(removePart(p, i) as SongEdit) }; continue; }
     const joined = isStay(p, all[i + 1]);
     p = giveBack(p, i);
-    const again = joined ? carve(p, i - 1, x.bars, shape) : 'same';
+    const again = joined ? carve(p, i - 1, x.bars, ride.shape, ride) : 'same';
     if (typeof again !== 'string' && 'arr' in again) p = again;
   }
   return p;
@@ -137,14 +137,14 @@ export function remadeRides(p: Song): RouteEdit {
   const all = parts(p);
   const rides = all.flatMap((x, i) => {
     const s = i && isStay(p, all[i - 1]) && isStay(p, all[i + 1]) ? rideIn(p, x) : null;
-    return s === null ? [] : [{ i, s, bars: x.bars, shape: p.patterns[s].between!.shape }];
+    return s === null ? [] : [{ i, s, bars: x.bars, ride: p.patterns[s].between! }];
   });
   // from the last one on, so the parts before it keep their numbers
   let now = [...rides].reverse().reduce((q, r) => giveBack(q, r.i), p);
   now = { ...now, patterns: vacant(now, rides.map((r) => r.s)) };
   rides.forEach((r, k) => { r.i -= k + 1; });
   for (const r of [...rides].reverse()) {
-    const next = carve(now, r.i, r.bars, r.shape);
+    const next = carve(now, r.i, r.bars, r.ride.shape, r.ride);
     if (typeof next !== 'string' && 'arr' in next) now = next;
   }
   return written(p, now);
@@ -258,7 +258,7 @@ export function freshRides(was: Song, now: Song): Map<number, Pattern> {
       return;
     }
     const ends = [ride.a, ride.b].map((e) => [stateOf(was, e), stateOf(now, e)] as const);
-    if (ends.some(([a, b]) => now.tracks.some((_, t) => moved(was, now, pt, a, b, t)))) out.set(scene, { ...pt, ...between(now, ride.a, ride.b, pt.length / BAR_STEPS, ride.shape, pt.name) });
+    if (ends.some(([a, b]) => now.tracks.some((_, t) => moved(was, now, pt, a, b, t)))) out.set(scene, { ...pt, ...between(now, ride.a, ride.b, pt.length / BAR_STEPS, ride.shape, pt.name, ride) });
   });
   return out;
 }

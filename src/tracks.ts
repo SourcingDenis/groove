@@ -1,4 +1,4 @@
-import { CLIP_COLORS, DEFAULT_PRESET, emptyStep, type End, track, type Project, type TrackKind } from './model';
+import { CLIP_COLORS, DEFAULT_PRESET, emptyStep, type End, rideOrder, track, type Project, type TrackKind } from './model';
 import { KITS } from './presets';
 
 /**
@@ -142,7 +142,11 @@ function reorder(p: Project, order: number[]) {
     pt.has = pick(pt.has);
     if (pt.follow) pt.follow = order.map((o) => pt.follow![o] ?? null);
     if (pt.auto) pt.auto = pt.auto.filter((e) => to.has(e.track)).map((e) => ({ ...e, track: to.get(e.track)! }));
-    if (pt.between) pt.between = { ...pt.between, a: ends(pt.between.a), b: ends(pt.between.b) };
+    if (pt.between) {
+      const { a, b, shape, first, last } = pt.between;
+      const moved = (list?: number[]) => (list ?? []).flatMap((t) => (to.has(t) ? [to.get(t)!] : []));
+      pt.between = { a: ends(a), b: ends(b), shape, ...rideOrder({ first: moved(first), last: moved(last) }, order.length) };
+    }
   }
   p.arr = p.arr.filter((b) => to.has(b.track)).map((b) => ({ ...b, track: to.get(b.track)! }));
   for (const m of p.muteScenes) if (m) { m.muted = pick(m.muted); m.solo = pick(m.solo); }

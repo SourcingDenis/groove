@@ -92,3 +92,23 @@ describe('track management', () => {
     expect(JSON.stringify(st.get())).toBe(before);
   });
 });
+
+describe('the order of a ride', () => {
+  it('goes with its tracks when they move or go, and what is no order is dropped on load', () => {
+    const p = plainProject();
+    p.patterns[2] = { ...p.patterns[0], name: 'ride', between: { a: 0, b: 1, shape: 'even', first: [0, 2], last: [3] } };
+    moveTrack(p, 0, 3);
+    expect(p.patterns[2].between).toMatchObject({ first: [1, 3], last: [2] });
+    removeTrack(p, 3);
+    expect(p.patterns[2].between).toMatchObject({ first: [1], last: [2] });
+    removeTrack(p, 2);
+    expect(p.patterns[2].between!.last).toBeUndefined();
+    const raw = JSON.parse(JSON.stringify(p));
+    raw.patterns[2].between.first = [1, 1, -1, 99, 'x'];
+    raw.patterns[2].between.last = [1, 0];
+    expect(migrate(raw)!.patterns[2].between).toMatchObject({ first: [1], last: [0] });
+    raw.patterns[2].between.first = 'no';
+    raw.patterns[2].between.last = [];
+    expect(Object.keys(migrate(raw)!.patterns[2].between!)).toEqual(['a', 'b', 'shape']);
+  });
+});

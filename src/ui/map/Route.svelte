@@ -1,13 +1,14 @@
 <script lang="ts">
   import { tl } from '../../i18n.svelte';
   import { arrBars } from '../../arrangement';
-  import { type Place, RIDE_BARS, RIDES, rideIn } from '../../map';
-  import type { Project, RideShape } from '../../model';
+  import { type Place, RIDE_BARS, RIDES, rideIn, stateOf } from '../../map';
+  import type { Project, RideOrder, RideShape } from '../../model';
   import { insertScene, movePart, type Part, type PartError, partEnd, parts, removePart, resizePart, type SongEdit, stepBars } from '../../parts';
   import { dropRide, refused, type RouteNo, setRide } from '../../rides';
   import type { Store } from '../../store/store';
   import Icon from '../Icon.svelte';
   import Sheet from '../Sheet.svelte';
+  import { trackColor } from '../color';
   import { notify, notifyUndo } from '../toast.svelte';
 
   /** The song as a way over the places: the same one the Song screen has. Places one after another, rides drawn as slopes. */
@@ -38,6 +39,25 @@
   const rideNow = $derived(ridePart === null ? null : project.patterns[rides[ridePart]!]?.between ?? null);
   let shape = $state<RideShape>('even');
   $effect(() => { shape = rideNow?.shape ?? 'even'; });
+  /** the tracks that are not the same at both ends of the ride: theirs is the way it can be put in order */
+  const changing = $derived.by(() => {
+    if (!rideNow) return [];
+    const a = stateOf(project, rideNow.a), b = stateOf(project, rideNow.b);
+    return project.tracks.flatMap((_, t) => (a[t] !== b[t] ? [t] : []));
+  });
+  type Turn = 'first' | 'with' | 'last';
+  const turnOf = (t: number): Turn => (rideNow?.first?.includes(t) ? 'first' : rideNow?.last?.includes(t) ? 'last' : 'with');
+  const TURNS: Record<Turn, string> = { with: 'with the others', first: 'first', last: 'last' };
+  const NEXT: Record<Turn, Turn> = { with: 'first', first: 'last', last: 'with' };
+  function turn(t: number) {
+    if (!rideNow || ridePart === null) return;
+    const to = NEXT[turnOf(t)];
+    const without = (list?: number[]) => (list ?? []).filter((x) => x !== t);
+    ride(list[ridePart].bars, shape, {
+      first: to === 'first' ? [...without(rideNow.first), t] : without(rideNow.first),
+      last: to === 'last' ? [...without(rideNow.last), t] : without(rideNow.last),
+    });
+  }
   /** bars the two parts have together: a ride must be shorter */
   const room = $derived(from === null || from < 0 ? 0 : list[from].bars + (ridePart === null ? 0 : list[ridePart].bars));
 
@@ -52,10 +72,10 @@
     if (typeof r === 'string') { say(r); return false; }
     return store.arrSetSong(r, removes);
   }
-  function ride(bars: number, as: RideShape) {
+  function ride(bars: number, as: RideShape, order: RideOrder = rideNow ?? {}) {
     if (from === null || from < 0) return;
     const p = store.get();
-    const next = bars ? setRide(p, from, bars, as) : dropRide(p, from + 1);
+    const next = bars ? setRide(p, from, bars, as, order) : dropRide(p, from + 1);
     if (refused(next)) say(next);
     else { store.setRoute(next); picked = from; }
   }
@@ -142,6 +162,18 @@
           {/each}
         </div>
       {/if}
+      {#if changing.length > 1}
+        <div class="order chips" role="group" aria-label={tl('Who comes when')}>
+          <span class="lbl">{tl('Order')}</span>
+          {#each changing as t (t)}
+            {@const when = turnOf(t)}
+            <button class={when} style:--c={trackColor(project.tracks[t])} title={tl('Tap: first, last, or with the others')}
+              aria-label={tl('{name}: {when}', { name: tl(project.tracks[t].name), when: tl(TURNS[when]) })} onclick={() => turn(t)}>
+              <i aria-hidden="true"></i>{tl(project.tracks[t].name)}{#if when !== 'with'}<small>{tl(TURNS[when])}</small>{/if}
+            </button>
+          {/each}
+        </div>
+      {/if}
     </div>
   {/if}
 </div>
@@ -174,5 +206,9 @@
   .size output { min-width: 24px; text-align: center; }
   .lbl { font-size: var(--fs-label); color: var(--text-2); padding: 0 4px 0 8px; }
   .tools .seg button { min-width: 36px; padding: 0 10px; }
+  .order { flex: 1 1 100%; align-items: center; }
+  .order i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--c); }
+  .order small { margin-left: 6px; font-size: var(--fs-caption); color: var(--text-2); }
+  .order .first, .order .last { outline: 1px solid var(--text-2); outline-offset: -1px; }
   .mi { display: flex; align-items: center; min-height: 48px; text-align: left; }
 </style>
