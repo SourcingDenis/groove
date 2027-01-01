@@ -34,3 +34,15 @@ node promo/reels/rec.cjs how-make sound                        # again after eve
 promo/reels/make.sh how-make
 node promo/reels/rec.cjs how-make cover 30
 ```
+
+## The puppet
+
+`strings/` makes reels about one wooden puppet in the dark: every string is an instrument, its notes run down the string and the limb moves on the hit. A reel is a script in `strings/reels.ts`: the pattern in the format of the beat library, the strings, and scenes that say what plays, what is cut, what is written and where the camera stands. `strings/score.ts` turns it into one timeline, and both the picture and the sound read it, so the two cannot drift apart. The fifty ideas are in `strings/ideas.md`.
+
+```sh
+export NODE_PATH=$(npm root -g)                                # playwright is installed globally
+node promo/strings/make.mjs played --still 0,300,600           # look at single frames first
+node promo/strings/make.mjs played --samples 6                 # sound, frames, video: about half an hour without a GPU
+```
+
+To watch a reel live, with the dev server from above running: `/promo/strings/page.html?id=played`, one click starts the sound.

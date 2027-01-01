@@ -268,3 +268,26 @@
 > groovebox.online/make
 >
 > #beatmaking #musicproduction #housemusic #songwriting #producertips
+
+# Марионетка
+
+Серия `strings/`: одна кукла, каждая нить — инструмент. Пятьдесят сюжетов лежат в `strings/ideas.md`. Дат пока нет.
+
+## «You're not dancing. You're being played.»
+Файл `strings-played.mp4`, обложка `strings-played-cover.jpg`. Музыка: свой хаус-паттерн, 124 BPM.
+
+> You're not dancing. You're being played.
+>
+> Kick has your knees. Clap has your hands. Hats have your head. Bass has your hips.
+>
+> The pattern is on the last screen. Save it, put it in your drum machine and pull somebody else's strings.
+>
+> KICK 1 5 9 13
+> CLAP 5 13
+> OPEN HAT 3 7 11 15
+> BASS 3 4 7 11 12 15
+> 124 BPM, swing 57%
+>
+> Which string gets you first?
+>
+> #housemusic #drumpattern #beatmaking #musicproduction #groove
