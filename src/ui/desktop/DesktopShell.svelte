@@ -19,6 +19,7 @@
     ideasPane: Snippet;
     musePane: Snippet;
     createPane: Snippet;
+    mapPane: Snippet;
     stepsPane: Snippet;
     soundPane: Snippet;
     rackPane: Snippet;
@@ -26,7 +27,7 @@
     mixerPane: Snippet;
     performPane: Snippet;
   }
-  let { view, project, track, onView, topBar, ideasPane, musePane, createPane, stepsPane, soundPane, rackPane, arrangePane, mixerPane, performPane }: Props = $props();
+  let { view, project, track, onView, topBar, ideasPane, musePane, createPane, mapPane, stepsPane, soundPane, rackPane, arrangePane, mixerPane, performPane }: Props = $props();
   /** the screen that has the editor under it and the sound beside it, if this is one */
   const docked = $derived(isDocked(view) ? view : null);
   const at = $derived(docked ? panels[docked] : null);
@@ -76,6 +77,7 @@
       {#if view === 'ideas'}{@render ideasPane()}
       {:else if view === 'muse'}{@render musePane()}
       {:else if view === 'create'}{@render createPane()}
+      {:else if view === 'map'}{@render mapPane()}
       {:else if view === 'rack'}{@render rackPane()}
       {:else if view === 'arrange'}{@render arrangePane()}
       {:else if view === 'mix'}{@render mixerPane()}

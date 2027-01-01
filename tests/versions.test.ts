@@ -19,6 +19,15 @@ describe('comparing two versions', () => {
     expect(diff(p, q)[0].values).toEqual([{ label: 'Tempo', from: `${p.bpm} BPM`, to: '128 BPM' }]);
     expect(diff(p, q)[2].values).toEqual([{ label: 'Volume', from: '-8 dB', to: '-6 dB' }]);
   });
+  it('knows where a place stands on the map, what a scene is a ride between, and a pinned track', () => {
+    const q = change(p, (x) => { x.patterns[0].at = [0.25, 0.5]; x.patterns[1].between = { a: 0, b: 2, shape: 'drop' }; x.tracks[HAT].pin = 0; });
+    expect(kinds(p, q)).toEqual(['scene', 'scene', 'mix Hat']);
+    expect(diff(p, q).map((d) => d.values)).toEqual([
+      [{ label: 'On the map', from: '—', to: '25% × 50%' }],
+      [{ label: 'Transition', from: '—', to: 'With a gap' }],
+      [{ label: 'Pinned', from: '—', to: p.patterns[0].name }],
+    ]);
+  });
   it('counts notes that came, went, changed and moved', () => {
     const q = change(p, (x) => {
       const row = x.patterns[0].steps[KICK]; // 0 4 8 12
@@ -58,6 +67,16 @@ describe('joining two versions', () => {
     expect(sameBeat(r, merged(planMerge(base, theirs, mine)))).toBe(true);
     // the versions themselves are left alone
     expect(theirs.bpm).toBe(base.bpm);
+  });
+  it('a map drawn on one side and an edit made on the other come together', () => {
+    const mine = change(base, (q) => { q.patterns[0].at = [0.1, 0.9]; q.tracks[HAT].pin = 0; });
+    const theirs = change(base, (q) => { q.patterns[0].steps[HAT][1] = hit(); q.patterns[0].at = undefined; });
+    const r = merged(planMerge(base, theirs, mine));
+    expect(r.patterns[0].at).toEqual([0.1, 0.9]);
+    expect(r.tracks[HAT].pin).toBe(0);
+    expect(r.patterns[0].steps[HAT][1].on).toBe(true);
+    const { list } = commit(emptyLog(), { id: 'a', name: 'A', at: 1, project: r });
+    expect(projectOf(list[0]).patterns[0].at).toEqual([0.1, 0.9]);
   });
   it('asks where both changed the same part, and keeps mine until told', () => {
     const mine = change(base, (q) => { q.bpm = 130; q.tracks[LEAD].pan = 0.5; });

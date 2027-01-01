@@ -52,7 +52,8 @@ export const ARTICLES = [
   { id: 'automation', group: 'sound', where: ['Clips', 'Automation'], phone: [], next: ['lfo', 'steps', 'arrangement'] },
   { id: 'evolve', group: 'sound', where: ['Clips', 'Sound', 'Create', 'Evolve'], phone: ['Instrument icon', 'Effects, Evolve, sampler', 'Create', 'Evolve'], next: ['presets', 'effects'] },
 
-  { id: 'arrangement', group: 'song', where: ['Song'], phone: ['Song'], next: ['mixer', 'projects', 'develop'] },
+  { id: 'arrangement', group: 'song', where: ['Song'], phone: ['Song'], next: ['map', 'mixer', 'projects'] },
+  { id: 'map', group: 'song', where: ['Map'], phone: ['⋯', 'Map'], next: ['arrangement', 'develop', 'mixer'] },
   { id: 'mixer', group: 'song', where: ['Mix'], phone: ['Mix'], next: ['effects', 'projects', 'arrangement'] },
 
   { id: 'perform', group: 'play', where: ['Pads'], phone: ['Pads'], next: ['clips', 'arrangement', 'controller'] },
@@ -92,7 +93,7 @@ export const FEATURE_ARTICLES: Record<string, ArticleId[]> = {
   clips: ['clips', 'rack', 'first-beat'],
   steps: ['steps', 'piano-roll', 'polymeter', 'automation', 'develop'],
   sound: ['presets', 'synth', 'sampler', 'sound-words', 'effects', 'lfo', 'evolve'],
-  arrange: ['arrangement'],
+  arrange: ['arrangement', 'map'],
   mix: ['mixer', 'effects'],
   perform: ['perform'],
   keep: ['projects', 'versions', 'release', 'ideas'],

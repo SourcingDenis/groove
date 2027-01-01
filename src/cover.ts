@@ -18,7 +18,8 @@ export function fullestScene(p: Project): number {
   let best = -1;
   let most = 0;
   p.patterns.forEach((pt, i) => {
-    const n = p.tracks.filter((_, t) => pt.has[t]).length;
+    // a ride holds the instruments of both places it joins
+    const n = pt.between ? 0 : p.tracks.filter((_, t) => pt.has[t]).length;
     if (n > most) { most = n; best = i; }
   });
   return best;
@@ -26,13 +27,18 @@ export function fullestScene(p: Project): number {
 
 export function coverOf(p: Project): Mark[] {
   const scene = fullestScene(p);
-  if (scene < 0) return [];
-  const rows = columns(p).filter((c) => p.patterns[scene].has[c.tracks[0]]);
-  const all = rows.reduce((n, c) => n + (isDrum(c.kind) ? 1 : TALL), 0);
-  const steps = Math.min(STEPS, Math.max(...rows.map((c) => clipLen(p, c, scene))));
+  return scene < 0 ? [] : coverOfState(p, p.tracks.map((_, t) => (p.patterns[scene].has[t] ? scene : null)));
+}
+
+/** The same picture of a state of the whole track (a place of the map): every track draws the clip it plays there. */
+export function coverOfState(p: Project, state: (number | null)[]): Mark[] {
+  const rows = columns(p).flatMap((c) => { const scene = state[c.tracks[0]]; return scene == null ? [] : [{ c, scene }]; });
+  if (!rows.length) return [];
+  const all = rows.reduce((n, { c }) => n + (isDrum(c.kind) ? 1 : TALL), 0);
+  const steps = Math.min(STEPS, Math.max(...rows.map(({ c, scene }) => clipLen(p, c, scene))));
   const out: Mark[] = [];
   let top = 0;
-  for (const c of rows) {
+  for (const { c, scene } of rows) {
     const tall = (isDrum(c.kind) ? 1 : TALL) / all;
     const len = clipLen(p, c, scene);
     const h = isDrum(c.kind) ? tall * 0.6 : tall * 0.2;

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Engine } from '../src/engine/engine';
 import { STOP, type TrackLaunch } from '../src/engine/sequencer';
+import { Roam } from '../src/live/roam';
 import type { Project } from '../src/model';
 import { Store } from '../src/store/store';
 import { plainProject } from './fixtures';
@@ -15,12 +16,14 @@ interface Rig {
   launchClips(tracks: number[], i: number): void;
   stopTrack(t: number): void;
   stopTracks(tracks: number[]): void;
+  roam: Roam;
+  roamTo(x: number, y: number, far?: boolean): void;
 }
 function setup() {
   const store = new Store(plainProject());
   store.duplicateClips([0, 1, 2], 0); // the beat again, in the second scene
   const e = Object.create(Engine.prototype) as Rig;
-  Object.assign(e, { store, running: false, launch: [], pending: null, follow: null, past: null, marks: [], skip: new Set(), offline: false, lastPosition: { g: 0 }, onPosition: () => {} });
+  Object.assign(e, { store, running: false, launch: [], pending: null, follow: null, past: null, marks: [], skip: new Set(), offline: false, lastPosition: { g: 0 }, onPosition: () => {}, roam: new Roam() });
   let ready = () => {};
   const play = vi.fn(async (from: 'current' | 'none') => {
     await new Promise<void>((r) => (ready = r)); // the sound is being built
@@ -78,5 +81,38 @@ describe('launching clips', () => {
     e.launchClip(0, 0);
     expect(play).toHaveBeenCalledTimes(2);
     process.off('unhandledRejection', quiet);
+  });
+});
+
+describe('the map and what is launched by hand', () => {
+  const walking = () => {
+    const rig = setup();
+    rig.e.running = true;
+    rig.e.launchClips([0, 1, 2], 0);
+    rig.e.roamTo(0.4, 0.5);
+    return rig;
+  };
+  it('the walk takes over from clips that were waiting', () => {
+    const { e } = walking();
+    expect(e.roam.on).toBe(true);
+    expect(queued(e).every((q) => q === null)).toBe(true);
+  });
+  it('a clip or a stop by hand ends the walk', () => {
+    const a = walking();
+    a.e.launchClip(3, 0);
+    expect(a.e.roam.on).toBe(false);
+    expect(queued(a.e)[3]).toBe(0);
+    const b = walking();
+    b.e.stopTrack(0);
+    expect(b.e.roam.on).toBe(false);
+  });
+  it('touching the map while the song plays takes over from the song', () => {
+    const { e, store } = setup();
+    store.arrFillAll(0, 4);
+    store.setMode('arrangement');
+    e.running = true;
+    e.roamTo(0.4, 0.5);
+    expect(store.get().mode).toBe('session');
+    expect(e.roam.on).toBe(true);
   });
 });

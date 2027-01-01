@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coverOf, fullestScene, lookOf } from '../src/cover';
+import { coverOf, coverOfState, fullestScene, lookOf } from '../src/cover';
 import { GENRES, starterProject } from '../src/lab/starter';
 import { defaultProject, type Project } from '../src/model';
 
@@ -29,6 +29,17 @@ describe('the cover of a project', () => {
     beat([0], 16, 2, 2, p);
     expect(fullestScene(p)).toBe(2);
     expect(new Set(coverOf(p).map((m) => m.c))).toEqual(new Set([p.tracks[1].color, p.tracks[2].color]));
+  });
+
+  it('draws a state of the whole track: each track the clip it plays there, and nothing for a silent one', () => {
+    const p = beat([0], 16, 0, 0);
+    beat([8], 16, 0, 1, p);
+    beat([4], 16, 1, 1, p);
+    const state = (kick: number | null, snare: number | null) => p.tracks.map((_, t) => (t === 0 ? kick : t === 1 ? snare : null));
+    expect(coverOfState(p, state(0, null)).map((m) => [m.c, m.x])).toEqual([[p.tracks[0].color, 0]]);
+    // the kick of one scene over the snare of another
+    expect(coverOfState(p, state(0, 1)).map((m) => [m.c, m.x])).toEqual([[p.tracks[0].color, 0], [p.tracks[1].color, 0.25]]);
+    expect(coverOfState(p, state(null, null))).toEqual([]);
   });
 
   it('draws hits where they are, and a shorter loop goes round', () => {

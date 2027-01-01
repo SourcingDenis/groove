@@ -110,13 +110,16 @@ export interface ActiveValue {
   v1: number;
 }
 
-/** What each of the track's curves says at clip step `pos` (0-based inside the clip) and at the step after it. */
-export function activeValues(pattern: Pattern | undefined, track: number, pos: number, len: number): ActiveValue[] {
+/**
+ * What each of the track's curves says at clip step `pos` (0-based inside the clip) and at the step after it. `then`: where a
+ * parameter stands there when the song goes on with something else; undefined: with nothing, and the curve comes to its end.
+ */
+export function activeValues(pattern: Pattern | undefined, track: number, pos: number, len: number, then?: (param: string) => number | undefined): ActiveValue[] {
   const out: ActiveValue[] = [];
   for (const e of envelopesOf(pattern, track)) {
     const v0 = valueAt(e.points, pos);
     const next = pos + 1 >= len ? 0 : pos + 1;
-    const v1 = valueAt(e.points, next);
+    const v1 = then ? (then(e.param) ?? valueAt(e.points, pos + 1)) : valueAt(e.points, next);
     if (v0 !== null && v1 !== null) out.push({ param: e.param, v0, v1 });
   }
   return out;

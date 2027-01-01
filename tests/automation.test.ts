@@ -51,6 +51,12 @@ describe('active values', () => {
     expect(last.v1).toBe(-40);
     expect(activeValues(p.patterns[0], 2, 0, 16)).toEqual([]);
   });
+  it('leads on into what the song plays next, and comes to its end when that is nothing', () => {
+    const p = defaultProject();
+    p.patterns[0].auto = [{ track: 3, param: 'vol', points: [{ t: 0, v: -40 }, { t: 16, v: 0 }] }];
+    expect(activeValues(p.patterns[0], 3, 15, 16, () => -6)[0].v1).toBe(-6);
+    expect(activeValues(p.patterns[0], 3, 15, 16, () => undefined)[0].v1).toBe(0);
+  });
 });
 
 describe('param list', () => {

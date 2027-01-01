@@ -1,3 +1,4 @@
+import { seenOpen } from '../place';
 import { tl } from '../i18n.svelte';
 import { canEvolve, mulberry32, mutate } from '../lab/genome';
 import { KnockDetector, ShakeDetector, Tilt } from '../lab/motion';
@@ -70,7 +71,7 @@ export class Motion {
   /** shake: a random nudge to the instrument's sound */
   private surprise() {
     const i = this.target();
-    const t = this.store.get().tracks[i];
+    const t = seenOpen(this.store.get()).tracks[i];
     if (!t || !canEvolve(t.kind)) return;
     const base = t.patch ?? getPreset(t.kind, t.preset).config;
     this.store.setPatch(i, mutate(base, 0.6, mulberry32((Math.random() * 2 ** 32) >>> 0)));

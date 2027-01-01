@@ -53,6 +53,8 @@ export interface Step {
   /** [a, b]: plays on the a-th of every b passes through the track's loop (1:2, 3:4…); combined with `cond` */
   every?: [number, number];
   locks?: StepLocks;
+  /** which of the scene's sounds this note has (`Pattern.timbre`); the first when unset (timbre.ts) */
+  of?: number;
 }
 
 /** Macro knobs shown on the Sound page. Which ones apply depends on the track kind (see MACROS). */
@@ -127,7 +129,12 @@ export interface Track {
   lfos?: Lfo[];
   /** index into the clip palette (--clip-N); the colour of this track's column in Session */
   color: number;
+  /** on the map this track keeps the clip of this scene, wherever the point is (map.ts); absent = it goes along */
+  pin?: number;
 }
+
+/** A sound a scene gives a track in place of the track's own. */
+export interface Timbre { preset: string; patch?: VoiceConfig }
 
 export interface Pattern {
   name: string;
@@ -143,6 +150,31 @@ export interface Pattern {
   auto?: Envelope[];
   /** follow[track]: what the clip does after it has played a while (Session only); unset = loop forever */
   follow?: (Follow | null)[];
+  /** where the scene lies on the map (map.ts) once it was put there by hand: 0..1 from empty to full, 0..1 from dark to bright */
+  at?: [number, number];
+  /** a ride: this scene was worked out from the two places it joins, and is again whenever they change */
+  between?: Ride;
+  /** timbre[track]: the sounds its notes have here, the first being the scene's own; null in the list: the track's (timbre.ts) */
+  timbre?: ((Timbre | null)[] | null)[];
+}
+
+/** What the whole track does at one place of the map: the scene each track takes its clip from, null where it is silent. */
+export type State = (number | null)[];
+/** An end of a ride: a scene, or the clips that a part of the song chose from several. */
+export type End = number | State;
+/** even: a steady walk · late: most of it at the end · drop: kick and bass are gone in the last bar */
+export type RideShape = 'even' | 'late' | 'drop';
+export const RIDE_SHAPES: RideShape[] = ['even', 'late', 'drop'];
+/** Which tracks make their way before the others in a ride, and which after them; the rest take all of it. */
+export interface RideOrder { first?: number[]; last?: number[] }
+export interface Ride extends RideOrder { a: End; b: End; shape: RideShape }
+
+/** An order as it is kept: tracks there are, sorted, each in one of the two lists, and no empty list. */
+export function rideOrder(o: RideOrder, tracks: number): RideOrder {
+  const clean = (list: number[] | undefined, but: number[]) => [...new Set(list ?? [])].filter((t) => Number.isInteger(t) && t >= 0 && t < tracks && !but.includes(t)).sort((a, b) => a - b);
+  const first = clean(o.first, []);
+  const last = clean(o.last, first);
+  return { ...(first.length && { first }), ...(last.length && { last }) };
 }
 
 /**
@@ -295,7 +327,8 @@ export const MACROS: Record<TrackKind, Macro[]> = {
   sampler: [TUNE, DECAY, TONE],
 };
 
-const PATTERN_NAMES = [
+/** What an empty scene is called. */
+export const PATTERN_NAMES = [
   'Intro', 'First Light', 'Enter', 'Build', 'Lift', 'Rise', 'Sunrise', 'Sunrise II',
   'Break', 'Drop', 'Groove', 'Twist', 'Return', 'Peak', 'Fade', 'Close',
 ];
@@ -414,10 +447,40 @@ export function migrate(raw: unknown): Project | null {
       if (list.some((f) => f)) pt.follow = list;
       else delete pt.follow;
     }
+    if (pt.at !== undefined && !(Array.isArray(pt.at) && pt.at.length === 2 && pt.at.every((x) => typeof x === 'number' && x >= 0 && x <= 1))) delete pt.at;
+    if (pt.timbre !== undefined) {
+      const one = (x: unknown): Timbre | null => {
+        const s = x as Timbre | null;
+        if (!s || typeof s.preset !== 'string') return null;
+        return { preset: s.preset, ...(s.patch && typeof s.patch === 'object' && { patch: s.patch }) };
+      };
+      const lists = Array.isArray(pt.timbre) ? p.tracks.map((_, t) => {
+        const list = Array.isArray(pt.timbre![t]) ? pt.timbre![t]!.slice(0, 8).map(one) : [];
+        return list.some(Boolean) ? list : null;
+      }) : [];
+      if (lists.some(Boolean)) pt.timbre = lists;
+      else delete pt.timbre;
+    }
+    pt.steps.forEach((row, t) => row.forEach((s) => {
+      if (s.of !== undefined && !(Number.isInteger(s.of) && s.of > 0 && s.of < (pt.timbre?.[t]?.length ?? 0))) delete s.of;
+    }));
+    if (pt.between !== undefined) {
+      const scene = (x: unknown) => Number.isInteger(x) && !!p.patterns[x as number];
+      const end = (e: unknown) => scene(e) || (Array.isArray(e) && e.length === p.tracks.length && e.every((x) => x === null || scene(x)));
+      if (!pt.between || !end(pt.between.a) || !end(pt.between.b) || !RIDE_SHAPES.includes(pt.between.shape)) delete pt.between;
+      else {
+        const b = pt.between;
+        const order = rideOrder({ first: Array.isArray(b.first) ? b.first : [], last: Array.isArray(b.last) ? b.last : [] }, p.tracks.length);
+        delete b.first;
+        delete b.last;
+        Object.assign(b, order);
+      }
+    }
   }
   p.tracks.forEach((t) => {
     if (t.root !== undefined && !(typeof t.root === 'number' && t.root >= 0 && t.root <= 127)) delete t.root;
     if (t.loop !== true) delete t.loop;
+    if (t.pin !== undefined && !p.patterns[t.pin]) delete t.pin;
     t.devices = (t.devices ?? []).filter((d) => isDeviceKind(d.kind));
     // a setting that did not exist when the project was saved gets the value that sounds as it did then
     for (const d of t.devices) d.params = fillParams(d.kind, d.params);

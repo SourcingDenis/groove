@@ -1,8 +1,10 @@
 import { PUMP_SHAPES, shapeId } from './pump';
 import { DEVICE_DEFS, formatParam } from './devices';
+import { setTimbre } from './timbre';
 import { EFFECTS, MIX, same, SOUND } from './history';
 import { emptyPattern, ensureRows, MACROS, migrate, STEPS, type Pattern, type Project, type Step, type Track } from './model';
 import { compact, expand, type CompactProject } from './projects';
+import { RIDES } from './map';
 import { getPreset } from './presets';
 import { moveTrack, removeTrack } from './tracks';
 
@@ -113,8 +115,9 @@ const pick = (o: object, keys: readonly string[]) => Object.fromEntries(keys.map
 const KEYS = {
   sound: [...SOUND, 'sampleName'],
   effects: EFFECTS,
-  mix: MIX,
+  mix: [...MIX, 'pin'],
   name: ['name', 'color'],
+  scene: ['name', 'length', 'at', 'between'],
   song: ['arr', 'marks', 'arrLoop'],
   tempo: ['bpm'],
   swing: ['swing'],
@@ -134,9 +137,9 @@ function valueOf(p: Project, x: Part): unknown {
       const steps = played(pt, x.track);
       if (!pt.has[x.track] && !steps.length) return null;
       const auto = (pt.auto ?? []).filter((e) => e.track === x.track).map(({ param, points }) => ({ param, points })).sort((a, b) => (a.param < b.param ? -1 : 1));
-      return { has: pt.has[x.track], len: loopOf(pt, x.track), steps, auto, follow: pt.follow?.[x.track] ?? null };
+      return { has: pt.has[x.track], len: loopOf(pt, x.track), steps, auto, follow: pt.follow?.[x.track] ?? null, timbre: pt.timbre?.[x.track] ?? null };
     }
-    case 'scene': return pick(p.patterns[x.scene], ['name', 'length']);
+    case 'scene': return pick(p.patterns[x.scene], KEYS.scene);
     case 'song': return { arr: [...p.arr].sort((a, b) => a.track - b.track || a.start - b.start), marks: p.marks ?? [], arrLoop: p.arrLoop ?? null };
     case 'sound': case 'effects': case 'mix': case 'name': return pick(p.tracks[x.track], KEYS[x.kind]);
     case 'track': return null;
@@ -164,9 +167,10 @@ function put(p: Project, from: Project, x: Part) {
       if (auto.length) a.auto = auto; else delete a.auto;
       const follow = p.tracks.map((_, t) => (t === x.track ? b : a).follow?.[t] ?? null);
       if (follow.some(Boolean)) a.follow = structuredClone(follow); else delete a.follow;
+      setTimbre(a, x.track, structuredClone(b.timbre?.[x.track] ?? null), p.tracks.length);
       return;
     }
-    case 'scene': return take(p.patterns[x.scene], from.patterns[x.scene], ['name', 'length']);
+    case 'scene': return take(p.patterns[x.scene], from.patterns[x.scene], KEYS.scene);
     case 'sound': case 'effects': case 'mix': case 'name': return take(p.tracks[x.track], from.tracks[x.track], KEYS[x.kind]);
     case 'track': {
       p.tracks[x.track] = structuredClone(from.tracks[x.track]);
@@ -204,6 +208,7 @@ function addAbsent(p: Project, t: Track) {
     pt.trackLen.push(pt.length);
     pt.has.push(false);
     pt.follow?.push(null);
+    pt.timbre?.push(null);
   }
   for (const m of p.muteScenes) if (m) { m.muted.push(false); m.solo.push(false); }
 }
@@ -293,6 +298,8 @@ export function noteDelta(a: Pattern, b: Pattern, track: number): NoteDelta {
 const n2 = (v: number) => String(Math.round(v * 100) / 100);
 const db = (v: number) => (v <= -60 ? '−∞ dB' : `${n2(v)} dB`);
 const pct = (v: number) => `${Math.round(v * 100)}%`;
+const spot = (pt: Pattern) => (pt.at ? pt.at.map(pct).join(' × ') : '—');
+const ride = (pt: Pattern) => (pt.between ? RIDES[pt.between.shape].label : '—');
 
 function values(a: Project, b: Project, x: Part): ValueChange[] {
   const out: ValueChange[] = [];
@@ -304,6 +311,8 @@ function values(a: Project, b: Project, x: Part): ValueChange[] {
     const [s, t] = [a.patterns[x.scene], b.patterns[x.scene]];
     add('Name', s.name, t.name);
     add('Length', String(s.length / STEPS), String(t.length / STEPS));
+    add('On the map', spot(s), spot(t));
+    add('Transition', ride(s), ride(t));
   }
   if (!('track' in x) || x.kind === 'clip' || x.kind === 'track') return out;
   const [s, t] = [a.tracks[x.track], b.tracks[x.track]];
@@ -314,6 +323,8 @@ function values(a: Project, b: Project, x: Part): ValueChange[] {
     add('Delay', pct(s.sendA), pct(t.sendA));
     add('Reverb', pct(s.sendB), pct(t.sendB));
     add('Sidechain', pct(s.duck), pct(t.duck));
+    const pin = (p: Project, q: Track) => (q.pin === undefined ? '—' : p.patterns[q.pin]?.name ?? '');
+    add('Pinned', pin(a, s), pin(b, t));
     const curve = (q: Track) => (q.pump ? PUMP_SHAPES.find((k) => k.id === shapeId(q.pump))?.label ?? 'Drawn' : '—');
     add('Curve', curve(s), curve(t));
   }

@@ -3,6 +3,7 @@ import { defaultProject, type Project } from '../src/model';
 import { addTrack, moveTrack, removeTrack, renameTrack, MAX_TRACKS, uniqueName } from '../src/tracks';
 import { Store } from '../src/store/store';
 import { migrate } from '../src/model';
+import { defaultDevice } from '../src/devices';
 import { plainProject } from './fixtures';
 
 function rich(): Project {
@@ -90,5 +91,35 @@ describe('track management', () => {
     expect(JSON.stringify(st.get())).toBe(before);
     st.addTrack('lead'); st.undo();
     expect(JSON.stringify(st.get())).toBe(before);
+  });
+});
+
+describe('the order of a ride', () => {
+  it('and what a compressor listens to move together', () => {
+    const p = plainProject();
+    const d = defaultDevice('comp', 'c');
+    d.params.key = 1;
+    p.tracks[3].devices = [d];
+    p.patterns[2] = { ...p.patterns[0], name: 'ride', between: { a: 0, b: 1, shape: 'even', first: [0], last: [3] } };
+    moveTrack(p, 0, 3);
+    expect(p.tracks[2].devices[0].params.key).toBe(4);
+    expect(p.patterns[2].between).toMatchObject({ first: [3], last: [2] });
+  });
+  it('goes with its tracks when they move or go, and what is no order is dropped on load', () => {
+    const p = plainProject();
+    p.patterns[2] = { ...p.patterns[0], name: 'ride', between: { a: 0, b: 1, shape: 'even', first: [0, 2], last: [3] } };
+    moveTrack(p, 0, 3);
+    expect(p.patterns[2].between).toMatchObject({ first: [1, 3], last: [2] });
+    removeTrack(p, 3);
+    expect(p.patterns[2].between).toMatchObject({ first: [1], last: [2] });
+    removeTrack(p, 2);
+    expect(p.patterns[2].between!.last).toBeUndefined();
+    const raw = JSON.parse(JSON.stringify(p));
+    raw.patterns[2].between.first = [1, 1, -1, 99, 'x'];
+    raw.patterns[2].between.last = [1, 0];
+    expect(migrate(raw)!.patterns[2].between).toMatchObject({ first: [1], last: [0] });
+    raw.patterns[2].between.first = 'no';
+    raw.patterns[2].between.last = [];
+    expect(Object.keys(migrate(raw)!.patterns[2].between!)).toEqual(['a', 'b', 'shape']);
   });
 });

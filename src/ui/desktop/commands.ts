@@ -48,7 +48,7 @@ export function commandsOf(p: Project, track: number, now: Now, mine: UserPreset
 
   on(tl('Go to'), 'Go to');
   const views: [ViewId, string, IconName, string][] = [
-    ['create', tl('Clips'), 'nav-create', 'clips session'], ['arrange', tl('Song'), 'nav-arrange', 'song arrangement timeline'], ['mix', tl('Mix'), 'nav-mix', 'mix mixer'],
+    ['create', tl('Clips'), 'nav-create', 'clips session'], ['map', tl('Map'), 'nav-map', 'map places route journey'], ['arrange', tl('Song'), 'nav-arrange', 'song arrangement timeline'], ['mix', tl('Mix'), 'nav-mix', 'mix mixer'],
     ['perform', tl('Pads'), 'pads', 'pads perform'], ['ideas', tl('Ideas'), 'nav-ideas', 'ideas'], ['muse', tl('Muse'), 'nav-muse', 'muse'], ['rack', tl('Rack'), 'nav-rack', 'rack devices'],
   ];
   for (const [id, name, icon, words] of views) put(`view:${id}`, name, () => d.view(id), { icon, also: words });

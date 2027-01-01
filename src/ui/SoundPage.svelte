@@ -11,6 +11,7 @@
   import Slider from './Slider.svelte';
   import PromptSound from './PromptSound.svelte';
   import type { Take } from './ownsound';
+  import PlaceVoice from './PlaceVoice.svelte';
   import PresetBrowser from './PresetBrowser.svelte';
   import { isDesktop } from './layout.svelte';
   import { soundTab, type SoundTab } from './soundtab.svelte';
@@ -109,6 +110,7 @@
   </div>
 
   <div class="tab" role="tabpanel" aria-label={tl('Sound')} hidden={tab !== 'sound'}>
+    <PlaceVoice {project} {store} track={selected} />
     {#if audio}
       <SamplerPanel {track} index={selected} {store} {engine} {activeSlice} {sampleVersion} {onSlice} {onLoaded} />
     {:else}

@@ -1,4 +1,4 @@
-import { CLIP_COLORS, DEFAULT_PRESET, emptyStep, track, type Project, type TrackKind } from './model';
+import { CLIP_COLORS, DEFAULT_PRESET, emptyStep, type End, rideOrder, track, type Project, type TrackKind } from './model';
 import { KITS } from './presets';
 
 /**
@@ -74,6 +74,8 @@ export function addTrack(p: Project, what: NewTrack): boolean {
     pt.trackLen.push(pt.length);
     pt.has.push(false);
     pt.follow?.push(null);
+    pt.timbre?.push(null);
+    for (const e of pt.between ? [pt.between.a, pt.between.b] : []) if (typeof e !== 'number') e.push(null);
   }
   for (const m of p.muteScenes) if (m) { m.muted.push(false); m.solo.push(false); }
   return true;
@@ -133,6 +135,7 @@ export const beatTracks = (tracks: Parameters<typeof kitParts>[0]): number[] => 
 function reorder(p: Project, order: number[]) {
   const pick = <T>(a: T[]) => order.map((o) => a[o]);
   const to = new Map(order.map((o, n) => [o, n]));
+  const ends = (e: End): End => (typeof e === 'number' ? e : pick(e));
   p.tracks = pick(p.tracks).map((t) => {
     if (!t.devices.some((d) => d.params.key)) return t;
     // a compressor goes on listening to the same track, or to its own when that one is gone
@@ -143,7 +146,13 @@ function reorder(p: Project, order: number[]) {
     pt.trackLen = pick(pt.trackLen);
     pt.has = pick(pt.has);
     if (pt.follow) pt.follow = order.map((o) => pt.follow![o] ?? null);
+    if (pt.timbre) pt.timbre = order.map((o) => pt.timbre![o] ?? null);
     if (pt.auto) pt.auto = pt.auto.filter((e) => to.has(e.track)).map((e) => ({ ...e, track: to.get(e.track)! }));
+    if (pt.between) {
+      const { a, b, shape, first, last } = pt.between;
+      const moved = (list?: number[]) => (list ?? []).flatMap((t) => (to.has(t) ? [to.get(t)!] : []));
+      pt.between = { a: ends(a), b: ends(b), shape, ...rideOrder({ first: moved(first), last: moved(last) }, order.length) };
+    }
   }
   p.arr = p.arr.filter((b) => to.has(b.track)).map((b) => ({ ...b, track: to.get(b.track)! }));
   for (const m of p.muteScenes) if (m) { m.muted = pick(m.muted); m.solo = pick(m.solo); }

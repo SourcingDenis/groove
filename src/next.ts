@@ -28,7 +28,7 @@ const CLUB_BPM = 112;
 
 /** The scene with the most tracks playing, the open one when several have as many. */
 export function mainScene(p: Project): number {
-  const full = p.patterns.map((pt) => p.tracks.filter((_, t) => holdsNotes(pt, t)).length);
+  const full = p.patterns.map((pt) => (pt.between ? 0 : p.tracks.filter((_, t) => holdsNotes(pt, t)).length));
   return full.reduce((best, n, s) => (n > full[best] ? s : best), p.current);
 }
 

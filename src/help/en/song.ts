@@ -1,4 +1,4 @@
-import { art, fix, h, p, steps, table, tip } from '../types';
+import { art, fix, h, list, p, steps, table, tip } from '../types';
 
 export const song = {
   arrangement: {
@@ -69,6 +69,60 @@ export const song = {
         ['The song starts from the middle', 'A bar number is chosen as the start. Tap the first one.'],
         ['There is no room at the end', 'The timeline is 160 bars long. At 124 BPM that is about five minutes. For longer versions record a live set in [Play live](perform).'],
         ['Follow actions do not work', 'In the arrangement the timeline decides. They belong to the clip grid.'],
+      ),
+    ],
+  },
+
+  map: {
+    title: 'Map: the track as places',
+    summary: 'Your scenes lie as places. Walk between them, lay a route, and the transitions write themselves.',
+    keywords: 'map places route transition build drop morph blend walk neighbours pin arrange song between',
+    blocks: [
+      p('A loop is one state of a track. The map shows all of them at once: every scene with clips is a **place**, drawn with its own beat. Further right is denser, higher up is brighter. The amber dot is you.'),
+      h('Walk'),
+      steps(
+        'Open [[Map]]. Your loop is the first place.',
+        'Press [[Neighbours]]: a barer, a denser, a darker and a contrasting place stand around it.',
+        'Tap a place: the music goes there on the next bar. Drag anywhere and it follows your finger at once.',
+        'Set [[Tap flies]] to 4 or 8 bars, and a tap travels there that long: a transition you hear being made.',
+        'Between places you hear a bit of each. The line under the map says how much of which.',
+        'Like what you hear between two? [[Place here]] makes it a scene of its own.',
+      ),
+      p('Drag a place with the mouse to lay the map out your way. On a phone hold it for a moment first, then drag.'),
+      h('What the middle sounds like'),
+      list(
+        'Hits that both places share stay. The others come one by one from the strong beats and leave from the weak ones.',
+        'Notes come from one place at a time, and the harmony changes on a bar line.',
+        'Volume, sends, brightness and effects glide. What cannot glide switches on a bar line.',
+        'A track that was silent comes in quieter and grows.',
+      ),
+      h('The sound of one place'),
+      p('Stand on a place and turn a knob: it changes that place alone. On a computer the knobs are beside the map, on a phone behind [[Sound]]. Between places they rest.'),
+      p('Pick another preset there, or turn the synth, and the place has a sound of its own. Between places and through a transition every note sounds as the place it came from. [[As on the track]] gives it back. A track can be heard with four sounds at most; its effects and sidechain are the same everywhere.'),
+      p('[[Pin]] a track and it plays the same clip wherever you are: a kick that never moves, a hook that never leaves.'),
+      h('Record a walk'),
+      steps(
+        'Press [[Record the walk]] and walk. Writing starts on the next bar.',
+        'Stay on a place, cross to another, stop between two: it is written as you hear it.',
+        'Stop the music, or press the button again. The walk is now the song, bar for bar. One Undo brings the old one back.',
+      ),
+      p('Small swerves are smoothed out, and a way between places becomes a transition of 1, 2, 4 or 8 bars, the nearest to the time it took. For long ones without a steady hand, set [[Tap flies]] to 4 or 8 bars and tap. A place on the way is flown through and written as a short stop.'),
+      h('Traces'),
+      p('Leave something sounding for eight bars without touching it, a point between places or clips of different rows mixed in [[Clips]], and a pale ring marks it on the map. Tap the ring to hear it again, then [[Make it a place]] or [[Remove the trace]]. A beat keeps six, on this device only.'),
+      h('Lay a route'),
+      steps(
+        'Press [[Route for me]]: a way from a sparse place to the fullest one and out again, with transitions between them.',
+        'Or build your own: [[Place]] adds a place to the route.',
+        'Tap a part to make it longer or shorter, move it or remove it.',
+        'Tap a slope to set the transition: 1 to 8 bars, [[Evenly]], [[Late rise]] or [[With a gap]].',
+        'Under it, [[Order]]: tap a track to bring it over first or last. Hats first and the kick last is a classic build.',
+        'The route is the song of [[Song]]. It plays, it exports, and it can be edited there bar by bar.',
+      ),
+      tip('Change a place and the transitions that lead to it are written again. A transition you edit by hand on the timeline is yours from then on.'),
+      fix(
+        ['There is no room for more places', 'A project holds 16 scenes. Delete one you do not use.'],
+        ['The knobs are grey', 'You stand between places. Tap one, or press [[Place here]].'],
+        ['A transition is greyed out', 'The parts around it are too short. Make one longer.'],
       ),
     ],
   },
