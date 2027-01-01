@@ -96,7 +96,7 @@ class Train implements Look {
     this.cam.fov = lerp(46, 40, go); this.cam.updateProjectionMatrix(); this.cam.position.copy(p); this.cam.lookAt(look); return this.cam;
   }
   draw(t: number, samples = 1, fps = 30) {
-    this.lens.shoot(this.scene, t, samples, fps, (x) => this.pose(x), 0.5);
+    this.lens.shoot(this.scene, t, samples, fps, (x) => this.pose(clamp(x / this.score.seconds, 0, 1 - 1e-6) * this.score.seconds), 0.5); // the loop is a cut here: no blur across it
     const g = this.front.getContext('2d')!, s = this.score.at(t); g.clearRect(0, 0, W, H);
     lines(g, s, t, s.say ?? [], { x: 76, y: 330, size: 104, lead: 1.04, ink: INK, hot: '#ff6a3a' });
   }
