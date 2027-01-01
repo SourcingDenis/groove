@@ -88,6 +88,14 @@ export class Score {
     for (const h of list) out[h.step] = h;
     return out;
   }
+  /** one bar of a part, a landing at a time: its step from 1, its place in steps with the swing, the roll and the lateness in it, how loud */
+  bar(id: string): { n: number; at: number; vel: number; roll: number }[] {
+    const { beat, parts } = this.reel, swing = ((beat.mpc ?? 50) - 50) / 50, step = 15 / beat.bpm;
+    return parts[this.part(id)].voices.flatMap((v) => {
+      const text = beat.rows[v]; if (!text) return [];
+      return (v === 'bass' ? this.line(text) : this.row(text, v)).slice(0, 16).flatMap((c, n) => (c ? Array.from({ length: c.ratchet }, (_, r) => ({ n: n + 1, at: mod(n + r / c.ratchet + (n % 2 ? swing : 0) + (beat.late?.[v] ?? 0) / 1000 / step, 16), vel: c.vel * RATCHET_DECAY ** r, roll: c.ratchet })) : []));
+    }).sort((a, b) => a.at - b.at);
+  }
   at(t: number): Stage { const x = mod(t, this.seconds); return this.stages.find((s) => x < s.to) ?? this.stages[this.stages.length - 1]; }
   next(s: Stage) { return this.stages[(s.index + 1) % this.stages.length]; }
   before(s: Stage) { return this.stages[(s.index + this.stages.length - 1) % this.stages.length]; }

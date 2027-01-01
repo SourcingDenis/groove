@@ -46,12 +46,17 @@ node promo/reels/rec.cjs how-make cover 30
 - `angle`: 28 splinters hang in the dark, one for each hit of the bar. From one point they are the word.
 - `train`: pylons, signals, fence posts, houses and hills go by a window, each on its own drum. Then the eye leaves the carriage, and the land is a record.
 
+`ideas.ts` holds fifty reels for the crown: a style, a beat of its own, the words, and one thought that shows in the shape the beat makes. `make.mjs` takes the id of an idea as it takes the id of a look and writes `crown-<id>.mp4`. Whatever the words say of a beat (equal gaps, two drums that never meet, a bar that reads the same backwards) is checked in `tests/reel-ideas.test.ts`, so change a pattern and its words together. `list.mjs` writes all fifty to `ideas.md` to read, and to `promo/out/ideas.json` with a caption for each.
+
 A pattern reel ends with a card: a last scene with `card: true`, two bars long, where the steps of every drum fill the screen for people to save. `recipe()` in `type.ts` draws it from the pattern itself, and `card()` sizes the numbers so that they stay clear of the buttons and the caption Instagram lays over a reel.
 
 ```sh
 export NODE_PATH=$(npm root -g)                                # playwright is installed globally
 node promo/looks/make.mjs crown --still 0,150,440              # look at single frames first
 node promo/looks/make.mjs crown --samples 12                   # sound, frames, video
+node promo/looks/make.mjs salsa --still whole,card             # an idea: the whole shape, and the card
+node promo/looks/make.mjs salsa --samples 10                   # the reel, about four minutes
+node promo/looks/list.mjs                                      # ideas.md, after a change to ideas.ts
 node promo/looks/make.mjs train --px 0.67                      # a trial: fewer pixels drawn, twice as fast
 ```
 

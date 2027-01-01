@@ -1,6 +1,7 @@
-// A look by its id (?id=crown). Opened by hand it plays with its sound on a click; make.mjs asks it for frames.
+// A look or an idea by its id (?id=crown, ?id=salsa). Opened by hand it plays with its sound on a click; make.mjs asks it for frames.
 import '@fontsource-variable/martian-mono';
 import '@fontsource-variable/onest';
+import { ideaReel } from './ideas.ts';
 import { Score, type Reel } from './score.ts';
 import { pcm16, render, SR } from './sound.ts';
 import { FONTS, type Look } from './type.ts';
@@ -8,9 +9,12 @@ import { FONTS, type Look } from './type.ts';
 const LOOKS: Record<string, () => Promise<{ reel: Reel; make: (score: Score, front: HTMLCanvasElement, gl: HTMLCanvasElement) => Look }>> = { chase: () => import('./chase.ts'), angle: () => import('./angle.ts'), train: () => import('./train.ts'), crown: () => import('./crown.ts'), sand: () => import('./sand.ts'), word: () => import('./word.ts') };
 const q = new URLSearchParams(location.search), id = q.get('id') ?? 'crown', fps = 30;
 await Promise.all(FONTS.map((f) => document.fonts.load(f, "Aa1&'")));
-const { reel, make } = await LOOKS[id](), score = new Score(reel), canvas = (x: string) => document.getElementById(x) as HTMLCanvasElement, look = make(score, canvas('front'), canvas('gl'));
+// an id that is not a look is one of the fifty ideas, and the crown draws it
+const { reel, make } = LOOKS[id] ? await LOOKS[id]() : { ...(await LOOKS.crown()), reel: ideaReel(id) }, score = new Score(reel), canvas = (x: string) => document.getElementById(x) as HTMLCanvasElement, look = make(score, canvas('front'), canvas('gl'));
+/** a frame by its name: the whole shape before the card, or the card */
+const mark = (name: string) => { const s = score.stages[score.stages.length - (name === 'card' ? 1 : 2)]; return Math.round((name === 'card' ? s.to - 0.2 : s.from + (s.to - s.from) * (s.bars > 1 ? 0.3 : 0.6)) * fps); };
 Object.assign(window, {
-  total: Math.round(score.seconds * fps), score, look, frame: (n: number, samples: number) => look.draw(n / fps, samples, fps),
+  total: Math.round(score.seconds * fps), score, mark, look, frame: (n: number, samples: number) => look.draw(n / fps, samples, fps),
   sound: async () => { const x = new Uint8Array(pcm16(await render(score)).buffer); let s = ''; for (let k = 0; k < x.length; k += 32768) s += String.fromCharCode(...x.subarray(k, k + 32768)); return btoa(s); },
   ready: true,
 });

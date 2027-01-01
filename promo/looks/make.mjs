@@ -1,4 +1,4 @@
-// node promo/looks/make.mjs <id …> [--samples 8] [--workers 4] [--px 0.67] [--still 0,30,60] [--sound] [--only 0-140,690-780]: a reel, sound, frames and video in promo/out/reels.
+// node promo/looks/make.mjs <id …> [--samples 8] [--workers 4] [--px 0.67] [--still 0,30,whole,card] [--sound] [--only 0-140,690-780]: a reel, sound, frames and video in promo/out/reels.
 // --only draws those frames again and takes the others from the last time.
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -8,10 +8,12 @@ import { createServer } from 'vite';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
+/** the rest are ideas, drawn by the crown */
+const LOOKS = ['crown', 'chase', 'angle', 'train', 'sand', 'word'];
 const root = path.resolve(import.meta.dirname, '../..'), out = path.join(root, 'promo/out');
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf(`--${k}`); return i < 0 ? d : args.splice(i, 2)[1]; };
 const samples = +opt('samples', 8), workers = +opt('workers', 4), px = opt('px', '1'), still = opt('still', ''), only = opt('only', '').split(',').filter(Boolean).map((r) => r.split('-').map(Number)), ids = args.filter((a) => !a.startsWith('--'));
-if (!ids.length) { console.log('which one? crown, chase, angle, train, sand or word'); process.exit(1); }
+if (!ids.length) { console.log('which one? crown, chase, angle, train, sand, word, or an idea from ideas.ts'); process.exit(1); }
 
 const server = await createServer({ configFile: path.join(root, 'promo/vite.config.mjs'), server: { port: 5210, strictPort: false, hmr: false }, logLevel: 'error' });
 await server.listen();
@@ -28,11 +30,11 @@ const browsers = [], open = async (id) => {
 };
 try {
   for (const id of ids) {
-    const name = `look-${id}`, dir = path.join(out, 'frames', name), t0 = Date.now();
+    const name = `${LOOKS.includes(id) ? 'look' : 'crown'}-${id}`, dir = path.join(out, 'frames', name), t0 = Date.now();
     fs.mkdirSync(dir, { recursive: true });
     const first = await open(id), total = await first.evaluate('total'), seconds = await first.evaluate('score.seconds');
     const shoot = async (page, n, to) => { await page.evaluate(([n, s]) => window.frame(n, s), [n, samples]); await page.screenshot({ path: to, type: 'jpeg', quality: 94 }); };
-    if (still) { for (const n of still.split(',').map(Number)) await shoot(first, n, path.join(dir, `still-${String(n).padStart(4, '0')}.jpg`)); console.log(`${name}: ${total} frames, ${seconds.toFixed(2)} s, ${((Date.now() - t0) / 1000).toFixed(0)} s`); await first.close(); continue; }
+    if (still) { for (const n of still.split(',')) await shoot(first, /\d/.test(n) ? +n : await first.evaluate((n) => window.mark(n), n), path.join(dir, `still-${n.padStart(4, '0')}.jpg`)); console.log(`${name}: ${total} frames, ${seconds.toFixed(2)} s, ${((Date.now() - t0) / 1000).toFixed(0)} s`); await first.close(); continue; }
 
     fs.mkdirSync(path.join(out, 'stems', name), { recursive: true }); fs.mkdirSync(path.join(out, 'reels'), { recursive: true });
     fs.writeFileSync(path.join(out, 'stems', name, 'mix.s16'), Buffer.from(await first.evaluate('sound()'), 'base64'));
