@@ -48,7 +48,7 @@ try {
       await page.close();
     }));
     const to = path.join(out, 'reels', `${name}.mp4`);
-    const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-framerate', '30', '-i', path.join(dir, '%05d.jpg'), '-i', path.join(dir, 'sound.wav'), '-vf', 'scale=in_color_matrix=bt601:in_range=pc:out_color_matrix=bt709:out_range=tv:flags=lanczos+accurate_rnd+full_chroma_int+full_chroma_inp,format=yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', '-profile:v', 'high', '-c:a', 'aac', '-aac_tns', '0', '-b:a', '256k', '-movflags', '+faststart', '-shortest', to], { stdio: 'inherit' });
+    const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-framerate', '30', '-i', path.join(dir, '%05d.jpg'), '-i', path.join(dir, 'sound.wav'), '-vf', 'scale=in_color_matrix=bt601:in_range=pc:out_color_matrix=bt709:out_range=tv:flags=lanczos+accurate_rnd+full_chroma_int+full_chroma_inp,format=yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-c:v', 'libx264', '-preset', 'medium', '-crf', '19', '-maxrate', '14M', '-bufsize', '28M', '-profile:v', 'high', '-c:a', 'aac', '-aac_tns', '0', '-b:a', '256k', '-movflags', '+faststart', '-shortest', to], { stdio: 'inherit' });
     if (r.status) throw new Error(`ffmpeg: ${r.status}`);
     console.log(`${to}: ${seconds.toFixed(1)} s, made in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   }
