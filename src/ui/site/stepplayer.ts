@@ -8,7 +8,7 @@ import { claimSession } from '../../engine/mic';
 const AHEAD = 0.15;
 
 export abstract class StepPlayer {
-  private out: DynamicsCompressorNode;
+  protected out: DynamicsCompressorNode;
   protected strips: GainNode[];
   private buffers = new Map<string, AudioBuffer>();
   private timer: ReturnType<typeof setInterval> | undefined;

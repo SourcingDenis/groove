@@ -3,7 +3,7 @@
   import { tl } from '../i18n.svelte';
   import { account, signInFirst, signInWithGoogle } from '../connect/account.svelte';
   import { FEATURE_IDS, features } from './site/content';
-  import { APP_HASH, BEAT_HASH, beatsPath, GO_HASH, makePath, parseRoute, LINK_HASH, REMIX_HASH, sharedPath, SOUND_HASH, START_HASH, TAKE_HASH, TRACK_HASH } from './site/route';
+  import { APP_HASH, BEAT_HASH, beatsPath, GO_HASH, makePath, parseRoute, LINK_HASH, REMIX_HASH, sharedPath, SOUND_HASH, START_HASH, TAKE_HASH, TRACK_HASH, WALK_HASH } from './site/route';
   import { page } from '../analytics';
   import { waitForSignIn } from './site/made';
   import Consent from './Consent.svelte';
@@ -56,7 +56,7 @@
     const onClick = (e: MouseEvent) => {
       // what was made on the start page opens at once: nobody signs in before hearing what for
       const beat = (e.target as Element).closest?.('a')?.getAttribute('href');
-      if (beat && [BEAT_HASH, SOUND_HASH, TAKE_HASH, REMIX_HASH, LINK_HASH, GO_HASH].some((h) => beat.startsWith(h))) return celebrate(e, beat);
+      if (beat && [BEAT_HASH, WALK_HASH, SOUND_HASH, TAKE_HASH, REMIX_HASH, LINK_HASH, GO_HASH].some((h) => beat.startsWith(h))) return celebrate(e, beat);
       const to = [APP_HASH, START_HASH, TRACK_HASH].find((h) => opensApp(e, h));
       if (!to) return;
       if (signInFirst()) {

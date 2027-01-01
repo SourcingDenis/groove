@@ -17,6 +17,8 @@ export const GO_HASH = '#/app/go/';
 export const START_HASH = '#/app/new';
 /** the app, with the beat from the start page's pads as a new project; its code (lab/firstgrid.ts) follows */
 export const BEAT_HASH = '#/app/beat/';
+/** the app, with the start page's map: the same beat with its four neighbours around it (lab/firstmap.ts) */
+export const WALK_HASH = '#/app/walk/';
 /** the same with the sound made there too: `<sound>/<beat>` (lab/firstsound.ts) */
 export const SOUND_HASH = '#/app/sound/';
 /** the same with a beat of the library: its slug follows */
@@ -63,7 +65,7 @@ export const HELP_HASH = '#/help';
 export const helpHash = (id?: string | null) => (id ? `${HELP_HASH}/${id}` : HELP_HASH);
 
 /**
- * `#/app`, `#/app/new` (App.svelte opens the guide for it), `#/app/beat/<code>` and `#/app/sound/<code>` (what was made on the start page) open the app; beat links (`#beat=…`) the page of a shared beat; `#/how` the how-it-works page (`#/how/keys` a part of it); `#/f/<id>` a feature page; `#/help`
+ * `#/app`, `#/app/new` (App.svelte opens the guide for it), `#/app/beat/<code>`, `#/app/walk/<code>` and `#/app/sound/<code>` (what was made on the start page) open the app; beat links (`#beat=…`) the page of a shared beat; `#/how` the how-it-works page (`#/how/keys` a part of it); `#/f/<id>` a feature page; `#/help`
  * the knowledge base and `#/help/<id>` an article of it (an unknown one opens its contents); `#/devices` the Max for Live devices; `#/show` the visuals
  * alone; anything else the map.
  * An installed app (standalone) with no hash goes straight to the app: the map is for the web.
@@ -72,7 +74,7 @@ export function parseRoute(hash: string, standalone = false, known?: readonly st
   if (hash.startsWith(SHARE_PREFIX)) return { name: 'shared', id: null, code: hash.slice(SHARE_PREFIX.length) };
   if (hash === '' || hash === '#') return standalone ? { name: 'app' } : { name: 'home' };
   const h = hash.replace(/^#\/?/, '');
-  if (h === 'app' || hash === START_HASH || hash === TRACK_HASH || hash.startsWith(BEAT_HASH) || hash.startsWith(SOUND_HASH) || hash.startsWith(TAKE_HASH) || hash.startsWith(REMIX_HASH) || hash.startsWith(LINK_HASH) || hash.startsWith(GO_HASH)) return { name: 'app' };
+  if (h === 'app' || hash === START_HASH || hash === TRACK_HASH || hash.startsWith(BEAT_HASH) || hash.startsWith(WALK_HASH) || hash.startsWith(SOUND_HASH) || hash.startsWith(TAKE_HASH) || hash.startsWith(REMIX_HASH) || hash.startsWith(LINK_HASH) || hash.startsWith(GO_HASH)) return { name: 'app' };
   if (h === 'how' || h.startsWith('how/')) {
     const section = HOW_SECTIONS.find((s) => h === `how/${s}`);
     return section ? { name: 'how', section } : { name: 'how' };
