@@ -26,6 +26,7 @@
 | 03.02 ср | польза | `voc-dark` – тёмный голос |
 | 05.02 пт | продукт | `jump` – любой экран |
 | 08.02 пн | польза | `voc-line` – вокальная фраза |
+| 10.02 ср | польза | `how-oldskool` – барабаны олдскул-хауса по слоям |
 
 ## 28.12, 21:00: «I don't pick my bass. I draw it.»
 Файл `draw.mp4`, обложка `draw-cover.jpg`. Музыка: Undertow, 126 BPM.
@@ -269,6 +270,25 @@
 > Follow for more tips and tricks.
 >
 > #sounddesign #soundeffects #techno #musicproduction #producertips
+
+## 10.02: «How to make old skool house drums»
+Файл `how-oldskool.mp4`, обложка `how-oldskool-cover.jpg`. 125 BPM, свинг 64%.
+
+> Old skool house drums. 125 BPM, 64% swing.
+>
+> Kick `x... x... x... x...`
+> Clap `.... x... .... x...`
+> Loop `xo.o x.oo xo.o x.oo`
+> Hat  `..x. ..x. ..x. ..x.`
+> Ghost `.... ...o .o.. ...o`
+>
+> Five layers, in the order you hear them. Save it for your next session.
+>
+> How much swing do you put on house drums?
+>
+> Follow for more tips and tricks.
+>
+> #oldskoolhouse #housemusic #drumprogramming #swing #producertips
 
 # Make
 

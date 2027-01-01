@@ -96,6 +96,18 @@ function drop() {
   } });
 }
 
+// 6. old skool house drums, five layers; 64% swing in drum machine terms: a second 16th comes 0.28 of a step late
+export const OLDSKOOL = { bpm: 125, swing: 0.42 };
+function oldskool() {
+  const all = {
+    Kick: kick, Clap: clap,
+    Loop: drum(['xo.ox.ooxo.ox.oo'], even),
+    Hat: open,
+    Ghost: drum(['.......o.o.....o'], even),
+  };
+  return project({ ...OLDSKOOL, key: key(9), pump: { shape: 'tight' }, song, tracks: [K(), C(), T('Loop', 'hat', '909x', { mix: -3, pan: 0.15, color: 2 }), T('Hat', 'hat', 'openx', { duck: 0.2, params: { decay: 0.3 }, color: 2 }), T('Ghost', 'snare', 'rimx', { mix: -2, pan: -0.2, sendB: 0.12, color: 3 })], sections: { Drop: all } });
+}
+
 // ---------------------------------------------------------------- beds for the voices (beats/voice.js)
 const eightBars = (roots, line) => notes(Array.from({ length: 8 }, (_, b) => line.map(([s, up, l = 1, v = 0.85]) => [b * 16 + s, roots[b % roots.length] + up, l, v])).flat());
 const pads = (chords) => notes(Array.from({ length: 8 }, (_, b) => [b * 16, chords[b % chords.length], 15, 0.7]));
@@ -141,6 +153,6 @@ function vocWord() {
 const of = (title, make) => ({ title, make: () => ({ report: [], ...make() }) });
 export const HOWTO = {
   'how-bass': of('Rolling bassline', bass), 'how-drums': of('Drums that change', drums), 'how-sidechain': of('Kick and bass', sidechain),
-  'how-robot': of('Straight drums', () => swing(0)), 'how-swing': of('Swung drums', () => swing(0.33)), 'how-drop': of('Loop to drop', drop),
+  'how-robot': of('Straight drums', () => swing(0)), 'how-swing': of('Swung drums', () => swing(0.33)), 'how-drop': of('Loop to drop', drop), 'how-oldskool': of('Old skool house', oldskool),
   'voc-hook': of('Vocoder hook', vocHook), 'voc-line': of('Vocal line', vocLine), 'voc-chop': of('Vocal chop', vocChop), 'voc-dark': of('Dark voice', vocDark), 'voc-word': of('One word', vocWord),
 };
