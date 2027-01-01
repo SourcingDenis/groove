@@ -12,6 +12,7 @@
   import { refused, suggestRoute } from '../../rides';
   import type { Store } from '../../store/store';
   import Cover from '../Cover.svelte';
+  import Help from '../Help.svelte';
   import Sheet from '../Sheet.svelte';
   import { notify, notifyUndo } from '../toast.svelte';
   import { trackColor } from '../color';
@@ -247,6 +248,7 @@
       <button onclick={placeHere} disabled={on >= 0 || !at}>{tl('Place here')}</button>
       <button onclick={routeForMe} disabled={!places.length}>{tl('Route for me')}</button>
       {#if compact}<button onclick={() => (soundOpen = true)} aria-haspopup="dialog">{tl('Sound')}</button>{/if}
+      <Help article="map" />
     </div>
   </div>
 

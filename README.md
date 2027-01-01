@@ -62,6 +62,16 @@ Generate on a drum (on a phone: the first button in the row of rhythms) has a **
 - Every drum has its own roll, density and **Keep this drum**; a step is tapped loud, quiet, off, and a drum touched by hand is kept through the next roll. Density only adds or takes away hits, it never reshuffles them.
 - It is heard while it is changed, alone or over the other parts of the scene. **Use** writes the chain into a new clip, **Each variation as a clip** writes each bar into a scene of its own (`Store.setPhrases`, one undo). Notes are never overwritten.
 
+## The map
+
+**The whole track as places** (`#/app`, Map beside Clips; on a phone under ⋯ and beside Song tools). Every scene with clips is a place, drawn with its own beat: right is denser, up is brighter. The amber dot is you. Dragged about, the beat flows from place to place; a route over the places is the song, and the way from one to the next is a **transition** that is written again when what it joins changes.
+
+- **Between places** (`src/map.ts`, pure): hits both share stay, the others come one by one from strong beats and leave from weak ones; notes come from one place at a time and the harmony changes on a bar line; volume, sends, tone and effects glide, what cannot switches on a bar line; a track that was silent comes in 12 dB quieter and grows.
+- **The walk** (`src/live/roam.ts`) gives the engine a scene for every step; standing on a place plays exactly that scene, and leaving the screen leaves it playing.
+- **Transitions** (`src/rides.ts`) are ordinary scenes of 1, 2, 4 or 8 bars, shaped evenly, late or with a bar's gap before the next part. They take their bars from the end of the part before them, so the song keeps its length. One edited by hand is no longer rewritten.
+- **Neighbours** (`src/neighbours.ts`) writes a barer, a denser, a darker and a contrasting place around one loop. A knob turned while you stand on a place is a one-point curve in its scene, so it plays and exports like any automation. A pinned track keeps its clip wherever you are.
+- The limits: a project has 16 scenes, and a track one synth patch, so the sound of a patch does not change from place to place, only its knobs and effects.
+
 ## What works now
 
 **Projects screen** — the app starts here, not inside a project: the saved projects with their tempo, key, length of the song and date (the last one open first), rename and delete (with Undo), right click for a menu with **Duplicate**, a search by name from nine projects on, **+ New beat** (the guide above), **Start from a style**, **Without the guide** and **Import file**. On a phone ‹ above the clips goes back to it; elsewhere, the project menu has **All projects**. Every project has a **cover: its own beat, drawn** (`coverOf` in `src/cover.ts`, tested; `src/ui/Cover.svelte`): the scene with the most instruments over two bars, a line per drum and a taller band per melody, in the colours of the tracks. Nothing is stored, it is made when the list is read. From 900 px up the covers are a wall on the left, the last one open twice as wide, and everything that starts a new beat stands on the right; below that it is a list with small covers.
@@ -312,6 +322,8 @@ src/versions.ts       named versions: branches, what differs, joining (pure)
 src/projects.ts       beat links (#beat=) and .groove files
 src/pwa/              pwa.ts (service worker registration, update prompt, install, wake lock), sw-template.js; sw-plugin.ts writes sw.js at build time
 src/export/           wav.ts (encoder), render.ts (Tone.Offline render, stems), stems.ts (which tracks, file names), zip.ts (store-only ZIP), dawproject.ts (the open DAWproject format), release.ts (the release package), check.ts (pure: what is wrong with a finished file)
+src/map.ts            the map: places, what lies between them, a ride from one to another (pure); rides.ts (the route), neighbours.ts, place.ts (a place made where you stand, knobs of one place), dot.ts (where the dot is)
+src/ui/map/           the map screen: the field, the route under it, the knobs of a place
 src/export/als/       export to Ableton Live: notes.ts (clip → plain MIDI notes), als.ts (the set's XML), *.xml (templates of an empty set), export.ts (renders, gzip, ZIP)
 src/store/            store.ts (commands + undo), persist.ts (IndexedDB: projects, samples, presets), library.ts (switching projects), sync.ts (what to do when two devices differ)
 src/ui/               Svelte components
