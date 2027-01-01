@@ -18,7 +18,7 @@ export interface ArticleMeta {
 
 export const ARTICLES = [
   { id: 'first-beat', group: 'start', where: ['Clips'], phone: ['Clips'], next: ['screens', 'clips', 'generate'] },
-  { id: 'screens', group: 'start', where: ['Ideas', 'Clips', 'Song', 'Mix', 'Pads'], phone: ['Clips', 'Pads', 'Song', 'Mix', '⋯'], next: ['clips', 'steps', 'presets'] },
+  { id: 'screens', group: 'start', where: ['Ideas', 'Clips', 'Song', 'Mix', 'Pads'], phone: ['Map', 'Clips', 'Pads', 'Mix', '⋯'], next: ['clips', 'steps', 'presets'] },
   { id: 'guide', group: 'start', where: ['Projects', '+ New beat'], phone: ['Projects', '+ New beat'], next: ['generate', 'arrangement', 'projects'] },
   { id: 'ready', group: 'start', where: ['Projects', 'A track that writes itself'], phone: ['⋯', 'A track that writes itself'], next: ['guide', 'generate', 'develop'] },
   { id: 'find', group: 'start', where: ['Find a command'], phone: [], next: ['screens', 'clips', 'presets'] },
@@ -55,8 +55,8 @@ export const ARTICLES = [
   { id: 'automation', group: 'sound', where: ['Clips', 'Automation'], phone: [], next: ['lfo', 'steps', 'arrangement'] },
   { id: 'evolve', group: 'sound', where: ['Clips', 'Sound', 'Create', 'Evolve'], phone: ['Instrument icon', 'Effects, Evolve, sampler', 'Create', 'Evolve'], next: ['presets', 'effects'] },
 
-  { id: 'arrangement', group: 'song', where: ['Song'], phone: ['Song'], next: ['map', 'mixer', 'projects'] },
-  { id: 'map', group: 'song', where: ['Map'], phone: ['⋯', 'Map'], next: ['arrangement', 'develop', 'mixer'] },
+  { id: 'arrangement', group: 'song', where: ['Song'], phone: ['Map', 'Song'], next: ['map', 'mixer', 'projects'] },
+  { id: 'map', group: 'song', where: ['Map'], phone: ['Map'], next: ['arrangement', 'develop', 'mixer'] },
   { id: 'mixer', group: 'song', where: ['Mix'], phone: ['Mix'], next: ['effects', 'projects', 'arrangement'] },
 
   { id: 'perform', group: 'play', where: ['Pads'], phone: ['Pads'], next: ['clips', 'arrangement', 'controller'] },

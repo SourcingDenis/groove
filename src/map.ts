@@ -134,6 +134,22 @@ export function freeScene(p: Pick<Project, 'patterns' | 'arr'>): number {
   return s >= 0 ? s : p.patterns.findIndex((pt, i) => !!pt.between && !p.arr.some((b) => b.scene === i));
 }
 
+/** the height of a place's name under its picture, px */
+const NAME = 16;
+/** How large a place is drawn on a small screen of `w` × `h` px: as large as the closest two let it, so that none lies on another's picture or name. */
+export function placeSize(places: Pick<Place, 'x' | 'y'>[], w: number, h: number): [number, number] {
+  const most: [number, number] = [Math.min(104, Math.max(56, w * 0.22)), Math.min(72, Math.max(36, h * 0.16))];
+  const least: [number, number] = [40, 24];
+  const clear = (pw: number, ph: number) => places.every((a, i) => places.every((b, j) => j <= i || Math.abs(a.x - b.x) * w >= pw + 4 || Math.abs(a.y - b.y) * h >= ph + NAME));
+  const step = (n: number, k: number) => Math.round(most[n] + ((least[n] - most[n]) * k) / 8);
+  let best = least;
+  for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) {
+    const size: [number, number] = [step(0, i), step(1, j)];
+    if (size[0] * size[1] > best[0] * best[1] && clear(...size)) best = size;
+  }
+  return best;
+}
+
 /** The places that have a road between them: nobody else stands in the circle around the two. */
 export function roadsOf(places: Pick<Place, 'x' | 'y'>[]): [number, number][] {
   const out: [number, number][] = [];

@@ -2,13 +2,13 @@
 
 export type TourTab = 'ideas' | 'create' | 'arrange' | 'mix' | 'perform';
 /** A place of the phone's interface. */
-export type TourPlace = 'clips' | 'pads' | 'song' | 'mix';
+export type TourPlace = 'map' | 'clips' | 'pads' | 'song' | 'mix';
 
 /**
  * What the person is asked to do on a step. `play`: something sounds; `clip`: a clip is made; `edit`: the project changed;
- * `menu`: a right-click menu was opened; `many`: several clips are selected; `find`: the command palette was opened; `hit`: a pad was played.
+ * `menu`: a right-click menu was opened; `many`: several clips are selected; `find`: the command palette was opened; `hit`: a pad was played; `walk`: the dot of the map was moved.
  */
-export type TourDeed = 'play' | 'clip' | 'edit' | 'menu' | 'many' | 'find' | 'hit';
+export type TourDeed = 'play' | 'clip' | 'edit' | 'menu' | 'many' | 'find' | 'hit' | 'walk';
 
 export interface TourStep {
   id: string;
@@ -58,17 +58,18 @@ export const TOUR: TourStep[] = [
   { id: 'done', tab: 'create', target: 'settings', title: "You're ready", body: 'This tour can be started again in Settings, and every screen has a ? that explains it. The project name on the left opens your other beats, Export takes the music out.' },
 ];
 
-/** The simple interface of phones and tablets has four places and one menu: a short tour of its own, played with a finger. */
+/** The simple interface of phones and tablets has a map, four places around it and one menu: a short tour of its own, played with a finger. */
 export const PHONE_TOUR: TourStep[] = [
-  { id: 'p-welcome', tab: 'create', place: 'clips', title: 'Welcome to Groove', body: 'Four places at the bottom: Clips, Pads, Song and Mix, with ▶ between them. Try each one: whatever you change, Undo brings back.' },
+  { id: 'p-welcome', tab: 'create', place: 'map', title: 'Welcome to Groove', body: 'Four places at the bottom: Map, Clips, Pads and Mix, with ▶ between them. Try each one: whatever you change, Undo brings back.' },
+  { id: 'p-map', tab: 'create', place: 'map', target: 'simple-map', until: 'walk', title: 'Map', body: 'The whole track at once: every place is a state of your beat, and the amber dot is you. Between two places you hear a bit of both.', task: 'Drag the dot, or tap a place' },
   { id: 'p-grid', tab: 'create', place: 'clips', target: 'simple-grid', until: 'play', title: 'Clips', body: 'A column is an instrument, a row is a part of the song.', task: 'Tap a clip: it starts to play', empty: { task: 'Tap + to make a clip', until: 'clip' } },
   { id: 'p-strip', tab: 'create', place: 'clips', target: 'simple-strip', optional: true, title: 'The clip you tapped', body: 'Stop it, open its notes, change its sound or copy it one row down. Holding a clip shows more.' },
   { id: 'p-rail', tab: 'create', place: 'clips', target: 'simple-rail', title: 'Rows', body: 'A number with ▶ plays the whole row at once. ■ at the top stops everything.' },
   { id: 'p-gen', tab: 'create', place: 'clips', target: 'simple-grid', title: 'Let Groove write it', body: 'In an empty clip press Generate: a line appears on the notes and plays. Another rolls again, Use keeps it. A clip that has notes shows Develop instead.' },
   { id: 'p-pads', tab: 'create', place: 'pads', target: 'simple-surface', until: 'hit', title: 'Pads', body: 'Play along by hand: pads, keys, an XY pad for effects. ● records it into a clip, Capture keeps what you have just played.', task: 'Tap the pads' },
-  { id: 'p-song', tab: 'create', place: 'song', target: 'simple-song', high: true, until: 'edit', title: 'Song', body: 'Rows become parts, one under another. Tap a cell to switch an instrument on or off in a part.', task: 'Make a song from the rows, or tap a scene below' },
+  { id: 'p-song', tab: 'create', place: 'song', target: 'simple-song', high: true, until: 'edit', title: 'Song', body: 'The line under the map is your song, and Song beside it opens this screen: its parts, one under another. Tap a cell to switch an instrument on or off in a part.', task: 'Make a song from the rows, or tap a scene below' },
   { id: 'p-mix', tab: 'create', place: 'mix', target: 'simple-mix', until: 'edit', title: 'Mix', body: 'A fader for every instrument, as many at once as you have fingers. A double tap returns it to 0 dB.', task: 'Move a fader' },
-  { id: 'p-more', tab: 'create', place: 'clips', target: 'simple-more', title: 'Everything else', body: 'Ideas, sharing and export, tempo and key, history, help and settings. This tour is in the settings too.' },
+  { id: 'p-more', tab: 'create', place: 'map', target: 'simple-more', title: 'Everything else', body: 'Ideas, sharing and export, tempo and key, history, help and settings. This tour is in the settings too.' },
 ];
 
 /** The task of a step in this project, if it has one. A deed that is already done is not asked for. */

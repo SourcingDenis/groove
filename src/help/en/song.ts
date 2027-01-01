@@ -21,7 +21,7 @@ export const song = {
       p('[[Arrangement: on]] means that ▶ plays the timeline. As soon as you launch a clip by hand, you are back in free playing. The timeline is not lost: switch it on again.'),
       h('On a phone or tablet'),
       steps(
-        'Tap [[Song]] at the bottom.',
+        'On the [[Map]] tap [[Song]], at the end of the line under it. It is under ⋯ too.',
         'Tap [[Make a song from the rows]]: every filled row becomes a part.',
         'Tap a cell to switch an instrument on or off in that part. Hold it to choose another clip.',
         'Tap a name for the tools of the part: play from here, longer, shorter, copy, remove.',
@@ -81,14 +81,14 @@ export const song = {
       p('A loop is one state of a track. The map shows all of them at once: every scene with clips is a **place**, drawn with its own beat. Further right is denser, higher up is brighter. The amber dot is you.'),
       h('Walk'),
       steps(
-        'Open [[Map]]. Your loop is the first place.',
+        'Open [[Map]]: on a phone it is the first screen. Your loop is the first place.',
         'Press [[Neighbours]]: a barer, a denser, a darker and a contrasting place stand around it.',
         'Tap a place: the music goes there on the next bar. Drag anywhere and it follows your finger at once.',
-        'Set [[Tap flies]] to 4 or 8 bars, and a tap travels there that long: a transition you hear being made.',
+        'Set [[Tap flies]] to 4 or 8 bars (on a phone behind the gear), and a tap travels there that long: a transition you hear being made.',
         'Between places you hear a bit of each. The line under the map says how much of which.',
         'Like what you hear between two? [[Place here]] makes it a scene of its own.',
       ),
-      p('Drag a place with the mouse to lay the map out your way. On a phone hold it for a moment first, then drag.'),
+      p('Drag a place with the mouse to lay the map out your way. On a phone hold it for a moment first, then drag; [[Clips]] on the card under the map opens the clips of the place you stand on.'),
       h('What the middle sounds like'),
       list(
         'Hits that both places share stay. The others come one by one from the strong beats and leave from the weak ones.',
@@ -99,7 +99,7 @@ export const song = {
       h('The sound of one place'),
       p('Stand on a place and turn a knob: it changes that place alone. On a computer the knobs are beside the map, on a phone behind [[Sound]]. Between places they rest.'),
       p('Pick another preset there, or turn the synth, and the place has a sound of its own. Between places and through a transition every note sounds as the place it came from. [[As on the track]] gives it back. A track can be heard with four sounds at most; its effects and sidechain are the same everywhere.'),
-      p('[[Pin]] a track and it plays the same clip wherever you are: a kick that never moves, a hook that never leaves.'),
+      p('[[Pin]] a track (on a phone behind the gear) and it plays the same clip wherever you are: a kick that never moves, a hook that never leaves.'),
       h('Record a walk'),
       steps(
         'Press [[Record the walk]] and walk. Writing starts on the next bar.',

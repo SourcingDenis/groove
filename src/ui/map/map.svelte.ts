@@ -1,7 +1,7 @@
 import type { State } from '../../model';
 
-/** What the map says to the panels beside it: the clips of the place where the dot stands, null between places. */
-export const mapView = $state<{ here: State | null }>({ here: null });
+/** What the map says to the panels beside it: the clips of the place where the dot stands, null between places; and how many times it was walked. */
+export const mapView = $state<{ here: State | null; walks: number }>({ here: null, walks: 0 });
 
 /** How many bars a tap on the map takes to get there; remembered on this device. */
 export const GLIDES = [1, 4, 8];

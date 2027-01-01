@@ -2,7 +2,7 @@
   import { seenOpen } from '../../place';
   import { writeVariations } from '../variations';
   import DawPicker from '../DawPicker.svelte';
-  export type MorePage = 'tempo' | 'share' | 'song' | 'mixer-full' | 'ideas' | 'muse' | 'map' | 'tracks' | 'sound' | 'visuals';
+  export type MorePage = 'tempo' | 'share' | 'song' | 'mixer-full' | 'ideas' | 'muse' | 'tracks' | 'sound' | 'visuals';
 </script>
 
 <script lang="ts">
@@ -29,8 +29,9 @@
   import type { Store } from '../../store/store';
   import { MAX_TRACKS, NEW_DRUMS, type NewTrack } from '../../tracks';
   import { kitView, setFolded } from '../kitView.svelte';
+  import type { MapDoors } from '../map/MapPage.svelte';
   import Hint from '../Hint.svelte';
-  import { dismissHint, hintSeen } from '../../tour';
+  import { dismissHint, hintSeen, type TourPlace } from '../../tour';
   import { used } from '../../analytics';
   import { autoGenerateLeft, INSTALL_HINT, installOffer, PHONE_HINTS, usedAutoGenerate, type InstallEnv } from '../../welcome';
   import { setTouch, touch } from '../touch.svelte';
@@ -119,7 +120,7 @@
     onQuant: (v: number) => void;
     ideas: Snippet;
     muse: Snippet;
-    map: Snippet;
+    map: Snippet<[MapDoors]>;
     mixer: Snippet;
     arrange: Snippet;
     sound: Snippet;
@@ -137,26 +138,33 @@
   const color = trackColor;
 
   // --- screens ---
-  // Four places: the clips are the ground, the others lie on it. Whatever opens from a place lies on that. The stack is mirrored
-  // in the browser history, so Back (and the iOS swipe) unwinds it and ends at the clips.
-  type Place = 'clips' | 'pads' | 'song' | 'mix';
+  // The map is the ground, the other places lie on it: the clips, the pads, the song, the mix. Whatever opens from a place lies on
+  // that. The stack is mirrored in the browser history, so Back (and the iOS swipe) unwinds it and ends at the map.
+  type Place = TourPlace;
   type Screen =
     | { kind: 'grid' }
     | { kind: 'place'; place: Exclude<Place, 'clips'> }
     | { kind: 'clip'; col: string; scene: number }
     | { kind: 'sound'; col: string; /** the drum of the folded kit to show */ track?: number }
     | { kind: 'page'; page: MorePage };
-  const GRID: Screen[] = [{ kind: 'grid' }];
+  const GRID: Screen = { kind: 'grid' };
+  const GROUND: Screen[] = [{ kind: 'place', place: 'map' }];
 
-  let stack = $state.raw<Screen[]>(GRID);
+  let stack = $state.raw<Screen[]>(GROUND);
   /** what was asked for: the history follows at once, the screen a moment later */
-  let target: Screen[] = GRID;
+  let target: Screen[] = GROUND;
   const top = $derived(stack[stack.length - 1]);
-  const place = $derived<Place>(stack[1]?.kind === 'place' ? stack[1].place : 'clips');
+  const place = $derived.by<Place>(() => {
+    const s = stack[1];
+    return s?.kind === 'place' ? s.place : s?.kind === 'grid' || s?.kind === 'clip' ? 'clips' : 'map';
+  });
+  /** the song is opened from the map and has no key of its own in the bar */
+  const tabOf = $derived<Place>(place === 'song' ? 'map' : place);
+  const isMap = (s: Screen) => s.kind === 'place' && s.place === 'map';
 
   // --- two panes ---
-  // With room for two the grid never leaves the screen, and whatever a phone would lay over it stands beside it. At the root
-  // that is the editor, which shows the clip tapped last.
+  // With room for two the grid never leaves the screen, and whatever a phone shows by itself stands beside it: the map first. On
+  // the clips that is the editor, which shows the clip tapped last.
   type ClipScreen = Extract<Screen, { kind: 'clip' }>;
   let chosen = $state<{ col: string; scene: number } | null>(null);
   const followed = $derived.by<ClipScreen | null>(() => {
@@ -208,11 +216,13 @@
   /** A place of the bar. The one that is open already goes back to where it begins. */
   function goPlace(to: Place) {
     menu = null;
-    const next: Screen[] = to === 'clips' ? GRID : [...GRID, { kind: 'place', place: to }];
-    if (JSON.stringify(target) !== JSON.stringify(next)) show(next);
+    const next: Screen[] = to === 'map' ? GROUND : [...GROUND, to === 'clips' ? GRID : { kind: 'place', place: to }];
+    if (JSON.stringify(target) === JSON.stringify(next)) return;
+    used('screen', to);
+    show(next);
   }
 
-  // below the grid lies one more entry (0), so that Back on the grid can be asked about while music plays
+  // below the map lies one more entry (0), so that Back on the map can be asked about while music plays
   const LEAVE_MS = 3000;
   let leaveAsked = 0;
   onMount(() => {
@@ -240,19 +250,19 @@
         return;
       }
       history.back();
-      // nothing to go back to (the installed app opens here): this entry is the grid's now, the next Back closes the app
+      // nothing to go back to (the installed app opens here): this entry is the map's now, the next Back closes the app
       setTimeout(() => { if (history.state?.simple === 0) history.replaceState(mark(1), ''); }, 400);
     };
     addEventListener('popstate', pop);
     return () => removeEventListener('popstate', pop);
   });
 
-  /** Back to the clips from wherever the person is (an idea or a project was just put there). */
+  /** Back to the map from wherever the person is. */
   export function home() {
     more = false;
-    goPlace('clips');
+    goPlace('map');
   }
-  /** a place asked for from outside: the tour walks through all four */
+  /** a place asked for from outside: the tour walks through all of them, an idea was put into the clips */
   export function showPlace(to: Place) {
     more = false;
     goPlace(to);
@@ -261,10 +271,33 @@
     goPlace('song');
   }
 
+  /** The clips of a place of the map: its row of the grid, in sight and open. */
+  function openRow(scene: number) {
+    if (scene >= 0) {
+      p.store.selectPattern(scene);
+      row = scene;
+      if (grid) showRow();
+    }
+    goPlace('clips');
+  }
+  /** the row to bring into sight, as soon as the grid is there */
+  let row = -1;
+  function showRow() {
+    if (row >= 0 && cols.length) grid?.show(cols[0], row);
+    row = -1;
+  }
+  $effect(() => { if (grid) untrack(showRow); });
+  // the first walk has taught what the hint says
+  function walked() {
+    if (seen(PHONE_HINTS.map.id)) return;
+    dismissHint(PHONE_HINTS.map.id);
+    hintTick++;
+  }
+
   /** ▶ plays what is on screen: the song on its place, the clips on theirs and in the editor. ■ stops either. */
   function toggle() {
     // on the map ▶ goes on with what was heard there, the walk or the song
-    const onMap = top.kind === 'page' && top.page === 'map';
+    const onMap = isMap(top);
     if (!p.playing && !onMap && place === 'song') {
       if (!p.project.arr.length) { p.onSong(); return; }
       p.store.setMode('arrangement');
@@ -272,10 +305,10 @@
     p.onToggle();
   }
 
-  // a column that went away (its track was removed) sends the screen back to the clips
+  // a column that went away (its track was removed) sends the screen back to the place it was opened from
   $effect(() => {
     const t = top;
-    if ((t.kind === 'clip' || t.kind === 'sound') && !colById(t.col)) untrack(() => show(GRID));
+    if ((t.kind === 'clip' || t.kind === 'sound') && !colById(t.col)) untrack(() => show(target.slice(0, target.findIndex((s) => s.kind === 'clip' || s.kind === 'sound'))));
   });
 
   /** The drums as one column, or each by itself. What is open goes on with the column its track is in now. */
@@ -485,7 +518,6 @@
   const PAGES: { id: MorePage; label: string; hint: string }[] = [
     { id: 'ideas', label: 'Ideas', hint: 'Record a hum, catch a spark' },
     { id: 'muse', label: 'Muse', hint: 'Grow one phrase into many' },
-    { id: 'map', label: 'Map', hint: 'Walk between the states of your track, and lay a route' },
     { id: 'share', label: 'Share and export', hint: 'Link, audio, stems, recording' },
     { id: 'tempo', label: 'Tempo and key', hint: 'BPM, swing, key, metronome' },
     { id: 'tracks', label: 'Tracks', hint: 'Rename, reorder, remove' },
@@ -509,8 +541,11 @@
   /** someone who used Groove when a second tap opened a clip is told once; newcomers never see it */
   const tapHintOn = $derived(p.install.launches > 1 && !seen(PHONE_HINTS.tap.id));
 
+  /** what the map is, once there is somewhere to walk; gone with the first walk */
+  const mapHintOn = $derived(rowsFilled.length > 1 && !seen(PHONE_HINTS.map.id));
+
   /** one card at a time: a suggestion waits until the hints are read */
-  const hintOn = $derived(tapHintOn || (p.hints && (songHintOn || !seen(PHONE_HINTS.grid.id) || !!installKind)));
+  const hintOn = $derived(tapHintOn || (p.hints && (songHintOn || !seen(PHONE_HINTS.grid.id))));
 
   const recording = $derived(p.recNotes || p.recSet);
 </script>
@@ -543,7 +578,7 @@
 {/snippet}
 
 {#snippet tab(id: Place, icon: IconName, label: string)}
-  <button class="tool" class:cur={place === id} aria-current={place === id ? 'page' : undefined} onclick={() => goPlace(id)}><Icon name={icon} size={22} /><span>{label}</span></button>
+  <button class="tool" class:cur={tabOf === id} aria-current={tabOf === id ? 'page' : undefined} onclick={() => goPlace(id)}><Icon name={icon} size={22} /><span>{label}</span></button>
 {/snippet}
 
 {#snippet playKey()}
@@ -553,7 +588,7 @@
 {/snippet}
 
 {#snippet headerRow(s: Screen, beside: boolean)}
-    {#if s.kind === 'grid'}
+    {#if s.kind === 'grid' || (isMap(s) && !beside)}
       <button class="ic" onclick={p.onHome} aria-label={tl('All projects')}><Icon name="left" size={20} /></button>
       <button class="title" onclick={p.onProjects} aria-haspopup="dialog">{p.projectName}</button>
       {#if recording}{@render recMark()}{:else}<button class="word num" onclick={() => openPage('tempo')} aria-label={tl('Tempo and key')}>{p.project.bpm}</button>{/if}
@@ -573,19 +608,18 @@
       <button class="word viz" onclick={() => openPage('visuals')}><Icon name="spark" size={18} /><span>{tl('Visuals')}</span></button>
     {:else if s.kind === 'place'}
       {#if !beside}{@render leftKey()}{/if}
-      <span class="title">{s.place === 'song' ? tl('Song') : tl('Mix')}</span>
+      <span class="title">{s.place === 'map' ? tl('Map') : s.place === 'song' ? tl('Song') : tl('Mix')}</span>
       {#if !beside}
         {#if recording}{@render recMark()}{/if}
         {@render undoRedo()}
       {/if}
       {#if s.place === 'song'}
-        <button class="word" onclick={() => openPage('map')}>{tl('Map')}</button>
         <button class="word" onclick={() => (songMenu = true)} aria-haspopup="dialog">{tl('Song tools')}</button>
-      {:else}{@render foldKit()}{/if}
+      {:else if s.place === 'mix'}{@render foldKit()}{/if}
     {:else if s.kind === 'clip'}
       {@const cur = editCol}
       {@const scene = s.scene}
-      {#if !beside || top.kind !== 'grid'}{@render leftKey()}{/if}
+      {#if !beside || top.kind === 'clip'}{@render leftKey()}{/if}
       <div class="tabs" role="tablist" aria-label={tl('Clips of this scene')} bind:this={tabsEl}>
         {#each cols as c (c.id)}
           <button role="tab" aria-selected={c.id === s.col} class:cur={c.id === s.col} style:color={color(c)}
@@ -607,6 +641,19 @@
     {/if}
 {/snippet}
 
+<!-- the map is the screen Groove opens on, so the card that offers to put it on the home screen stands there -->
+{#snippet installHint()}
+  {#if installKind}
+    <div class="hintbar">
+      {#if installKind === 'prompt'}
+        <Hint id={INSTALL_HINT.id} text={INSTALL_HINT.prompt.text} onclose={() => hintTick++} action={{ label: INSTALL_HINT.prompt.action, run: p.onInstall }} />
+      {:else}
+        <Hint id={INSTALL_HINT.id} text={INSTALL_HINT.ios.text} onclose={() => hintTick++} />
+      {/if}
+    </div>
+  {/if}
+{/snippet}
+
 {#snippet screenBody(s: Screen)}
     {#if s.kind === 'grid'}
       {#if tapHintOn || p.hints}
@@ -618,11 +665,6 @@
               action={{ label: PHONE_HINTS.song.action, run: () => { makeSong(); goPlace('song'); } }} />
           {:else if !seen(PHONE_HINTS.grid.id)}
             <Hint id={PHONE_HINTS.grid.id} text={PHONE_HINTS.grid.text} onclose={() => hintTick++} />
-          {:else if installKind === 'prompt'}
-            <Hint id={INSTALL_HINT.id} text={INSTALL_HINT.prompt.text} onclose={() => hintTick++}
-              action={{ label: INSTALL_HINT.prompt.action, run: p.onInstall }} />
-          {:else if installKind === 'ios'}
-            <Hint id={INSTALL_HINT.id} text={INSTALL_HINT.ios.text} onclose={() => hintTick++} />
           {/if}
         </div>
       {/if}
@@ -644,6 +686,11 @@
           <button class="end" onclick={() => (menu = { col: sel.col.id, scene: sel.scene })} aria-haspopup="dialog" aria-label={tl('Clip menu: {name}, scene {n}', { name: colName(sel.col), n: sel.scene + 1 })}><Icon name="more" size={20} /></button>
         </div>
       {/if}
+    {:else if s.kind === 'place' && s.place === 'map'}
+      {#if mapHintOn}
+        <div class="hintbar"><Hint id={PHONE_HINTS.map.id} text={PHONE_HINTS.map.text} onclose={() => hintTick++} /></div>
+      {:else if p.hints}{@render installHint()}{/if}
+      {@render p.map({ onClips: openRow, onSong: () => goPlace('song'), onWalk: walked })}
     {:else if s.kind === 'place' && s.place === 'pads'}
       <SimplePlay project={p.project} store={p.store} engine={p.engine} performer={p.performer} pos={p.pos} playing={p.playing}
         col={playCol} cols={playCols} octave={p.playOctave} onOctave={p.onPlayOctave} />
@@ -674,8 +721,6 @@
         <SimpleSound project={seenOpen(p.project)} store={p.store} engine={p.engine} performer={p.performer} col={cur} track={s.track} userPresets={p.userPresets}
           onMore={(t) => { p.onSoundTrack(t); openPage('sound'); }} />
       {/if}
-    {:else if s.page === 'map'}
-      <div class="page">{@render p.map()}</div>
     {:else}
       <div class="page">
         {#if s.page === 'tempo'}
@@ -781,8 +826,8 @@
   {#if p.split}
     <main class="panes">
       <section class="pane left" aria-label={tl('Clips')}>
-        <header>{@render headerRow(GRID[0], false)}</header>
-        <div class="screen">{@render screenBody(GRID[0])}</div>
+        <header>{@render headerRow(GRID, false)}</header>
+        <div class="screen">{@render screenBody(GRID)}</div>
       </section>
       <section class="pane side">
         <header>{@render headerRow(view, true)}</header>
@@ -796,17 +841,17 @@
     <main class="screen">{@render screenBody(top)}</main>
   {/if}
 
-  <!-- the four places with ▶ between them; in a phone's editor its tools, ▶ in the same spot -->
+  <!-- the places with ▶ between them; in a phone's editor its tools, ▶ in the same spot. The song opens from the route on the map -->
   <footer>
     {#if top.kind === 'clip' && !p.split}
       {@render lengthTools()}
       {@render playKey()}
       {@render writeTools()}
     {:else}
+      {@render tab('map', 'nav-map', tl('Map'))}
       {@render tab('clips', 'nav-create', tl('Clips'))}
-      {@render tab('pads', 'pads', tl('Pads'))}
       {@render playKey()}
-      {@render tab('song', 'nav-arrange', tl('Song'))}
+      {@render tab('pads', 'pads', tl('Pads'))}
       {@render tab('mix', 'nav-mix', tl('Mix'))}
     {/if}
   </footer>
@@ -869,6 +914,7 @@
 
 {#if more}
   <Sheet title={tl('More')} onClose={() => (more = false)}>
+    <button class="mi big" onclick={() => { more = false; goPlace('song'); }}><b>{tl('Song')}</b><small>{tl('The parts of the track, one under another')}</small></button>
     {#each PAGES as pg}
       <button class="mi big" onclick={() => openPage(pg.id)}><b>{tl(pg.label)}</b><small>{tl(pg.hint)}</small></button>
     {/each}

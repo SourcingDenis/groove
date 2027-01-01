@@ -20,8 +20,16 @@
     bar: number;
     step: number;
     onPlayFrom: (bar: number) => void;
+    /** the part whose tools are open */
+    picked?: number | null;
+    /** under a map that fills the screen: one line, its tools lie over the map */
+    compact?: boolean;
+    /** the song part by part, on a screen of its own */
+    onSong?: () => void;
+    /** lay a route; offered here while there is none */
+    onRoute?: () => void;
   }
-  let { project, store, places, bar, step, onPlayFrom }: Props = $props();
+  let { project, store, places, bar, step, onPlayFrom, picked = $bindable(null), compact = false, onSong, onRoute }: Props = $props();
 
   const list = $derived(parts(project));
   const total = $derived(arrBars(project.arr));
@@ -29,8 +37,9 @@
   const nameOf = (x: Part) => x.label ?? (x.scene < 0 ? tl('Silence') : (project.patterns[x.scene]?.name ?? ''));
   const playingPart = $derived(list.findIndex((x) => bar >= x.start && bar < partEnd(x)));
 
-  let picked = $state<number | null>(null);
   const sel = $derived(picked !== null && picked < list.length ? picked : null);
+  // the part went away (Undo): nothing is open any more
+  $effect(() => { if (picked !== null && picked >= list.length) picked = null; });
   /** the part before the ride that the tools are about: a chosen ride itself, or the one that leaves the chosen part */
   const from = $derived(sel === null ? null : rides[sel] !== null ? sel - 1 : sel);
   const ridePart = $derived(from !== null && from >= 0 && from + 1 < list.length && rides[from + 1] !== null ? from + 1 : null);
@@ -109,7 +118,9 @@
   }
 </script>
 
-<div class="route">
+<div class="route" class:compact>
+  <div class="way">
+  {#if compact && total}<button class="end" onclick={() => onPlayFrom(0)} aria-label={tl('Play the song from the start')}><Icon name="play" size={18} /></button>{/if}
   <div class="line" role="group" aria-label={tl('The route')}>
     {#each list as x, i (i)}
       {@const r = rides[i]}
@@ -128,9 +139,12 @@
         </button>
       {/if}
     {/each}
-    {#if !list.length}<p class="none">{tl('No route yet: press Route for me, or add places one by one.')}</p>{/if}
+    {#if !list.length && onRoute}<button class="first" disabled={!places.length} onclick={onRoute}>{tl('Route for me')}</button>
+    {:else if !list.length}<p class="none">{tl('No route yet: press Route for me, or add places one by one.')}</p>{/if}
     {#if choices.length}<button class="plus" aria-haspopup="dialog" onclick={() => (adding = true)}>+ {tl('Place')}</button>{/if}
     {#if total}<span class="total">{tl('{n} bars', { n: total })}</span>{/if}
+  </div>
+  {#if onSong}<button class="end word" onclick={onSong}>{tl('Song')}</button>{/if}
   </div>
 
   {#if sel !== null}
@@ -188,7 +202,8 @@
 
 <style>
   .route { flex: none; display: flex; flex-direction: column; gap: 4px; }
-  .line { display: flex; align-items: stretch; gap: 2px; overflow-x: auto; min-height: 48px; padding: 2px; border-radius: var(--r-panel); background: var(--well); scrollbar-width: thin; }
+  .way { display: flex; gap: 4px; min-width: 0; }
+  .line { flex: 1 1 0; min-width: 0; display: flex; align-items: stretch; gap: 2px; overflow-x: auto; min-height: 48px; padding: 2px; border-radius: var(--r-panel); background: var(--well); scrollbar-width: thin; }
   .part { position: relative; flex: 0 0 auto; min-width: 44px; min-height: 44px; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; padding: 0 6px; background: var(--surface-2); }
   .part.cur { outline: 2px solid var(--text-1); outline-offset: -2px; }
   .name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-label); font-weight: 600; }
@@ -210,5 +225,14 @@
   .order i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--c); }
   .order small { margin-left: 6px; font-size: var(--fs-caption); color: var(--text-2); }
   .order .first, .order .last { outline: 1px solid var(--text-2); outline-offset: -1px; }
+  .compact { position: relative; padding: 4px 4px 4px; background: var(--surface-0); }
+  .compact .line { scrollbar-width: none; }
+  .compact .line::-webkit-scrollbar { display: none; }
+  .end { flex: 0 0 auto; min-width: 44px; padding: 0; display: grid; place-items: center; background: transparent; }
+  .end.word { padding: 0 10px; }
+  .compact .tools { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 8px); z-index: 4; max-height: 50dvh; overflow-y: auto; padding: 8px; border-radius: var(--r-panel); background: var(--surface-2); --key: var(--surface-3); box-shadow: 0 6px 24px rgba(0, 0, 0, .45); }
+  .compact .tools button { min-height: 44px; }
+  .compact .tools .seg button { flex: 1 1 auto; }
+  .first { flex: 0 0 auto; min-height: 44px; background: var(--surface-2); white-space: nowrap; }
   .mi { display: flex; align-items: center; min-height: 48px; text-align: left; }
 </style>

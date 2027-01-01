@@ -97,18 +97,28 @@ const WAY: Record<Neighbour, number> = { bare: 180, denser: 0, darker: -90, cont
 /** how far from it they lie */
 const FAR = [0.27, 0.31];
 
-/** The free spot nearest to where a neighbour belongs. */
+/** The free spot nearest to where a neighbour belongs: around the place, or, in a crowd, wherever there is room. */
 function spot(places: Pick<Place, 'x' | 'y'>[], from: Pick<Place, 'x' | 'y'>, way: number): [number, number] {
+  const free = (x: number, y: number) => places.every((q) => Math.abs(q.x - x) >= GAP[0] || Math.abs(q.y - y) >= GAP[1]);
   let edge: [number, number] | null = null;
   for (const turned of [0, 25, -25, 50, -50, 75, -75, 100, -100, 130, -130, 160, -160, 180]) for (const by of [1, 0.75, 1.4]) {
     const a = ((way + turned) * Math.PI) / 180;
     const x = from.x + Math.cos(a) * FAR[0] * by, y = from.y + Math.sin(a) * FAR[1] * by;
     if (x < 0.06 || x > 0.94 || y < 0.06 || y > 0.94) continue;
     const at: [number, number] = [Math.round(x * 1000) / 1000, Math.round(y * 1000) / 1000];
-    if (places.every((q) => Math.abs(q.x - x) >= GAP[0] || Math.abs(q.y - y) >= GAP[1])) return at;
+    if (free(x, y)) return at;
     edge ??= at;
   }
-  return edge ?? [from.x, from.y];
+  const a = (way * Math.PI) / 180;
+  const want = [from.x + Math.cos(a) * FAR[0], from.y + Math.sin(a) * FAR[1]];
+  let best: [number, number] | null = null;
+  let near = Infinity;
+  for (let i = 0; i <= 44; i++) for (let j = 0; j <= 44; j++) {
+    const at: [number, number] = [(6 + i * 2) / 100, (6 + j * 2) / 100];
+    const d = Math.hypot(at[0] - want[0], at[1] - want[1]);
+    if (d < near && free(...at)) { near = d; best = at; }
+  }
+  return best ?? edge ?? [from.x, from.y];
 }
 
 /** The places around `scene`, each written into an empty scene. A number: that many scenes have to be emptied first. */
@@ -140,4 +150,14 @@ export function neighbours(p: Project, scene: number, seed: number, names: Recor
     out.push({ scene: to, pattern });
   }
   return out.length < made.length ? made.length - out.length : out;
+}
+
+/** A project with one place as a map to walk on at once: its neighbours already stand around it. With more places, or none, it is left as it is. */
+export function withNeighbours(p: Project, seed: number, names: Record<Neighbour, string>): Project {
+  const places = placesOf(p);
+  const made = places.length === 1 && places[0].scene >= 0 ? neighbours(p, places[0].scene, seed, names) : [];
+  if (typeof made === 'number' || !made.length) return p;
+  const patterns = [...p.patterns];
+  for (const { scene, pattern } of made) patterns[scene] = pattern;
+  return { ...p, patterns };
 }
