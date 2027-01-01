@@ -34,7 +34,7 @@ export default async function () {
       center('OLD SKOOL HOUSE DRUMS', 400, 80, C.ink);
       // tempo and swing
       font(f, 46); f.fillStyle = C.soft; f.fillText('125 BPM', 245, 486);
-      f.fillStyle = C.amber; f.beginPath(); f.roundRect(490, 434, 342, 70, 14); f.fill(); f.fillStyle = '#141414'; f.fillText('64% SWING', 532, 486);
+      f.fillStyle = C.amber; f.beginPath(); f.roundRect(490, 434, f.measureText('64% SWING').width + 60, 70, 14); f.fill(); f.fillStyle = '#141414'; f.fillText('64% SWING', 520, 486);
       // what is new
       const into = cover || !k ? 1 : seg(b, k * EACH, k * EACH + 0.2);
       say(f, [cover ? PARTS[0][0] : line], X + WIDE / 2, 600, Math.min(68, fit(f, line, WIDE)), { t: into, align: 'center' });
