@@ -1,4 +1,4 @@
-import { DEVICE_DEFS } from '../devices';
+import { DEVICE_DEFS, explained } from '../devices';
 import type { Articles } from './index';
 import { optionsOf } from './sets';
 import type { ArticleText, Block } from './types';
@@ -44,7 +44,7 @@ function namesOf(b: Block): string[] {
   if (b.t === 'set') return optionsOf(b.of).flatMap((o) => (o.hint ? [o.label, o.hint] : [o.label]));
   if (b.t === 'device') {
     const def = DEVICE_DEFS.find((d) => d.kind === b.kind)!;
-    return [def.name, ...def.params.map((q) => q.label)];
+    return [def.name, ...explained(def).map((q) => q.label)];
   }
   return [];
 }

@@ -14,11 +14,12 @@
   import Slider from './Slider.svelte';
   import { canFold, clipLen, columns, hasClip, thumb, type Column } from '../simple';
   import ClipPicture from './ClipPicture.svelte';
-  import { kitView, setFolded } from './kitView.svelte';
+  import { kitView, setAcross, setFolded } from './kitView.svelte';
   import type { ClipCopy, Store } from '../store/store';
   import { STOP } from '../engine/sequencer';
   import { MANY_TRACKS, MAX_TRACKS, NEW_TRACKS, type NewTrack } from '../tracks';
   import { trackColor } from './color';
+  import { isDesktop } from './layout.svelte';
 
   interface Props {
     project: Project;
@@ -36,6 +37,8 @@
 
   /** the mouse and keys of Ableton Live: a click selects, the triangle launches */
   const live = $derived(feel.live && !!onSelect);
+  /** a computer: tracks stand down the left side, their clips go to the right, a scene is a column */
+  const across = $derived(isDesktop() && kitView.across);
   let addKind = $state<NewTrack>('lead');
   const LONG_PRESS_MS = 400;
   const QUANT_LABEL: Record<number, string> = { 1: 'None', 4: '1/4', 8: '1/2', 16: '1 bar', 32: '2 bars', 64: '4 bars' };
@@ -213,7 +216,7 @@
     const ids = [...new Set(at.map((x) => `${all[colOf(x.track)].id}:${x.scene}`))];
     select(all[colOf(at[0].track)], at[0].scene);
     if (ids.length > 1) many = ids;
-    void tick().then(() => section.querySelector('.slot.picked')?.scrollIntoView({ block: 'nearest' }));
+    void tick().then(() => section.querySelector('.slot.picked')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
   }
   const taking = (list: { track: number; scene: number }[]): SetCopy[] => list.flatMap((x) => { const clip = store.takeClip(x.track, x.scene); return clip ? [{ clip, scene: x.scene }] : []; });
   function copy() {
@@ -243,14 +246,14 @@
     if (!chosen) {
       const tracks = onScene ? everything.tracks : here.tracks;
       const to = store.duplicateClips(tracks, project.current);
-      if (to < 0) notify(tl('No empty slot below.'));
+      if (to < 0) notify(tl('No empty scene after this clip.'));
       else if (onScene) selectScene(to);
       else select(here, to);
       return;
     }
     const by = roomBelow(list, taken, project.patterns.length);
     if (by) putMany(taking(list), { col: 0, scene: by });
-    else notify(tl('No empty slot below.'));
+    else notify(tl('No empty scene after this clip.'));
   }
   /** One clip of a track at a time can sound: of several under each other the top one starts. */
   function launch() {
@@ -306,22 +309,24 @@
     const c = onScene ? everything : here;
     const has = c.tracks.some((t) => project.patterns[s].has[t]);
     const scenes = project.patterns.length;
+    const show = () => void tick().then(() => section.querySelector('.slot.picked, .scene.picked')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
     const go = (ds: number) => {
       const to = Math.max(0, Math.min(scenes - 1, s + ds));
       if (onScene) selectScene(to); else select(here, to);
-      void tick().then(() => section.querySelector('.slot.picked, .scene.picked')?.scrollIntoView({ block: 'nearest' }));
+      show();
     };
     const side = (d: number) => {
       const i = onScene ? -1 : nth(here);
       if (i + d < 0) selectScene(s);
       else if (all[i + d]) select(all[i + d], s);
+      show();
     };
     const extend = (dc: number, ds: number) => {
       const from = { col: nth(here), scene: s };
       const at = (chosen && corner) || from;
       reach(from, { col: Math.max(0, Math.min(all.length - 1, at.col + dc)), scene: Math.max(0, Math.min(scenes - 1, at.scene + ds)) });
       const id = idOf(corner!);
-      void tick().then(() => section.querySelector(`[data-slot="${id}"]`)?.scrollIntoView({ block: 'nearest' }));
+      void tick().then(() => section.querySelector(`[data-slot="${id}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
     };
     // with Shift a browser has uses of its own for these two
     const keys: Record<string, () => void> = mod && e.shiftKey
@@ -339,7 +344,9 @@
             ...(live && !onScene && here.tracks.length === 1 ? { KeyR: () => void rename(here.tracks[0]) } : {}),
           }
         : {
-            ArrowUp: () => go(-1), ArrowDown: () => go(1), ArrowLeft: () => side(-1), ArrowRight: () => side(1),
+            ...(across
+              ? { ArrowLeft: () => go(-1), ArrowRight: () => go(1), ArrowUp: () => side(-1), ArrowDown: () => side(1) }
+              : { ArrowUp: () => go(-1), ArrowDown: () => go(1), ArrowLeft: () => side(-1), ArrowRight: () => side(1) }),
             PageUp: () => go(-8), PageDown: () => go(8),
             Enter: () => {
               if (onScene) engine.launchScene(s, true);
@@ -353,7 +360,7 @@
           };
     if (!mod && e.shiftKey) {
       const d = ({ ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] } as Record<string, [number, number]>)[e.code];
-      if (d && !onScene) { e.preventDefault(); extend(...d); }
+      if (d && !onScene) { e.preventDefault(); if (across) extend(d[1], d[0]); else extend(...d); }
       return;
     }
     const fn = keys[e.code === 'NumpadEnter' ? 'Enter' : e.code];
@@ -419,7 +426,7 @@
 
   // follow actions: what a clip does by itself after it has played a while
   const FOLLOW_LABEL: Record<FollowAction, string> = { next: 'Next', prev: 'Previous', first: 'First', random: 'Random', other: 'Other', stop: 'Stop' };
-  const FOLLOW_ICON: Record<FollowAction, IconName> = { next: 'arrow-down', prev: 'arrow-up', first: 'to-top', random: 'dice', other: 'not-equal', stop: 'stop' };
+  const FOLLOW_ICON: Record<FollowAction, IconName> = $derived({ next: across ? 'arrow-right' : 'arrow-down', prev: across ? 'arrow-left' : 'arrow-up', first: 'to-top', random: 'dice', other: 'not-equal', stop: 'stop' });
   const followOf = (t: number, s: number): Follow | null => project.patterns[s]?.follow?.[t] ?? null;
   function setFollow(t: number, s: number, patch: Partial<Follow> | null) {
     const cur = followOf(t, s);
@@ -433,7 +440,7 @@
       { name: tl('Cut'), icon: 'scissors', keys: 'Mod + X', off: !any, run: () => { copy(); erase(); } },
       { name: tl('Copy'), icon: 'copy', keys: 'Mod + C', off: !any, run: copy },
       { name: tl('Paste'), keys: 'Mod + V', off: !clipboard.length, run: paste },
-      { name: tl('Duplicate down'), icon: 'arrow-down', keys: 'Mod + D', off: !any, run: duplicate },
+      { name: tl('Duplicate to the next scene'), icon: across ? 'arrow-right' : 'arrow-down', keys: 'Mod + D', off: !any, run: duplicate },
     ];
   };
   const doDelete = (name: string): MenuEntry[] => ['line', { name, icon: 'close', keys: 'Delete', danger: true, off: !spots().length, run: erase }];
@@ -478,7 +485,7 @@
     ]);
   }
   function headMenu(e: MouseEvent, c: Column) {
-    if (c.tracks.length === 1) trackMenu(e, store, c.tracks[0], { rename: () => void rename(c.tracks[0]) });
+    if (c.tracks.length === 1) trackMenu(e, store, c.tracks[0], { rename: () => void rename(c.tracks[0]), down: across });
     else openMenu(e, nameOf(c), [{ name: tl('Unfold drums'), run: fold }, 'line', { colours: c.color, pick: (n) => store.setTrackColors(c.tracks, n) }]);
   }
 
@@ -514,6 +521,9 @@
     </label>
     {#if canFold(project)}
       <button class="fold" onclick={fold}>{kitView.folded ? tl('Unfold drums') : tl('Fold drums')}</button>
+    {/if}
+    {#if isDesktop()}
+      <button class="turn" title={across ? tl('A column for each track, scenes one under another') : tl('Track names on the left, their clips to the right')} onclick={() => { menu = null; setAcross(!kitView.across); }}>{across ? tl('Tracks on top') : tl('Tracks on the left')}</button>
     {/if}
     <button class="stopall" disabled={!playing} onclick={() => engine.stopAll()} aria-label={tl('Stop all clips')}><Icon name="stop" />&nbsp;{tl('All')}</button>
     <Help article="clips" />
@@ -557,7 +567,7 @@
     </div>
   {/if}
 
-  <div class="grid" style:--n={cols.length}>
+  <div class="grid" class:across style:--n={cols.length} style:--s={project.patterns.length}>
     <div class="corner"></div>
     {#each cols as c (c.id)}
       <div class="head" style:--c={color(c)} role="presentation" oncontextmenu={(e) => { if (naming === null) headMenu(e, c); }}>
@@ -589,7 +599,7 @@
         oncontextmenu={(e) => sceneMenu(e, s)}
         onclick={() => { engine.launchScene(s, true); if (onSelect) selectScene(s); }}
       >
-        <span class="tri"><Icon name="play" size={12} /></span><span class="num">{s + 1}</span>
+        <span class="tri"><Icon name="play" size={12} /></span><span class="num">{s + 1}</span>{#if across}<span class="part">{pt.name}</span>{/if}
       </button>
       {#each cols as c (c.id)}
         {@const has = hasClip(project, c, s)}
@@ -646,7 +656,7 @@
     <div class="actions">
       {#if has}
         <button onclick={menuEdit}>{tl('Edit')}</button>
-        <button onclick={menuDuplicate}>{tl('Duplicate down')}</button>
+        <button onclick={menuDuplicate}>{tl('Duplicate to the next scene')}</button>
         <button class="danger" onclick={menuDelete}>{tl('Delete')}</button>
       {:else}
         <button onclick={() => { store.createClips(c.tracks, m.scene); menuEdit(); }}>{tl('Create')}</button>
@@ -695,10 +705,21 @@
   .quant { display: flex; align-items: center; gap: 8px; flex: 1; color: var(--text-2); }
   .quant select { flex: 1; }
   .stopall { min-width: 76px; }
-  .fold { white-space: nowrap; }
+  .fold, .turn { white-space: nowrap; }
   .pager { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; }
 
   .grid { display: grid; grid-template-columns: max(calc(var(--ctl) + 4px), 40px) repeat(var(--n), minmax(0, 1fr)); gap: 3px; background: var(--surface-1); border-radius: var(--r-panel); padding: 4px; }
+  /* the same cells in the same order, poured by columns instead of rows; the names stay while the scenes scroll */
+  .grid.across { grid-auto-flow: column; grid-template-columns: 148px repeat(var(--s), minmax(72px, 1fr)); grid-template-rows: 28px repeat(var(--n), 30px); overflow-x: auto; padding: 0 4px 4px 0; scroll-padding-left: 152px; }
+  .across .corner, .across .head { position: sticky; left: 0; z-index: 2; background: var(--surface-1); padding-left: 4px; }
+  .across .head { flex-direction: row; align-items: center; }
+  .across .name { flex: 1; min-width: 0; text-align: left; }
+  .across button.pick, .across .nameedit { height: 100%; }
+  .across .stop { flex: 0 0 28px; min-width: 0; min-height: 0; height: 100%; }
+  .across .slot, .across .scene { min-height: 0; height: 100%; }
+  .across .scene { justify-content: flex-start; padding: 0 6px; overflow: hidden; }
+  .part { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-label); color: var(--text-2); }
+  .scene.live .part { color: inherit; }
   .head { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .name { font-size: var(--fs-label); font-weight: 600; line-height: 22px; height: 22px; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; color: var(--c); }
   button.pick { min-height: 22px; border: 0; border-radius: var(--r-cell); background: transparent; width: 100%; }

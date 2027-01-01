@@ -167,7 +167,7 @@
   .inspector:not(.open) .fold b { writing-mode: vertical-rl; }
   .sound-body { flex: 1; min-height: 0; overflow: auto; padding: 0 6px 6px; display: flex; flex-direction: column; gap: 6px; }
   /* a mouse needs less room than a finger: the clip grid shrinks so a whole scene list fits */
-  .main :global(.slot), .main :global(button.scene) { min-height: 36px; }
+  .main :global(.grid:not(.across) > .slot), .main :global(.grid:not(.across) > button.scene) { min-height: 36px; }
   /* bars a mouse can hit comfortably; the timeline fills the width */
   .main :global(.arr) { --cell: 32px; --lane: 40px; }
   .main :global(.arr .panel) { min-height: 0; }
@@ -180,7 +180,7 @@
   .main > :global(.page[data-tour='clips'] > .bar) { flex: 1 1 auto; }
   .main > :global(.page[data-tour='clips'] > .mgr:not([open])) { flex: 0 0 auto; }
   .main :global(.quant) { flex: 0 0 auto; }
-  .main :global(.stop) { min-height: 30px; }
+  .main :global(.grid:not(.across) .stop) { min-height: 30px; }
   .main :global(.seg2 button), .main :global(.quant select), .main :global(.stopall) { min-height: 34px; }
   .main :global(.stage) { height: auto; }
   .main > :global(.arr:has(> .tight)) { flex: 1 0 0; min-height: 220px; height: 0; }

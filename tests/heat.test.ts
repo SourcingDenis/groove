@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { defaultDevice, fillParams } from '../src/devices';
-import { HEAT_RANGE, HEATS, heatGain, heatMakeup, heatPicture, heatTable, WARMTHS } from '../src/heat';
+import { clampParams, defaultDevice, fillParams } from '../src/devices';
+import { HEAT_PRESETS, HEAT_RANGE, HEATS, heatGain, heatMakeup, heatPicture, heatTable, thumpHz, WARMTHS } from '../src/heat';
 
 const all = [...HEATS, WARMTHS[2]];
 /** share of harmonic `k` in a sine of level `a` after the curve */
@@ -63,5 +63,23 @@ describe('saturator', () => {
   it('a saved one keeps its old curve, a new one is warm', () => {
     expect(fillParams('sat', { drive: 0.4, out: 0, mix: 1 }).type).toBe(0);
     expect(defaultDevice('sat').params.type).toBe(1);
+  });
+});
+
+describe('heat: thump, steep cut and ready settings', () => {
+  it('a saved drive from before gets both switched off', () => {
+    const { thump: _t, steep: _s, ...old } = defaultDevice('heat').params;
+    expect(fillParams('heat', old)).toMatchObject({ thump: 0, steep: 0 });
+  });
+  it('Thump follows the low cut but stays where it is heard', () => {
+    expect(thumpHz(20)).toBe(50);
+    expect(thumpHz(200)).toBe(250);
+  });
+  it('the ready settings are within the ranges and leave the Level alone', () => {
+    for (const x of HEAT_PRESETS) {
+      expect(x.set, x.id).not.toHaveProperty('out');
+      const all = { ...defaultDevice('heat').params, ...x.set };
+      expect(clampParams('heat', all), x.id).toEqual(all);
+    }
   });
 });

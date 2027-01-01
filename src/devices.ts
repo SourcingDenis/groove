@@ -1,4 +1,6 @@
+import { EQ_LABELS, EQ_START, EQ_TYPES, FLAT_Q, THR_START } from './eq';
 import { tl } from './i18n.svelte';
+import { SPACE_START } from './space';
 import { type Device, type DeviceKind, MAX_DEVICES } from './model';
 
 export interface ParamDef {
@@ -16,6 +18,10 @@ export interface ParamDef {
   log?: boolean;
   /** a stepped choice instead of a number: value is the index */
   options?: string[];
+  /** a track, counted from 1; 0: its own. No curve can drive it */
+  track?: boolean;
+  /** one of several alike bands (EQ Eight), counted from 1: lists group its settings under this number */
+  band?: number;
 }
 
 export interface DeviceDef {
@@ -30,6 +36,22 @@ export const FILTER_TYPES = ['lowpass', 'highpass', 'bandpass'] as const;
 export const DELAY_TIMES = ['16n', '8n', '8n.', '4n', '4n.', '2n'] as const;
 
 export const DEVICE_DEFS: DeviceDef[] = [
+  { kind: 'eq8', name: 'EQ Eight', params: [
+    ...EQ_START.flatMap((b, i): ParamDef[] => {
+      const band = i + 1;
+      return [
+        { band, key: `on${band}`, label: 'Band', min: 0, max: 1, step: 1, def: b.on ? 1 : 0, options: ['Off', 'On'] },
+        { band, key: `type${band}`, label: 'Shape', min: 0, max: EQ_TYPES.length - 1, step: 1, def: EQ_TYPES.indexOf(b.type), options: EQ_LABELS },
+        { band, key: `freq${band}`, label: 'Frequency', min: 20, max: 20000, step: 1, def: b.freq, unit: 'Hz', log: true },
+        { band, key: `gain${band}`, label: 'Gain', min: -15, max: 15, step: 0.1, def: 0, unit: 'dB' },
+        { band, key: `q${band}`, label: 'Resonance', min: 0.1, max: 18, step: 0.01, def: FLAT_Q, unit: 'x', log: true },
+        { band, key: `dyn${band}`, label: 'Moves by', min: -15, max: 15, step: 0.1, def: 0, unit: 'dB' },
+        { band, key: `by${band}`, label: 'Reacts to', min: 0, max: 1, step: 1, def: 0, options: ['Its loudness', 'The kick'] },
+        { band, key: `thr${band}`, label: 'Threshold', min: -60, max: 0, step: 0.5, def: THR_START, unit: 'dB' },
+      ];
+    }),
+    { key: 'out', label: 'Level', min: -12, max: 12, step: 0.1, def: 0, unit: 'dB' },
+  ] },
   { kind: 'eq', name: 'EQ Three', params: [
     { key: 'low', label: 'Low', min: -12, max: 12, step: 0.5, def: 0, unit: 'dB' },
     { key: 'mid', label: 'Mid', min: -12, max: 12, step: 0.5, def: 0, unit: 'dB' },
@@ -38,11 +60,16 @@ export const DEVICE_DEFS: DeviceDef[] = [
     { key: 'highFreq', label: 'High cut-over', min: 1000, max: 6000, step: 1, def: 2500, unit: 'Hz', log: true },
   ] },
   { kind: 'comp', name: 'Compressor', params: [
+    { key: 'type', label: 'Character', min: 0, max: 1, step: 1, def: 0, fresh: 1, options: ['Classic', 'Clean'] },
     { key: 'threshold', label: 'Threshold', min: -60, max: 0, step: 1, def: -20, unit: 'dB' },
     { key: 'ratio', label: 'Ratio', min: 1, max: 20, step: 0.5, def: 4, unit: 'x' },
     { key: 'attack', label: 'Attack', min: 1, max: 200, step: 1, def: 10, unit: 'ms' },
     { key: 'release', label: 'Release', min: 10, max: 1000, step: 10, def: 200, unit: 'ms' },
+    { key: 'knee', label: 'Knee', min: 0, max: 24, step: 1, def: 6, unit: 'dB' },
+    { key: 'key', label: 'Listens to', min: 0, max: 64, step: 1, def: 0, track: true },
+    { key: 'keycut', label: 'Ignore lows', min: 20, max: 500, step: 1, def: 20, unit: 'Hz', log: true },
     { key: 'makeup', label: 'Make-up', min: 0, max: 24, step: 0.5, def: 0, unit: 'dB' },
+    { ...MIX, def: 1 },
   ] },
   { kind: 'filter', name: 'Filter', params: [
     { key: 'type', label: 'Type', min: 0, max: 2, step: 1, def: 0, options: ['LP', 'HP', 'BP'] },
@@ -61,8 +88,10 @@ export const DEVICE_DEFS: DeviceDef[] = [
     { key: 'drive', label: 'Drive', min: 0, max: 1, step: 0.01, def: 0.35, unit: '%' },
     { key: 'push', label: 'Push', min: 0, max: 1, step: 1, def: 0, options: ['Off', '+20 dB'] },
     { key: 'lowcut', label: 'Low cut', min: 20, max: 1000, step: 1, def: 20, unit: 'Hz', log: true },
+    { key: 'thump', label: 'Thump', min: 0, max: 1, step: 1, def: 0, options: ['Off', 'On'] },
     { key: 'tone', label: 'Tilt', min: -1, max: 1, step: 0.01, def: 0, unit: '%' },
     { key: 'highcut', label: 'High cut', min: 1000, max: 18000, step: 1, def: 18000, unit: 'Hz', log: true },
+    { key: 'steep', label: 'Steep cut', min: 0, max: 1, step: 1, def: 0, options: ['Off', 'On'] },
     { key: 'auto', label: 'Same loudness', min: 0, max: 1, step: 1, def: 1, options: ['Off', 'On'] },
     { key: 'out', label: 'Level', min: -24, max: 12, step: 0.5, def: 0, unit: 'dB' },
     { ...MIX, def: 1 },
@@ -99,6 +128,22 @@ export const DEVICE_DEFS: DeviceDef[] = [
     { key: 'bloomAmt', label: 'Tail bloom', min: -12, max: 12, step: 0.5, def: 0, unit: 'dB' },
     { ...MIX, def: 0.3 },
   ] },
+  { kind: 'space', name: 'Space', params: [
+    { key: 'mode', label: 'Reverb type', min: 0, max: 3, step: 1, def: SPACE_START.mode, options: ['Hall', 'Plate', 'Room', 'Cosmos'] },
+    { key: 'era', label: 'Era', min: 0, max: 2, step: 1, def: SPACE_START.era, options: ['70s', '80s', 'Now'] },
+    { key: 'decay', label: 'Tail', min: 0.3, max: 60, step: 0.1, def: SPACE_START.decay, unit: 's', log: true },
+    { key: 'size', label: 'Size', min: 0.3, max: 1.5, step: 0.01, def: SPACE_START.size, unit: '%' },
+    { key: 'predelay', label: 'Pre-delay', min: 0, max: 0.25, step: 0.005, def: SPACE_START.predelay, unit: 's' },
+    { key: 'mod', label: 'Movement', min: 0, max: 1, step: 0.01, def: SPACE_START.mod, unit: '%' },
+    { key: 'shimmer', label: 'Octave up', min: 0, max: 1, step: 0.01, def: SPACE_START.shimmer, unit: '%' },
+    { key: 'duck', label: 'Make way', min: 0, max: 1, step: 0.01, def: SPACE_START.duck, unit: '%' },
+    { key: 'bass', label: 'Length of lows', min: 0.3, max: 2.5, step: 0.05, def: SPACE_START.bass, unit: 'x' },
+    { key: 'damp', label: 'High damp', min: 600, max: 18000, step: 1, def: SPACE_START.damp, unit: 'Hz', log: true },
+    { key: 'lowcut', label: 'Low cut', min: 20, max: 1500, step: 1, def: SPACE_START.lowcut, unit: 'Hz', log: true },
+    { key: 'highcut', label: 'High cut', min: 1000, max: 18000, step: 1, def: SPACE_START.highcut, unit: 'Hz', log: true },
+    { key: 'freeze', label: 'Hold the tail', min: 0, max: 1, step: 1, def: SPACE_START.freeze, options: ['Off', 'On'] },
+    { ...MIX, def: SPACE_START.mix },
+  ] },
   { kind: 'chorus', name: 'Chorus', params: [
     { key: 'rate', label: 'Rate', min: 0.1, max: 8, step: 0.1, def: 1.5, unit: 'Hz' },
     { key: 'depth', label: 'Depth', min: 0, max: 1, step: 0.01, def: 0.5, unit: '%' },
@@ -117,6 +162,11 @@ export const DEVICE_DEFS: DeviceDef[] = [
     { key: 'mono', label: 'Mono below', min: 20, max: 500, step: 1, def: 150, unit: 'Hz', log: true },
   ] },
 ];
+
+/** The settings an article explains: of several alike bands, the first stands for all. */
+export const explained = (def: DeviceDef): ParamDef[] => def.params.filter((p) => !p.band || p.band === 1);
+/** A device's name in a list of settings, with the band. */
+export const groupOf = (def: DeviceDef, p: ParamDef) => (p.band ? `${def.name} · ${p.band}` : def.name);
 
 export const defOf = (kind: DeviceKind): DeviceDef => DEVICE_DEFS.find((d) => d.kind === kind)!;
 
@@ -177,12 +227,14 @@ export function fromSlider(p: ParamDef, x: number): number {
 }
 
 export function formatParam(p: ParamDef, v: number): string {
+  if (p.track) return v ? `${tl('Track')} ${v}` : tl('Itself');
   if (p.options) return p.options[Math.round(v)] ?? '';
   switch (p.unit) {
     case '%': return `${Math.round(v * 100)}%`;
     case 'dB': return `${v > 0 ? '+' : ''}${Math.round(v * 10) / 10} dB`;
     case 'Hz': return v >= 1000 ? `${Math.round(v / 100) / 10} kHz` : `${Math.round(v * 10) / 10} Hz`;
-    case 's': return `${Math.round(v * 10) / 10} ${tl('s')}`;
+    case 's': if (p.max < 1) return `${Math.round(v * 1000)} ${tl('ms')}`;
+      return `${Math.round(v * 10) / 10} ${tl('s')}`;
     case 'ms': return `${Math.round(v)} ${tl('ms')}`;
     case 'x': return `${Math.round(v * 10) / 10}×`;
     default: return String(Math.round(v * 100) / 100);
@@ -203,7 +255,8 @@ export const SEND_DELAY_TIME = DELAY_TIMES.indexOf('8n.');
 export function chainTailSeconds(devices: Device[], bpm: number): number {
   let tail = 0;
   for (const d of devices) {
-    if (d.kind === 'reverb') tail = Math.max(tail, (d.params.decay ?? 0) + (d.params.predelay ?? 0));
+    if (d.kind === 'space' && d.params.freeze >= 0.5) tail = MAX_CHAIN_TAIL;
+    else if (d.kind === 'reverb' || d.kind === 'space') tail = Math.max(tail, (d.params.decay ?? 0) + (d.params.predelay ?? 0));
     else if (d.kind === 'delay') {
       const fb = Math.min(0.95, Math.max(0, d.params.feedback ?? 0));
       const t = delaySeconds(d.params.time ?? 0, bpm);

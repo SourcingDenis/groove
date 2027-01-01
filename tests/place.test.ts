@@ -54,6 +54,24 @@ describe('a knob turned at a place', () => {
     s.toggleDevice(CHORD, id);
     expect(s.get().tracks[CHORD].devices[0].on).toBe(false);
   });
+  it('several knobs of an effect turned at once are one step, and what no curve can move stays the track\'s', () => {
+    const p = two();
+    const s = new Store(p);
+    const id = s.addDevice(CHORD, 'comp')!;
+    const before = s.get();
+    const own = before.tracks[CHORD].devices[0].params;
+    s.here = sceneState(before, 0);
+    // a handle dragged: two knobs a move, and the track to listen to untouched among them
+    for (const threshold of [-30, -36]) s.setDeviceParams(CHORD, id, { threshold, ratio: 8, key: own.key });
+    expect(curve(s.get(), 0, CHORD, `d:${id}.threshold`)).toEqual([{ t: 0, v: -36 }]);
+    expect(curve(s.get(), 0, CHORD, `d:${id}.ratio`)).toEqual([{ t: 0, v: 8 }]);
+    expect(curve(s.get(), 0, CHORD, `d:${id}.key`)).toBeUndefined();
+    expect(s.get().tracks[CHORD].devices[0].params).toEqual(own);
+    s.undo();
+    expect(s.get()).toBe(before);
+    s.setDeviceParams(CHORD, id, { key: 1 });
+    expect(s.get().tracks[CHORD].devices[0].params.key).toBe(1);
+  });
   it('back where the track has it, nothing is left of it', () => {
     const p = two();
     const s = new Store(p);

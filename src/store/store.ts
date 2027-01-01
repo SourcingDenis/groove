@@ -242,27 +242,33 @@ export class Store {
 
   /** A knob turned at the place where you stand. False: it is the track's own that turns. */
   private turnHere(track: number, param: string, value: number): boolean {
+    return !(param in this.turnedHere(track, { [param]: value }));
+  }
+
+  /** Knobs turned at that place, as one step. Gives back those that are the track's own. */
+  private turnedHere(track: number, set: Record<string, number>): Record<string, number> {
+    const t = this.project.tracks[track];
     // away from the map only the instrument's knobs of a scene with its own sound belong to the scene
-    const scene = this.here ? (this.here[track] ?? null) : MACROS[this.project.tracks[track]?.kind]?.some((m) => m.key === param) ? this.soundScene(track) : null;
-    if (scene === null || !this.project.patterns[scene] || !findParam(this.project.tracks[track], param)) return false;
-    if (this.takeKey?.()) {
-      // the take writes it into the same scene, at the step it was turned on
-      const was = this.project;
-      this.paramHook?.(track, param, value);
-      if (this.project !== was) return true;
-    }
-    const key = `knob:here:${scene}:${track}:${param}`;
+    const scene = this.soundScene(track);
+    if (scene === null || !this.project.patterns[scene]) return set;
+    let take = Object.keys(set).filter((param) => (this.here || MACROS[t.kind]?.some((m) => m.key === param)) && findParam(t, param));
+    const rest = Object.fromEntries(Object.entries(set).filter(([param]) => !take.includes(param)));
+    // a take writes them into the same scene, at the step they were turned on
+    if (this.takeKey?.()) take = take.filter((param) => { const was = this.project; this.paramHook?.(track, param, set[param]); return this.project === was; });
+    if (!take.length) return rest;
+    const key = `knob:here:${scene}:${track}:${take.join('+')}`;
     // a curve moves from where it was when the hand took the knob: what was pushed against the end of its range comes back
     const from = (this.goesOn(key) ? this.past[this.past.length - 1] : this.project).patterns[scene];
     this.editShallow((p) => {
-      const auto = turned(from, p.tracks[track], track, param, value);
+      let auto = from.auto;
+      for (const param of take) auto = turned({ ...from, auto }, p.tracks[track], track, param, set[param]);
       p.patterns = p.patterns.map((pt, s) => {
         if (s !== scene) return pt;
-        const { auto: _, ...rest } = pt;
-        return auto.length ? { ...rest, auto } : rest;
+        const { auto: _, ...others } = pt;
+        return auto?.length ? { ...others, auto } : others;
       });
     }, key);
-    return true;
+    return rest;
   }
 
   /** How many times a whole project was put in: tells opening one from editing one. */
@@ -963,16 +969,30 @@ export class Store {
 
   /** One parameter of a device; drags of the same knob share an undo step. */
   setDeviceParam(track: number, id: string, key: string, value: number) {
-    if (this.turnHere(track, `d:${id}.${key}`, value)) return;
+    this.setDeviceParams(track, id, { [key]: value });
+  }
+
+  /** Several at once, as one step: a handle that moves two knobs. */
+  setDeviceParams(track: number, id: string, all: Record<string, number>) {
+    // at a place of the map the knobs are the place's own; what cannot be, stays the track's
+    const prefix = `d:${id}.`;
+    const left = this.turnedHere(track, Object.fromEntries(Object.entries(all).map(([key, v]) => [prefix + key, v])));
+    let set = Object.fromEntries(Object.entries(left).map(([param, v]) => [param.slice(prefix.length), v]));
+    // a place took some: what is left and the track has already is no change of its own, and no undo step
+    if (Object.keys(left).length < Object.keys(all).length) {
+      const has = this.project.tracks[track].devices.find((x) => x.id === id)?.params;
+      set = Object.fromEntries(Object.entries(set).filter(([key, v]) => has?.[key] !== v));
+    }
+    if (!Object.keys(set).length) return;
     this.edit(
       (p) => {
         const d = p.tracks[track].devices.find((x) => x.id === id);
-        if (d) d.params = clampParams(d.kind, { ...d.params, [key]: value });
+        if (d) d.params = clampParams(d.kind, { ...d.params, ...set });
       },
       true,
-      this.knobKey(`dev:${track}:${id}:${key}`),
+      this.knobKey(`dev:${track}:${id}:${Object.keys(set).join('+')}`),
     );
-    this.paramHook?.(track, `d:${id}.${key}`, value);
+    for (const [key, value] of Object.entries(set)) this.paramHook?.(track, `d:${id}.${key}`, value);
   }
 
   setQuant(steps: number) {
@@ -1357,9 +1377,15 @@ export class Store {
     this.editShallow((p) => { p.duckRelease = Math.min(0.5, Math.max(0.05, seconds)); }, 'knob:release');
   }
 
-  /** The sidechain's curve; undefined goes back to the plain duck. `key`: edits under one key are one undo step. */
-  setPump(pump: Pump | undefined, key = `pump:${Date.now()}:${this.past.length}`) {
-    this.editShallow((p) => { if (pump) p.pump = { ...pump, shape: [...pump.shape] }; else delete p.pump; }, key);
+  /**
+   * The sidechain's curve; undefined goes back to the plain duck. With a track: that track's own curve; undefined goes back to the
+   * project's. `key`: edits under one key are one undo step. */
+  setPump(pump: Pump | undefined, key = `pump:${Date.now()}:${this.past.length}`, track?: number) {
+    this.editShallow((p) => {
+      const on = track === undefined ? p : p.tracks[track];
+      if (pump) on.pump = { ...pump, shape: [...pump.shape] };
+      else delete on.pump;
+    }, key);
   }
 
   setSwing(amount: number) {

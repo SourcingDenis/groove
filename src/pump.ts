@@ -1,6 +1,6 @@
 /**
  * The sidechain as a shape: after every kick, or on every beat even with no kick at all, the volume of a track runs along a
- * drawn curve. How deep it goes is the track's own amount (`Track.duck`). A project without a shape has the plain duck: down
+ * drawn curve. How deep it goes is the track's own amount (`Track.duck`), and a track may have a curve of its own (`Track.pump`). A project without a shape has the plain duck: down
  * at once and back in a straight line over `duckRelease`. Pure, so it is tested.
  */
 export interface Pump {
@@ -56,6 +56,13 @@ export function drawPump(shape: number[], a: { x: number; y: number }, b: { x: n
     return Math.min(1, Math.max(0, l.y + (r.y - l.y) * t));
   });
 }
+
+/** The plain duck as a curve over a beat: what a track's own curve starts from when the project has none. */
+export const plainPump = (release: number, stepSeconds: number): Pump =>
+  ({ shape: of((x) => (x * 4 * stepSeconds) / Math.max(0.01, release)), len: 4, by: 'kick' });
+
+/** The curve a track goes along: its own, or the project's; undefined: the plain duck. */
+export const pumpOf = (p: { pump?: Pump; tracks: { pump?: Pump }[] }, track: number): Pump | undefined => p.tracks[track]?.pump ?? p.pump;
 
 /** no volume jumps in less than this: it would click */
 export const PUMP_EDGE = 0.004;

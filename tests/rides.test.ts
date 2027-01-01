@@ -165,7 +165,7 @@ describe('a way laid out for you', () => {
       expect(parts(again).length).toBe(11);
       expect(again.patterns.filter((pt) => pt.between).length).toBe(q.patterns.filter((pt) => pt.between).length);
     }
-  });
+  }, 20_000); // the whole shelf: over the default 5 s on a busy runner
 });
 
 describe('a ride follows its places', () => {

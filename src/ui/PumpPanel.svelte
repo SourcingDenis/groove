@@ -9,21 +9,27 @@
   import type { Engine } from '../engine/engine';
   import { tl } from '../i18n.svelte';
   import { DUCK_RELEASE_DEFAULT, type Project } from '../model';
-  import { DEFAULT_PUMP, drawPump, PUMP_LENGTHS, PUMP_SHAPES, shapeId, type Pump } from '../pump';
+  import { DEFAULT_PUMP, drawPump, plainPump, PUMP_LENGTHS, PUMP_SHAPES, shapeId, type Pump } from '../pump';
+  import { trackColor } from './color';
   import { isDrum } from '../simple';
   import type { Store } from '../store/store';
   import { START } from '../tracks';
   import Help from './Help.svelte';
   import Slider from './Slider.svelte';
 
-  interface Props { project: Project; store: Store; engine: Engine; /** only this track's amount; without it: every track's */ track?: number }
-  let { project, store, engine, track }: Props = $props();
+  interface Props { project: Project; store: Store; engine: Engine; /** only this track; without it: every track's amount, and any of them can be picked */ track?: number }
+  let { project, store, engine, track: fixed }: Props = $props();
 
-  const pump = $derived(project.pump);
+  let picked = $state<number | undefined>();
+  const track = $derived(fixed ?? (picked !== undefined && project.tracks[picked]?.kind !== 'kick' && project.tracks[picked] ? picked : undefined));
+  /** the curve in hand is this track's own */
+  const own = $derived(track !== undefined && !!project.tracks[track].pump);
+  const pump = $derived(own ? project.tracks[track!].pump : project.pump);
   const id = $derived(shapeId(pump));
   const hint = $derived(!pump ? 'Down at once and straight back: the plain duck' : PUMP_SHAPES.find((s) => s.id === id)?.hint ?? 'Your own curve');
   // drums are ducked rarely: they come last
-  const rows = $derived(project.tracks.flatMap((t, i) => (t.kind !== 'kick' && (track === undefined || track === i) ? [i] : [])).sort((a, b) => +isDrum(project.tracks[a].kind) - +isDrum(project.tracks[b].kind)));
+  const rowsAll = $derived(project.tracks.flatMap((t, i) => (t.kind !== 'kick' ? [i] : [])).sort((a, b) => +isDrum(project.tracks[a].kind) - +isDrum(project.tracks[b].kind)));
+  const rows = $derived(track === undefined ? rowsAll : [track]);
   const hasKick = $derived(project.tracks.some((t) => t.kind === 'kick' && !t.muted));
   const stepSec = $derived(60 / project.bpm / 4);
 
@@ -34,7 +40,10 @@
   const area = $derived(`${path}L320 120L0 120Z`);
 
   const base = (): Pump => (pump ? $state.snapshot(pump) : { ...DEFAULT_PUMP });
-  const set = (over: Partial<Pump>) => store.setPump({ ...base(), ...over });
+  const put = (next: Pump, key?: string) => store.setPump(next, key, own ? track : undefined);
+  const set = (over: Partial<Pump>) => put({ ...base(), ...over });
+  // its own starts as what is heard already
+  const makeOwn = () => { if (!own) store.setPump(pump ? base() : plainPump(project.duckRelease, stepSec), undefined, track); };
 
   // --- the finger ---
   let finger = -1;
@@ -61,7 +70,7 @@
       shape = drawPump(shape, last, p);
       last = p;
     }
-    store.setPump({ ...base(), shape }, key);
+    put({ ...base(), shape }, key);
   }
   function up(e: PointerEvent) { if (e.pointerId === finger) finger = -1; }
 
@@ -72,7 +81,7 @@
     const loop = () => {
       raf = requestAnimationFrame(loop);
       if (document.hidden) return;
-      const s = engine.sinceDuck();
+      const s = engine.sinceDuck(own ? track : undefined);
       head = s === null || s > span ? null : s / span;
     };
     raf = requestAnimationFrame(loop);
@@ -82,9 +91,23 @@
   const pct = (v: number) => `${Math.round(v * 100)}%`;
 </script>
 
-<div class="pump">
+<div class="pump" style:--c={track === undefined ? null : trackColor(project.tracks[track])}>
+  {#if fixed === undefined}
+    <div class="who" role="group" aria-label={tl('Tracks')}>
+      <button class:sel={track === undefined} aria-pressed={track === undefined} onclick={() => (picked = undefined)}>{tl('All tracks')}</button>
+      {#each rowsAll as i (i)}
+        <button class:sel={track === i} aria-pressed={track === i} onclick={() => (picked = i)}>{tl(project.tracks[i].name)}{#if project.tracks[i].pump}<i class="mark" title={tl('Its own curve')}></i>{/if}</button>
+      {/each}
+    </div>
+  {/if}
+  {#if track !== undefined}
+    <div class="seg" role="group" aria-label={tl('Whose curve')}>
+      <button class:sel={!own} aria-pressed={!own} onclick={() => own && store.setPump(undefined, undefined, track)}>{tl('Shared curve')}</button>
+      <button class:sel={own} aria-pressed={own} onclick={makeOwn}>{tl('Its own curve')}</button>
+    </div>
+  {/if}
   <div class="shapes" role="group" aria-label={tl('Curve')}>
-    <button class:sel={!pump} aria-pressed={!pump} onclick={() => store.setPump(undefined)}>{tl('Plain')}</button>
+    {#if !own}<button class:sel={!pump} aria-pressed={!pump} onclick={() => store.setPump(undefined)}>{tl('Plain')}</button>{/if}
     {#each PUMP_SHAPES as s (s.id)}
       <button class:sel={id === s.id} aria-pressed={id === s.id} title={tl(s.hint)} onclick={() => set({ shape: s.shape })}>{tl(s.label)}</button>
     {/each}
@@ -116,12 +139,15 @@
   {#each rows as i (i)}
     <Slider label={track === undefined ? tl(project.tracks[i].name) : tl('How deep')} value={project.tracks[i].duck} reset={START[project.tracks[i].kind].duck} min={0} max={1} step={0.01} format={pct} onChange={(v) => store.setDuck(i, v)} />
   {/each}
-  <Help article="mixer" text={tl('The curve is shared by the whole project; how deep it goes is up to each track.')} />
+  <Help article="mixer" text={own ? tl('This curve moves only this track.') : tl('The curve is shared by the whole project, except for tracks with their own. How deep it goes is up to each track.')} />
 </div>
 
 <style>
   .pump { display: flex; flex-direction: column; gap: 8px; }
   .shapes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .who { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: thin; }
+  .who button { flex: 0 0 auto; padding: 0 10px; }
+  .mark { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: currentColor; vertical-align: middle; }
   .shapes button, .seg button { min-width: 0; padding: 0 2px; }
   .pad { position: relative; height: 150px; border-radius: var(--r-ctl); background: var(--surface-2); overflow: hidden; touch-action: none; cursor: crosshair; }
   svg { display: block; width: 100%; height: 100%; }

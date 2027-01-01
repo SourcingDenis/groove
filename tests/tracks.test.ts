@@ -3,6 +3,7 @@ import { defaultProject, type Project } from '../src/model';
 import { addTrack, moveTrack, removeTrack, renameTrack, MAX_TRACKS, uniqueName } from '../src/tracks';
 import { Store } from '../src/store/store';
 import { migrate } from '../src/model';
+import { defaultDevice } from '../src/devices';
 import { plainProject } from './fixtures';
 
 function rich(): Project {
@@ -94,6 +95,16 @@ describe('track management', () => {
 });
 
 describe('the order of a ride', () => {
+  it('and what a compressor listens to move together', () => {
+    const p = plainProject();
+    const d = defaultDevice('comp', 'c');
+    d.params.key = 1;
+    p.tracks[3].devices = [d];
+    p.patterns[2] = { ...p.patterns[0], name: 'ride', between: { a: 0, b: 1, shape: 'even', first: [0], last: [3] } };
+    moveTrack(p, 0, 3);
+    expect(p.tracks[2].devices[0].params.key).toBe(4);
+    expect(p.patterns[2].between).toMatchObject({ first: [3], last: [2] });
+  });
   it('goes with its tracks when they move or go, and what is no order is dropped on load', () => {
     const p = plainProject();
     p.patterns[2] = { ...p.patterns[0], name: 'ride', between: { a: 0, b: 1, shape: 'even', first: [0, 2], last: [3] } };

@@ -78,3 +78,16 @@ export function heatPicture(h: Heat, db: number, n = 64): number[] {
   const top = Math.max(...y.map(Math.abs));
   return y.map((v) => v / top);
 }
+
+/** Where Thump lifts the lows: just above the low cut, and never so deep that no speaker plays it. */
+export const thumpHz = (lowcut: number) => Math.max(50, lowcut * 1.25);
+
+/** Ready settings of the Analog drive. Whatever one leaves out is as in a new device; the Level is never touched. */
+export const HEAT_PRESETS: { id: string; label: string; set: Record<string, number> }[] = [
+  { id: 'kick', label: 'Torn kick', set: { style: 4, drive: 0.4, push: 1, lowcut: 45, thump: 1, highcut: 7000, mix: 0.35 } },
+  { id: 'bass', label: 'Warm bass', set: { style: 3, drive: 0.35, lowcut: 40, thump: 1, tone: -0.15, highcut: 6000, mix: 0.7 } },
+  { id: 'drums', label: 'Drum glue', set: { style: 0, drive: 0.25 } },
+  { id: 'synth', label: 'Angry synth', set: { style: 2, drive: 0.6, lowcut: 120, tone: 0.1, highcut: 9000, steep: 1 } },
+  { id: 'voice', label: 'Rough voice', set: { style: 3, drive: 0.45, lowcut: 180, tone: 0.15, highcut: 8000, mix: 0.4 } },
+  { id: 'radio', label: 'Old radio', set: { style: 2, drive: 0.45, lowcut: 450, thump: 1, highcut: 3000, steep: 1 } },
+];

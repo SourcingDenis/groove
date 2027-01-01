@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DEVICE_DEFS } from '../src/devices';
+import { DEVICE_DEFS, explained } from '../src/devices';
 import { ARTICLE_IDS, ARTICLES, type Articles, FEATURE_ARTICLES, groups, metaOf } from '../src/help';
 import en from '../src/help/en';
 import { optionsOf } from '../src/help/sets';
@@ -83,7 +83,7 @@ describe('the knowledge base', () => {
       const blocks = each(all).flatMap(([, a]) => a.blocks);
       const devices = blocks.filter((b) => b.t === 'device');
       expect(devices.map((d) => d.kind).sort(), lang).toEqual(DEVICE_DEFS.map((d) => d.kind).sort());
-      for (const d of devices) expect(Object.keys(d.notes), d.kind).toEqual(DEVICE_DEFS.find((x) => x.kind === d.kind)!.params.map((q) => q.key));
+      for (const d of devices) expect(Object.keys(d.notes), d.kind).toEqual(explained(DEVICE_DEFS.find((x) => x.kind === d.kind)!).map((q) => q.key));
       const sets = blocks.filter((b) => b.t === 'set');
       expect(sets.map((s) => s.of).sort(), lang).toEqual(['bass', 'chords', 'drums', 'melody', 'moods', 'vocal', 'waves']);
       for (const s of sets) expect(Object.keys(s.notes).sort(), s.of).toEqual(optionsOf(s.of).map((o) => o.id).sort());
