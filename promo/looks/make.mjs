@@ -1,4 +1,4 @@
-// node promo/looks/make.mjs <id …> [--samples 8] [--workers 4] [--still 0,30,60] [--sound] [--only 0-140,690-780]: a reel, sound, frames and video in promo/out/reels.
+// node promo/looks/make.mjs <id …> [--samples 8] [--workers 4] [--px 0.67] [--still 0,30,60] [--sound] [--only 0-140,690-780]: a reel, sound, frames and video in promo/out/reels.
 // --only draws those frames again and takes the others from the last time.
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -10,7 +10,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const root = path.resolve(import.meta.dirname, '../..'), out = path.join(root, 'promo/out');
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf(`--${k}`); return i < 0 ? d : args.splice(i, 2)[1]; };
-const samples = +opt('samples', 8), workers = +opt('workers', 4), still = opt('still', ''), only = opt('only', '').split(',').filter(Boolean).map((r) => r.split('-').map(Number)), ids = args.filter((a) => !a.startsWith('--'));
+const samples = +opt('samples', 8), workers = +opt('workers', 4), px = opt('px', '1'), still = opt('still', ''), only = opt('only', '').split(',').filter(Boolean).map((r) => r.split('-').map(Number)), ids = args.filter((a) => !a.startsWith('--'));
 if (!ids.length) { console.log('which one? crown, sand or word'); process.exit(1); }
 
 const server = await createServer({ configFile: path.join(root, 'promo/vite.config.mjs'), server: { port: 5210, strictPort: false, hmr: false }, logLevel: 'error' });
@@ -21,7 +21,7 @@ const open = async (id) => {
   const page = await browser.newPage({ viewport: { width: 1080, height: 1920 } });
   page.on('pageerror', (e) => { console.error(e.stack ?? e.message); process.exitCode = 1; });
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/GPU stall|willReadFrequently/.test(m.text()) && console.error(m.text()));
-  await page.goto(`${url}promo/looks/page.html?still&id=${id}`);
+  await page.goto(`${url}promo/looks/page.html?still&px=${px}&id=${id}`);
   await page.waitForFunction('window.ready', null, { timeout: 25000 });
   return page;
 };

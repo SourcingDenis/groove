@@ -57,6 +57,13 @@ export async function render(score: Score): Promise<AudioBuffer> {
     // two cymbals on one stand: the closed hat stops the open one
     if (h.voice === 'hat' || h.voice === 'open') { ringing?.gain.setTargetAtTime(0, h.t, 0.006); ringing = h.voice === 'open' ? g : null; }
   }
+  // glass: a crack and a handful of splinters, each with a note of its own
+  for (const s of score.stages) if (s.crash) {
+    const b = ctx.createBuffer(2, Math.round(1.3 * SR), SR), at = score.hits.find((h) => h.t >= s.from - 0.1)?.t ?? s.from; let seed = 5; const rnd = () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 2 ** 32;
+    for (let k = 0; k < 90; k++) { const t0 = k < 30 ? rnd() * 0.02 : 0.02 + rnd() ** 1.6 * 0.7, f = 2200 + rnd() * 7000, pan = rnd(), lvl = (0.03 + 0.08 * rnd()) * Math.exp(-t0 * 2.4), q = 18 + rnd() * 50; for (let i = 0; i < 0.3 * SR; i++) { const j = Math.round(t0 * SR) + i; if (j >= b.length) break; const y = lvl * Math.sin((2 * Math.PI * f * i) / SR) * Math.exp((-i / SR) * q); b.getChannelData(0)[j] += y * (1 - pan); b.getChannelData(1)[j] += y * pan; } }
+    const x0 = b.getChannelData(0), x1 = b.getChannelData(1); for (let i = 0; i < 0.12 * SR; i++) { const n = (rnd() * 2 - 1) * 0.34 * Math.exp((-i / SR) * 42); x0[i] += n; x1[i] += n * 0.8; }
+    const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = b; g.gain.value = 0.75; src.connect(g); g.connect(out); g.connect(low); src.start(at);
+  }
   const all = await ctx.startRendering(), n = Math.round(score.seconds * SR), loop = new AudioBuffer({ numberOfChannels: 2, length: n, sampleRate: SR });
   for (let c = 0; c < 2; c++) { const from = all.getChannelData(c), to = loop.getChannelData(c); to.set(from.subarray(0, n)); for (let i = n; i < from.length; i++) to[i - n] += from[i]; }
   return loop;

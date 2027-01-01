@@ -37,16 +37,22 @@ node promo/reels/rec.cjs how-make cover 30
 
 ## Looks
 
-`looks/` holds one house beat drawn three ways, to choose what the pattern reels look like. `score.ts` turns a pattern and its scenes into one timeline, and both the picture and the sound (`sound.ts`, the app's own drums) read it, so the two cannot drift apart. `beat.ts` is the beat and the order of the scenes.
+`looks/` holds one house beat drawn six ways, to choose what the pattern reels look like. `score.ts` turns a pattern and its scenes into one timeline, and both the picture and the sound (`sound.ts`, the app's own drums) read it, so the two cannot drift apart. `beat.ts` is the beat and the order of the scenes.
 
 - `crown`: a bar is a circle, every drum is a steel ball that runs round it. The longer it waits, the higher it jumps; the wire behind it is the shape of the groove.
 - `sand`: every drum throws its own share of the sand to its own line.
 - `word`: HOUSE, every letter is a drum.
+- `chase`: a glass ball runs through a machine and every drum misses it by 19 ms. Then one kick comes 20 ms early.
+- `angle`: 28 splinters hang in the dark, one for each hit of the bar. From one point they are the word.
+- `train`: pylons, signals, fence posts, houses and hills go by a window, each on its own drum. Then the eye leaves the carriage, and the land is a record.
 
 ```sh
 export NODE_PATH=$(npm root -g)                                # playwright is installed globally
 node promo/looks/make.mjs crown --still 0,150,440              # look at single frames first
 node promo/looks/make.mjs crown --samples 12                   # sound, frames, video
+node promo/looks/make.mjs train --px 0.67                      # a trial: fewer pixels drawn, twice as fast
 ```
+
+Several looks go in one command (`make.mjs chase angle train`). Two commands started at the same moment share Vite's cache, and one of them can fail on a page that does not load: start it again.
 
 To watch one live, with the dev server from above running: `/promo/looks/page.html?id=word`, one click starts the sound.

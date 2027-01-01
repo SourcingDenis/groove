@@ -9,10 +9,11 @@ export class Lens {
   readonly r: T.WebGLRenderer;
   private one; private sum; private a; private b; private wa; private wb;
   private add; private blur; private show;
-  constructor(canvas: HTMLCanvasElement, readonly look: { bg: string; glow?: number; cut?: number; grain?: number }) {
+  /** `?px=0.67` draws fewer pixels: a trial is done in half the time, and its words stay sharp */
+  constructor(canvas: HTMLCanvasElement, readonly look: { bg: string; glow?: number; cut?: number; grain?: number }, px = +(new URLSearchParams(location.search).get('px') ?? 1)) {
     const r = (this.r = new T.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' }));
-    r.setPixelRatio(1); r.setSize(W, H, false); r.setClearColor(0, 0); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap;
-    const rt = (k: number, depthBuffer = false) => new T.WebGLRenderTarget(Math.round(W / k), Math.round(H / k), { type: T.HalfFloatType, depthBuffer });
+    r.setPixelRatio(1); r.setSize(Math.round(W * px), Math.round(H * px), false); r.setClearColor(0, 0); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap;
+    const rt = (k: number, depthBuffer = false) => new T.WebGLRenderTarget(Math.round((W * px) / k), Math.round((H * px) / k), { type: T.HalfFloatType, depthBuffer });
     this.one = rt(1, true); this.sum = rt(1); this.a = rt(4); this.b = rt(4); this.wa = rt(12); this.wb = rt(12);
     const quad = (uniforms: Record<string, { value: unknown }>, fragmentShader: string, more: T.ShaderMaterialParameters = {}) => new FullScreenQuad(new T.ShaderMaterial({ uniforms, fragmentShader, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }', depthTest: false, depthWrite: false, ...more }));
     this.add = quad({ a: { value: this.one.texture }, k: { value: 1 } }, 'uniform sampler2D a; uniform float k; varying vec2 v; void main(){ gl_FragColor = min(texture2D(a, v), vec4(14.)) * k; }', { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendEquation: T.AddEquation, transparent: true });
@@ -40,3 +41,12 @@ export class Lens {
     u(this.show).n.value = (t * 7.13) % 1; r.setRenderTarget(null); this.show.render(r);
   }
 }
+
+/** soft boxes in a black room, for metal to have something to mirror: colour, strength, width, height, and where it stands */
+export function studio(r: T.WebGLRenderer, boxes: [string, number, number, number, number, number, number][], dark = '#050506') {
+  const room = new T.Scene(); room.background = new T.Color(dark);
+  for (const [c, k, sx, sy, x, y, z] of boxes) { const m = new T.Mesh(new T.PlaneGeometry(sx, sy), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m); }
+  return new T.PMREMGenerator(r).fromScene(room, 0.01).texture;
+}
+/** the same number for the same seed, 0..1 */
+export const chance = (a: number, b = 0) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };

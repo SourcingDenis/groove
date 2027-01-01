@@ -29,6 +29,8 @@ export interface Scene {
   play?: string[];
   /** the last beat is silence */
   stop?: boolean;
+  /** something breaks on its first hit */
+  crash?: boolean;
   beat?: Partial<Beat>;
 }
 export interface Reel { id: string; parts: Part[]; beat: Beat; scenes: Scene[] }

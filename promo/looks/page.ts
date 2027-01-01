@@ -5,7 +5,7 @@ import { Score, type Reel } from './score.ts';
 import { pcm16, render, SR } from './sound.ts';
 import { FONTS, type Look } from './type.ts';
 
-const LOOKS: Record<string, () => Promise<{ reel: Reel; make: (score: Score, front: HTMLCanvasElement, gl: HTMLCanvasElement) => Look }>> = { crown: () => import('./crown.ts'), sand: () => import('./sand.ts'), word: () => import('./word.ts') };
+const LOOKS: Record<string, () => Promise<{ reel: Reel; make: (score: Score, front: HTMLCanvasElement, gl: HTMLCanvasElement) => Look }>> = { chase: () => import('./chase.ts'), angle: () => import('./angle.ts'), train: () => import('./train.ts'), crown: () => import('./crown.ts'), sand: () => import('./sand.ts'), word: () => import('./word.ts') };
 const q = new URLSearchParams(location.search), id = q.get('id') ?? 'crown', fps = 30;
 await Promise.all(FONTS.map((f) => document.fonts.load(f, "Aa1&'")));
 const { reel, make } = await LOOKS[id](), score = new Score(reel), canvas = (x: string) => document.getElementById(x) as HTMLCanvasElement, look = make(score, canvas('front'), canvas('gl'));
