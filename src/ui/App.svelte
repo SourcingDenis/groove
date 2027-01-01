@@ -1202,7 +1202,7 @@
 {/snippet}
 
 {#snippet mapPane()}
-    <MapPage {project} {store} {engine} {pos} {playing} onPlay={() => void toggle()} onPlayFrom={(b) => void playFrom(b)} compact={!desktop} />
+    <MapPage {project} {store} {engine} {pos} {playing} onPlay={() => void toggle()} onStop={() => { if (engine.isPlaying) void toggle(); }} onPlayFrom={(b) => void playFrom(b)} compact={!desktop} />
 {/snippet}
 
 <!-- on the map the panel shows the knobs of the place you stand at; between places they rest -->

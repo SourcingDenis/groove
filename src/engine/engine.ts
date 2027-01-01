@@ -8,7 +8,7 @@ import { barrier } from './barrier';
 import { buildDevice, type BuiltDevice } from './devices';
 import { lfoPoints, reachOf } from '../lfo';
 import { chainSignature, chainTailSeconds, delaySeconds, SEND_DELAY_TIME } from '../devices';
-import { arrangementAt, type ArrangementState, arrBars, songAt, songMoved, songStart } from '../arrangement';
+import { arrangementAt, type ArrangementState, arrBars, MAX_BARS, songAt, songMoved, songStart } from '../arrangement';
 import { previewTimes, type GenHit } from '../lab/generate';
 import { activeValues, envelopesOf, storedValue, valueAt, withAutomation } from '../automation';
 import { MasterBus, SendReverb } from './bus';
@@ -20,6 +20,7 @@ import { getPreset, presetParams, ringSeconds, type VoiceConfig } from '../prese
 import { getSample } from './samples';
 import { pumpPoints } from '../pump';
 import { Roam } from '../live/roam';
+import type { Mixed } from '../map';
 import { Stage } from '../live/stage';
 import { ACCENT_VEL, applyFollow, applyLaunches, duckPoints, duckSources, effectiveParams, expandHits, type Placement, queuedSceneOf, queueScene, quantizeHit, seededDice, STOP, type TickMark, type TrackLaunch, type Trigger, triggerForTrack, audibleTracks, clipsOf, trackLength } from './sequencer';
 
@@ -1559,6 +1560,33 @@ export class Engine {
     this.sync(this.heard());
   }
 
+  // --- listening to a walk over the map, to write it down as a song (walktake.ts) ---
+  private take: { bars: Mixed[][]; armed: boolean; over: boolean } | null = null;
+
+  /** From the next bar line on, what the walk plays is remembered, one mix a bar. */
+  startWalkTake() { this.take = { bars: [], armed: false, over: false }; }
+
+  /** How far the take is; `over`: something else plays now, so there is no more to hear. Null: none is being made. */
+  get walkTake(): { bars: number; over: boolean } | null {
+    return this.take && { bars: this.take.bars.length, over: this.take.over };
+  }
+
+  /** The take is over: what was heard, null when none was made. */
+  endWalkTake(): Mixed[][] | null {
+    const heard = this.take?.bars ?? null;
+    this.take = null;
+    return heard;
+  }
+
+  private listen(mix: Mixed[] | undefined, g: number) {
+    const take = this.take;
+    if (!take || take.over) return;
+    if (!mix) { take.over = take.bars.length > 0; return; }
+    if (g % 16 === 0) take.armed = true;
+    // the middle of a bar stands for it
+    if (take.armed && g % 16 === 8 && take.bars.length < MAX_BARS) take.bars.push(mix);
+  }
+
   // --- recording Session launches into the arrangement ---
   private arrRec = false;
   private arrRecPass = 0;
@@ -1648,6 +1676,7 @@ export class Engine {
     /** the walk over the map: where it is, and the scene of the nearest place */
     let roam: [number, number] | undefined;
     let place = -1;
+    let mix: Mixed[] | undefined;
 
     if (arrOn) {
       if (!this.offline) this.roam.off();
@@ -1678,6 +1707,7 @@ export class Engine {
         ({ project, near: launch, launch: sounds } = walk);
         roam = walk.at;
         place = walk.place.scene;
+        mix = walk.mix;
         // a chord of the place that was left does not ring on into another harmony
         for (const t of walk.cut) this.voices[t]?.cut?.(time);
       } else {
@@ -1687,6 +1717,7 @@ export class Engine {
       }
       if (this.arrRec && !this.offline && g % 16 === 0) this.recordArrangementBar(launch, g, time);
     }
+    if (!this.offline) this.listen(roam && mix, g);
     this.launch = launch;
     if (this.follow !== null && launch.some((l) => l.clip === this.follow)) {
       const sc = this.follow;

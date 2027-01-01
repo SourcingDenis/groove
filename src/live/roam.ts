@@ -13,6 +13,8 @@ export interface Walk {
   place: Place;
   /** the point that is heard */
   at: [number, number];
+  /** what is heard there: places and their shares, the loudest first */
+  mix: Mixed[];
   /** the tracks whose notes come from another place from this step on: what they still hold ends */
   cut: number[];
 }
@@ -144,9 +146,9 @@ export class Roam {
       this.vals.clear();
       this.made = null;
       if (this.leaving && !this.left) this.off();
-      return { project: p, launch: near, near, place, at, cut };
+      return { project: p, launch: near, near, place, at, mix, cut };
     }
-    return { ...this.between(p, g, mix, this.tune, struck), near, place, at, cut };
+    return { ...this.between(p, g, mix, this.tune, struck), near, place, at, mix, cut };
   }
 
   private between(p: Project, g: number, mix: Mixed[], tune: State, struck: number[]): Pick<Walk, 'project' | 'launch'> {

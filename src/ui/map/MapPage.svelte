@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { tl } from '../../i18n.svelte';
   import { arrBars } from '../../arrangement';
   import { coverOfState } from '../../cover';
@@ -11,6 +11,7 @@
   import { placeAt } from '../../place';
   import { refused, suggestRoute } from '../../rides';
   import type { Store } from '../../store/store';
+  import { routeOfWalk } from '../../walktake';
   import Cover from '../Cover.svelte';
   import Help from '../Help.svelte';
   import Sheet from '../Sheet.svelte';
@@ -28,11 +29,12 @@
     playing: boolean;
     /** starts the music when a touch finds it stopped */
     onPlay: () => void;
+    onStop: () => void;
     onPlayFrom: (bar: number) => void;
     /** no room beside the map: the sound of a place opens as a sheet over it */
     compact?: boolean;
   }
-  let { project, store, engine, pos, playing, onPlay, onPlayFrom, compact = false }: Props = $props();
+  let { project, store, engine, pos, playing, onPlay, onStop, onPlayFrom, compact = false }: Props = $props();
 
   const places = $derived(engine.roam.places(project));
   const pictures = $derived(places.map((q) => coverOfState(project, q.state)));
@@ -63,6 +65,7 @@
     mapView.here = state;
   });
   onDestroy(() => {
+    finishTake();
     store.here = null;
     mapView.here = null;
     engine.leaveMap();
@@ -76,6 +79,39 @@
     touched++;
     if (!playing) onPlay();
   }
+
+  // --- the walk written down: what is heard, bar by bar, until it is stopped; then it is the song (walktake.ts) ---
+  let recording = $state(false);
+  /** the music has been running since the take began, so a silence now ends it */
+  let ran = false;
+  const take = $derived.by(() => { void pos; return recording ? engine.walkTake : null; });
+  function record() {
+    if (recording) { finishTake(); return; }
+    if (!at) return;
+    engine.startWalkTake();
+    ran = playing;
+    recording = true;
+    walk(at[0], at[1], false);
+  }
+  /** `on`: something else was started meanwhile, and it goes on */
+  function finishTake(on = false) {
+    if (!recording) return;
+    recording = false;
+    const heard = engine.endWalkTake() ?? [];
+    if (!on) onStop();
+    const way = routeOfWalk(store.get(), heard);
+    if (!way) { notify(tl('Too short: a walk is written down in whole bars.')); return; }
+    // the song is what ▶ plays next, unless something else plays already
+    if (!store.setRoute(way, !on)) return;
+    const n = way.bars;
+    notifyUndo(way.lost ? tl('Walk recorded: {n} bars. Scenes ran out, so it is simpler than you walked.', { n }) : tl('Walk recorded: {n} bars', { n }), store);
+  }
+  $effect(() => {
+    if (!recording) return;
+    if (playing) ran = true;
+    const other = !!take?.over;
+    if (other || (ran && !playing)) untrack(() => finishTake(other));
+  });
 
   // --- the finger: a tap goes there on the bar, a drag goes with it; a place that is dragged is moved (by touch, held first) ---
   let field: HTMLDivElement | undefined = $state();
@@ -244,6 +280,9 @@
     <p class="heard" aria-live="off">{#if heard.length}<b>{tl('Heard')}:</b> {heard.map((h) => `${h.name} ${h.percent} %`).join(', ')}{/if}</p>
     <div class="acts">
       {#if moved}<button onclick={unmove}>{tl('Back by sound')}</button>{/if}
+      <button class="take" class:on={recording} aria-pressed={recording} onclick={record} disabled={!recording && !at}>
+        <i aria-hidden="true"></i>{recording ? tl('Stop · {n} bars', { n: take?.bars ?? 0 }) : tl('Record the walk')}
+      </button>
       <button onclick={addNeighbours} disabled={!around || around.scene < 0}>{tl('Neighbours')}</button>
       <button onclick={placeHere} disabled={on >= 0 || !at}>{tl('Place here')}</button>
       <button onclick={routeForMe} disabled={!places.length}>{tl('Route for me')}</button>
@@ -304,6 +343,8 @@
   .acts { display: flex; flex-wrap: wrap; gap: 4px; }
   .compact .acts { flex: 1 1 100%; }
   .compact .acts button { flex: 1 1 auto; min-height: 44px; }
+  .take i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: var(--record); }
+  .take.on i { border-radius: 2px; }
   .pins { align-items: center; }
   .pins > span { flex: none; font-size: var(--fs-label); color: var(--text-2); padding: 0 4px; }
   .pins i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--c); }

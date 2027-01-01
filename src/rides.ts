@@ -32,8 +32,12 @@ const used = (p: Pick<Song, 'arr'>, s: number) => p.arr.some((b) => b.scene === 
 /** The scenes once the song `was` has become `now`: rides that only it played are given back empty. */
 export const songOver = (was: Song, now: Song): Pattern[] => vacant(now, now.patterns.flatMap((pt, s) => (pt.between && used(was, s) && !used(now, s) ? [s] : [])));
 
+/** The song taken off, the scenes of its rides given back: a new way can be laid on it. */
+export const withoutRides = (p: Song): Song =>
+  ({ ...p, arr: [], marks: [], arrLoop: null, patterns: vacant(p, p.patterns.flatMap((pt, s) => (pt.between && used(p, s) ? [s] : []))) });
+
 /** What is written: the scenes that changed, and the timeline. */
-function written(was: Song, now: Song): RouteEdit {
+export function written(was: Song, now: Song): RouteEdit {
   const patterns = songOver(was, now);
   const scenes = patterns.flatMap((pattern, scene) => (pattern === was.patterns[scene] ? [] : [{ scene, pattern }]));
   return { scenes, arr: now.arr, marks: now.marks ?? [], arrLoop: now.arrLoop ?? null };
@@ -173,40 +177,46 @@ function stops(places: Place[]): Stop[] {
   ];
 }
 
+/** A stretch of the song at one state of the track, and the ride from it to the next. */
+export interface Halt { state: State; name: string; bars: number; ride?: { bars: number; shape: RideShape } }
+
+/** The timeline as halts one after another, with the rides between them. `lost`: rides there was no empty scene for. */
+export function layHalts(p: Song, halts: Halt[]): { song: Song; lost: number } {
+  let now: Song = { ...p, arr: [], marks: [], arrLoop: null };
+  let at = 0;
+  for (const s of halts) {
+    s.state.forEach((scene, track) => {
+      if (scene === null) return;
+      // a pinned track goes on in one piece
+      const on = now.arr.find((b) => b.track === track && b.scene === scene && blockEnd(b) === at);
+      now.arr = on ? now.arr.map((b) => (b === on ? { ...b, bars: b.bars + s.bars } : b)) : placeBlock(now.arr, { track, scene, start: at, bars: s.bars });
+    });
+    now.marks = cleanMarks([...(now.marks ?? []), { bar: at, label: s.name }]);
+    at += s.bars;
+  }
+  let lost = 0;
+  let i = 0;
+  for (const s of halts) {
+    if (s.ride) {
+      const next = carve(now, i, s.ride.bars, s.ride.shape);
+      if (typeof next !== 'string' && 'arr' in next) { now = next; i++; }
+      else if (typeof next !== 'string') lost++;
+    }
+    i++;
+  }
+  return { song: now, lost };
+}
+
 /** The whole song as a way over the places: from the emptiest up to the fullest, down for a breath, up again and home. Two to three minutes. */
 export function suggestRoute(p: Song & Pick<Project, 'bpm'>): RouteEdit | RouteNo {
   const places = placesOf({ ...p, arr: [], marks: [] });
   if (places.length < 2) return 'few';
-  const way = stops(places);
   // fast music has twice the bars in the same time
   const unit = p.bpm > 146 ? 8 : 4;
-  let now: Song = { ...p, arr: [], marks: [], arrLoop: null };
-  let at = 0;
-  for (const s of way) {
-    const bars = s.share * unit;
-    s.place.state.forEach((scene, track) => {
-      if (scene === null) return;
-      // a pinned track goes on in one piece
-      const on = now.arr.find((b) => b.track === track && b.scene === scene && blockEnd(b) === at);
-      now.arr = on ? now.arr.map((b) => (b === on ? { ...b, bars: b.bars + bars } : b)) : placeBlock(now.arr, { track, scene, start: at, bars });
-    });
-    now.marks = cleanMarks([...(now.marks ?? []), { bar: at, label: s.place.name }]);
-    at += bars;
-  }
-  if (!arrBars(now.arr)) return 'few';
-  let need = 0;
-  let i = 0;
   // rides of the old way make room for the new ones
-  now.patterns = vacant(p, p.patterns.flatMap((pt, s) => (pt.between && used(p, s) ? [s] : [])));
-  for (const s of way) {
-    if (s.ride) {
-      const next = carve(now, i, s.ride.bars, s.ride.shape);
-      if (typeof next !== 'string' && 'arr' in next) { now = next; i++; }
-      else if (typeof next !== 'string') need++;
-    }
-    i++;
-  }
-  return need ? { scenes: need } : written(p, now);
+  const { song, lost } = layHalts(withoutRides(p), stops(places).map((s) => ({ state: s.place.state, name: s.place.name, bars: s.share * unit, ride: s.ride })));
+  if (!arrBars(song.arr)) return 'few';
+  return lost ? { scenes: lost } : written(p, song);
 }
 
 // --- rides that follow their places ---
