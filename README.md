@@ -164,9 +164,10 @@ Articles for people who use Groove, in English and Ukrainian: on the site at `#/
 
 - `src/help/index.ts` — the list of articles: order, group, where each thing is on a computer and on a phone, what to read next, and which articles a feature page of the site links to.
 - `src/help/en/`, `src/help/uk/` — the texts, a file per group, built from the blocks in `src/help/types.ts`. `[[Roll again]]` is a control of the app: write its English source string, and it is shown as the interface names it; `[words](article-id)` is a link.
+- `src/help/screens.ts` — from an article to the app: the buttons under each title (**Open in Groove**), and any `[[Label]]` that names a screen is a link to it. In the running app the sheet closes and the music plays on (`help.show`, `showScreen` in `App.svelte`); on the site the link is `#/app/go/<screen>`, which opens without a sign-in.
 - `src/ui/help/` — how it looks. `openHelp('lfo')` opens an article in the app; `<Help text={…} article="lfo" />` adds it to a "?".
 
-To add an article: a line in `ARTICLES`, the same blocks in both languages, and `article="…"` in its panel. A new effect, setting, mood, shape or wave needs a note in both languages. `tests/help.test.ts` fails when one is missing, when a named control is no longer in the interface, or when the two languages differ in structure.
+To add an article: a line in `ARTICLES` and one in `ARTICLE_SCREENS`, the same blocks in both languages, and `article="…"` in its panel. A new effect, setting, mood, shape or wave needs a note in both languages. `tests/help.test.ts` fails when one is missing, when a named control is no longer in the interface, or when the two languages differ in structure.
 
 ## From "Making Music"
 

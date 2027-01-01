@@ -5,6 +5,7 @@ import { DEVICE_DEFS, explained } from '../src/devices';
 import { ARTICLE_IDS, ARTICLES, type Articles, FEATURE_ARTICLES, groups, metaOf } from '../src/help';
 import en from '../src/help/en';
 import { optionsOf } from '../src/help/sets';
+import { ARTICLE_SCREENS, screenOf, SCREENS } from '../src/help/screens';
 import { inline, plain, search, textsOf } from '../src/help/text';
 import type { ArticleText, Block } from '../src/help/types';
 import uk from '../src/help/uk';
@@ -87,6 +88,15 @@ describe('the knowledge base', () => {
       const sets = blocks.filter((b) => b.t === 'set');
       expect(sets.map((s) => s.of).sort(), lang).toEqual(['bass', 'chords', 'drums', 'melody', 'moods', 'vocal', 'waves']);
       for (const s of sets) expect(Object.keys(s.notes).sort(), s.of).toEqual(optionsOf(s.of).map((o) => o.id).sort());
+    }
+  });
+
+  it('leads from every article to screens of the app, each with a name the interface has', () => {
+    expect(Object.keys(ARTICLE_SCREENS).sort()).toEqual([...ARTICLE_IDS].sort());
+    for (const list of Object.values(ARTICLE_SCREENS)) expect(list.length).toBeGreaterThan(0);
+    for (const [id, name] of Object.entries(SCREENS)) {
+      expect(screenOf(name), id).toBe(id);
+      expect(name in UK, name).toBe(true);
     }
   });
 

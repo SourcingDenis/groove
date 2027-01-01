@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import Help from './Help.svelte';
   import Icon from './Icon.svelte';
   import MuseRoll from './MuseRoll.svelte';
   import { barsText, tl } from '../i18n.svelte';
@@ -247,7 +248,7 @@
 
 <section class="muse">
   <header>
-    <h2>{tl('Muse')}</h2>
+    <h2>{tl('Muse')}<Help article="muse" /></h2>
     <p class="sub">{tl('Take one phrase and see where it can go. Listen, keep what moves you, grow it further.')}</p>
   </header>
 
@@ -374,4 +375,5 @@
   .grow { flex: 1; }
   .fav { flex: none; width: max(var(--ctl), 32px); padding: 0; display: inline-flex; align-items: center; justify-content: center; }
   .fav.on { color: var(--on); }
+  h2 { display: flex; align-items: center; gap: 8px; }
 </style>

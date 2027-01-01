@@ -20,10 +20,13 @@ export const ARTICLES = [
   { id: 'first-beat', group: 'start', where: ['Clips'], phone: ['Clips'], next: ['screens', 'clips', 'generate'] },
   { id: 'screens', group: 'start', where: ['Ideas', 'Clips', 'Song', 'Mix', 'Pads'], phone: ['Map', 'Clips', 'Pads', 'Mix', '⋯'], next: ['clips', 'steps', 'presets'] },
   { id: 'guide', group: 'start', where: ['Projects', '+ New beat'], phone: ['Projects', '+ New beat'], next: ['generate', 'arrangement', 'projects'] },
+  { id: 'ready', group: 'start', where: ['Projects', 'A track that writes itself'], phone: ['⋯', 'A track that writes itself'], next: ['guide', 'generate', 'develop'] },
+  { id: 'find', group: 'start', where: ['Find a command'], phone: [], next: ['screens', 'clips', 'presets'] },
 
   { id: 'ideas', group: 'ideas', where: ['Ideas'], phone: ['⋯', 'Ideas'], next: ['voice', 'sampler', 'projects'] },
   { id: 'voice', group: 'ideas', where: ['Clips', 'Sound', 'Voice'], phone: ['Instrument icon', 'Effects, Evolve, sampler', 'Voice'], next: ['steps', 'vocal-fx', 'develop'] },
   { id: 'speech', group: 'ideas', where: ['Ideas', 'Text to speech'], phone: ['⋯', 'Ideas', 'Text to speech'], next: ['sampler', 'steps', 'vocal-fx'] },
+  { id: 'muse', group: 'ideas', where: ['Muse'], phone: ['⋯', 'Muse'], next: ['ideas', 'develop', 'arrangement'] },
   { id: 'classics', group: 'ideas', where: ['Ideas', 'El Clásico'], phone: ['⋯', 'Ideas', 'El Clásico'], next: ['clips', 'piano-roll', 'develop'] },
   { id: 'vocal-fx', group: 'ideas', where: ['Clips', 'Sound', 'Create', 'Vocal FX'], phone: ['Instrument icon', 'Effects, Evolve, sampler', 'Create', 'Vocal FX'], next: ['sampler', 'effects', 'voice'] },
 
@@ -59,7 +62,10 @@ export const ARTICLES = [
   { id: 'perform', group: 'play', where: ['Pads'], phone: ['Pads'], next: ['clips', 'arrangement', 'controller'] },
   { id: 'controller', group: 'play', where: ['Settings', 'Ableton Link'], phone: ['⋯', 'Settings', 'Ableton Live'], next: ['to-live', 'perform', 'clips'] },
   { id: 'to-live', group: 'play', where: ['Settings', 'Ableton Link'], phone: [], next: ['controller', 'perform', 'projects'] },
+  { id: 'visuals', group: 'play', where: ['Visuals'], phone: ['Pads', 'Visuals'], next: ['perform', 'map', 'release'] },
+  { id: 'share-link', group: 'play', where: ['Export', 'Share a link to this beat'], phone: ['⋯', 'Share and export', 'Share a link to this beat'], next: ['versions', 'projects', 'daw'] },
   { id: 'versions', group: 'play', where: ['History', 'Versions'], phone: ['⋯', 'History', 'Versions'], next: ['projects', 'develop', 'release'] },
+  { id: 'daw', group: 'play', where: ['Export', 'Take it into your DAW'], phone: ['⋯', 'Share and export', 'Take it into your DAW'], next: ['release', 'to-live', 'arrangement'] },
   { id: 'release', group: 'play', where: ['Export', 'Release package'], phone: ['⋯', 'Share and export', 'Release package'], next: ['mixer', 'arrangement', 'projects'] },
   { id: 'projects', group: 'play', where: ['Projects'], phone: ['⋯', 'Share and export'], next: ['versions', 'release', 'arrangement'] },
 ] as const satisfies readonly ArticleMeta[];
@@ -88,13 +94,13 @@ export function groups(): { id: GroupId; title: string; text: string }[] {
 
 /** The articles that tell more about a feature page of the site (`FEATURE_IDS`). */
 export const FEATURE_ARTICLES: Record<string, ArticleId[]> = {
-  generate: ['generate', 'moods', 'shapes', 'generate-all', 'generate-phone', 'drum-machine', 'acid', 'guide'],
-  voice: ['voice', 'vocal-fx', 'speech', 'ideas', 'classics'],
-  clips: ['clips', 'rack', 'first-beat'],
+  generate: ['generate', 'moods', 'shapes', 'generate-all', 'generate-phone', 'drum-machine', 'acid', 'guide', 'ready'],
+  voice: ['voice', 'vocal-fx', 'speech', 'ideas', 'muse', 'classics'],
+  clips: ['clips', 'rack', 'find', 'first-beat'],
   steps: ['steps', 'piano-roll', 'polymeter', 'automation', 'develop'],
   sound: ['presets', 'synth', 'sampler', 'sound-words', 'effects', 'lfo', 'evolve'],
   arrange: ['arrangement', 'map'],
   mix: ['mixer', 'effects'],
-  perform: ['perform'],
-  keep: ['projects', 'versions', 'release', 'ideas'],
+  perform: ['perform', 'visuals'],
+  keep: ['projects', 'share-link', 'versions', 'daw', 'release', 'ideas'],
 };
