@@ -11,7 +11,7 @@ try {
   const all = IDEAS.map((x, i) => {
     const score = new Score(ideaReel(x.id)), { bpm, late = {} } = x.beat;
     const rows = Object.keys(x.beat.rows).map((id) => { const note = under(score, id); return { name: NAME[id], hue: HUE[id], late: late[id] ?? 0, steps: steps(score, id).map((n) => ({ n, note: note?.get(n) ?? '', soft: Math.max(...score.bar(id).filter((h) => h.n === n).map((h) => h.vel)) < 0.31 })) }; });
-    const time = `${bpm} BPM, ${feel(x.beat)}`, plain = (w) => w.join(' ').replace(/\*/g, '');
+    const time = `${bpm} BPM, ${feel(x.beat)}${score.round > 16 ? ', 2 bars' : ''}`, plain = (w) => w.join(' ').replace(/\*/g, '');
     const tuned = (r) => r.name === 'Bass' || r.name === 'Guitar', line = (r) => `${r.name}${r.late ? ` (${r.late} ms late)` : ''}: ${r.steps.map((s) => (tuned(r) ? `${s.n} ${s.note}` : s.soft ? `(${s.n})` : s.note ? `${s.n}${s.note}` : s.n)).join(tuned(r) ? ', ' : ' ')}`;
     const pattern = rows.map(line), quiet = pattern.some((l) => l.includes('(') && !l.includes('ms late'));
     const caption = [plain(x.say[0]), '', `${x.name}, ${time}`, ...pattern, '', `${score.round > 16 ? 'Two bars of 16 steps, the second starts on 17.' : '16 steps to a bar, the beats are 1, 5, 9 and 13.'}${quiet ? ' Numbers in brackets are played quietly.' : ''}${pattern.some((l) => l.includes('/')) ? ' Two notes at one number: the first bar and the second.' : ''}`, 'Save it for your next beat. You can program it in the browser: groovebox.online', '', `#${x.name.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]/g, '')} #drumpattern #beatmaking #musicproduction`].join('\n');
