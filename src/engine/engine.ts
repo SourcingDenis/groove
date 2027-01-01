@@ -22,6 +22,8 @@ import { pumpPoints } from '../pump';
 import { Roam } from '../live/roam';
 import type { Mixed } from '../map';
 import { Stage } from '../live/stage';
+import { MAX_TIMBRES, timbreKey, timbreOf, timbresOf, trackWith } from '../timbre';
+import { bankVoice, isBank, type Wanted } from './bank';
 import { ACCENT_VEL, applyFollow, applyLaunches, duckPoints, duckSources, effectiveParams, expandHits, type Placement, queuedSceneOf, queueScene, quantizeHit, seededDice, STOP, type TickMark, type TrackLaunch, type Trigger, triggerForTrack, audibleTracks, clipsOf, trackLength } from './sequencer';
 
 /** One Session column as the screen shows it. */
@@ -111,6 +113,15 @@ const voiceSig = (t: Project['tracks'][number]) => {
   const s = voiceSpec(t);
   return typeof s === 'string' ? s : `${t.preset}|${JSON.stringify(s)}`;
 };
+
+/** The sounds places give track `i`, as many as it can be ready with. */
+const othersOf = (p: Project, i: number) => [...timbresOf(p, i)].slice(0, MAX_TIMBRES - 1);
+/** Changes when any of the track's sounds does. */
+const soundSig = (p: Project, i: number) => {
+  const others = othersOf(p, i);
+  return others.length ? `bank:${voiceSig(p.tracks[i])}:${others.map(([key]) => key).join(';')}` : voiceSig(p.tracks[i]);
+};
+const ringsOf = (p: Project, i: number) => Math.max(ringOf(p.tracks[i]), ...othersOf(p, i).map(([, x]) => ringOf(trackWith(p.tracks[i], x))));
 
 /** Someone else's tempo and bars to play along with (Ableton Link). Times are on the performance.now() clock, as heard. */
 export interface Lead {
@@ -859,7 +870,9 @@ export class Engine {
     if (!track || !chain) return null;
     let voice = this.liveVoices[i];
     if (!voice) {
-      voice = this.makeVoice(i, track);
+      const p = this.heard();
+      voice = this.makeVoice(i, p);
+      if (isBank(voice)) voice.at = timbreKey(track, timbreOf(p.patterns[p.current], i));
       voice.node.connect(chain.entry);
       voice.setParams(withAutomation(track, this.autoOf(i)).params);
       this.liveVoices[i] = voice;
@@ -1219,9 +1232,9 @@ export class Engine {
       this.nodes.push(this.click);
     }
 
-    this.voices = p.tracks.map((t, i) => this.makeVoice(i, t));
-    this.voicePreset = p.tracks.map(voiceSig);
-    this.voiceRing = p.tracks.map(ringOf);
+    this.voices = p.tracks.map((_, i) => this.makeVoice(i, p));
+    this.voicePreset = p.tracks.map((_, i) => soundSig(p, i));
+    this.voiceRing = p.tracks.map((_, i) => ringsOf(p, i));
     this.voices.forEach((v, i) => {
       const strip = new Strip();
       // the meter listens before the gate: a track that Live plays still shows that it is playing
@@ -1253,12 +1266,35 @@ export class Engine {
     this.warm();
   }
 
-  private makeVoice(i: number, track: Project['tracks'][number]): Voice {
+  private makeVoice(i: number, p: Project): Voice {
+    const track = p.tracks[i];
+    if (!othersOf(p, i).length) return this.oneVoice(i, track);
+    const bank = bankVoice(new Tone.Gain(1), () => Tone.now(), (dispose) => setTimeout(dispose, (SAMPLE_RING + 1) * 1000));
+    bank.set(this.wanted(p, i));
+    return bank;
+  }
+
+  private oneVoice(i: number, track: Project['tracks'][number]): Voice {
     const source = () => {
       const tr = this.heard().tracks[i];
       return { buffer: getSample(tr?.sample ?? null), slices: tr?.slices ?? 1, cuts: tr?.cuts, root: tr?.root, loop: tr?.loop };
     };
     return ownSound(track) ? sampled(track.kind, source) : createVoice(track.kind, voiceSpec(track), source);
+  }
+
+  /** The track's own sound and those its places give it. */
+  private wanted(p: Project, i: number): Wanted[] {
+    const one = (key: string, track: Project['tracks'][number]): Wanted => {
+      const spec = voiceSpec(track);
+      return {
+        key,
+        sig: voiceSig(track),
+        base: ownSound(track) ? 'sample' : track.preset,
+        cfg: ownSound(track) ? null : typeof spec === 'string' ? getPreset(track.kind, spec).config : spec,
+        make: () => this.oneVoice(i, track),
+      };
+    };
+    return [one('', p.tracks[i]), ...othersOf(p, i).map(([key, x]) => one(key, trackWith(p.tracks[i], x)))];
   }
 
   /** Samples have been loaded: tracks that were waiting for theirs on a preset change over. */
@@ -1267,14 +1303,26 @@ export class Engine {
   }
 
   /** A knob of the instrument moved: the voice takes the new patch as it plays, where it can. */
-  private respec(i: number, track: Project['tracks'][number]): boolean {
+  private respec(i: number, p: Project): boolean {
+    const track = p.tracks[i];
     const was = this.voicePreset[i];
+    const voice = this.voices[i], live = this.liveVoices[i];
+    const banked = othersOf(p, i).length > 0;
+    if (banked !== isBank(voice)) return false;
+    if (banked && isBank(voice)) {
+      const list = this.wanted(p, i);
+      voice.set(list);
+      if (live && isBank(live)) live.set(list);
+      this.voicePreset[i] = soundSig(p, i);
+      this.voiceRing[i] = Math.max(this.voiceRing[i] ?? 0, ringsOf(p, i));
+      return true;
+    }
     if (ownSound(track) || (was !== track.preset && !was.startsWith(`${track.preset}|`))) return false;
     const spec = voiceSpec(track);
     const cfg = typeof spec === 'string' ? getPreset(track.kind, spec).config : spec;
     if (!this.voices[i].respec?.(cfg)) return false;
     if (this.liveVoices[i] && !this.liveVoices[i]!.respec?.(cfg)) return false;
-    this.voicePreset[i] = voiceSig(track);
+    this.voicePreset[i] = soundSig(p, i);
     this.voiceRing[i] = Math.max(this.voiceRing[i] ?? 0, ringOf(track));
     return true;
   }
@@ -1286,17 +1334,17 @@ export class Engine {
     const oldLive = this.liveVoices[i];
     this.liveVoices[i] = null; // made again with the new sound, by the next hit or ahead of it
     this.warm();
-    const voice = this.makeVoice(i, track);
+    const voice = this.makeVoice(i, p);
     voice.node.connect(this.chains[i].entry);
     voice.setParams(track.params);
     this.voices[i] = voice;
-    this.voicePreset[i] = voiceSig(track);
+    this.voicePreset[i] = soundSig(p, i);
     // a held legato note would otherwise sound until the old voice is freed, then be cut
     old.releaseHeld?.(Tone.now());
     oldLive?.releaseHeld?.(Tone.immediate());
     // let the old voice's tail ring out before freeing it: as long as its slowest envelope, not a fixed 1.5 s
     const ring = Math.max(1.5, (this.voiceRing[i] ?? 0) + 0.5);
-    this.voiceRing[i] = ringOf(track);
+    this.voiceRing[i] = ringsOf(p, i);
     setTimeout(() => { old.dispose(); oldLive?.dispose(); }, ring * 1000);
   }
 
@@ -1341,10 +1389,12 @@ export class Engine {
     this.reverb.setGlue(!!p.glue);
     p.tracks.forEach((track, i) => {
       if (!this.channels[i]) return;
-      if (this.voicePreset[i] !== voiceSig(track)) {
-        if (!this.respec(i, track)) this.swapVoice(i, p);
+      if (this.voicePreset[i] !== soundSig(p, i)) {
+        if (!this.respec(i, p)) this.swapVoice(i, p);
         this.syncSig[i] = '';
       }
+      // a key or a pad plays the sound of the open scene
+      for (const v of [this.voices[i], this.liveVoices[i]]) if (v && isBank(v)) v.at = timbreKey(track, timbreOf(p.patterns[p.current], i));
       const eff = withAutomation(track, this.autoOf(i));
       // every edit clones the project and lands here: only a track whose own settings changed is touched,
       // instead of re-setting every voice and every device (hundreds of AudioParam events) per slider tick
@@ -1368,7 +1418,10 @@ export class Engine {
   private lfoSinks(i: number, target: string): Tone.InputNode[] {
     if (target === 'vol') return [this.swells[i].gain];
     if (target === 'pan') return [this.channels[i].pan];
-    if (target === 'tone') return [this.voices[i], this.liveVoices[i]].flatMap((v) => (v?.node instanceof Tone.Filter ? [v.node.detune] : []));
+    if (target === 'tone') {
+      const of = (node: Voice['node']) => (node instanceof Tone.Filter ? node.detune : null);
+      return [this.voices[i], this.liveVoices[i]].flatMap((v) => (!v ? [] : isBank(v) ? v.tones(of) : [of(v.node)].filter((x) => x !== null)));
+    }
     const chain = this.chains[i];
     const detune = chain?.devices[chain.ids.indexOf(target.slice(2, target.indexOf('.')))]?.detune;
     return detune ? [detune] : [];
@@ -1804,6 +1857,8 @@ export class Engine {
         this.sendA[trig.track]?.gain.setValueAtTime(trig.locks?.sendA ?? track.sendA, time);
         this.sendB[trig.track]?.gain.setValueAtTime(trig.locks?.sendB ?? track.sendB, time);
       }
+      // the hit sounds as the place it came from
+      const timbre = timbreKey(track, timbreOf(project.patterns[on[trig.track].clip!], trig.track, trig));
       hits[n].forEach((h, k) => {
         try {
           const at = Math.max(time + h.offset, floor);
@@ -1811,7 +1866,7 @@ export class Engine {
           const long = trig.len > 1 && hits[n].length === 1 && track.arp === 'off';
           const gate = long ? trig.len * stepSeconds * 0.98 : undefined;
           if (long && trig.legato) this.holdUntil[trig.track] = time + trig.len * stepSeconds;
-          this.voices[trig.track]?.trigger(at, vel, h.notes, { params, slide: trig.slide && k === 0, hold: trig.legato, gate });
+          this.voices[trig.track]?.trigger(at, vel, h.notes, { params, slide: trig.slide && k === 0, hold: trig.legato, gate, timbre });
           if (this.sink) {
             const one = hits[n].length === 1 && track.arp === 'off';
             const steps = (one ? trig.len : 1 / hits[n].length) + (one && trig.legato ? SLIDE_OVERLAP : 0);

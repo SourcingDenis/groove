@@ -182,6 +182,7 @@ export class Roam {
     pt.steps = loops.map((l) => l?.row ?? []);
     pt.trackLen = loops.map((l) => l?.n ?? MAX_STEPS);
     pt.has = loops.map((l) => !!l);
+    pt.timbre = loops.map((l) => l?.timbre ?? null);
     pt.auto = auto;
     return { project: { ...p, patterns: [...p.patterns, pt] }, launch };
   }

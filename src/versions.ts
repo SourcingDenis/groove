@@ -1,4 +1,5 @@
 import { DEVICE_DEFS, formatParam } from './devices';
+import { setTimbre } from './timbre';
 import { EFFECTS, MIX, same, SOUND } from './history';
 import { emptyPattern, ensureRows, MACROS, migrate, STEPS, type Pattern, type Project, type Step, type Track } from './model';
 import { compact, expand, type CompactProject } from './projects';
@@ -135,7 +136,7 @@ function valueOf(p: Project, x: Part): unknown {
       const steps = played(pt, x.track);
       if (!pt.has[x.track] && !steps.length) return null;
       const auto = (pt.auto ?? []).filter((e) => e.track === x.track).map(({ param, points }) => ({ param, points })).sort((a, b) => (a.param < b.param ? -1 : 1));
-      return { has: pt.has[x.track], len: loopOf(pt, x.track), steps, auto, follow: pt.follow?.[x.track] ?? null };
+      return { has: pt.has[x.track], len: loopOf(pt, x.track), steps, auto, follow: pt.follow?.[x.track] ?? null, timbre: pt.timbre?.[x.track] ?? null };
     }
     case 'scene': return pick(p.patterns[x.scene], KEYS.scene);
     case 'song': return { arr: [...p.arr].sort((a, b) => a.track - b.track || a.start - b.start), marks: p.marks ?? [], arrLoop: p.arrLoop ?? null };
@@ -165,6 +166,7 @@ function put(p: Project, from: Project, x: Part) {
       if (auto.length) a.auto = auto; else delete a.auto;
       const follow = p.tracks.map((_, t) => (t === x.track ? b : a).follow?.[t] ?? null);
       if (follow.some(Boolean)) a.follow = structuredClone(follow); else delete a.follow;
+      setTimbre(a, x.track, structuredClone(b.timbre?.[x.track] ?? null), p.tracks.length);
       return;
     }
     case 'scene': return take(p.patterns[x.scene], from.patterns[x.scene], KEYS.scene);
@@ -205,6 +207,7 @@ function addAbsent(p: Project, t: Track) {
     pt.trackLen.push(pt.length);
     pt.has.push(false);
     pt.follow?.push(null);
+    pt.timbre?.push(null);
   }
   for (const m of p.muteScenes) if (m) { m.muted.push(false); m.solo.push(false); }
 }

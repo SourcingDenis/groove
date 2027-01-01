@@ -1,11 +1,12 @@
 <script lang="ts">
   import { tl } from '../../i18n.svelte';
   import { dbToFader, faderToDb, formatDb, snapDb } from '../../mixer';
-  import { MACROS, type Project, type State } from '../../model';
+  import { isSampled, MACROS, type Project, type State } from '../../model';
   import { seenAt } from '../../place';
-  import { macroDefaults } from '../../presets';
+  import { macroDefaults, PRESETS } from '../../presets';
   import type { Store } from '../../store/store';
   import { trackColor } from '../color';
+  import PlaceVoice from '../PlaceVoice.svelte';
   import Slider from '../Slider.svelte';
 
   /** The knobs of one track as they stand at the place where you are: turned here, they belong to this place alone. */
@@ -41,6 +42,15 @@
     <p class="hint">{tl('This track is silent at this place.')}</p>
   {:else}
     <p class="hint">{tl('Turned here, a knob belongs to this place, not to the whole track.')}</p>
+    {#if macros}
+      <PlaceVoice {project} {store} {track} />
+      <label class="preset">{tl('Sound')}
+        <select value={t.patch || isSampled(t) ? '' : t.preset} onchange={(e) => store.setPreset(track, e.currentTarget.value)}>
+          {#if t.patch || isSampled(t)}<option value="" disabled>{tl('Own sound')}</option>{/if}
+          {#each PRESETS[t.kind] as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+        </select>
+      </label>
+    {/if}
     <Slider label={tl('Volume')} value={dbToFader(t.vol)} min={0} max={1} step={0.005} reset={dbToFader(0)} format={(f) => formatDb(faderToDb(f))} onChange={(f) => store.setMix(track, 'vol', snapDb(faderToDb(f)))} />
     <Slider label={tl('Pan')} value={t.pan} min={-1} max={1} step={0.02} reset={0} format={pan} onChange={(v) => store.setMix(track, 'pan', v)} />
     <Slider label={tl('Delay')} value={t.sendA} min={0} max={1} reset={0} format={pct} onChange={(v) => store.setMix(track, 'sendA', v)} />
@@ -59,4 +69,6 @@
   .chips { gap: 4px; }
   .silent { opacity: .55; }
   .hint { margin: 0; }
+  .preset { display: flex; align-items: center; gap: 8px; }
+  .preset select { flex: 1; min-width: 0; min-height: 44px; }
 </style>

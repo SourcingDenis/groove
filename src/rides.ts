@@ -229,7 +229,7 @@ function moved(was: Song, now: Song, ride: Pattern, a: State, b: State, t: numbe
   const s = b[t];
   if (s === null) return false;
   const x = was.patterns[s], y = now.patterns[s];
-  if (x !== y && (trackLength(x, t) !== trackLength(y, t) || !same(x.steps[t], y.steps[t]) || !same(envelopesOf(x, t), envelopesOf(y, t)))) return true;
+  if (x !== y && (trackLength(x, t) !== trackLength(y, t) || !same(x.steps[t], y.steps[t]) || !same(envelopesOf(x, t), envelopesOf(y, t)) || !same(x.timbre?.[t] ?? null, y.timbre?.[t] ?? null))) return true;
   const from = was.tracks[t], to = now.tracks[t];
   if (from === to) return false;
   const ids = new Set([...envelopesOf(y, t), ...envelopesOf(ride, t)].map((e) => e.param));

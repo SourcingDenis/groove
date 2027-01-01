@@ -11,7 +11,8 @@ import type { SongPlan } from '../lab/guide';
 import { requantize, timing } from '../quantize';
 import { arrBars, BAR_STEPS, barOfClip, blocksAt, cleanMarks, clipBar, emptyScene, eraseRange, fillAll, layering, stopHit, stripDown, MAX_BARS, moveBlock, placeBlock, recordBar, removeBlock, resizeBlock, skeleton, splitBlock, validLoop, type FormId } from '../arrangement';
 import type { SongEdit } from '../parts';
-import { turned } from '../place';
+import { turned, withTimbre } from '../place';
+import { MAX_TIMBRES, setTimbre, timbreOf, timbresOf } from '../timbre';
 import { freshRides, remadeRides, type RouteEdit, songOver, throughRides } from '../rides';
 import { keepPlace } from '../history';
 import { findParam, movePoint, removePoint, setPoint, snapT } from '../automation';
@@ -24,7 +25,7 @@ import { hitsOf, roleOf, sceneContext, tiled, type Role } from '../lab/build';
 import type { PartTaste } from '../lab/critic';
 import { develop, type Developed, type Distance } from '../lab/develop';
 import { gatherBeat } from '../lab/kit';
-import { type ArpMode, type ArrBlock, type ArrLoop, type Mark, type DeviceKind, type Envelope, type Follow, isMelodic, isPoly, type Key, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, hit, LENGTHS, type Lfo, type Pattern, type Project, type SoundParams, type State, type Step, type StepLocks, type Track, type TrackKind } from '../model';
+import { type ArpMode, type ArrBlock, type ArrLoop, type Mark, type DeviceKind, type Envelope, type Follow, isMelodic, isPoly, type Key, DEFAULT_NOTES, defaultProject, emptyPattern, emptyStep, ensureRows, hit, LENGTHS, type Lfo, type Pattern, type Project, type SoundParams, type State, type Step, type StepLocks, type Timbre, type Track, type TrackKind, MACROS } from '../model';
 
 type Listener = (p: Project) => void;
 const MAX_CLIP = Math.max(...LENGTHS);
@@ -48,7 +49,7 @@ const HISTORY_LIMIT = 100;
 const COALESCE_MS = 700;
 
 /** A clip taken out of its slot: it can be put into another one, also after its own was emptied. */
-export interface ClipCopy { track: number; kind: TrackKind; length: number; trackLen: number; steps: Step[]; auto: Envelope[]; follow: Follow | null }
+export interface ClipCopy { track: number; kind: TrackKind; length: number; trackLen: number; steps: Step[]; auto: Envelope[]; follow: Follow | null; timbre?: (Timbre | null)[] | null }
 /** What a clip's steps hold: slices, notes or plain hits. A clip only makes sense on a track of its own group. */
 const clipGroup = (k: TrackKind) => (k === 'sampler' ? 'slices' : isMelodic(k) ? 'notes' : 'drum');
 
@@ -199,9 +200,50 @@ export class Store {
   /** While you stand at a place of the map: the scene every track plays there. Its knobs then belong to that place, not to the whole track. */
   here: State | null = null;
 
+  // --- a place's own sound ---
+
+  /** The scene whose sound of this track is chosen and turned now: the place you stand at, else the open scene when it has its own. Null: the track's. */
+  soundScene(track: number): number | null {
+    if (this.here) return this.here[track] ?? null;
+    const { current, patterns } = this.project;
+    // a ride has its sounds from the places it joins
+    return patterns[current]?.timbre?.[track] && !patterns[current].between ? current : null;
+  }
+
+  /** Told when a track would need more sounds than it can be heard with. */
+  onNoSound: (() => void) | null = null;
+
+  /** The scenes with their new sounds; null when a track would have too many. */
+  private sounded(p: Project, list: { track: number; scene: number; sound: Timbre | null; knobs?: Partial<SoundParams> | 'drop' }[]): Pattern[] | null {
+    let patterns = p.patterns;
+    for (const x of list) {
+      const made = withTimbre({ patterns, tracks: p.tracks }, x.scene, x.track, x.sound, x.knobs);
+      const next = patterns.map((pt, s) => (s === x.scene ? made : pt));
+      const count = timbresOf({ patterns: next, tracks: p.tracks }, x.track).size;
+      if (count >= MAX_TIMBRES && count > timbresOf({ patterns, tracks: p.tracks }, x.track).size) {
+        this.onNoSound?.();
+        return null;
+      }
+      patterns = next;
+    }
+    return patterns;
+  }
+
+  private giveSounds(list: Parameters<Store['sounded']>[1]) {
+    if (!this.sounded(this.project, list)) return;
+    this.edit((p) => { p.patterns = this.sounded(p, list)!; });
+  }
+
+  /** The track's own sound again, in this scene. */
+  ownSoundAgain(track: number) {
+    const scene = this.soundScene(track);
+    if (scene !== null) this.giveSounds([{ track, scene, sound: null, knobs: 'drop' }]);
+  }
+
   /** A knob turned at the place where you stand. False: it is the track's own that turns. */
   private turnHere(track: number, param: string, value: number): boolean {
-    const scene = this.here?.[track] ?? null;
+    // away from the map only the instrument's knobs of a scene with its own sound belong to the scene
+    const scene = this.here ? (this.here[track] ?? null) : MACROS[this.project.tracks[track]?.kind]?.some((m) => m.key === param) ? this.soundScene(track) : null;
     if (scene === null || !this.project.patterns[scene] || !findParam(this.project.tracks[track], param)) return false;
     if (this.takeKey?.()) {
       // the take writes it into the same scene, at the step it was turned on
@@ -598,6 +640,7 @@ export class Store {
       pt.trackLen[track] = pt.length;
       if (pt.auto) pt.auto = pt.auto.filter((e) => e.track !== track);
       if (pt.follow) pt.follow[track] = null;
+      setTimbre(pt, track, null, p.tracks.length);
     });
   }
 
@@ -634,6 +677,7 @@ export class Store {
         dst.follow = Array.from({ length: p.tracks.length }, (_, i) => dst.follow?.[i] ?? null);
         dst.follow[track] = f ? { ...f } : null;
       }
+      setTimbre(dst, track, structuredClone(src.timbre?.[track]), p.tracks.length);
     });
     return to;
   }
@@ -667,6 +711,7 @@ export class Store {
         pt.trackLen[track] = pt.length;
         if (pt.follow) pt.follow[track] = null;
         if (pt.auto) pt.auto = pt.auto.filter((e) => e.track !== track);
+        setTimbre(pt, track, null, p.tracks.length);
         // whatever is written here next finds its own place on the map
         if (!pt.has.some(Boolean)) delete pt.at;
       }
@@ -693,6 +738,7 @@ export class Store {
         dst.trackLen[t] = Math.min(src.trackLen[t], dst.length);
         const f = src.follow?.[t];
         if (f || dst.follow?.[t]) (dst.follow ??= p.tracks.map(() => null))[t] = f ? { ...f } : null;
+        setTimbre(dst, t, structuredClone(src.timbre?.[t]), p.tracks.length);
       }
       dst.auto = (dst.auto ?? []).filter((e) => !tracks.includes(e.track)).concat(structuredClone((src.auto ?? []).filter((e) => tracks.includes(e.track))));
     });
@@ -705,7 +751,7 @@ export class Store {
     if (!t || !pt?.has[track]) return null;
     return structuredClone({
       track, kind: t.kind, length: pt.length, trackLen: pt.trackLen[track], steps: pt.steps[track],
-      auto: (pt.auto ?? []).filter((e) => e.track === track), follow: pt.follow?.[track] ?? null,
+      auto: (pt.auto ?? []).filter((e) => e.track === track), follow: pt.follow?.[track] ?? null, timbre: pt.timbre?.[track] ?? null,
     });
   }
 
@@ -732,6 +778,7 @@ export class Store {
         pt.trackLen[track] = pt.length;
         if (pt.auto) pt.auto = pt.auto.filter((e) => e.track !== track);
         if (pt.follow) pt.follow[track] = null;
+        setTimbre(pt, track, null, p.tracks.length);
       };
       for (const x of from) clear(x.track, x.scene);
       for (const { clip, track, scene } of list) {
@@ -745,6 +792,8 @@ export class Store {
         const auto = clip.auto.filter((e) => track === clip.track || !/^[a-z]:/.test(e.param)).map((e) => ({ ...structuredClone(e), track }));
         if (auto.length) pt.auto = [...(pt.auto ?? []), ...auto];
         if (clip.follow) (pt.follow ??= p.tracks.map(() => null))[track] = { ...clip.follow };
+        // its sound comes along, onto a track that can have it
+        setTimbre(pt, track, clip.timbre && p.tracks[track].kind === clip.kind ? structuredClone(clip.timbre) : null, p.tracks.length);
       }
     });
     return true;
@@ -1193,6 +1242,12 @@ export class Store {
 
   /** Switch a track to a built-in preset; its macros reset to the preset's starting values. */
   setPreset(track: number, presetId: string) {
+    const scene = this.soundScene(track);
+    if (scene !== null) {
+      const preset = getPreset(this.project.tracks[track].kind, presetId);
+      this.giveSounds([{ track, scene, sound: { preset: preset.id }, knobs: presetParams(preset) }]);
+      return;
+    }
     this.edit((p) => {
       const t = p.tracks[track];
       const preset = getPreset(t.kind, presetId);
@@ -1209,10 +1264,21 @@ export class Store {
     if (!t0) return;
     const clean = cfg ? clampPatch(cfg, t0.kind) : null;
     if (cfg && !clean) return;
+    const scene = this.soundScene(track);
+    if (scene !== null) {
+      this.giveSounds([{ track, scene, sound: this.patched(track, scene, clean) }]);
+      return;
+    }
     this.edit((p) => {
       if (clean) { p.tracks[track].patch = clean; dropSample(p.tracks[track]); }
       else delete p.tracks[track].patch;
     });
+  }
+
+  /** The sound of a scene with this patch over the preset it has there. */
+  private patched(track: number, scene: number, patch: VoiceConfig | null): Timbre {
+    const { preset } = timbreOf(this.project.patterns[scene], track) ?? this.project.tracks[track];
+    return { preset, ...(patch && { patch }) };
   }
 
   /** One knob (`key`) of the track's own sound; a drag is one undo step. */
@@ -1220,14 +1286,31 @@ export class Store {
     const kind = this.project.tracks[track]?.kind;
     const clean = kind && clampPatch(cfg, kind);
     if (!clean) return;
+    const scene = this.soundScene(track);
+    if (scene !== null) {
+      const patterns = this.sounded(this.project, [{ track, scene, sound: this.patched(track, scene, clean) }]);
+      if (patterns) this.editShallow((p) => { p.patterns = patterns; }, this.knobKey(`patch:${scene}:${track}:${key}`));
+      return;
+    }
     this.editShallow((p) => { p.tracks[track].patch = clean; }, this.knobKey(`patch:${track}:${key}`));
   }
 
   /** Swap kick, snare and hat to the same kit (808 / 909 / lofi) in one undo step; see kitTracks. */
   applyKit(kitId: string) {
     if (!KITS.some((k) => k.id === kitId)) return;
+    // the drums silent at the place where you stand are left as they are
+    const all = kitTracks(this.project.tracks).filter((i) => !this.here || this.here[i] !== null);
+    const there = all.flatMap((track) => {
+      const scene = this.soundScene(track);
+      if (scene === null) return [];
+      const preset = getPreset(this.project.tracks[track].kind, kitId);
+      return [{ track, scene, sound: { preset: preset.id }, knobs: presetParams(preset) }];
+    });
+    const whole = all.filter((i) => !there.some((x) => x.track === i));
+    if (there.length && !this.sounded(this.project, there)) return;
     this.edit((p) => {
-      for (const i of kitTracks(p.tracks)) {
+      if (there.length) p.patterns = this.sounded(p, there)!;
+      for (const i of whole) {
         const t = p.tracks[i];
         const preset = getPreset(t.kind, kitId);
         t.preset = preset.id;
@@ -1241,7 +1324,15 @@ export class Store {
   /** Apply a saved sound to a track of the same kind. */
   applySound(track: number, sound: Pick<UserPreset, 'kind' | 'preset' | 'params' | 'arp' | 'config' | 'sample' | 'root' | 'loop'> & { name?: string }) {
     if (this.project.tracks[track].kind !== sound.kind) return;
+    const scene = this.soundScene(track);
+    // a sample is the track's own, everywhere; any other sound can be a place's
+    if (scene !== null && !sound.sample) {
+      const patch = sound.config ? clampPatch(sound.config, sound.kind) : null;
+      this.giveSounds([{ track, scene, sound: { preset: getPreset(sound.kind, sound.preset).id, ...(patch && { patch }) }, knobs: sound.params }]);
+      return;
+    }
     this.edit((p) => {
+      if (scene !== null) p.patterns[scene] = withTimbre(p, scene, track, null, 'drop');
       const t = p.tracks[track];
       t.preset = getPreset(t.kind, sound.preset).id;
       const patch = sound.config ? clampPatch(sound.config, t.kind) : null;
@@ -1556,6 +1647,7 @@ export class Store {
           pt.has[track] = true;
         }
         if (src.auto) pt.auto = structuredClone(src.auto);
+        if (src.timbre) pt.timbre = structuredClone(src.timbre);
         p.patterns[plan.alt] = pt;
       }
       p.arr = plan.arr.map((b) => ({ ...b }));

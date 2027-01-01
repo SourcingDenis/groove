@@ -11,6 +11,8 @@ import { getPreset, type VoiceConfig, type BassCfg, type BellCfg, type ChordCfg,
 
 /** How one hit differs from a plain trigger. */
 export interface HitOpts {
+  /** which of the track's sounds plays the hit, where it has several (bank.ts) */
+  timbre?: string;
   /** sound for this hit only (step locks, accent); defaults to the track's macros */
   params?: SoundParams;
   /** glide from the held note instead of a new attack (mono voices) */

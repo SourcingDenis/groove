@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PlaceVoice from '../PlaceVoice.svelte';
   import { kitTracks } from '../../tracks';
   import { onDestroy, untrack } from 'svelte';
   import { tl } from '../../i18n.svelte';
@@ -150,6 +151,7 @@
 <svelte:window onpointerup={lift} onpointercancel={lift} />
 
 <div class="sound" style:--c={color}>
+  <PlaceVoice {project} {store} track={first} />
   {#if whole}
     <div class="drums" role="group" aria-label={tl('Drums')}>
       {#each col.tracks as t (t)}

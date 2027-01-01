@@ -12,7 +12,7 @@ export const STORE_FEATURES: Record<string, readonly Method[]> = {
   develop: ['transformClip', 'variationsBelow', 'kickBass', 'linearDrums', 'splitLine', 'scatterClip', 'freezeClip'],
   notes: ['toggleStep', 'setStep', 'setStepNotes', 'editRow', 'setRow', 'moveStep', 'setLock', 'resetStep', 'recordHit', 'recordLen', 'addCapture', 'quantize'],
   clips: ['createClip', 'createClips', 'deleteClip', 'deleteClips', 'duplicateClip', 'duplicateClips', 'putClips', 'captureScene', 'clearPattern', 'pastePattern', 'setClipLen', 'setLength', 'setTrackLen', 'setFollow', 'saveMuteScene', 'applyMuteScene'],
-  sound: ['setPreset', 'setPatch', 'turnPatch', 'applyKit', 'applySound', 'setArp', 'setParam', 'setSample', 'useSample', 'setSampleRoot', 'setSampleLoop', 'setSlices', 'setSliceHits', 'setBank', 'moveCut', 'addCut', 'removeCut'],
+  sound: ['setPreset', 'setPatch', 'turnPatch', 'applyKit', 'applySound', 'setArp', 'ownSoundAgain', 'setParam', 'setSample', 'useSample', 'setSampleRoot', 'setSampleLoop', 'setSlices', 'setSliceHits', 'setBank', 'moveCut', 'addCut', 'removeCut'],
   effects: ['addDevice', 'removeDevice', 'moveDevice', 'toggleDevice', 'setDeviceParam', 'addLfo', 'removeLfo', 'setLfo'],
   automation: ['setEnvPoint', 'moveEnvPoint', 'removeEnvPoint', 'clearEnv', 'recordMove'],
   mix: ['toggleMute', 'toggleSolo', 'setMix', 'setVols', 'mixdown', 'setDuck', 'setDuckRelease', 'setPump', 'setMaster', 'setGlue'],

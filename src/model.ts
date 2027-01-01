@@ -53,6 +53,8 @@ export interface Step {
   /** [a, b]: plays on the a-th of every b passes through the track's loop (1:2, 3:4…); combined with `cond` */
   every?: [number, number];
   locks?: StepLocks;
+  /** which of the scene's sounds this note has (`Pattern.timbre`); the first when unset (timbre.ts) */
+  of?: number;
 }
 
 /** Macro knobs shown on the Sound page. Which ones apply depends on the track kind (see MACROS). */
@@ -129,6 +131,9 @@ export interface Track {
   pin?: number;
 }
 
+/** A sound a scene gives a track in place of the track's own. */
+export interface Timbre { preset: string; patch?: VoiceConfig }
+
 export interface Pattern {
   name: string;
   /** the clip: 16, 32, 64 or 128 steps. Pattern switches and the song advance on it. */
@@ -147,6 +152,8 @@ export interface Pattern {
   at?: [number, number];
   /** a ride: this scene was worked out from the two places it joins, and is again whenever they change */
   between?: Ride;
+  /** timbre[track]: the sounds its notes have here, the first being the scene's own; null in the list: the track's (timbre.ts) */
+  timbre?: ((Timbre | null)[] | null)[];
 }
 
 /** What the whole track does at one place of the map: the scene each track takes its clip from, null where it is silent. */
@@ -439,6 +446,22 @@ export function migrate(raw: unknown): Project | null {
       else delete pt.follow;
     }
     if (pt.at !== undefined && !(Array.isArray(pt.at) && pt.at.length === 2 && pt.at.every((x) => typeof x === 'number' && x >= 0 && x <= 1))) delete pt.at;
+    if (pt.timbre !== undefined) {
+      const one = (x: unknown): Timbre | null => {
+        const s = x as Timbre | null;
+        if (!s || typeof s.preset !== 'string') return null;
+        return { preset: s.preset, ...(s.patch && typeof s.patch === 'object' && { patch: s.patch }) };
+      };
+      const lists = Array.isArray(pt.timbre) ? p.tracks.map((_, t) => {
+        const list = Array.isArray(pt.timbre![t]) ? pt.timbre![t]!.slice(0, 8).map(one) : [];
+        return list.some(Boolean) ? list : null;
+      }) : [];
+      if (lists.some(Boolean)) pt.timbre = lists;
+      else delete pt.timbre;
+    }
+    pt.steps.forEach((row, t) => row.forEach((s) => {
+      if (s.of !== undefined && !(Number.isInteger(s.of) && s.of > 0 && s.of < (pt.timbre?.[t]?.length ?? 0))) delete s.of;
+    }));
     if (pt.between !== undefined) {
       const scene = (x: unknown) => Number.isInteger(x) && !!p.patterns[x as number];
       const end = (e: unknown) => scene(e) || (Array.isArray(e) && e.length === p.tracks.length && e.every((x) => x === null || scene(x)));

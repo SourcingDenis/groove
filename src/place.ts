@@ -1,17 +1,58 @@
 import { denorm, envelopesOf, findParam, norm, storedValue, withAutomation } from './automation';
 import { blend, freeScene, type Mixed, mixOf, type Place, sharesAt, tuneOf } from './map';
-import type { Envelope, Pattern, Project, State, Track } from './model';
+import { type Envelope, MACROS, type Pattern, type Project, type SoundParams, type State, type Timbre, type Track } from './model';
+import { setTimbre, timbreKey, timbreOf, trackWith } from './timbre';
 
 /**
  * What is done at a place of the map: it is made where you stand, and a knob turned there belongs to it and not to the whole track.
  * That is a curve of one point in its scene, which the engine and the export play already. Pure; the store writes it.
  */
 
-/** The project with every knob where this place has it: what the sound panel shows there. */
+/** The project with every sound and knob as this place has them: what the sound panel shows there. */
 export const seenAt = (p: Project, state: State): Project => ({
   ...p,
-  tracks: p.tracks.map((track, t) => (state[t] === null ? track : withAutomation(track, envelopesOf(p.patterns[state[t]!], t).map((e) => ({ param: e.param, v: e.points[0].v }))))),
+  tracks: p.tracks.map((track, t) => {
+    const pt = state[t] === null ? undefined : p.patterns[state[t]!];
+    if (!pt) return track;
+    const own = timbreOf(pt, t);
+    return withAutomation(own ? trackWith(track, own) : track, envelopesOf(pt, t).map((e) => ({ param: e.param, v: e.points[0].v })));
+  }),
 });
+
+/**
+ * The project as the instrument panels show it away from the map: a track with a sound of its own in the open scene, with that
+ * sound and the instrument knobs it has there. Everything else, the faders too, is the track's.
+ */
+export function seenOpen(p: Project): Project {
+  const pt = p.patterns[p.current];
+  if (!pt?.timbre || pt.between) return p;
+  return {
+    ...p,
+    tracks: p.tracks.map((track, t) => {
+      if (!pt.timbre![t]) return track;
+      const own = timbreOf(pt, t);
+      const keys = new Set<string>(MACROS[track.kind].map((m) => m.key));
+      return withAutomation(own ? trackWith(track, own) : track, envelopesOf(pt, t).filter((e) => keys.has(e.param)).map((e) => ({ param: e.param, v: e.points[0].v })));
+    }),
+  };
+}
+
+/**
+ * A scene with this sound on track `t`, all its notes with it; null: the track's own again. `knobs`: the settings that come with
+ * the sound, written as the scene's curves; 'drop': the scene's instrument knobs go back to the track's.
+ */
+export function withTimbre(p: Pick<Project, 'patterns' | 'tracks'>, scene: number, t: number, sound: Timbre | null, knobs?: Partial<SoundParams> | 'drop'): Pattern {
+  const track = p.tracks[t];
+  const pt: Pattern = { ...p.patterns[scene] };
+  pt.steps = pt.steps.map((row, i) => (i === t ? row.map((s) => { if (!s.of) return s; const { of: _, ...rest } = s; return rest; }) : row));
+  setTimbre(pt, t, sound && timbreKey(track, sound) ? [sound] : null, p.tracks.length);
+  if (knobs === 'drop') {
+    const keys = new Set<string>(MACROS[track.kind].map((m) => m.key));
+    pt.auto = (pt.auto ?? []).filter((e) => e.track !== t || !keys.has(e.param));
+  } else for (const [param, v] of Object.entries(knobs ?? {})) pt.auto = turned(pt, track, t, param, v as number);
+  if (!pt.auto?.length) delete pt.auto;
+  return pt;
+}
 
 /**
  * The curves of a scene after a knob was turned at its place: one point where there was none, and none where the track's own knob

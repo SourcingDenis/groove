@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import { seenOpen } from '../../place';
   import { writeVariations } from '../variations';
   import DawPicker from '../DawPicker.svelte';
   export type MorePage = 'tempo' | 'share' | 'song' | 'mixer-full' | 'ideas' | 'muse' | 'map' | 'tracks' | 'sound' | 'visuals';
@@ -663,7 +664,7 @@
     {:else if s.kind === 'sound'}
       {@const cur = colById(s.col)}
       {#if cur}
-        <SimpleSound project={p.project} store={p.store} engine={p.engine} performer={p.performer} col={cur} track={s.track} userPresets={p.userPresets}
+        <SimpleSound project={seenOpen(p.project)} store={p.store} engine={p.engine} performer={p.performer} col={cur} track={s.track} userPresets={p.userPresets}
           onMore={(t) => { p.onSoundTrack(t); openPage('sound'); }} />
       {/if}
     {:else if s.page === 'map'}

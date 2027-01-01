@@ -2,6 +2,7 @@ import { blockAt, blockEnd, cleanMarks, BAR_STEPS, barOfClip, emptyScene, placeB
 import { setPoint, valueAt } from '../automation';
 import { emptyPattern, emptyStep, type ArrBlock, isMelodic, LENGTHS, type Mark, type Pattern, type Project, type Step, type TrackKind } from '../model';
 import { type Part, partEnd, parts } from '../parts';
+import { setTimbre } from '../timbre';
 
 /**
  * The commands of the Board that write: a part gets denser or sparser, or builds up to the next one. Only that part changes.
@@ -68,7 +69,7 @@ const audible = (p: Song) => p.tracks.map((t) => !t.muted && (t.solo || !p.track
 const pad = (row: Step[], n: number) => (row.length >= n ? row : [...row, ...Array.from({ length: n - row.length }, emptyStep)]);
 
 /** Puts new clips over bars [from, to): into a scene that plays nowhere else, or into an empty one. */
-function place(p: Song, from: number, to: number, name: string, clips: { track: number; row: Step[]; n: number; auto: NonNullable<Pattern['auto']> }[], fresh: boolean): Change | No {
+function place(p: Song, from: number, to: number, name: string, clips: { track: number; row: Step[]; n: number; auto: NonNullable<Pattern['auto']>; timbre?: NonNullable<Pattern['timbre']>[number] }[], fresh: boolean): Change | No {
   const need = Math.max(...clips.map((c) => c.n));
   const own = fresh ? -1 : p.patterns.findIndex((pt, s) =>
     pt.length >= need && p.arr.some((b) => b.scene === s) && p.arr.every((b) => b.scene !== s || (b.start >= from && blockEnd(b) <= to))
@@ -81,6 +82,7 @@ function place(p: Song, from: number, to: number, name: string, clips: { track: 
     pattern.steps[track] = pad(row, pattern.length);
     pattern.trackLen[track] = n;
     pattern.has[track] = true;
+    setTimbre(pattern, track, clips.find((c) => c.track === track)!.timbre, p.tracks.length);
     pattern.auto = [...(pattern.auto ?? []).filter((e) => e.track !== track), ...auto];
     arr = placeBlock(arr, { track, scene, start: from, bars: to - from });
   }
@@ -101,7 +103,7 @@ function clipOf(p: Song, x: Part, track: number) {
     points = setPoint(points.sort((a, c) => a.t - c.t), 0, valueAt(e.points, off)!);
     return { ...e, points };
   });
-  return { track, scene: b.scene, row, n, auto };
+  return { track, scene: b.scene, row, n, auto, timbre: structuredClone(pt.timbre?.[track] ?? null) };
 }
 
 type Op = (row: Step[], n: number, kind: TrackKind) => Step[] | null;
@@ -124,7 +126,7 @@ export function changePart(p: Song, i: number, op: Op, name: string): Change | N
       return;
     }
     const row = op(clip.row, clip.n, p.tracks[track].kind);
-    if (row) moved.push({ track, row, n: clip.n, auto: clip.auto });
+    if (row) moved.push({ track, row, n: clip.n, auto: clip.auto, timbre: clip.timbre });
   });
   const here = [...scenes].map(([scene, pattern]) => ({ scene, pattern }));
   if (!moved.length) return here.length ? { scenes: here, arr: p.arr, marks: p.marks ?? [] } : 'same';
@@ -175,13 +177,13 @@ export function buildUp(p: Song, i: number, name: string): Change | No {
       const every = at < 0.5 ? 4 : at < 0.75 ? 2 : 1;
       return k % every ? emptyStep() : { ...emptyStep(), on: true, notes: [...(like?.notes ?? [])], vel: Math.round((0.35 + 0.65 * at) * 100) / 100 };
     });
-    clips.push({ track: roll, row, n: steps, auto: [rise(roll, 'sendB', p.tracks[roll].sendB, steps)] });
+    clips.push({ track: roll, row, n: steps, auto: [rise(roll, 'sendB', p.tracks[roll].sendB, steps)], timbre: last?.timbre });
   }
   x.clips.forEach((scene, track) => {
     const t = p.tracks[track];
     if (scene === null || track === roll || !heard[track]) return;
     const low = t.kind === 'kick' || t.kind === 'bass';
-    const { row, n: len, auto } = clipOf(p, { ...x, start: from }, track);
+    const { row, n: len, auto, timbre } = clipOf(p, { ...x, start: from }, track);
     // curves of its own say already where it goes
     if (!low && (!isMelodic(t.kind) || auto.length)) return;
     if (low && auto.length && len !== steps) return;
@@ -192,8 +194,8 @@ export function buildUp(p: Song, i: number, name: string): Change | No {
         if (k >= quiet) long[k] = emptyStep();
         else if (long[k].on && k + length(long[k]) > quiet) long[k].len = quiet - k;
       }
-      clips.push({ track, row: long, n: steps, auto });
-    } else clips.push({ track, row: long, n: steps, auto: [rise(track, 'sendB', t.sendB, steps), ...(t.params.tone < 0.95 ? [rise(track, 'tone', t.params.tone, steps)] : [])] });
+      clips.push({ track, row: long, n: steps, auto, timbre });
+    } else clips.push({ track, row: long, n: steps, timbre, auto: [rise(track, 'sendB', t.sendB, steps), ...(t.params.tone < 0.95 ? [rise(track, 'tone', t.params.tone, steps)] : [])] });
   });
   if (!clips.length) return 'same';
   const put = place(p, from, end, name, clips, true);

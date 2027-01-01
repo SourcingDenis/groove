@@ -40,7 +40,7 @@
   import PlaceSound from './map/PlaceSound.svelte';
   import { mapView } from './map/map.svelte';
   import { traces } from './map/traces.svelte';
-  import { seenAt } from '../place';
+  import { seenAt, seenOpen } from '../place';
   import ArrangementView from './ArrangementView.svelte';
   import SoundPage from './SoundPage.svelte';
   import { soundTab, type SoundTab } from './soundtab.svelte';
@@ -118,6 +118,7 @@
   const store = new Store();
   countStore(store);
   store.onBlocked = () => notify(tl('Sketching: nothing gets deleted until the timer ends.'), 3000);
+  store.onNoSound = () => notify(tl('A track can be heard with four sounds at most. Give one of its places the track’s own first.'), 5000);
   const engine = new Engine(store);
   const performer = new Performer(engine, store);
   // what the visuals draw from: here, and in the window on a second screen (ui/Show.svelte)
@@ -1004,6 +1005,8 @@
   const counter = $derived(playing ? (pos.bar >= 0 ? pos.bar * 16 + pos.step : pos.g) : project.mode === 'arrangement' && songFrom !== null ? songFrom * 16 : -1);
 
   /** On a wide screen the clip, its editor and the sound are side by side, so they are always about one track. */
+  /** the project as the instrument panels show it: with the sounds of the place you stand at, or of the open scene */
+  const heardSounds = () => (mapView.here ? seenAt(project, mapView.here) : seenOpen(project));
   function pickTrack(t: number) {
     gridTrack = t;
     soundTrack = t;
@@ -1081,7 +1084,7 @@
   }
 
   async function saveUser(name: string, config?: VoiceConfig) {
-    const t = project.tracks[soundTrack];
+    const t = heardSounds().tracks[soundTrack];
     const cfg = config ?? t.patch;
     await saveUserPreset({ id: newId(), kind: t.kind, name, preset: t.preset, params: { ...t.params }, arp: t.arp, ...(cfg ? { config: $state.snapshot(cfg) } : {}),
       ...(isSampled(t) && !config ? { sample: t.sample!, root: t.root, loop: t.loop } : {}) });
@@ -1215,9 +1218,9 @@
     {#if desktop && section === 'map'}
       <PlaceSound {project} {store} here={mapView.here} track={soundTrack} onTrack={pickTrack} />
       {@const rests = !mapView.here || mapView.here[soundTrack] === null}
-      <div class="of-place" class:rests inert={rests}>{@render soundPage(mapView.here ? seenAt(project, mapView.here) : project)}</div>
+      <div class="of-place" class:rests inert={rests}>{@render soundPage(heardSounds())}</div>
     {:else}
-      {@render soundPage(project)}
+      {@render soundPage(heardSounds())}
     {/if}
 {/snippet}
 
@@ -1270,7 +1273,7 @@
 {/snippet}
 
 {#snippet rackPane()}
-    <RackPage {project} {store} {engine} {pos} {playing} {queued} onHits={rackHits} onToggle={() => void toggle()} onPlayFrom={(b) => void playFrom(b)} onMix={() => (section = 'mix')}
+    <RackPage project={seenOpen(project)} {store} {engine} {pos} {playing} {queued} onHits={rackHits} onToggle={() => void toggle()} onPlayFrom={(b) => void playFrom(b)} onMix={() => (section = 'mix')}
       onEdit={openNotes}
       onAdd={(t) => {
         pickTrack(t);

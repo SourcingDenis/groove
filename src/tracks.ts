@@ -74,6 +74,7 @@ export function addTrack(p: Project, what: NewTrack): boolean {
     pt.trackLen.push(pt.length);
     pt.has.push(false);
     pt.follow?.push(null);
+    pt.timbre?.push(null);
     for (const e of pt.between ? [pt.between.a, pt.between.b] : []) if (typeof e !== 'number') e.push(null);
   }
   for (const m of p.muteScenes) if (m) { m.muted.push(false); m.solo.push(false); }
@@ -141,6 +142,7 @@ function reorder(p: Project, order: number[]) {
     pt.trackLen = pick(pt.trackLen);
     pt.has = pick(pt.has);
     if (pt.follow) pt.follow = order.map((o) => pt.follow![o] ?? null);
+    if (pt.timbre) pt.timbre = order.map((o) => pt.timbre![o] ?? null);
     if (pt.auto) pt.auto = pt.auto.filter((e) => to.has(e.track)).map((e) => ({ ...e, track: to.get(e.track)! }));
     if (pt.between) {
       const { a, b, shape, first, last } = pt.between;

@@ -2,6 +2,8 @@ import type { ArpMode, Follow, Project, Step, StepLocks, TrackKind } from '../mo
 
 export interface Trigger {
   track: number;
+  /** which of the scene's sounds the note has (timbre.ts) */
+  of?: number;
   notes: number[];
   vel: number;
   prob: number;
@@ -176,6 +178,7 @@ export function triggerForTrack(project: Project, patternIndex: number, track: n
     legato: mono && ratchet === 1 && plays(next, pos + len) && !!next.slide,
     accent: !!s.accent,
     locks: s.locks,
+    of: s.of,
   };
 }
 

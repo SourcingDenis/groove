@@ -3,8 +3,9 @@ import { type AutoParam, denorm, envelopesOf, norm, paramList, storedValue, valu
 import { holdsNotes, stepPlays, trackLength } from './engine/sequencer';
 import { beatWeight } from './live/change';
 import {
-  emptyPattern, emptyStep, type End, type Envelope, isMelodic, LENGTHS, MAX_STEPS, type Pattern, type Project, type RideOrder, rideOrder, type RideShape, type State, type Step, type Track, type TrackKind,
+  emptyPattern, emptyStep, type End, type Envelope, isMelodic, LENGTHS, MAX_STEPS, type Pattern, type Project, type RideOrder, rideOrder, type RideShape, type State, type Step, type Timbre, type Track, type TrackKind,
 } from './model';
+import { setTimbre, Sounds } from './timbre';
 import { type Part, parts } from './parts';
 import { clipWeight } from './visual/board/data';
 
@@ -307,6 +308,9 @@ function mixBar(kind: TrackKind, voices: Voice[], lead: Voice | null, size: numb
       const a = lead.air(i);
       if (!a) continue;
       s.notes = [...a.step.notes];
+      // the note brings its sound with its pitch
+      if (a.step.of) s.of = a.step.of;
+      else delete s.of;
       // its pitch holds only until the lead goes on to its next note
       if (s.len) s.len = Math.min(s.len, lead.until(i));
       if (s.locks) delete s.locks.tune;
@@ -383,7 +387,7 @@ function goRound(row: Step[], n: number, len: number): Step[] {
   });
 }
 
-export interface Loop { row: Step[]; n: number; /** the scene whose pitches it plays, null on a drum */ lead: number | null }
+export interface Loop { row: Step[]; n: number; /** the scene whose pitches it plays, null on a drum */ lead: number | null; /** the sounds its notes have (timbre.ts) */ timbre: (Timbre | null)[] | null }
 
 /**
  * What a track plays at a point of the map, as a loop that starts where its clips start. Null: it is silent there.
@@ -395,7 +399,8 @@ export function loopAt(p: Song, t: number, mix: Mixed[], tune: State, strike = -
   if (!clips?.length) return null;
   const ns = clips.map((c) => trackLength(p.patterns[c.scene], t));
   const n = Math.min(MAX_STEPS, ns.reduce((a, b) => (a * b) / gcd(a, b)));
-  const rows = clips.map((c, k) => goRound(p.patterns[c.scene].steps[t], ns[k], n));
+  const heard = new Sounds();
+  const rows = clips.map((c, k) => goRound(heard.mark(p.patterns[c.scene].steps[t], p.patterns[c.scene], t), ns[k], n));
   const row: Step[] = [];
   let from: number | null = null;
   for (let b = 0; b * BAR_STEPS < n; b++) {
@@ -409,7 +414,7 @@ export function loopAt(p: Song, t: number, mix: Mixed[], tune: State, strike = -
     if (lead && strike >= 0 && n % BAR_STEPS === 0 && b === strike % (n / BAR_STEPS)) hold(bar, lead);
     row.push(...bar);
   }
-  return row.some((s) => s.on) ? { row, n, lead: from } : null;
+  return row.some((s) => s.on) ? { row, n, lead: from, timbre: heard.done(row) } : null;
 }
 
 /** A note of the new harmony that was struck before the bar goes on in it. */
@@ -519,7 +524,7 @@ export function blend(p: Song, mix: Mixed[], tune: State, name: string): Pattern
     if (plainly(p, mix, tune, t)) {
       if (s === null) return null;
       const n = trackLength(p.patterns[s], t);
-      return { row: p.patterns[s].steps[t].slice(0, n).map(copy), n, lead: s, auto: structuredClone(envelopesOf(p.patterns[s], t)) };
+      return { row: p.patterns[s].steps[t].slice(0, n).map(copy), n, lead: s, timbre: structuredClone(p.patterns[s].timbre?.[t] ?? null), auto: structuredClone(envelopesOf(p.patterns[s], t)) };
     }
     const loop = loopAt(p, t, mix, tune);
     if (!loop) return null;
@@ -536,6 +541,7 @@ export function blend(p: Song, mix: Mixed[], tune: State, name: string): Pattern
     out.steps[t] = pad(l.row, out.length);
     out.trackLen[t] = l.n;
     out.has[t] = true;
+    setTimbre(out, t, l.timbre, p.tracks.length);
   });
   const auto = loops.flatMap((l) => l?.auto ?? []);
   if (auto.length) out.auto = auto;
@@ -554,8 +560,8 @@ export const rideAt = (shape: RideShape, x: number) => (shape === 'late' ? x ** 
 export const RIDE_BARS = LENGTHS.map((n) => n / BAR_STEPS);
 
 /** The bar of a clip that begins `base` steps from its start (before it when below 0) as it sounds that once. */
-function barFrom(p: Song, t: number, c: { scene: number; w: number }, base: number): Voice {
-  const row = p.patterns[c.scene].steps[t];
+function barFrom(p: Song, t: number, c: { scene: number; w: number }, base: number, heard: Sounds): Voice {
+  const row = heard.mark(p.patterns[c.scene].steps[t], p.patterns[c.scene], t);
   const n = trackLength(p.patterns[c.scene], t);
   const on = Array.from({ length: BAR_STEPS }, (_, i) => {
     const s = row[mod(base + i, n)];
@@ -593,10 +599,11 @@ export function between(p: Song, a: End, b: End, bars: number, shape: RideShape,
     if (same && (from[t] === null || !low || hole === length)) return;
     const row: Step[] = [];
     const leads: (number | null)[] = [];
+    const heard = new Sounds();
     tunes.forEach((tune, k) => {
       const mix = mixAt(rideAt(shape, ownWay(order, t, (k + 0.5) / bars)));
       const clips = whole(track.kind, clipsHeard(p, mix, tune, t));
-      const voices = (clips ?? []).map((c) => barFrom(p, t, c, k * BAR_STEPS - length));
+      const voices = (clips ?? []).map((c) => barFrom(p, t, c, k * BAR_STEPS - length, heard));
       const lead = voices.length ? leadOf(p, t, voices, mix, tune) : 'silent';
       const bar = lead === 'silent' ? Array.from({ length: BAR_STEPS }, emptyStep) : mixBar(track.kind, voices, lead, BAR_STEPS);
       leads.push(lead === 'silent' ? null : (lead?.scene ?? null));
@@ -613,6 +620,7 @@ export function between(p: Song, a: End, b: End, bars: number, shape: RideShape,
     if (!row.some((s) => s.on)) return;
     out.steps[t] = row;
     out.has[t] = true;
+    setTimbre(out, t, heard.done(row), p.tracks.length);
     auto.push(...curvesOf(track, t, Array.from({ length: length + 1 }, (_, i) => i), (step) => {
       const s = rideAt(shape, ownWay(order, t, step / length));
       const both: [number | null, number][] = same ? [[to[t], 1]] : [[from[t], 1 - s], [to[t], s]];
