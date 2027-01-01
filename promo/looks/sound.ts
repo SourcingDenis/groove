@@ -1,4 +1,4 @@
-/** The sound of a reel: the app's own drums and a bass, each on the time its string pulls, in a small room, with the seam of the loop joined. */
+/** The sound of a reel: the app's own drums and a bass, each on its time, in a small room, with the seam of the loop joined. */
 import { renderDrum, takesOf, velLayer, type DrumCfg } from '../../src/engine/drums.ts';
 import { getPreset } from '../../src/presets.ts';
 import { DRUMS, type DrumId } from '../../src/beats/beat.ts';
@@ -56,12 +56,6 @@ export async function render(score: Score): Promise<AudioBuffer> {
     const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = buf; g.gain.value = h.vel; src.connect(g); g.connect(strip(h.voice)); src.start(h.t);
     // two cymbals on one stand: the closed hat stops the open one
     if (h.voice === 'hat' || h.voice === 'open') { ringing?.gain.setTargetAtTime(0, h.t, 0.006); ringing = h.voice === 'open' ? g : null; }
-  }
-  // a string that snaps: a click, and its two ends singing for a moment
-  for (const s of score.stages) if (s.cut) {
-    const b = ctx.createBuffer(1, Math.round(0.35 * SR), SR), x = b.getChannelData(0);
-    for (let i = 0; i < x.length; i++) { const t = i / SR; x[i] = 0.5 * Math.sin(i * 12.9898 * (1 + i)) * Math.exp(-t * 260) + 0.16 * Math.sin(2 * Math.PI * (1900 * t + 260 * (1 - Math.exp(-t * 9)))) * Math.exp(-t * 15); }
-    const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = b; g.gain.value = 0.32; src.connect(g); g.connect(out); g.connect(low); src.start(s.from);
   }
   const all = await ctx.startRendering(), n = Math.round(score.seconds * SR), loop = new AudioBuffer({ numberOfChannels: 2, length: n, sampleRate: SR });
   for (let c = 0; c < 2; c++) { const from = all.getChannelData(c), to = loop.getChannelData(c); to.set(from.subarray(0, n)); for (let i = n; i < from.length; i++) to[i - n] += from[i]; }

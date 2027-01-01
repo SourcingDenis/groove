@@ -35,14 +35,18 @@ promo/reels/make.sh how-make
 node promo/reels/rec.cjs how-make cover 30
 ```
 
-## The puppet
+## Looks
 
-`strings/` makes reels about one wooden puppet in the dark: every string is an instrument, its notes run down the string and the limb moves on the hit. A reel is a script in `strings/reels.ts`: the pattern in the format of the beat library, the strings, and scenes that say what plays, what is cut, what is written and where the camera stands. `strings/score.ts` turns it into one timeline, and both the picture and the sound read it, so the two cannot drift apart. The fifty ideas are in `strings/ideas.md`.
+`looks/` holds one house beat drawn three ways, to choose what the pattern reels look like. `score.ts` turns a pattern and its scenes into one timeline, and both the picture and the sound (`sound.ts`, the app's own drums) read it, so the two cannot drift apart. `beat.ts` is the beat and the order of the scenes.
+
+- `crown`: a bar is a circle, every drum is a steel ball that runs round it. The longer it waits, the higher it jumps; the wire behind it is the shape of the groove.
+- `sand`: every drum throws its own share of the sand to its own line.
+- `word`: HOUSE, every letter is a drum.
 
 ```sh
 export NODE_PATH=$(npm root -g)                                # playwright is installed globally
-node promo/strings/make.mjs played --still 0,300,600           # look at single frames first
-node promo/strings/make.mjs played --samples 6                 # sound, frames, video: about half an hour without a GPU
+node promo/looks/make.mjs crown --still 0,150,440              # look at single frames first
+node promo/looks/make.mjs crown --samples 12                   # sound, frames, video
 ```
 
-To watch a reel live, with the dev server from above running: `/promo/strings/page.html?id=played`, one click starts the sound.
+To watch one live, with the dev server from above running: `/promo/looks/page.html?id=word`, one click starts the sound.
