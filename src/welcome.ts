@@ -49,6 +49,8 @@ export function markWelcomeSeen(storage: WelcomeEnv['storage']) {
 export interface PhoneHint { id: string; text: string; action?: string }
 
 export const PHONE_HINTS = {
+  /** on the map, from the second place on, until the dot is walked or the card is closed; for everyone, since the map was not always the first screen */
+  map: { id: 'p-map', text: 'Drag the amber dot: the music flows from place to place. Your clips are one tap away, in Clips.' },
   /** on the clip grid, until a clip is opened or the card is closed */
   grid: { id: 'p-grid', text: 'Tap a clip to play it. Its notes and sound are under the grid; hold it for more.' },
   /** for someone who used Groove while a second tap opened a clip */

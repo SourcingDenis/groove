@@ -83,7 +83,7 @@ export function features(): Feature[] {
         { t: tl('Up to 64 tracks'), d: tl('Kick, closed and open hat, snare, clap and tom on channels of their own, bass, lead, chord pad, FM bell and sampler, renamed and reordered as you like.') },
       ],
       where: [tl('Clips')],
-      phone: [tl('Clips (the first screen)')],
+      phone: [tl('Clips')],
       steps: [tl('Tap an empty slot to make a clip'), tl('Press Play, then tap clips to launch them'), tl('Tap a scene button to switch the whole row')],
     },
     {
@@ -140,7 +140,7 @@ export function features(): Feature[] {
         { t: tl('Endings and one-offs'), d: tl('Loop the last bar, strip the tracks away one by one, or stop on one hit; make a bar change once, drop the drums for a bar or leave it silent.') },
       ],
       where: [tl('Song')],
-      phone: [tl('Song')],
+      phone: [tl('Map'), tl('Song')],
       steps: [tl('Pick a scene with ◀ ▶'), tl('Tap an empty bar to place it, or + Add to end'), tl('Turn Arrangement on and press Play')],
     },
     {
@@ -279,15 +279,16 @@ export function firstBeat(): string[] {
   ];
 }
 
-/** The same first beat on a phone: three screens, everything else under ⋯. */
+/** The same first beat on a phone: the map, the clips and their notes, everything else under ⋯. */
 export function firstBeatPhone(): string[] {
   return [
     tl('Open Groove on your phone and tap a style: its beat starts playing.'),
-    tl('Tap a coloured clip to launch it. The strip under the grid opens its notes and sound.'),
+    tl('You land on the map: drag the amber dot, and the music flows from place to place.'),
+    tl('Tap Clips at the bottom, then a coloured clip to launch it. The strip under the grid opens its notes and sound.'),
     tl('Tap the grid to add or remove notes; on Drums each row is a drum.'),
     tl('Tap ✦ Generate to write a bass line or a melody in a mood.'),
     tl('Tap the instrument icon at the top of a column to change the sound or turn its knobs.'),
-    tl('Tap a row number to play the whole row. With two rows filled, tap Song at the bottom, then Make a song from the rows.'),
+    tl('Back on the Map, tap Route for me: the way through the places is your song.'),
     tl('Open ⋯ → Share and export to send a link, or to make audio and share it.'),
   ];
 }

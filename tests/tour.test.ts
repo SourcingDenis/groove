@@ -53,8 +53,9 @@ describe('the tasks of the tour', () => {
     }
     expect(taskOf(TOUR[0], true)).toBeNull();
   });
-  it('the phone goes through its four places', () => {
-    expect(new Set(PHONE_TOUR.map((s) => s.place))).toEqual(new Set(['clips', 'pads', 'song', 'mix']));
+  it('the phone starts on the map and goes through every place', () => {
+    expect(PHONE_TOUR[0].place).toBe('map');
+    expect(new Set(PHONE_TOUR.map((s) => s.place))).toEqual(new Set(['map', 'clips', 'pads', 'song', 'mix']));
   });
   it('the card stands beside what it is about, inside the window', () => {
     const card = { w: 380, h: 200 };

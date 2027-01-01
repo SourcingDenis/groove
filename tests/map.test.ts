@@ -3,9 +3,9 @@ import { BEATS } from '../src/beats/catalogue';
 import { beatProject } from '../src/beats/project';
 import { envelopesOf, storedValue, valueAt } from '../src/automation';
 import { trackLength } from '../src/engine/sequencer';
-import { agrees, between, blend, mixOf, type Mixed, placesOf, QUIET, rideAt, sceneState, sharesAt, tuneOf } from '../src/map';
+import { agrees, between, blend, GAP, mixOf, type Mixed, placeSize, placesOf, QUIET, rideAt, sceneState, sharesAt, tuneOf } from '../src/map';
 import { emptyPattern, hit, isMelodic, type Pattern, type Project, RIDE_SHAPES, type Step } from '../src/model';
-import { neighbours } from '../src/neighbours';
+import { neighbours, withNeighbours } from '../src/neighbours';
 import { oneBarProject, plainProject } from './fixtures';
 
 const NAMES = { bare: 'Bare', denser: 'Denser', darker: 'Darker', contrast: 'Contrast' };
@@ -63,6 +63,36 @@ describe('the places', () => {
     p.arr = [{ track: KICK, scene: 0, start: 0, bars: 4 }, { track: HAT, scene: 1, start: 0, bars: 4 }];
     p.marks = [{ bar: 0, label: 'Mine' }];
     expect(placesOf(p)[2]).toMatchObject({ scene: -1, name: 'Mine' });
+  });
+});
+
+describe('a map on a phone', () => {
+  const apart = (places: { x: number; y: number }[], w: number, h: number) => {
+    const [pw, ph] = placeSize(places, w, h);
+    return places.every((a, i) => places.every((b, j) => j <= i || Math.abs(a.x - b.x) * w >= pw || Math.abs(a.y - b.y) * h >= ph + 14));
+  };
+
+  it('draws places as large as the closest two let it, and none on another or on its name', () => {
+    const few = placesOf(around(oneBarProject()));
+    expect(few.length).toBe(5);
+    for (const [w, h] of [[306, 322], [276, 240], [236, 250], [362, 168]]) expect(apart(few, w, h), `${w}x${h}`).toBe(true);
+    const wide = placeSize([{ x: 0.2, y: 0.5 }, { x: 0.8, y: 0.5 }], 306, 322);
+    expect(placeSize(few, 306, 322)[0]).toBeLessThanOrEqual(wide[0]);
+    const [w, h] = placeSize([{ x: 0.5, y: 0.5 }, { x: 0.51, y: 0.5 }], 306, 322);
+    expect([w, h]).toEqual([40, 24]);
+  });
+
+  it('a new project starts with somewhere to walk, and one that has places is left alone', () => {
+    const one = { ...oneBarProject() };
+    one.patterns = one.patterns.map((pt, i) => (i ? emptyPattern(pt.name, one.tracks.length) : pt));
+    const p = withNeighbours(one, 7, NAMES);
+    expect(placesOf(p).map((q) => q.name).slice(1).sort()).toEqual(['Bare', 'Contrast', 'Darker', 'Denser']);
+    expect(p.patterns[0]).toBe(one.patterns[0]);
+    expect(p.current).toBe(one.current);
+    expect(placesOf(one).length).toBe(1);
+    expect(withNeighbours(p, 7, NAMES)).toBe(p);
+    const none = { ...one, patterns: one.patterns.map((pt) => emptyPattern(pt.name, one.tracks.length)) };
+    expect(withNeighbours(none, 7, NAMES)).toBe(none);
   });
 });
 
@@ -287,6 +317,15 @@ describe('the neighbours', () => {
     const p = oneBarProject();
     for (let s = 1; s < 14; s++) p.patterns[s] = structuredClone(p.patterns[0]);
     expect(neighbours(p, 0, 1, NAMES)).toBe(2);
+  });
+  it('find a free spot however many there are', () => {
+    const p = oneBarProject();
+    for (const from of [0, 4, 2]) for (const m of neighbours(p, from, 7 + from, NAMES) as { scene: number; pattern: Pattern }[]) p.patterns[m.scene] = m.pattern;
+    const all = placesOf(p);
+    expect(all.length).toBeGreaterThan(11);
+    for (const [i, a] of all.entries()) for (const b of all.slice(i + 1)) {
+      expect(Math.abs(a.x - b.x) >= GAP[0] - 1e-3 || Math.abs(a.y - b.y) >= GAP[1] - 1e-3, `${a.name} on ${b.name}`).toBe(true);
+    }
   });
   it('have names of their own the second time', () => {
     const p = around(around(oneBarProject()));

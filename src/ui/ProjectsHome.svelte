@@ -3,6 +3,8 @@
   import { MAKE_HASH } from './site/route';
   import Cover from './Cover.svelte';
   import Icon from './Icon.svelte';
+  import { isDesktop } from './layout.svelte';
+  import { neighbourNames } from './map/names';
   import { openMenu } from './menu.svelte';
   import { genFromStyle } from './simple/gen.svelte';
   import { showToast } from './toast.svelte';
@@ -15,6 +17,7 @@
   import type { ProjectMeta } from '../store/persist';
   import { pitchClassName, SCALES } from '../notes';
   import { GENRES, starterProject, type Genre } from '../lab/starter';
+  import { withNeighbours } from '../neighbours';
 
   interface Props {
     library: Library;
@@ -76,7 +79,9 @@
   }
   function startStyle(g: Genre) {
     genFromStyle(g);
-    void make(`${tl(g.label)} ${(list?.length ?? 0) + 1}`, starterProject(g));
+    const first = starterProject(g);
+    // a phone and a tablet open on the map: there is somewhere to walk at once
+    void make(`${tl(g.label)} ${(list?.length ?? 0) + 1}`, isDesktop() ? first : withNeighbours(first, Date.now() % 1e6, neighbourNames()));
   }
   async function commitRename() {
     if (renaming && newName.trim()) await library.rename(renaming, newName);
