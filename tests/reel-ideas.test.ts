@@ -52,7 +52,7 @@ describe('the fifty ideas', () => {
     expect(at('ballroom', 'open')).toEqual([13]); expect(gaps('ballroom', 'rim')).toEqual([3, 3, 4, 3, 3]); expect(meet('ballroom', 'bass', 'rim')).toEqual(at('ballroom', 'bass'));
     expect(new Set(parts('snap').flatMap((p) => at('snap', p))).size).toBe(6);
     expect(gaps('pop-80s', 'tom')).toEqual([1, 1, 1, 13]); expect(at('pop-80s', 'kick')).toEqual([1, 9, 11]);
-    expect(at('dub', 'rim')).toEqual([1, 4, 7, 10]); expect(loud('dub', 'rim')).toEqual([...loud('dub', 'rim')].sort((a, b) => b - a)); expect(new Set(loud('dub', 'rim')).size).toBe(4);
+    expect(at('dub', 'rim')).toEqual([1, 4, 7, 10]); expect(at('dub', 'guitar')).toEqual([5, 13]); expect(loud('dub', 'rim')).toEqual([...loud('dub', 'rim')].sort((a, b) => b - a)); expect(new Set(loud('dub', 'rim')).size).toBe(4);
   });
   it('say what is so: who meets whom', () => {
     expect(at('trance', 'bass')).toEqual(BEATS.map((n) => n + 2)); expect(meet('trance', 'kick', 'bass')).toEqual([]);
@@ -65,7 +65,9 @@ describe('the fifty ideas', () => {
     expect([at('bhangra', 'kick').length, at('bhangra', 'conga').length, meet('bhangra', 'kick', 'conga').length]).toEqual([6, 10, 0]); expect(at('bhangra', 'bass')).toEqual(at('bhangra', 'kick'));
     expect([at('samba', 'kick'), at('samba', 'tom')]).toEqual([[1, 9], [5, 13]]); expect(loud('samba', 'tom')[0]).toBeGreaterThan(loud('samba', 'kick')[0]); expect(at('samba', 'shaker')).toHaveLength(16);
     expect(at('afrobeats', 'kick')).toEqual(BEATS); expect(at('afrobeats', 'rim')).toEqual([4, 7, 11, 15]); expect(at('afrobeats', 'bass').map((n) => (at('afrobeats', 'kick').includes(n) ? 'kick' : at('afrobeats', 'rim').includes(n) ? 'rim' : ''))).toEqual(['kick', 'rim', 'kick', 'rim']);
-    expect(at('drill', 'snare')).toEqual(at('house', 'clap').map((n) => n + 2)); expect(at('drill', 'kick')).toEqual([1, 4, 11, 14]); expect(meet('drill', 'snare', 'hat')).toEqual([7, 15]); expect(at('drill', 'bass')).toEqual(at('drill', 'kick'));
+    expect(at('drill', 'snare')).toEqual([9, 29]); expect(at('drill', 'hat')).toEqual([0, 8, 16, 24].flatMap((n) => [n + 1, n + 4, n + 7])); expect(meet('drill', 'kick', 'snare')).toEqual([]); expect(at('drill', 'bass')).toEqual(at('drill', 'kick'));
+    // two bars go round together: 20 steps of 32, then 12
+    expect(scores.get('drill')!.bar('snare').map((h) => h.at)).toEqual([4, 14]); expect(scores.get('drill')!.seconds).toBeCloseTo((14 * 240) / 142, 6);
     expect([...at('dancehall', 'kick'), ...at('dancehall', 'snare')].sort((a, b) => a - b)).toEqual([1, 4, 7, 9, 12, 15]); expect(at('dancehall', 'bass')).toEqual([1, 4, 7, 9, 12, 15]);
   });
   it('say what is so: counting and symmetry', () => {

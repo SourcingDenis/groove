@@ -38,7 +38,7 @@ class Crown implements Look {
   private lens: Lens; private scene = new T.Scene(); private cam = new T.PerspectiveCamera(20, W / H, 1, 60);
   private runs: Run[]; private all = new T.Group(); private twin = new T.Group(); private hand: T.Mesh; private key = new T.SpotLight('#fff1dc', 620, 0, 0.3, 0.9, 2); private bar: number;
   constructor(readonly score: Score, readonly front: HTMLCanvasElement, gl: HTMLCanvasElement) {
-    this.lens = new Lens(gl, { bg: '#000000', glow: 0.55, cut: 0.9 }); this.bar = score.stages[0].step * 16;
+    this.lens = new Lens(gl, { bg: '#000000', glow: 0.55, cut: 0.9 }); this.bar = score.stages[0].step * score.round;
     const { scene } = this, studio = new T.Scene(), box = (c: string, k: number, sx: number, sy: number, x: number, y: number, z: number) => { const m = new T.Mesh(new T.PlaneGeometry(sx, sy), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); studio.add(m); };
     studio.background = new T.Color('#050506');
     box('#fff4e4', 11, 5, 2.2, -3, 7, 3.5); box('#ffffff', 7, 1.1, 8, 7.5, 2.5, 1); box('#ffe2bd', 6, 1.1, 8, -7.5, 2, -3); box('#dfe8ff', 5, 9, 0.8, 0, 3, -8);
@@ -129,7 +129,7 @@ class Crown implements Look {
     const g = this.front.getContext('2d')!, { score } = this, s = score.at(t); g.clearRect(0, 0, W, H);
     // the beats are written round the disc: a number of the pattern is a place on it
     const now = (t % this.bar) / this.bar; g.font = `600 30px ${SANS}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = INK;
-    if (!s.card) for (let n = 0; n < 16; n += 4) { const th = (n / 16) * TAU, p = new T.Vector3(2.16 * Math.sin(th), 0, -2.16 * Math.cos(th)).project(this.cam), since = (((now * 16 - n) % 16) + 16) % 16; g.globalAlpha = 0.5 + 0.5 * Math.exp(-since / 1.5); g.fillText(String(n + 1), ((p.x + 1) / 2) * W, ((1 - p.y) / 2) * H); }
+    if (!s.card) for (let n = 0; n < 16; n += 4) { const th = (n / 16) * TAU, p = new T.Vector3(2.16 * Math.sin(th), 0, -2.16 * Math.cos(th)).project(this.cam), since = (((now * 16 - n) % 16) + 16) % 16; g.globalAlpha = 0.5 + 0.5 * Math.exp(-since / 1.5); g.fillText(String((n * score.round) / 16 + 1), ((p.x + 1) / 2) * W, ((1 - p.y) / 2) * H); }
     g.globalAlpha = 1;
     lines(g, s, t, s.say ?? [], { x: 76, y: 330, size: 88, ink: INK, hot: HUE[s.of ?? ''] ?? INK });
     recipe(g, score, s, t, { y: 1358, ink: INK, hue: HUE });

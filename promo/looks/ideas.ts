@@ -80,9 +80,9 @@ export const IDEAS: Idea[] = [
     'Три подскока и один огромный прыжок: так сбивка забрасывает тебя в следующий такт',
     [['Three small hops,', 'then one huge jump.'], ['*Kick.* 1, 9, 11.', 'Nothing fancy.'], ['*Snare.* Big', 'and square.'], ['*Hat.* Eight steps,', 'like a machine.'], ['*Bass.* Eight notes,', 'all the same.'], ['*Tom.* 13, 14, 15, 16.', 'Here it comes.'], ['The fill throws you', 'into the next bar.']]),
   idea('dub', 'Dub', 'air', 138, 50, 'lofix',
-    { kick: 'X...X...X...X...', rim: 'X..x..o..-......', hat: '..x...x...x...x.', bass: '0:E1*4 6:G1*2 8:E1*4 14:D2*2' },
+    { kick: 'X...X...X...X...', rim: 'X..x..o..-......', hat: '..x...x...x...x.', guitar: '4:B3+E4+G4*1 12:B3+E4+G4*1', bass: '0:E1*4 6:G1*2 8:E1*4 14:D2*2' },
     'Один удар и три его эха: одинаковые прыжки, каждый тише, потом длинная тишина',
-    [['One hit.', 'Three echoes.'], ['*Kick.* Steps', 'on every beat.'], ['*Rim.* The same hit,', 'quieter each time.'], ['*Hat.* Off the beat,', 'as always.'], ['*Bass.* Slow', 'and very low.'], ['An echo every 3 steps.', 'That’s dub.']]),
+    [['One hit.', 'Three echoes.'], ['*Kick.* Steps', 'on every beat.'], ['*Rim.* The same hit,', 'quieter each time.'], ['*Hat.* Off the beat,', 'as always.'], ['*Guitar.* Two chops,', 'short and dry.'], ['*Bass.* Slow', 'and very low.'], ['An echo every 3 steps.', 'That’s dub.']], undefined, { level: { rim: 3, guitar: -2 } }),
 
   // --- who meets whom
   idea('trance', 'Trance', 'meet', 138, 50, '909x',
@@ -126,9 +126,9 @@ export const IDEAS: Idea[] = [
     'Кик только на долях, рим только мимо них, бас ходит между ними по очереди',
     [['Kick on every beat.', 'Rim on none.'], ['*Kick.* 1, 5, 9, 13.', 'Only beats.'], ['*Rim.* 4, 7, 11, 15.', 'No beats at all.'], ['*Shaker.* Sews', 'them together.'], ['*Bass.* Kick, rim,', 'kick, rim.'], ['They split the bar.', 'Afrobeats.']]),
   idea('drill', 'Drill', 'meet', 142, 50, '808x',
-    { kick: 'X..x......x..x..', snare: '......X.......X.', hat: 'x..x..x.x..x..x.', bass: '0:F1*3 3:F1*4 10:Ab1*3 13:Eb2*3' },
-    'Те же два удара, что клэп в хаусе, но весь круг повёрнут на два шага',
-    [['House claps on 5 and 13.', 'Drill waits two steps.'], ['*Kick.* Pairs,', 'three steps apart.'], ['*Snare.* 7 and 15.', 'Two steps late.'], ['*Hat.* 3, 3, 2. It lands', 'with the snare.'], ['*Bass.* Slides along', 'with the kick.'], ['Same two hits, turned.', 'That’s drill.']]),
+    { snare: '........X...................X...', hat: 'x..x..x.x..x..x.x..x..x.x..3..x.', kick: 'X..x.......x....X.....x.......x.', bass: '0:F1*3 3:F1*7 11:Ab1*5 16:F1*6 22:Eb1*7 30:C2*2' },
+    'Второй снейр опаздывает на целую долю: прыжок в 20 шагов, потом в 12, и бит всё время спотыкается',
+    [['The second snare', 'comes one beat late.'], ['*Snare.* 9, then 29', 'instead of 25.'], ['*Hat.* 3, 3, 2.', 'Twice a bar.'], ['*Kick.* Never lands', 'with a snare.'], ['*Bass.* An 808, on', 'every kick.'], ['Long jump, short jump.', 'That’s drill.']], undefined, { round: 32 }),
   idea('dancehall', 'Dancehall', 'meet', 100, 50, '909x',
     { kick: 'X..x....X..x....', snare: '......X.......X.', shaker: 'x-o-x-o-x-o-x-o-', bass: '0:D2*2 3:D2*2 6:F2*1 8:C2*2 11:C2*2 14:A1*1' },
     'Снейр договаривает за кик: 3 шага, ещё 3, и только 2 до повтора',
@@ -231,7 +231,7 @@ export const IDEAS: Idea[] = [
  */
 export function ideaReel(id: string): Reel {
   const it = IDEAS.find((x) => x.id === id); if (!it) throw new Error(`no such idea: ${id}`);
-  const parts = Object.keys(it.beat.rows).map((v) => ({ id: v, voices: [v as 'kick'] })), bar = 240 / it.beat.bpm, two = Object.values(it.beat.rows).some((r) => /(^| )(1[6-9]|2\d|3[01]):/.test(r)), bars = two || bar < 1.55 ? 2 : 1, last = it.say.length - 1;
+  const parts = Object.keys(it.beat.rows).map((v) => ({ id: v, voices: [v as 'kick'] })), bar = 240 / it.beat.bpm, two = it.beat.round === 32 || Object.values(it.beat.rows).some((r) => /(^| )(1[6-9]|2\d|3[01]):/.test(r)), bars = two || bar < 1.55 ? 2 : 1, last = it.say.length - 1;
   const scenes: Scene[] = [{ bars, say: it.say[0] }, ...parts.map((p, i) => ({ bars, say: it.say[i + 1], of: p.id, play: parts.slice(0, i + 1).map((x) => x.id) })), { bars, say: it.say[last] }, { bars: two ? 2 * Math.ceil(3.1 / (2 * bar)) : Math.max(1, Math.ceil(3.3 / bar)), card: true }];
   return { id: it.id, name: it.name, parts, beat: it.beat, scenes };
 }

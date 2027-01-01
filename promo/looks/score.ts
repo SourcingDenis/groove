@@ -17,6 +17,8 @@ export interface Beat {
   mpc?: number;
   /** it is the eighths that swing, as in reggae, and not the sixteenths */
   eighths?: boolean;
+  /** steps in one round of it, 16 if none said: with 32 the two bars go round the disc together and are counted from 1 to 32 */
+  round?: 16 | 32;
   kit: Kit;
   /** rows of the library's format, 16 or 32 steps; a bass and a guitar as `step:note*length`, a chord as `step:C4+E4+A4*1` */
   rows: Partial<Record<Voice, string>>;
@@ -57,6 +59,9 @@ export class Score {
   /** the same hits, a list per part */
   readonly of: Hit[][];
 
+  /** steps in a round */
+  get round() { return this.reel.beat.round ?? 16; }
+
   constructor(readonly reel: Reel) {
     let from = 0, bar = 0;
     for (const [index, s] of reel.scenes.entries()) {
@@ -96,12 +101,12 @@ export class Score {
     for (const h of list) out[h.step] = h;
     return out;
   }
-  /** one bar of a part, a landing at a time: its step from 1, its place in steps with the swing, the roll and the lateness in it, how loud */
+  /** one round of a part, a landing at a time: its step from 1, its place in sixteenths of the round with the swing, the roll and the lateness in it, how loud */
   bar(id: string): { n: number; at: number; vel: number; roll: number }[] {
-    const { beat, parts } = this.reel, step = 15 / beat.bpm;
+    const { beat, parts } = this.reel, { round } = this, step = 15 / beat.bpm;
     return parts[this.part(id)].voices.flatMap((v) => {
       const text = beat.rows[v]; if (!text) return [];
-      return (TUNED.includes(v) ? this.line(text) : this.row(text, v)).slice(0, 16).flatMap((c, n) => (c ? Array.from({ length: c.ratchet }, (_, r) => ({ n: n + 1, at: mod(n + r / c.ratchet + held(n, beat) + (beat.late?.[v] ?? 0) / 1000 / step, 16), vel: c.vel * RATCHET_DECAY ** r, roll: c.ratchet })) : []));
+      return (TUNED.includes(v) ? this.line(text) : this.row(text, v)).slice(0, round).flatMap((c, n) => (c ? Array.from({ length: c.ratchet }, (_, r) => ({ n: n + 1, at: mod(((n + r / c.ratchet + held(n, beat) + (beat.late?.[v] ?? 0) / 1000 / step) * 16) / round, 16), vel: c.vel * RATCHET_DECAY ** r, roll: c.ratchet })) : []));
     }).sort((a, b) => a.at - b.at);
   }
   at(t: number): Stage { const x = mod(t, this.seconds); return this.stages.find((s) => x < s.to) ?? this.stages[this.stages.length - 1]; }

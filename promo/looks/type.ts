@@ -44,7 +44,7 @@ export const feel = ({ mpc = 50, eighths }: Beat) => (mpc > 50 ? `swing ${mpc}%$
 export function under(score: Score, id: string) {
   if (id === 'bass' || id === 'guitar') {
     const out = new Map<number, string>();
-    for (const m of (score.reel.beat.rows[id] ?? '').matchAll(/(\d+):([^*\s]+)/g)) { const n = (+m[1] % 16) + 1, is = id === 'bass' ? m[2] : chord(m[2]), was = out.get(n); out.set(n, was && was !== is ? `${was}/${is}` : is); }
+    for (const m of (score.reel.beat.rows[id] ?? '').matchAll(/(\d+):([^*\s]+)/g)) { const n = (+m[1] % score.round) + 1, is = id === 'bass' ? m[2] : chord(m[2]), was = out.get(n); out.set(n, was && was !== is ? `${was}/${is}` : is); }
     return out;
   }
   return new Map(score.bar(id).filter((h) => h.roll > 1).map((h) => [h.n, `×${h.roll}`]));
@@ -55,7 +55,7 @@ const GHOST = 0.31;
 const SAFE = { left: 76, right: 944, top: 250, bottom: 1500 }, LABEL = 204;
 /** where the numbers of the card stand: a line a drum, two when it has more than six hits, cut in the middle of the bar */
 export function card(score: Score) {
-  const rows = score.reel.parts.map(({ id }) => { const all = steps(score, id); return { id, lines: all.length > 6 ? [all.filter((n) => n <= 8), all.filter((n) => n > 8)].filter((l) => l.length) : [all], notes: under(score, id).size > 0 }; });
+  const rows = score.reel.parts.map(({ id }) => { const all = steps(score, id); return { id, lines: all.length > 6 ? [all.filter((n) => n <= score.round / 2), all.filter((n) => n > score.round / 2)].filter((l) => l.length) : [all], notes: under(score, id).size > 0 }; });
   const wide = Math.max(6, ...rows.flatMap((r) => r.lines.map((l) => l.length))), pitch = (SAFE.right - SAFE.left - LABEL) / wide, top = 560, room = SAFE.bottom - top;
   // in sizes of a number: a line, a line with something under its numbers, the least air between two drums
   const deep = (r: (typeof rows)[number]) => r.lines.length * (r.notes ? 1.66 : 1.16), need = rows.reduce((n, r) => n + deep(r) + 0.34, 0), size = Math.min(pitch * 0.75, room / need), gap = Math.min(size * 0.62, size * 0.34 + (room - need * size) / rows.length); let y = top + size * 0.72;
@@ -63,10 +63,10 @@ export function card(score: Score) {
 }
 /** the pattern in numbers: it grows a line at a time under the picture, and for the card it comes up and fills the screen */
 export function recipe(g: G, score: Score, s: Stage, t: number, o: { y: number; ink: string; /** a colour a drum; none said: ink */ hue?: Record<string, string>; /** a number while it sounds */ hit?: string }) {
-  const { beat, name } = score.reel, soft = score.reel.parts.some((p) => score.bar(p.id).some((h) => h.vel < GHOST)), last = score.stages.find((q) => q.card), up = (d = 0) => (last && t >= last.from ? out((t - last.from - d) / 0.55) : 0), big = card(score), now = ((t - s.from) / s.step) % 16, head = up();
+  const { beat, name } = score.reel, soft = score.reel.parts.some((p) => score.bar(p.id).some((h) => h.vel < GHOST)), last = score.stages.find((q) => q.card), up = (d = 0) => (last && t >= last.from ? out((t - last.from - d) / 0.55) : 0), big = card(score), now = ((((t - s.from) / s.step) % score.round) * 16) / score.round, head = up();
   const put = (text: string, x: number, y: number, size: number, weight: number, color: string, alpha: number, align: CanvasTextAlign = 'left') => { g.textAlign = align; g.font = `${weight} ${size}px ${SANS}`; g.letterSpacing = `${-size * 0.02}px`; g.globalAlpha = alpha; g.fillStyle = color; g.fillText(text, x, y); };
   g.save(); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-  const tempo = `${beat.bpm} BPM    ${feel(beat)}`; if (head < 1) put(tempo, 78, 222, 30, 500, o.ink, 0.6 * (1 - head)); if (head) put(tempo, SAFE.left + 4, 478 + (1 - head) * 30, 54, 500, o.ink, 0.9 * head); if (head && soft) put('faint = quiet', SAFE.right, 478 + (1 - head) * 30, 34, 500, o.ink, 0.55 * head, 'right');
+  const tempo = `${beat.bpm} BPM    ${feel(beat)}${score.round > 16 ? '    2 bars' : ''}`; if (head < 1) put(tempo, 78, 222, 30, 500, o.ink, 0.6 * (1 - head)); if (head) put(tempo, SAFE.left + 4, 478 + (1 - head) * 30, 54, 500, o.ink, 0.9 * head); if (head && soft) put('faint = quiet', SAFE.right, 478 + (1 - head) * 30, 34, 500, o.ink, 0.55 * head, 'right');
   if (head && name) { g.font = `900 176px ${SANS}`; g.letterSpacing = '-3.52px'; put(name, SAFE.left - 6, 400 + (1 - head) * 30, Math.min(176, (176 * (SAFE.right - SAFE.left)) / g.measureText(name).width), 900, o.ink, head); }
   if (s.index) big.rows.forEach((row, i) => {
     const from = score.stages.find((q) => q.of === row.id)?.from ?? 0, k = ease((t - from) / 0.25), b = up(i * 0.035), y = o.y + i * 46, size = lerp(33, big.size, b), hue = o.hue?.[row.id] ?? o.ink, dim = s.of && s.of !== row.id ? 0.5 : 1;

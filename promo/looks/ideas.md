@@ -255,16 +255,17 @@ Tom: 13 14 15 16
 
 ### 17. Dub
 
-`dub`, 138 BPM, straight, 13.9 с
+`dub`, 138 BPM, straight, 15.7 с
 
 **Мысль.** Один удар и три его эха: одинаковые прыжки, каждый тише, потом длинная тишина.
 
-**На экране.** One hit. Three echoes. / Kick. Steps on every beat. / Rim. The same hit, quieter each time. / Hat. Off the beat, as always. / Bass. Slow and very low. / An echo every 3 steps. That’s dub.
+**На экране.** One hit. Three echoes. / Kick. Steps on every beat. / Rim. The same hit, quieter each time. / Hat. Off the beat, as always. / Guitar. Two chops, short and dry. / Bass. Slow and very low. / An echo every 3 steps. That’s dub.
 
 ```
 Kick: 1 5 9 13
 Rim: 1 4 7 (10)
 Hat: 3 7 11 15
+Guitar: 5 Em, 13 Em
 Bass: 1 E1, 7 G1, 9 E1, 15 D2
 ```
 
@@ -423,17 +424,17 @@ Bass: 1 D2, 7 D2, 9 F1, 15 A1
 
 ### 28. Drill
 
-`drill`, 142 BPM, straight, 13.5 с
+`drill`, 142 BPM, straight, 23.7 с
 
-**Мысль.** Те же два удара, что клэп в хаусе, но весь круг повёрнут на два шага.
+**Мысль.** Второй снейр опаздывает на целую долю: прыжок в 20 шагов, потом в 12, и бит всё время спотыкается.
 
-**На экране.** House claps on 5 and 13. Drill waits two steps. / Kick. Pairs, three steps apart. / Snare. 7 and 15. Two steps late. / Hat. 3, 3, 2. It lands with the snare. / Bass. Slides along with the kick. / Same two hits, turned. That’s drill.
+**На экране.** The second snare comes one beat late. / Snare. 9, then 29 instead of 25. / Hat. 3, 3, 2. Twice a bar. / Kick. Never lands with a snare. / Bass. An 808, on every kick. / Long jump, short jump. That’s drill.
 
 ```
-Kick: 1 4 11 14
-Snare: 7 15
-Hat: 1 4 7 9 12 15
-Bass: 1 F1, 4 F1, 11 Ab1, 14 Eb2
+Snare: 9 29
+Hat: 1 4 7 9 12 15 17 20 23 25 28×3 31
+Kick: 1 4 12 17 23 31
+Bass: 1 F1, 4 F1, 12 Ab1, 17 F1, 23 Eb1, 31 C2
 ```
 
 ### 29. Dancehall
