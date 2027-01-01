@@ -54,3 +54,15 @@ export function wall(w: number, h: number): { cell: number; cols: number; rows: 
   const rows = Math.ceil(h / cell / 2) * 2 + 1;
   return { cell, cols, rows, left: (w - cols * cell) / 2, top: (h - rows * cell) / 2 };
 }
+
+/** seconds the dot of the demonstration rests on a place, and takes to the next */
+export const REST = 0.9;
+export const GLIDE = 1.8;
+/** Where that dot is `t` seconds in: from place to place in their order, and round again. */
+export function tour(places: { x: number; y: number }[], t: number): [number, number] {
+  const leg = Math.floor(t / (REST + GLIDE));
+  const a = places[leg % places.length], b = places[(leg + 1) % places.length];
+  const k = clamp((t - leg * (REST + GLIDE) - REST) / GLIDE);
+  const e = k < 0.5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2;
+  return [a.x + (b.x - a.x) * e, a.y + (b.y - a.y) * e];
+}

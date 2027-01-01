@@ -1,10 +1,11 @@
 <script lang="ts">
   import { help } from './help/state.svelte';
-  import { APP_HASH, BEAT_HASH, GO_HASH, LINK_HASH, MAKE_HASH, REMIX_HASH, SOUND_HASH, START_HASH, TAKE_HASH, TRACK_HASH } from './site/route';
+  import { APP_HASH, BEAT_HASH, GO_HASH, LINK_HASH, MAKE_HASH, REMIX_HASH, SOUND_HASH, START_HASH, TAKE_HASH, TRACK_HASH, WALK_HASH } from './site/route';
   import { isScreen, type ScreenId } from '../help/screens';
   import { clearMade, loadMade } from './site/made';
   import { decodeGrid } from '../lab/firstgrid';
   import { firstBeatProject } from '../lab/firstbeat';
+  import { firstMapProject } from '../lab/firstmap';
   import { beatBy } from '../beats/catalogue';
   import { beatProject } from '../beats/project';
   import { decodeSound } from '../lab/firstsound';
@@ -859,19 +860,20 @@
   });
 
   /** the address carries what was made on the start page */
-  const madeThere = () => location.hash.startsWith(TAKE_HASH) || location.hash.startsWith(BEAT_HASH) || location.hash.startsWith(SOUND_HASH) || location.hash.startsWith(REMIX_HASH) || location.hash.startsWith(LINK_HASH) || location.hash === TRACK_HASH;
-  /** `#/app/beat/<beat>`, `#/app/sound/<sound>/<beat>`, `#/app/b/<slug>` (a beat of the library): it becomes a project, once, and is on screen. */
+  const madeThere = () => location.hash.startsWith(TAKE_HASH) || location.hash.startsWith(BEAT_HASH) || location.hash.startsWith(WALK_HASH) || location.hash.startsWith(SOUND_HASH) || location.hash.startsWith(REMIX_HASH) || location.hash.startsWith(LINK_HASH) || location.hash === TRACK_HASH;
+  /** `#/app/beat/<beat>`, `#/app/walk/<beat>` (the same on the map, with its neighbours), `#/app/sound/<sound>/<beat>`, `#/app/b/<slug>` (a beat of the library): it becomes a project, once, and is on screen. */
   async function openFirstBeat(firstRun = false) {
     if (location.hash === TRACK_HASH) return openMade(firstRun);
     if (location.hash.startsWith(REMIX_HASH) || location.hash.startsWith(LINK_HASH)) return openRemix(firstRun);
     const ours = location.hash.startsWith(TAKE_HASH) ? beatBy(location.hash.slice(TAKE_HASH.length)) : undefined;
     const withSound = location.hash.startsWith(SOUND_HASH);
-    const parts = location.hash.slice((withSound ? SOUND_HASH : BEAT_HASH).length).split('/');
+    const onMap = location.hash.startsWith(WALK_HASH);
+    const parts = location.hash.slice((withSound ? SOUND_HASH : onMap ? WALK_HASH : BEAT_HASH).length).split('/');
     const sound = withSound ? decodeSound(parts.shift()!) : undefined;
     const grid = decodeGrid(parts.join('/'));
     history.replaceState(null, '', location.pathname + location.search + APP_HASH);
     if (!ours && (!grid || sound === null)) { welcome = null; sharedError = true; return; }
-    const beat = ours ? beatProject(ours) : firstBeatProject(grid!, sound ?? undefined);
+    const beat = ours ? beatProject(ours) : onMap ? firstMapProject(grid!, neighbourNames()) : firstBeatProject(grid!, sound ?? undefined);
     const empty = firstRun ? library.current : null;
     try {
       const label = ours?.name ?? tl('First beat');
@@ -889,6 +891,8 @@
     // on a phone this answers "What shall we start with?"
     if (welcome) answerWelcome();
     else showProject();
+    // the map is where the visitor just was; a phone opens on it by itself
+    if (onMap) { await tick(); showScreen('map'); }
   }
 
   /** `#/app/track`: the track of the make page becomes a project. It is forgotten there only once it is one here. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cellOf, flown, INTRO, laid, wall, word } from '../src/ui/site/hero';
+import { cellOf, flown, GLIDE, INTRO, laid, REST, tour, wall, word } from '../src/ui/site/hero';
 import { BASS_LINE, decodeGrid, encodeGrid, GRID_KEY, ROWS, startGrid, type Grid } from '../src/lab/firstgrid';
 import { firstBeatProject } from '../src/lab/firstbeat';
 import { migrate } from '../src/model';
@@ -7,11 +7,20 @@ import { getPreset } from '../src/presets';
 import { isTone } from '../src/engine/tones';
 import { decodeSound, encodeSound, PHRASE, soundPatch, startSound } from '../src/lab/firstsound';
 import { clampPatch } from '../src/lab/genome';
-import { BEAT_HASH, parseRoute, SOUND_HASH } from '../src/ui/site/route';
+import { BEAT_HASH, parseRoute, SOUND_HASH, WALK_HASH } from '../src/ui/site/route';
+import { firstMapProject } from '../src/lab/firstmap';
+import { placesOf } from '../src/map';
 
 const half = (g: Grid) => g.map((r) => r.slice(0, 8));
 
 describe('hero picture', () => {
+  it('the dot of the demonstration rests on a place, glides to the next and goes round', () => {
+    const places = [{ x: 0.5, y: 0.5 }, { x: 0.9, y: 0.5 }];
+    expect(tour(places, 0)).toEqual([0.5, 0.5]);
+    expect(tour(places, REST + GLIDE / 2)[0]).toBeCloseTo(0.7, 6);
+    expect(tour(places, REST + GLIDE)).toEqual([0.9, 0.5]);
+    expect(tour(places, 2 * (REST + GLIDE))).toEqual([0.5, 0.5]);
+  });
   it('the word stays inside its box, whatever its shape', () => {
     for (const [w, h] of [[270, 150], [900, 230], [700, 140], [400, 900]]) {
       const box = { x: 20, y: 300, w, h };
@@ -104,5 +113,16 @@ describe('the sound of the start page', () => {
       expect([0, 3, 5, 7, 10]).toContain((midi - GRID_KEY.root) % 12);
     }
     expect(p.patterns[0].has[t]).toBe(true);
+  });
+});
+
+describe('the map of the start page', () => {
+  const names = { bare: 'Bare', denser: 'Denser', darker: 'Darker', contrast: 'Contrast' };
+  it('stands five places around the beat, the same ones in the page and in the app', () => {
+    const p = firstMapProject(startGrid(), names);
+    expect(placesOf(p).map((q) => q.name).slice(1).sort()).toEqual(Object.values(names).sort());
+    expect(firstMapProject(startGrid(), names)).toEqual(p);
+    expect(p.patterns[0]).toEqual(firstBeatProject(startGrid()).patterns[0]);
+    expect(parseRoute(WALK_HASH + encodeGrid(startGrid()))).toEqual({ name: 'app' });
   });
 });
