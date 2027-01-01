@@ -340,7 +340,7 @@ export const UK: Record<string, string> = {
   "{name}, scene {n}, bar {bar}": "{name}, сцена {n}, такт {bar}",
   "{name}: reset to 0 dB": "{name}: скинути на 0 dB",
   "{n} bars": "{n} тактів",
-  "A tap gets there in": "Дотик долітає за",
+  "Tap flies": "Дотик летить",
   "← close · open →, up = resonance": "← закрити · відкрити →, вгору = резонанс",
   "Stop and save": "Стоп і зберегти",
   "● REC writes what you play into the pattern, each note as long as you hold it. If nothing is playing, one bar is counted in first. Quantize pulls the notes to the grid: 100% puts them on it, 0% leaves them as you played. Your own timing is kept, so you can change it after recording too, here or in the clip.": "● REC пише зігране в патерн, кожну ноту — стільки, скільки ти її тримаєш. Якщо нічого не грає, спершу буде такт відліку. Квантизація притягує ноти до сітки: 100% — точно на неї, 0% — так, як ти зіграв. Твій тайминг зберігається, тож змінити її можна й після запису, тут або в кліпі.",

@@ -319,19 +319,16 @@
       <button onclick={addNeighbours} disabled={!around || around.scene < 0}>{tl('Neighbours')}</button>
       <button onclick={placeHere} disabled={on >= 0 || !at}>{tl('Place here')}</button>
       <button onclick={routeForMe} disabled={!places.length}>{tl('Route for me')}</button>
+      <label class="glide">
+        <span>{tl('Tap flies')}</span>
+        <select value={glide.bars} onchange={(e) => setGlide(+e.currentTarget.value)}>
+          {#each GLIDES as n (n)}<option value={n}>{n === 1 ? tl('1 bar') : tl('{n} bars', { n })}</option>{/each}
+        </select>
+      </label>
       {#if compact}<button onclick={() => (soundOpen = true)} aria-haspopup="dialog">{tl('Sound')}</button>{/if}
       <Help article="map" />
     </div>
   </div>
-
-  {#if places.length > 1}
-    <div class="pins chips" role="group" aria-label={tl('A tap gets there in')}>
-      <span>{tl('A tap gets there in')}</span>
-      {#each GLIDES as n (n)}
-        <button class:on={glide.bars === n} aria-pressed={glide.bars === n} onclick={() => setGlide(n)}>{n === 1 ? tl('1 bar') : tl('{n} bars', { n })}</button>
-      {/each}
-    </div>
-  {/if}
 
   {#if places.length > 1 && pinnable.length}
     <div class="pins chips" role="group" aria-label={tl('Pin a track')}>
@@ -353,10 +350,13 @@
 {/if}
 
 <style>
-  .map { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+  .map { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
+  /* on a short screen the map gives way first, then the screen scrolls; the rows under it are never squeezed */
+  .map > :global(:not(.field)) { flex-shrink: 0; }
   .field { position: relative; flex: 1 1 0; min-height: 300px; container-type: size; background: var(--canvas); border-radius: var(--r-panel); touch-action: none; overflow: hidden; -webkit-touch-callout: none; }
   .field:focus-visible { outline-offset: -2px; }
   .area { position: absolute; inset: 52px 64px 62px; }
+  .compact .field { min-height: 220px; }
   .compact .area { inset: 42px 46px 54px; }
   .axis { position: absolute; font-size: var(--fs-caption); color: var(--text-2); pointer-events: none; }
   .axis.top { top: 8px; left: 12px; }
@@ -390,6 +390,9 @@
   .acts { display: flex; flex-wrap: wrap; gap: 4px; }
   .compact .acts { flex: 1 1 100%; }
   .compact .acts button { flex: 1 1 auto; min-height: 44px; }
+  .glide { display: flex; align-items: center; gap: 6px; font-size: var(--fs-label); color: var(--text-2); white-space: nowrap; }
+  .compact .glide { flex: 1 1 auto; justify-content: center; }
+  .compact .glide select { min-height: 44px; }
   .take i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: var(--record); }
   .take.on i { border-radius: 2px; }
   .pins { align-items: center; }
