@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
+  import Sign from './Sign.svelte';
   import Logo from './Logo.svelte';
   import ExportMenu from './ExportMenu.svelte';
   import RecordMenu from './RecordMenu.svelte';
@@ -95,7 +96,7 @@
 
   <div class="group mid">
     <button class="play" class:primary={!p.playing} class:going={p.playing} onclick={p.onToggle} aria-label={p.playing ? tl('Stop') : tl('Play')}>{#if p.playing}<Icon name="stop" size={20} />{:else}<Icon name="play" size={20} />{/if}</button>
-    {#if p.count !== null}<span class="count in" role="timer" aria-label={tl('Count-in {n}', { n: p.count })}>{p.count}</span>{:else}<span class="count" role="timer" aria-label={tl('Bar and beat')}>{counter}</span>{/if}
+    {#if p.count !== null}<span class="count in" role="timer" aria-label={tl('Count-in {n}', { n: p.count })}><Sign name="metronome" at={p.count} beat={60 / p.bpm} size={20} />{p.count}</span>{:else}<span class="count" role="timer" aria-label={tl('Bar and beat')}>{counter}</span>{/if}
     <button class="tgl" class:on={p.loopOn} aria-pressed={p.loopOn} onclick={p.onLoop} aria-label={tl('Loop')} title={tl('Loop')}><Icon name="loop" size={18} /></button>
     {#if p.onNoteKeys}<button class="tgl" class:on={p.noteKeys} aria-pressed={p.noteKeys} onclick={p.onNoteKeys} aria-label={tl('Letters play notes')} title={tl('Letters play notes (M). Off, they are commands: S solo, O metronome.')}><Icon name="keys" size={18} /></button>{/if}
     <RecordMenu recNotes={p.recNotes} recSet={p.recSet} busy={p.busy} onRecNotes={p.onRecNotes} canCapture={p.canCapture} onCapture={p.onCapture} onRecSet={p.onRecSet} />
@@ -136,7 +137,7 @@
   .play.going { background: var(--now); color: var(--on-now); }
   .count, .live, .sketch { font-family: var(--mono); font-weight: 500; letter-spacing: -.02em; }
   .count { min-width: 3.6em; text-align: center; font-size: var(--fs-title); }
-  .count.in { color: var(--danger); font-weight: 700; }
+  .count.in { display: inline-flex; align-items: center; justify-content: center; gap: 2px; color: var(--danger); font-weight: 700; }
   .live { display: inline-flex; align-items: center; gap: 6px; color: var(--danger); }
   .live i { width: 10px; height: 10px; border-radius: 50%; background: var(--record); animation: blink 1s steps(2, jump-none) infinite; }
   @media (prefers-reduced-motion: reduce) { .live i { animation: none; } }

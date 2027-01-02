@@ -4,11 +4,13 @@
   import { showToast } from './toast.svelte';
   import Help from './Help.svelte';
   import Icon, { type IconName } from './Icon.svelte';
+  import MicSign from './MicSign.svelte';
+  import Sign from './Sign.svelte';
   import * as Tone from 'tone';
   import { onMount, tick } from 'svelte';
   import { tl } from '../i18n.svelte';
   import { unlock } from '../engine/context';
-  import { decodeBlob, newId, registerSample, startMic } from '../engine/samples';
+  import { decodeBlob, newId, registerSample, startMic, type MicTake } from '../engine/samples';
   import type { Engine, PlayPosition } from '../engine/engine';
   import WordTrack from './WordTrack.svelte';
   import { flow, startWord } from './word.svelte';
@@ -122,7 +124,7 @@
   }
 
   // --- 1. a phrase, a melody, a sound: the microphone, one tap to start, one to stop ---
-  let mic: { stop: () => Promise<Blob> } | null = null;
+  let mic = $state.raw<MicTake | null>(null);
   let recording = $state(false);
   let recStart = 0;
   let recClock = $state(0);
@@ -229,8 +231,11 @@
   // --- 2. a spark: a random line with a random sound, in the project's key and tempo ---
   let sparkWhat = $state<SparkWhat | 'any'>('any');
   let spark = $state<{ spark: Spark; audio: Blob; loopSec: number; seconds: number; project: Project } | null>(null);
+  /** what `busy` is about: a sound is made, or a loop is written down */
+  let sparking = $state(false);
   async function renderSpark(s: Spark) {
     busy = tl('Making a spark…');
+    sparking = true;
     error = '';
     try {
       const p = sparkProject(s, project.bpm);
@@ -241,6 +246,7 @@
       error = e instanceof Error ? e.message : tl('Could not render');
     } finally {
       busy = '';
+      sparking = false;
     }
   }
   function newSpark() {
@@ -443,6 +449,7 @@
       <span class="ico" aria-hidden="true"><Icon name={recording ? 'stop' : 'record'} size={22} /></span>
       <span class="t">{recording ? tl('Stop · {time}', { time: fmtSeconds(recClock) }) : tl('Record')}</span>
       <span class="s">{tl('a phrase, a hum, a sound')}</span>
+      {#if recording && mic}<span class="ear"><MicSign stream={mic.stream} size={44} plain /></span>{/if}
     </button>
     <button class="big" onclick={newSpark} disabled={!!busy || recording}>
       <span class="ico" aria-hidden="true"><Icon name="spark" size={22} /></span>
@@ -463,7 +470,7 @@
     {/each}
   </div>
 
-  {#if busy}<p class="sub" role="status">{busy}</p>{/if}
+  {#if busy}<p class="sub wait" role="status"><Sign name={sparking ? 'waves' : 'tape'} /> {busy}</p>{/if}
   {#if error}<p class="err" role="alert">{error}</p>{/if}
   {#if notice}<p class="ok" role="status">{notice}</p>{/if}
 
@@ -577,7 +584,9 @@
   .big .t { font-size: var(--fs-title); font-weight: 600; color: var(--text-1); }
   .big .s { font-size: var(--fs-caption); color: var(--text-2); }
   .mic .ico { color: var(--danger); }
+  .mic { position: relative; }
   .mic.on { background: var(--record); }
+  .ear { position: absolute; right: var(--s-3); top: 50%; transform: translateY(-50%); color: var(--on-record); }
   .mic.on .ico, .mic.on .t, .mic.on .s { color: var(--on-record); }
   @media (max-width: 599px) {
     .capture { grid-template-columns: 1fr 1fr; }

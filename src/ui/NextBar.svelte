@@ -3,6 +3,7 @@
   import { tl } from '../i18n.svelte';
   import type { NextStep, StepId } from '../next';
   import Icon from './Icon.svelte';
+  import Sign from './Sign.svelte';
   import { mixing } from './mixHelp.svelte';
 
   /** One suggestion for this project (src/next.ts): what it lacks, why, and a button that does it. */
@@ -39,7 +40,7 @@
   <p><b>{words.what}</b> <span>{words.why}</span></p>
   <div class="acts">
     {#if step.id === 'share' && live}<button class="go" disabled={off} onclick={() => { count('live'); onLive(); }}>{tl('Export to Ableton Live')}</button>{/if}
-    <button class="go" disabled={off} aria-busy={step.id === 'mix' && mixing.busy} onclick={() => { count('do'); onDo(step); }}>{words.go}</button>
+    <button class="go" disabled={off} aria-busy={step.id === 'mix' && mixing.busy} onclick={() => { count('do'); onDo(step); }}>{#if step.id === 'mix' && mixing.busy}<Sign name="faders" size={18} plain />&nbsp;{/if}{words.go}</button>
     <button class="skip" disabled={off} onclick={() => { count('skip'); onSkip(step.id); }}>{tl('Not now')}</button>
   </div>
   <button class="x" aria-label={tl('Close the suggestions')} title={tl('Close the suggestions')} onclick={() => { count('close'); onClose(); }}><Icon name="close" /></button>

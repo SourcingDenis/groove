@@ -5,6 +5,7 @@
   import { FLAT_VEL, pianoKeys } from '../live/pads';
   import { pitchClassName, SCALES } from '../notes';
   import Icon from '../ui/Icon.svelte';
+  import Sign from '../ui/Sign.svelte';
   import Knob from '../ui/simple/Knob.svelte';
   import Keys from '../ui/surface/Keys.svelte';
   import PadGrid from '../ui/surface/PadGrid.svelte';
@@ -212,6 +213,7 @@
           <p class="big">{tl('This link is old')}</p>
           <p>{tl('Scan the code on the computer again.')}</p>
         {:else}
+          <Sign name="radio" size={72} />
           <p class="big">{tl('Looking for the computer…')}</p>
           <p>{tl('Groove Link has to be running, and the phone on the same network as the computer.')}</p>
         {/if}

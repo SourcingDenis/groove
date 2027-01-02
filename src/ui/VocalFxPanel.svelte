@@ -2,11 +2,12 @@
   import { MAX_TRACKS } from '../tracks';
   import Help from './Help.svelte';
   import Icon from './Icon.svelte';
+  import MicSign from './MicSign.svelte';
   import * as Tone from 'tone';
   import { micSays } from '../engine/mic';
   import { tl } from '../i18n.svelte';
   import { unlock } from '../engine/context';
-  import { decodeBlob, newId, peaks, registerSample, startMic } from '../engine/samples';
+  import { decodeBlob, newId, peaks, registerSample, startMic, type MicTake } from '../engine/samples';
   import { download, encodeWav } from '../export/wav';
   import { applyPreset, CHORDS, defaultChain, FILTER_KINDS, FX, renderVocal, VOCAL_PRESETS, type FxChain, type FxId } from '../lab/vocalfx';
   import { noteName } from '../notes';
@@ -34,7 +35,7 @@
   let notice = $state('');
   let playing = $state<'' | 'dry' | 'fx'>('');
   let canvas: HTMLCanvasElement;
-  let mic: { stop: () => Promise<Blob> } | null = null;
+  let mic = $state.raw<MicTake | null>(null);
   let node: AudioBufferSourceNode | null = null;
 
   const nap = () => new Promise<void>((r) => setTimeout(r, 20));
@@ -202,6 +203,7 @@
       <input type="file" accept="audio/*" onchange={pick} disabled={!!busy || recording} hidden />
     </label>
     <button class="rec" class:on={recording} onclick={toggleRec} disabled={!!busy}>{#if recording}<Icon name="stop" /> {tl('Stop')}{:else}<Icon name="record" /> {tl('Record')}{/if}</button>
+    {#if recording && mic}<MicSign stream={mic.stream} />{/if}
   </div>
   <p class="name">{source ? `${source.name} · ${(source.samples.length / source.sr).toFixed(1)} s` : tl('No vocal yet')}{#if busy} · {busy}{/if}</p>
   <canvas bind:this={canvas} aria-label={tl('Vocal waveform')}></canvas>

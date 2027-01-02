@@ -8,6 +8,7 @@
   import type { Project } from '../model';
   import type { Store } from '../store/store';
   import { notify, notifyUndo } from './toast.svelte';
+  import Sign from './Sign.svelte';
 
   /** What the scene on screen has too much and too little of, as pictures: the spectrum, and which scene lacks which part. */
   let { project, store, onFill }: { project: Project; store: Store; /** open a track in a scene to write its part */ onFill?: (track: number, scene: number) => void } = $props();
@@ -85,7 +86,7 @@
 
 <section class="balance" aria-label={tl('What is missing')}>
   <div class="row">
-    <button class="go" disabled={busy} aria-busy={busy} onclick={measure}>{busy ? tl('Listening…') : heard ? tl('Check again') : tl('Check this scene')}</button>
+    <button class="go" disabled={busy} aria-busy={busy} onclick={measure}>{#if busy}<Sign name="faders" size={18} plain />&nbsp;{/if}{busy ? tl('Listening…') : heard ? tl('Check again') : tl('Check this scene')}</button>
     <label class="style"><span>{tl('Compare with')}</span>
       <select value={style} onchange={(e) => pickStyle(e.currentTarget.value)}>
         <option value="">{tl('Any style')}</option>

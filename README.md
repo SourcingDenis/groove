@@ -350,6 +350,20 @@ One idea: the body is neutral, and **colour is sound**. Only a track has a colou
 
 An edge belongs to fields only. Letters are **Onest**, digits and short marks are **Martian Mono**, both from npm (`src/ui/fonts.css`, Latin and Cyrillic) and under the SIL Open Font License (`public/licenses/`), so they work offline and nothing is asked from another server. Sizes come from the scale `--fs-*`, never under 12 px. `tests/tokens.test.ts` holds the contrast, how far the track colours are from each other (for colour-blind eyes too) and the scale. Drawings that stay dark in the light theme take their colours from `src/visual/palette.ts`.
 
+**Signs** (`src/ui/Sign.svelte`, what is which in `src/ui/sign.ts`, tested) are small moving drawings that stand beside the words wherever Groove makes one wait. One sign means one process, everywhere:
+
+| Sign | What is going on | What moves it |
+|---|---|---|
+| `tape` | Sound is written to a file: WAV, stems, DAW export, release package, Freeze, a loop kept in Ideas | The part done, where it is known: the tape winds over to the amber reel |
+| `metronome` | The count-in | The clicks heard: the arm leaves with one and arrives with the next, at the project's tempo |
+| `mic` | The microphone records (`MicSign.svelte` takes its stream) | The voice itself, in decibels: an empty microphone hears nothing |
+| `faders` | Balance the mix, Check this scene | |
+| `radio` | Groove Link, the computer or a link is looked for; a beat is sent | |
+| `record` | A shared beat is opened | |
+| `waves` | A sound is made: from words, a spark, a loop out of a word | |
+
+They are decoration: the text next to them says the same, and a screen reader skips them. With reduced motion they stand still, and only what the last column tells still changes. On a lit key a sign is `plain`, in the colour of the letters. A page that loads shows the running logo. The drawings on the feature pages of the site (`src/ui/site/Glyph.svelte`) move too, each showing its feature at work, and only while they are on screen.
+
 ## Design notes
 
 - One transport callback per 16th note reads the live project and triggers every audible track. It never touches the DOM; the playhead is updated through `Tone.Draw`.

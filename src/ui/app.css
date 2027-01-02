@@ -131,6 +131,8 @@ button, .btn {
 @media (hover: hover) { button:hover:not(:disabled), .btn:hover { filter: var(--hover); } }
 button:active:not(:disabled), .btn:active { filter: var(--press); }
 button:disabled { opacity: .4; cursor: default; }
+/* not out of reach but at work: its sign (Sign.svelte) has to be seen */
+button[aria-busy='true']:disabled { opacity: 1; cursor: progress; }
 /* A lit key: what is chosen (.sel) or switched on (.on), and the one main action of a screen (.primary).
    The id in the list is no element's: it only lifts the rule above a component's own, so the look has one home. */
 button.on { background: var(--on); color: var(--on-text); }

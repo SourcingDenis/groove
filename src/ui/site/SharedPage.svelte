@@ -10,6 +10,7 @@
   import { LINK_HASH, MAKE_HASH, REMIX_HASH, sharedHref } from './route';
   import type { SharedPlayer } from './sharedplayer';
   import SiteBar from './SiteBar.svelte';
+  import Sign from '../Sign.svelte';
 
   let { id, code }: { id: string | null; /** the beat itself, from a `#beat=` link */ code?: string } = $props();
 
@@ -138,8 +139,8 @@
 
     <div class="line" aria-hidden="true"><i style:transform={`scaleX(${at})`}></i></div>
     <div class="acts">
-      <button class="btn big play" onclick={() => void toggle()} disabled={!player} aria-pressed={playing}>
-        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d={playing ? 'M6 6h12v12H6z' : 'M8 5.5v13l10.5-6.5z'} /></svg>
+      <button class="btn big play" onclick={() => void toggle()} disabled={!player} aria-busy={!player && !soundFailed} aria-pressed={playing}>
+        {#if !player && !soundFailed}<Sign name="record" size={22} />{:else}<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d={playing ? 'M6 6h12v12H6z' : 'M8 5.5v13l10.5-6.5z'} /></svg>{/if}
         {playing ? tl('Stop') : player || soundFailed ? tl('Play') : tl('Loading the sound…')}
       </button>
       <a class="btn big primary" href={b.id ? REMIX_HASH + b.id : LINK_HASH + code}>{tl('Make a remix')} →</a>
@@ -166,7 +167,7 @@
       <button class="quiet" onclick={() => (reporting = true)}>{tl('Report this beat')}</button>
     {/if}
   {:else if status === 'asking'}
-    <p class="facts" role="status">{tl('Opening the beat…')}</p>
+    <div class="open"><Sign name="record" size={72} /><p class="facts" role="status">{tl('Opening the beat…')}</p></div>
   {:else if status === 'offline'}
     <h1>{tl('The beat did not load')}</h1>
     <p class="note" role="alert">{tl('No connection. Check the internet and try again.')}</p>
@@ -188,7 +189,8 @@
   .line { height: 6px; margin: var(--s-8) 0 var(--s-6); background: var(--surface-2); border-radius: 3px; overflow: hidden; }
   .line i { display: block; height: 100%; background: var(--now); transform-origin: left; }
   .acts { display: flex; flex-wrap: wrap; gap: var(--s-3); }
-  .play svg { fill: currentColor; }
+  .open { display: grid; justify-items: center; gap: var(--s-4); padding: 64px 0; }
+  .play > svg:not([data-sign]) { fill: currentColor; }
   .note { margin: var(--s-3) 0 var(--s-6); font-size: var(--fs-title); line-height: 1.6; color: var(--text-2); }
   .said { margin: var(--s-3) 0 0; min-height: 20px; font-size: var(--fs-body); color: var(--text-2); overflow-wrap: anywhere; }
   .parts { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0 0 var(--s-8); padding: 0; list-style: none; }

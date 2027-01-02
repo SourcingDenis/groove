@@ -17,6 +17,7 @@
   import { keepTake, soundOf, takeOf } from './ownsound';
   import Help from './Help.svelte';
   import Icon from './Icon.svelte';
+  import Sign from './Sign.svelte';
   import Slider from './Slider.svelte';
   import SoundKey from './SoundKey.svelte';
 
@@ -162,7 +163,7 @@
       <Slider label={tl('Length')} value={seconds} min={MIN_SECONDS} max={MAX_SECONDS} step={0.5} format={(v) => tl('{n} s', { n: v })} onChange={(v) => (chosen = v)} />
       <div class="opts">
         {#if use !== 'hit'}<button type="button" class:sel={loop} aria-pressed={loop} onclick={() => (loop = !loop)}>{tl('Loop')}</button>{/if}
-        <button type="submit" class="primary" disabled={busy || !text.trim()}>{busy ? tl('Creating…') : made.takes.length ? tl('Create another · {n} credits', { n: creditsFor(seconds) }) : tl('Create · {n} credits', { n: creditsFor(seconds) })}</button>
+        <button type="submit" class="primary" disabled={busy || !text.trim()} aria-busy={busy}>{#if busy}<Sign name="waves" size={18} plain />&nbsp;{/if}{busy ? tl('Creating…') : made.takes.length ? tl('Create another · {n} credits', { n: creditsFor(seconds) }) : tl('Create · {n} credits', { n: creditsFor(seconds) })}</button>
       </div>
     </form>
   {/if}

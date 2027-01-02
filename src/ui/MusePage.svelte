@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import Help from './Help.svelte';
   import Icon from './Icon.svelte';
+  import Sign from './Sign.svelte';
   import MuseRoll from './MuseRoll.svelte';
   import { barsText, tl } from '../i18n.svelte';
   import type { Project } from '../model';
@@ -310,7 +311,7 @@
       <div class="row wrap">
         <button onclick={() => toggle(current)}><Icon name={heard?.id === current.id ? 'stop' : 'play'} /> {heard?.id === current.id ? tl('Stop') : tl('Play')}</button>
         <button class="go" onclick={() => intoClip(current)}>{tl('Into a new clip')}</button>
-        <button onclick={() => void toIdeas(current)} disabled={saving}>{saving ? tl('Rendering…') : tl('To Ideas')}</button>
+        <button onclick={() => void toIdeas(current)} disabled={saving} aria-busy={saving}>{#if saving}<Sign name="tape" size={18} />&nbsp;{/if}{saving ? tl('Rendering…') : tl('To Ideas')}</button>
         {#if muse.trail.length > 1}<button onclick={pathIntoScenes}>{tl('Path into scenes')}</button>{/if}
         <button onclick={onShowClips}>{tl('Open the clips')}</button>
         <button onclick={startOver}>{tl('Start over')}</button>
