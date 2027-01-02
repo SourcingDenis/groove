@@ -12,6 +12,7 @@
   import Toast from './Toast.svelte';
   import { dismissToast, notify, notifyUndo, revalidateToast, showToast } from './toast.svelte';
   import Icon from './Icon.svelte';
+  import Sign from './Sign.svelte';
   import { i18n, tl } from '../i18n.svelte';
   import { onMount, tick, untrack } from 'svelte';
   import { holdsNotes } from '../engine/sequencer';
@@ -571,6 +572,9 @@
   // --- recording a live set, rendering the song, and how long a recording has run ---
   let recSet = $state(false);
   let busy = $state(false);
+  /** how much of a render is done, when it can tell: the tape in the message winds over with it */
+  let part = $state<number | undefined>();
+  $effect(() => { if (busy) return () => (part = undefined); });
   let notice = $state('');
   let failure = $state('');
   let recSince = $state<number | null>(null);
@@ -631,6 +635,7 @@
     notice = tl('Rendering…');
     try {
       const files = await renderStems(project, (done, total) => {
+        part = done / total;
         notice = tl('Rendering stems: {done} of {total}', { done: Math.min(done + 1, total), total });
       });
       if (!files.length) { notice = tl('No tracks to export: every audible track is empty.'); return; }
@@ -652,6 +657,7 @@
     try {
       const { exportLive } = await import('../export/als/export');
       const data = await exportLive(project, fileBase(), (done, total) => {
+        part = done / total;
         notice = tl('Making the Live project: {done} of {total}', { done: Math.min(done + 1, total), total });
       });
       const name = `${fileBase()}-ableton.zip`;
@@ -674,6 +680,7 @@
       if (daw === 'dawproject') {
         const { exportDawproject } = await import('../export/dawproject');
         const data = await exportDawproject(project, base, (done, total) => {
+          part = done / total;
           notice = tl('Rendering stems: {done} of {total}', { done: Math.min(done + 1, total), total });
         });
         download(new Blob([data as BlobPart], { type: 'application/octet-stream' }), `${base}.dawproject`);
@@ -682,6 +689,7 @@
       }
       const { exportDaw, DAW_NAMES } = await import('../export/daw');
       const data = await exportDaw(project, base, daw, i18n.lang, (done, total) => {
+        part = done / total;
         notice = tl('Rendering stems: {done} of {total}', { done: Math.min(done + 1, total), total });
       });
       if (!data) { notice = tl('No tracks to export: every audible track is empty.'); return; }
@@ -1538,7 +1546,7 @@
 {/if}
 
 {#if remixing}
-  <div class="update" role="status"><span>{tl('Opening the beat…')}</span></div>
+  <div class="update" role="status"><Sign name="record" /><span>{tl('Opening the beat…')}</span></div>
 {:else if remixFailed}
   <div class="update" role="alert">
     <span>{remixFailed === 'gone' ? tl('This beat is not here') : tl('The beat did not load')}</span>
@@ -1584,6 +1592,7 @@
 
 {#if notice || failure}
   <div class="update" role={failure ? 'alert' : 'status'}>
+    {#if busy && !failure && sheet !== 'release'}<Sign name="tape" at={part} />{/if}
     <span class:err={!!failure}>{failure || notice}</span>
     <button onclick={() => { notice = ''; failure = ''; }}>{tl('OK')}</button>
   </div>

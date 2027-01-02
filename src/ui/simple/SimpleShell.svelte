@@ -11,6 +11,7 @@
   import { onMount, tick, untrack, type Snippet } from 'svelte';
   import { tl } from '../../i18n.svelte';
   import Icon, { type IconName } from '../Icon.svelte';
+  import Sign from '../Sign.svelte';
   import Sheet from '../Sheet.svelte';
   import Slider from '../Slider.svelte';
   import { notify, notifyUndo } from '../toast.svelte';
@@ -565,7 +566,7 @@
 {/snippet}
 
 {#snippet recMark()}
-  <button class="recmark" onclick={() => (p.recNotes ? goPlace('pads') : openPage('share'))}><i aria-hidden="true"></i><span>{p.count === null ? tl('Recording') : tl('Count-in {n}', { n: p.count })}</span></button>
+  <button class="recmark" onclick={() => (p.recNotes ? goPlace('pads') : openPage('share'))}>{#if p.count === null}<i aria-hidden="true"></i>{:else}<Sign name="metronome" at={p.count} beat={60 / p.project.bpm} size={20} />{/if}<span>{p.count === null ? tl('Recording') : tl('Count-in {n}', { n: p.count })}</span></button>
 {/snippet}
 
 {#snippet foldKit()}

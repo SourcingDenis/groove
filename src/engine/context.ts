@@ -32,3 +32,18 @@ export async function unlock() {
     document.addEventListener('pointerup', wake, true);
   }
 }
+
+/** How loud the microphone is at this moment (a peak, 0-1), for a picture of it. Nothing of it reaches the speakers. */
+export async function micPeak(stream: MediaStream): Promise<{ read: () => number; close: () => void }> {
+  await unlock();
+  const ctx = Tone.getContext().rawContext as unknown as AudioContext;
+  const node = ctx.createAnalyser();
+  node.fftSize = 1024;
+  const src = ctx.createMediaStreamSource(stream);
+  src.connect(node);
+  const d = new Float32Array(node.fftSize);
+  return {
+    read: () => { node.getFloatTimeDomainData(d); let top = 0; for (const v of d) top = Math.max(top, Math.abs(v)); return top; },
+    close: () => src.disconnect(),
+  };
+}

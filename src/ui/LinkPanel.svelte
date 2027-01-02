@@ -1,5 +1,6 @@
 <script lang="ts">
   import Help from './Help.svelte';
+  import Sign from './Sign.svelte';
   import { tl } from '../i18n.svelte';
   import { LINK_DOWNLOAD, SHIFT_MAX, type Link } from '../live/link';
   import { channelRows, EARLY_MAX, type LiveOut } from '../live/out';
@@ -65,7 +66,7 @@
   {:else}
     <p>{tl('Play in time with Ableton Live and other Link apps: one tempo, one bar. Needs Groove Link, a small program running on this computer.')}</p>
     {#if st.status === 'connecting'}
-      <p role="status">{tl('Looking for Groove Link… Start it on this computer. If the browser asks about access to the local network, allow it.')}</p>
+      <p class="seek" role="status"><Sign name="radio" size={36} /><span>{tl('Looking for Groove Link… Start it on this computer. If the browser asks about access to the local network, allow it.')}</span></p>
       <button onclick={() => link.disable()}>{tl('Cancel')}</button>
     {:else}
       <button onclick={() => link.enable()}>{tl('Connect')}</button>
@@ -83,6 +84,7 @@
   .card { background: var(--surface-1); border-radius: var(--r-panel); padding: 10px; display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
   h3 { display: flex; align-items: center; gap: 4px; margin: 0; font-size: var(--fs-body); }
   p { margin: 0; font-size: var(--fs-body); color: var(--text-2); }
+  .seek { display: flex; align-items: center; gap: var(--s-4); padding: var(--s-2) var(--s-1); }
   a { color: var(--text-1); font-size: var(--fs-body); }
   label { display: flex; gap: 8px; align-items: center; font-size: var(--fs-body); min-height: var(--ctl); }
   .shift { justify-content: space-between; }

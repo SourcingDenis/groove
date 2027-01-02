@@ -10,6 +10,7 @@
   import { MAX_AUTHOR, publish, PublishError, unpublish, type Published } from '../store/shared';
   import AccountPanel from './AccountPanel.svelte';
   import Sheet from './Sheet.svelte';
+  import Sign from './Sign.svelte';
 
   interface Props {
     /** the project's id; null when this browser keeps no projects */
@@ -110,7 +111,7 @@
     </div>
     {@render plain()}
   {:else if status === 'asking'}
-    <p role="status">{tl('Looking for the link…')}</p>
+    <p class="wait" role="status"><Sign name="radio" /> {tl('Looking for the link…')}</p>
   {:else if status === 'unasked'}
     <p class="err" role="alert">{tl('No connection. Check the internet and try again.')}</p>
     <button onclick={() => void look()}>{tl('Try again')}</button>
@@ -131,8 +132,8 @@
             <input bind:value={author} maxlength={MAX_AUTHOR} autocomplete="nickname" />
           </label>
           {#if project.from}<p>{tl('The page will say it is a remix of “{name}”, and the author of that beat will see your link.', { name: project.from.name })}</p>{/if}
-          <button class:main={!url} onclick={() => void send()} disabled={!!busy}>
-            {busy === 'send' ? tl('Sending the beat…') : url ? tl('Put the current version behind the link') : tl('Create the link')}
+          <button class:main={!url} onclick={() => void send()} disabled={!!busy} aria-busy={busy === 'send'}>
+            {#if busy === 'send'}<Sign name="radio" size={18} plain />&nbsp;{/if}{busy === 'send' ? tl('Sending the beat…') : url ? tl('Put the current version behind the link') : tl('Create the link')}
           </button>
         {/if}
         {#if now}

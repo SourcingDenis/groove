@@ -2,12 +2,13 @@
   import DriveSheet from './DriveSheet.svelte';
   import Help from './Help.svelte';
   import Icon from './Icon.svelte';
+  import MicSign from './MicSign.svelte';
   import { micSays } from '../engine/mic';
   import { tl } from '../i18n.svelte';
   import { DRIVE_CLIENT_ID } from '../connect/drive';
   import { SLICE_OPTIONS, type Track } from '../model';
   import type { Engine } from '../engine/engine';
-  import { getSample, newId, peaks, registerSample, startMic } from '../engine/samples';
+  import { getSample, newId, peaks, registerSample, startMic, type MicTake } from '../engine/samples';
   import type { Store } from '../store/store';
   import { saveSample } from '../store/persist';
   import { canCut, cutNear, cutsOf, MIN_SLICE, sliceAt, sliceOf } from '../slices';
@@ -33,7 +34,7 @@
   let recording = $state(false);
   let busy = $state(false);
   let drive = $state(false);
-  let mic: { stop: () => Promise<Blob> } | null = null;
+  let mic = $state.raw<MicTake | null>(null);
 
   async function adopt(blob: Blob, name: string) {
     busy = true;
@@ -208,6 +209,7 @@
       <input type="file" accept="audio/*" onchange={pick} disabled={busy || recording} hidden />
     </label>
     <button class="rec" class:on={recording} onclick={toggleRec} disabled={busy}>{#if recording}<Icon name="stop" /> {tl('Stop')}{:else}<Icon name="record" /> {tl('Record')}{/if}</button>
+    {#if recording && mic}<MicSign stream={mic.stream} />{/if}
     {#if DRIVE_CLIENT_ID}<button onclick={() => (drive = true)} disabled={busy || recording}><Icon name="folder" /> Google Drive</button>{/if}
     {#if track.sample}<button class="danger" onclick={remove} disabled={busy || recording}>{tl('Remove sample')}</button>{/if}
   </div>

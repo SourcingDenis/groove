@@ -12,6 +12,7 @@
   import { inApp } from './site/inapp';
   import { celebrate, opensApp } from './site/confetti';
   import './site/fx.css';
+  import Logo from './Logo.svelte';
   import Home from './site/Home.svelte';
   import Feature from './site/Feature.svelte';
   import HowPage from './site/HowPage.svelte';
@@ -162,34 +163,36 @@
 <!-- back from Google with the browser's Back: the page may be restored as it was left -->
 <svelte:window onhashchange={onHash} onpageshow={(e) => { if (e.persisted) leaving = false; }} />
 
+{#snippet waiting()}<div class="loading" role="status"><Logo size={72} label="Groove…" /></div>{/snippet}
+
 {#if route.name === 'app'}
-  {#if App}<App />{:else}<div class="loading" role="status">Groove…</div>{/if}
+  {#if App}<App />{:else}{@render waiting()}{/if}
 {:else if route.name === 'show'}
-  {#if Show}<Show />{:else}<div class="loading" role="status">Groove…</div>{/if}
+  {#if Show}<Show />{:else}{@render waiting()}{/if}
 {:else}
   <!-- every link into the app throws confetti; for who is not signed in it leads to Google -->
   <div class="site" bind:this={site}>
     {#if route.name === 'feature'}<Feature id={route.id} />{:else if route.name === 'how'}<HowPage />{:else if route.name === 'devices'}<DevicesPage />{:else if route.name === 'beats'}
       {#if BeatsPage}<BeatsPage slug={route.slug ?? null} />
       {:else if beatsFailed}<div class="loading" role="alert"><p>{tl('The beats did not load. Check the connection.')}</p><button onclick={loadBeats}>{tl('Try again')}</button></div>
-      {:else}<div class="loading" role="status">Groove…</div>{/if}
+      {:else}{@render waiting()}{/if}
     {:else if route.name === 'privacy'}<PrivacyPage />
     {:else if route.name === 'shared'}
       {#if SharedPage}{#key route.code ?? route.id}<SharedPage id={route.id} code={route.code} />{/key}
       {:else if sharedFailed}<div class="loading" role="alert"><p>{tl('The page did not load. Check the connection.')}</p><button onclick={loadShared}>{tl('Try again')}</button></div>
-      {:else}<div class="loading" role="status">Groove…</div>{/if}
+      {:else}{@render waiting()}{/if}
     {:else if route.name === 'make'}
       {#if MakePage}<MakePage />
       {:else if makeFailed}<div class="loading" role="alert"><p>{tl('The page did not load. Check the connection.')}</p><button onclick={loadMake}>{tl('Try again')}</button></div>
-      {:else}<div class="loading" role="status">Groove…</div>{/if}
+      {:else}{@render waiting()}{/if}
     {:else if route.name === 'compare'}
       {#if ComparePage}<ComparePage />
       {:else if compareFailed}<div class="loading" role="alert"><p>{tl('The page did not load. Check the connection.')}</p><button onclick={loadCompare}>{tl('Try again')}</button></div>
-      {:else}<div class="loading" role="status">Groove…</div>{/if}
+      {:else}{@render waiting()}{/if}
     {:else if route.name === 'help'}
       {#if HelpPage}<HelpPage id={route.id ?? null} />
       {:else if helpFailed}<div class="loading" role="alert"><p>{tl('The articles did not load. Check the connection.')}</p><button onclick={loadHelp}>{tl('Try again')}</button></div>
-      {:else}<div class="loading" role="status">Groove…</div>{/if}
+      {:else}{@render waiting()}{/if}
     {:else}<Home />{/if}
     <SiteFooter onSame={() => void toSection()} docked={route.name === 'home'} />
     {#if route.name === 'home'}<SiteBar float onSame={() => void toSection()} />{/if}

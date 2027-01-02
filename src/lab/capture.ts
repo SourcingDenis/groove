@@ -9,9 +9,10 @@ export interface Take {
 /**
  * Record `bars` bars from the microphone after a one-bar count-in, with a click on every beat.
  * `onBeat(n, countIn)` fires roughly on each click so the UI can show where we are.
+ * `onLevel` gets the loudest sample (0-1) of every piece recorded, about twelve a second.
  * Use headphones: the click would otherwise leak into the microphone.
  */
-export async function recordTake(bpm: number, bars: number, onBeat: (beat: number, countIn: boolean) => void, signal?: AbortSignal): Promise<Take> {
+export async function recordTake(bpm: number, bars: number, onBeat: (beat: number, countIn: boolean) => void, signal?: AbortSignal, onLevel?: (peak: number) => void): Promise<Take> {
   const { stream, close } = await openMic({ echoCancellation: false, noiseSuppression: false, autoGainControl: false });
   // A context of its own: Tone's wrapped context has no ScriptProcessor, and the click and the
   // microphone only need to share one clock, not the engine's.
@@ -22,7 +23,11 @@ export async function recordTake(bpm: number, bars: number, onBeat: (beat: numbe
   const mute = ctx.createGain();
   mute.gain.value = 0;
   const chunks: Float32Array[] = [];
-  proc.onaudioprocess = (e) => chunks.push(Float32Array.from(e.inputBuffer.getChannelData(0)));
+  proc.onaudioprocess = (e) => {
+    const x = Float32Array.from(e.inputBuffer.getChannelData(0));
+    chunks.push(x);
+    onLevel?.(x.reduce((top, v) => Math.max(top, Math.abs(v)), 0));
+  };
   source.connect(proc);
   proc.connect(mute);
   mute.connect(ctx.destination);

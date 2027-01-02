@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import * as Tone from 'tone';
-  import { unlock } from '../engine/context';
+  import { micPeak, unlock } from '../engine/context';
   import type { Engine, PlayPosition } from '../engine/engine';
   import { micSays } from '../engine/mic';
   import { decodeBlob, newId, registerSample, startMic, type MicTake } from '../engine/samples';
@@ -19,6 +19,7 @@
   import Chopper from './Chopper.svelte';
   import { bankTrack } from './chopper.svelte';
   import Icon from './Icon.svelte';
+  import Sign from './Sign.svelte';
   import { flow, roleOfSample, wordData } from './word.svelte';
   import { theme } from './theme.svelte';
 
@@ -68,7 +69,7 @@
   let started = 0;
   let clock = $state(0);
   let live: number[] = [];
-  let ear: { src: MediaStreamAudioSourceNode; node: AnalyserNode } | null = null;
+  let ear: Awaited<ReturnType<typeof micPeak>> | null = null;
   let liveCanvas = $state<HTMLCanvasElement>();
 
   async function toggleMic() {
@@ -82,28 +83,14 @@
     started = performance.now();
     clock = 0;
     live = [];
-    try {
-      await unlock();
-      const ctx = Tone.getContext().rawContext as unknown as AudioContext;
-      const node = ctx.createAnalyser();
-      node.fftSize = 1024;
-      const src = ctx.createMediaStreamSource(mic!.stream);
-      src.connect(node);
-      ear = { src, node };
-    } catch { /* it records all the same, only the picture is missing */ }
+    try { ear = await micPeak(mic!.stream); } catch { /* it records all the same, only the picture is missing */ }
     requestAnimationFrame(watch);
   }
   function watch() {
     if (!recording) return;
     clock = (performance.now() - started) / 1000;
     if (clock >= MAX_WORD) { void stop(); return; }
-    let top = 0;
-    if (ear) {
-      const d = new Float32Array(ear.node.fftSize);
-      ear.node.getFloatTimeDomainData(d);
-      for (const v of d) top = Math.max(top, Math.abs(v));
-    }
-    live.push(top);
+    live.push(ear?.read() ?? 0);
     drawLive();
     requestAnimationFrame(watch);
   }
@@ -112,7 +99,7 @@
     const m = mic;
     mic = null;
     recording = false;
-    ear?.src.disconnect();
+    ear?.close();
     ear = null;
     const blob = await m.stop();
     if (!discard && blob.size) await adopt(blob, true);
@@ -415,6 +402,7 @@
 
   {#if step === 1}
     <div class="stage">
+      {#if busy}<Sign name="waves" size={56} />{/if}
       <p class="say">{busy || (recording ? tl('Say it now') : tl('Say one word, like “groove”'))}</p>
       <button class="rec" class:on={recording} disabled={!!busy} onclick={() => void toggleMic()} aria-pressed={recording} aria-label={recording ? tl('Stop') : tl('Record')}>
         <Icon name={recording ? 'stop' : 'mic'} size={56} />

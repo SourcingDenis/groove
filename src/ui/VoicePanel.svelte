@@ -3,6 +3,8 @@
   import { beatTracks, kitParts } from '../tracks';
   import Help from './Help.svelte';
   import Icon from './Icon.svelte';
+  import { micLevel } from './sign';
+  import Sign from './Sign.svelte';
   import { tl } from '../i18n.svelte';
   import { noteName } from '../notes';
   import { recordTake } from '../lab/capture';
@@ -26,6 +28,9 @@
   let bars = $state(1);
   let phase = $state<'idle' | 'count' | 'rec' | 'done'>('idle');
   let beatNo = $state(0);
+  /** clicks heard so far: none while the browser asks about the microphone */
+  let clicks = $state(0);
+  let level = $state(0);
   let error = $state('');
   let drums = $state<DrumHit[]>([]);
   let melody = $state<NoteHit[]>([]);
@@ -44,9 +49,11 @@
     if (mode === 'hum' && !humOk) { error = tl('Hum needs a bass, lead, chord or bell track selected.'); return; }
     phase = 'count';
     beatNo = 1;
+    clicks = 0;
+    level = 0;
     abort = new AbortController();
     try {
-      const take = await recordTake(project.bpm, bars, (n, countIn) => { beatNo = n; phase = countIn ? 'count' : 'rec'; }, abort.signal);
+      const take = await recordTake(project.bpm, bars, (n, countIn) => { beatNo = n; clicks++; phase = countIn ? 'count' : 'rec'; }, abort.signal, (peak) => (level = micLevel(peak)));
       if (drumMode) {
         const r = mode === 'beat' ? beatboxPhrase(take.samples, take.sr, project.bpm, bars) : humDrumsPhrase(take.samples, take.sr, project.bpm, bars);
         drums = r.hits;
@@ -120,6 +127,7 @@
 
   {#if phase === 'count' || phase === 'rec'}
     <button class="rec on" onclick={stop}><Icon name="stop" /> {phase === 'count' ? tl('Count-in… {n}', { n: beatNo }) : tl('Recording… bar beat {n}', { n: beatNo })} · {tl('Stop')}</button>
+    <div class="shown">{#if phase === 'count'}<Sign name="metronome" at={clicks} beat={60 / project.bpm} size={64} />{:else}<Sign name="mic" at={level} size={64} />{/if}</div>
   {:else}
     <button class="rec" disabled={playing} onclick={record}><Icon name="record" /> {tl('Record')}</button>
     {#if playing}<p class="hint">{tl('Stop playback first.')}</p>{/if}
@@ -154,6 +162,7 @@
 <style>
   .voice { display: flex; flex-direction: column; gap: 6px; }
   .err { color: var(--on); }
+  .shown { display: grid; place-items: center; padding: var(--s-3) 0; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
   .rec { color: var(--record); }
   .rec.on { background: var(--record); color: var(--on-record); }

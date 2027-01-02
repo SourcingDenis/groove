@@ -7,6 +7,7 @@
   import { tl } from '../i18n.svelte';
   import type { Project } from '../model';
   import Sheet from './Sheet.svelte';
+  import Sign from './Sign.svelte';
 
   interface Props { project: Project; name: string; onBusy: (busy: boolean) => void; onClose: () => void }
   let { project, name, onBusy, onClose }: Props = $props();
@@ -132,6 +133,7 @@
     {#if tooBig}<p class="err" role="alert">{tl('More than one ZIP can hold: take fewer formats or make the stems separately.')}</p>{/if}
     <div class="foot">
       {#if at}
+        <Sign name="tape" at={at.done / at.total} />
         <progress value={at.done} max={at.total} aria-label={tl('Release package')}></progress>
         <span role="status">{tl('{done} of {total}', { done: Math.min(at.done + 1, at.total), total: at.total })}</span>
         <button onclick={() => (stop = true)}>{tl('Cancel')}</button>

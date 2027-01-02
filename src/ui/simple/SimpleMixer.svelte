@@ -9,6 +9,7 @@
   import EqSheet from '../EqSheet.svelte';
   import PumpPanel from '../PumpPanel.svelte';
   import Sheet from '../Sheet.svelte';
+  import Sign from '../Sign.svelte';
   import KindIcon from './KindIcon.svelte';
   import { colLabel } from './names';
   import { autoMix, mixing } from '../mixHelp.svelte';
@@ -131,7 +132,7 @@
     {/each}
   </div>
   <div class="extra">
-    <button class="more auto" disabled={mixing.busy} aria-busy={mixing.busy} onclick={() => autoMix(store)}>{mixing.busy ? tl('Listening…') : tl('Balance the mix')}</button>
+    <button class="more auto" disabled={mixing.busy} aria-busy={mixing.busy} onclick={() => autoMix(store)}>{#if mixing.busy}<Sign name="faders" size={18} plain />&nbsp;{/if}{mixing.busy ? tl('Listening…') : tl('Balance the mix')}</button>
     <button class="more" onclick={() => (checking = true)}>{tl('What is missing')} ›</button>
     <button class="more" onclick={() => (pumping = true)}>{tl('Sidechain')} ›</button>
     <button class="more" onclick={onMore}>{tl('Pan, sends, sidechain, master, analyser')} ›</button>

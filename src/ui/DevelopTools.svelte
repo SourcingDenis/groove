@@ -1,6 +1,7 @@
 <script lang="ts">
   import { MAX_TRACKS } from '../tracks';
   import Help from './Help.svelte';
+  import Sign from './Sign.svelte';
   import { tl } from '../i18n.svelte';
   import { isMelodic, type Project } from '../model';
   import type { Store } from '../store/store';
@@ -125,7 +126,7 @@
     <p class="hint">{tl('A critic picks the best of hundreds of tries for this scene. A detail: one small change. Develop it: the idea stays and goes somewhere. Contrast: a new part from the same notes. They go into the empty scenes below.')}</p>
     <div class="trow">
       <span class="cap">{tl('Commit')}</span>
-      <button disabled={freezing} onclick={freeze}>{freezing ? tl('Rendering…') : tl('Freeze to audio')}</button>
+      <button disabled={freezing} aria-busy={freezing} onclick={freeze}>{#if freezing}<Sign name="tape" size={18} />&nbsp;{/if}{freezing ? tl('Rendering…') : tl('Freeze to audio')}</button>
     </div>
     <p class="hint">{tl('Freeze renders this clip with its sound and effects onto a new sampler track and mutes the original: no more tweaking, move on.')}</p>
   {/if}

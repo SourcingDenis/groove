@@ -5,6 +5,7 @@
   import { Loudness, type Verdict } from '../engine/scope';
   import type { Store } from '../store/store';
   import Help from './Help.svelte';
+  import Sign from './Sign.svelte';
   import Balance from './Balance.svelte';
   import type { Project } from '../model';
   import { autoMix, mixing } from './mixHelp.svelte';
@@ -80,7 +81,7 @@
 
 <div class="mixhelp">
   <div class="row">
-    <button class="go" disabled={mixing.busy} aria-busy={mixing.busy} onclick={() => autoMix(store)}>{mixing.busy ? tl('Listening…') : tl('Balance the mix')}</button>
+    <button class="go" disabled={mixing.busy} aria-busy={mixing.busy} onclick={() => autoMix(store)}>{#if mixing.busy}<Sign name="faders" size={18} plain />&nbsp;{/if}{mixing.busy ? tl('Listening…') : tl('Balance the mix')}</button>
     <button class:sel={checking} aria-expanded={checking} onclick={() => (checking = !checking)}>{tl('What is missing')}</button>
     <canvas bind:this={canvas} aria-hidden="true"></canvas>
     <div class="num" title={tl('Loudness of the last three seconds')}><b>{say(now)}</b><small>LUFS</small></div>
